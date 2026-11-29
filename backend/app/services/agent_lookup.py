@@ -26,7 +26,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 PROGRAMS: dict = {
     "claude": {"title": "Claude Code", "names": ("claude",), "setting": "claudeBin",
                "install": "curl -fsSL https://claude.ai/install.sh | bash", "install_windows": "irm https://claude.ai/install.ps1 | iex",
@@ -359,13 +359,70 @@ def _quote(word: str, fish: bool) -> str:
     return "'" + word.replace("'", "'\"'\"'") + "'"
 
 
+_SHIM_TARGET = re.compile(r'"%dp0%\\([^"%]+)"\s*%\*')
+_SHIM_PROG = re.compile(r'SET "_prog=((?:%dp0%\\)?[^"%]+)"', re.I)
+_CMD_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+_CMD_SPECIAL = re.compile(r"[&|<>^!()]")
+
+
+def _in_shim_folder(base: Path, rel: str) -> Path:
+    return base.joinpath(*(p for p in re.split(r"[\\/]", rel) if p))
+
+
+def _shim_target(shim: str, env: dict) -> list[str] | None:
+    """What an npm .cmd shim runs, so it can be started without the command interpreter: the program it names, or the
+    script with the node beside the shim or on PATH. None when the file is not a shim of that shape."""
+    try:
+        with open(shim, encoding="utf-8", errors="replace") as f:
+            text = f.read(16384)
+    except OSError:
+        return None
+    targets = _SHIM_TARGET.findall(text)
+    if not targets:
+        return None
+    base = Path(shim).parent
+    target = _in_shim_folder(base, targets[-1])
+    if not target.is_file():
+        return None
+    if target.suffix.lower() == ".exe" and "%_prog%" not in text:
+        return [str(target)]
+    for prog in _SHIM_PROG.findall(text):
+        if prog.lower().startswith("%dp0%\\"):
+            here = _in_shim_folder(base, prog[6:])
+            found = str(here) if here.is_file() else None
+        else:
+            found = shutil.which(prog, path=env.get("PATH"))
+        if found:
+            return [found, str(target)]
+    return None
+
+
+def _cmd_word(word: str) -> str:
+    """One argument for a .cmd or .bat the command interpreter has to run. It does not read the backslash-escaped quotes
+    the Windows command line gets, so a quote is passed as an apostrophe. It expands % even inside quotes and ends the
+    line at a control character, so those are refused, and so are its special characters in a word without a space or
+    tab, the only words the command line puts in quotes."""
+    word = word.replace('"', "'")
+    if _CMD_CONTROL.search(word) or "%" in word:
+        raise LookupError("That text cannot be passed to the program: leave out % and line breaks.")
+    if _CMD_SPECIAL.search(word) and not (" " in word or "\t" in word):
+        raise LookupError("That text cannot be passed to the program: put a space around & | < > ^ ! ( and ).")
+    return word
+
+
 def start_argv(cmd: list, env: dict | None = None, platform: str | None = None) -> list[str]:
     """How a program is started, the same for a tab, Chat and a check: through the person's login shell on macOS and Linux
-    (exec, so the process is the program), directly on Windows with the command interpreter in front of a .cmd or .bat."""
+    (exec, so the process is the program), directly on Windows. An npm .cmd shim is started as the program or the node
+    script it names; another .cmd or .bat goes through the command interpreter, with each argument checked."""
     words = [str(c) for c in cmd]
     env = os.environ if env is None else env
     if windows(platform):
-        return [env.get("COMSPEC") or "cmd.exe", "/c", *words] if words[0].lower().endswith((".cmd", ".bat")) else words
+        if words[0].lower().endswith((".cmd", ".bat")):
+            direct = _shim_target(words[0], env)
+            if direct:
+                return [*direct, *words[1:]]
+            return [env.get("COMSPEC") or "cmd.exe", "/c", *(_cmd_word(w) for w in words)]
+        return words
     shell = login_shell(env, platform)
     fish = Path(shell).name == "fish"
     return [shell, "-l", "-c", "exec " + " ".join(_quote(w, fish) for w in words)]

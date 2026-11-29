@@ -15,6 +15,15 @@ Last updated: 2026-11-27 · scenes of your own
 
 - `PUT /api/library/{name}` answers 409 when the name only cleans into another movie's name (a trailing dot or space, a separator) or differs from a movie in the library only by case. On a case-insensitive disk both are one file, so the save would have replaced that movie with no copy in Recently Deleted. A first save under a name that needs cleaning still works, and the window carries on with the cleaned name the engine answers with.
 
+## unreleased · agent programs from an npm shim start without the command interpreter
+
+- refers-to: services/agent_lookup.py :: _shim_target, _cmd_word, start_argv (finder 1.0.2); setup/agents.py :: LOOKUP_HASHES
+- kind: decision
+- logged: 2026-11-28
+
+- On Windows an npm `.cmd` shim is read and started as what it names: the program, or the script with the `node.exe` beside the shim or the `node` on PATH. The program then gets its arguments exactly as given, quotes and `&` included.
+- Any other `.cmd` or `.bat` still goes through the command interpreter. It does not read the backslash-escaped quotes of the Windows command line, so a quote in an argument is passed as an apostrophe; it expands `%` inside quotes and ends at a line break, so an argument with `%` or a control character is refused; `& | < > ^ ! ( )` are refused in an argument with no space or tab, the only arguments the command line quotes.
+
 ## v0.37.0 · scenes of your own
 
 - refers-to: routers/scenes.py; services/scenes.py; routers/trash.py :: _meta, restore; main.py
