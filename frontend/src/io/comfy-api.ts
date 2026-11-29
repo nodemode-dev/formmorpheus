@@ -1,10 +1,10 @@
-// A Comfy server reached through the engine (/api/comfy): the page never talks to it directly.
+// the page never talks to Comfy directly: the CSP allows only the engine
 import { ApiError, serviceReady } from './api';
 
-export type SlotType = 'text' | 'int' | 'float' | 'bool' | 'seed' | 'choice' | 'image' | 'mask' | 'frames' | 'movie' | 'video' | 'points' | 'keyframes' | 'size';
+export type SlotType = 'text' | 'int' | 'float' | 'bool' | 'seed' | 'choice' | 'image' | 'mask' | 'frames' | 'movie' | 'video' | 'points' | 'keyframes' | 'size' | 'media';
 export interface ComfySlot { name: string; type: SlotType; required: boolean; default?: unknown; min?: number; max?: number; step?: number; choices?: string[]; description?: string }
 export interface ComfyOutputDef { name: string; kind: 'image' | 'frames' | 'movie' | 'mask' | 'matte' | 'text'; description?: string }
-export interface ComfyWorkflow { id: string; version: number; title: string; task?: string; description?: string; media: 'still' | 'video' | 'text'; slots: ComfySlot[]; outputs: ComfyOutputDef[] }
+export interface ComfyWorkflow { id: string; version: number; title: string; task?: string; description?: string; media: 'still' | 'video' | 'text'; slots: ComfySlot[]; outputs: ComfyOutputDef[]; ready?: boolean; readiness?: ComfyReadiness }
 export interface ComfyModel { folder: string; file: string; role?: string; present: boolean; size_mb?: number; gated?: boolean; source?: string; place?: string }
 export interface ComfyReadiness { ready: boolean; nodes: Array<{ class: string; present: boolean }>; packs: Array<{ name: string; present: boolean }>; models: ComfyModel[] }
 export interface ComfyStatus {
@@ -74,7 +74,6 @@ export const comfyApi = {
   async clearKey(): Promise<ComfyStatus> { await call('/key', send('DELETE')); return comfyApi.status(); },
   async workflows(): Promise<ComfyWorkflow[]> { return ((await (await call('/workflows')).json()) as { workflows: ComfyWorkflow[] }).workflows ?? []; },
   async readiness(id: string): Promise<ComfyReadiness> { return (await (await call(`/workflows/${enc(id)}/readiness`)).json()) as ComfyReadiness; },
-  /** Starts a job: `slots` holds the plain values, `files` the media, each part named by its slot. */
   async run(workflow: string, slots: Record<string, unknown>, files: Array<{ slot: string; file: File }>, reuse = true, signal?: AbortSignal): Promise<ComfyJob> {
     const form = new FormData();
     form.append('workflow', workflow);
@@ -88,7 +87,6 @@ export const comfyApi = {
   async cancel(id: string): Promise<ComfyJob> { return ((await (await call(`/jobs/${enc(id)}/cancel`, send('POST'))).json()) as { job: ComfyJob }).job; },
 };
 
-/** The readiness answer in plain words: empty when the workflow is ready. */
 export function readinessWords(r: ComfyReadiness, tr: (s: string) => string): string[] {
   if (r.ready) return [];
   const out: string[] = [];

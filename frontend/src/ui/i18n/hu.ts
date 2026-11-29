@@ -912,5 +912,6 @@ export const hu: Record<string, string> = {
   'Comfy': 'Comfy', 'Comfy server': 'Comfy-kiszolgáló', 'Sign-in key': 'Bejelentkezési kulcs',
   'Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.': 'A Létrehozás képeket küld ennek a Comfy-kiszolgálónak, és visszahozza az eredményeket. A kiszolgáló custom_nodes mappájában ott kell lennie a Comfy-FormBridge-Suite-nak.',
   'Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.': 'Csak olyan kiszolgálóhoz, amelyik kéri. Ennek a számítógépnek a kulcstartójában tárolódik, és csak annak a kiszolgálónak lesz elküldve.',
+  'Comfy made nothing to add.': 'A Comfy nem készített semmit, amit hozzá lehetne adni.',
   'Connected': 'Csatlakozva', 'Test': 'Próba', 'Comfy server address': 'A Comfy-kiszolgáló címe', 'A key is saved.': 'Van mentett kulcs.', 'No key saved.': 'Nincs mentett kulcs.',
 };

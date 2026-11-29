@@ -1151,5 +1151,6 @@ export const fr: Record<string, string> = {
   'Comfy': 'Comfy', 'Comfy server': 'Serveur Comfy', 'Sign-in key': 'Clé de connexion',
   'Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.': 'Générer envoie des images à ce serveur Comfy et rapporte les résultats. Il faut Comfy-FormBridge-Suite dans le dossier custom_nodes du serveur.',
   'Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.': 'Seulement pour un serveur qui en demande une. Elle est conservée dans le trousseau de cet ordinateur et envoyée uniquement à ce serveur.',
+  'Comfy made nothing to add.': 'Comfy n\'a rien produit à ajouter.',
   'Connected': 'Connecté', 'Test': 'Tester', 'Comfy server address': 'Adresse du serveur Comfy', 'A key is saved.': 'Une clé est enregistrée.', 'No key saved.': 'Aucune clé enregistrée.',
 };

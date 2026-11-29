@@ -27,7 +27,8 @@
 .fm-gen-x { border: 0; background: transparent; color: var(--text-muted); cursor: pointer; padding: calc(var(--space-1) / 2); border-radius: var(--radius-sm); line-height: 0; }
 .fm-gen-x:hover { color: var(--text-primary); background: var(--surface-raised); }
 
-.fm-gen-err { margin: 0 0 var(--space-2); padding: var(--space-2); border: 1px solid var(--danger-fill); border-radius: var(--radius-md); color: var(--danger-text); font-size: var(--fs-12); line-height: 1.4; overflow-wrap: anywhere; }
+.fm-gen-err { margin: 0 0 var(--space-2); padding: var(--space-2); border: 1px solid var(--danger-fill); border-radius: var(--radius-md); color: var(--danger-text); font-size: var(--fs-12); line-height: 1.4; overflow-wrap: anywhere; min-height: calc(1.4em * 2 + var(--space-2) * 2); }
+.fm-gen-err.is-empty { visibility: hidden; }
 
 .fm-gen-server { display: flex; align-items: center; gap: var(--space-2); margin-block-end: var(--space-2); font-size: var(--fs-12); color: var(--text-secondary); }
 .fm-gen-servertext { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -45,7 +46,9 @@
 
 .fm-gen-line { min-height: 1.4em; margin-block-end: var(--space-2); color: var(--text-secondary); font-size: var(--fs-12); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .fm-gen-line.is-warn { color: var(--warn); }
-.fm-gen-ready { margin: 0 0 var(--space-2); padding-inline-start: var(--space-4); color: var(--warn); font-size: var(--fs-12); line-height: 1.4; overflow-wrap: anywhere; }
+.fm-gen-ready { margin: 0 0 var(--space-2); padding-inline-start: var(--space-4); color: var(--warn); font-size: var(--fs-12); line-height: 1.4; overflow-wrap: anywhere; min-height: calc(1.4em * 3); }
+.fm-gen-ready.is-empty { visibility: hidden; }
+.fm-gen-form { min-height: calc(var(--ctl-sm) * 6 + var(--space-2) * 6); }
 
 /* the bar and the preview keep their boxes while idle so a run moves nothing */
 .fm-gen-prog { position: relative; height: var(--space-2); margin-block: var(--space-2); border-radius: var(--radius-sm); background: var(--bg-input); border: 1px solid var(--border-light); overflow: hidden; }

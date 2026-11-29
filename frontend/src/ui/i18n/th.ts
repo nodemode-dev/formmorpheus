@@ -1113,5 +1113,6 @@ export const th: Record<string, string> = {
   'Comfy': 'Comfy', 'Comfy server': 'เซิร์ฟเวอร์ Comfy', 'Sign-in key': 'คีย์ลงชื่อเข้าใช้',
   'Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.': 'สร้างจะส่งรูปภาพไปยังเซิร์ฟเวอร์ Comfy นี้และนำผลลัพธ์กลับมา ต้องมี Comfy-FormBridge-Suite อยู่ในโฟลเดอร์ custom_nodes ของเซิร์ฟเวอร์',
   'Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.': 'ใช้เฉพาะกับเซิร์ฟเวอร์ที่ขอคีย์ เก็บไว้ในพวงกุญแจของคอมพิวเตอร์เครื่องนี้ และส่งให้เซิร์ฟเวอร์นั้นเท่านั้น',
+  'Comfy made nothing to add.': 'Comfy ไม่ได้สร้างอะไรให้เพิ่ม',
   'Connected': 'เชื่อมต่อแล้ว', 'Test': 'ทดสอบ', 'Comfy server address': 'ที่อยู่เซิร์ฟเวอร์ Comfy', 'A key is saved.': 'บันทึกคีย์ไว้แล้ว', 'No key saved.': 'ยังไม่ได้บันทึกคีย์',
 };

@@ -731,7 +731,6 @@ export function startApp(): void {
     { id: 'record-audio', label: 'Record sound...', icon: 'audio', enabled: has, run: () => { aiVoice.close(); subtitlesPanel.close(); voicePanel.show(); } },
     { id: 'ai-voice', label: 'AI Voice...', icon: 'audio', enabled: () => has(), run: () => { voicePanel.close(); subtitlesPanel.close(); aiVoice.show(); } },
     { id: 'subtitles', label: 'Subtitles...', icon: 'text', enabled: has, run: () => { voicePanel.close(); aiVoice.close(); subtitlesPanel.show(); } },
-    // Generate with Comfy: desktop only, the card is made the first time it opens
     ...(platform.kind === 'ipad' ? [] : [(() => {
       let gen: GeneratePanel | null = null;
       setComfyDeps({ engine, renderer, video });

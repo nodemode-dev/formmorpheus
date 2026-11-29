@@ -755,6 +755,26 @@ async def _comfy(fn, *a):
         raise ToolError(str(exc))
 
 
+def _device_name(raw) -> str:
+    if isinstance(raw, dict):
+        return str(raw.get("name") or "").strip()
+    return str(raw or "").strip()
+
+
+def _missing(ready: dict) -> list[str]:
+    out = []
+    for p in ready.get("packs") or []:
+        if isinstance(p, dict) and not p.get("present"):
+            out.append(f"node pack {p.get('name')}")
+    for n in ready.get("nodes") or []:
+        if isinstance(n, dict) and not n.get("present"):
+            out.append(f"node {n.get('class')}")
+    for m in ready.get("models") or []:
+        if isinstance(m, dict) and not m.get("present"):
+            out.append(f"model {m.get('file')}" + (f" (put it in {m['place']})" if m.get("place") else f" (folder {m.get('folder')})" if m.get("folder") else ""))
+    return out[:12]
+
+
 async def t_comfy_status(a: Agent, args: dict) -> dict:
     url = comfy_bridge.current_url()
     hs = await _comfy(comfy_bridge.handshake, url)
@@ -764,9 +784,9 @@ async def t_comfy_status(a: Agent, args: dict) -> dict:
     elif not hs.get("supported"):
         words = f"Comfy at {url}: " + str(hs.get("message") or "too old for this pack.")
     else:
-        words = f"Comfy at {url} is ready: the generation pack is installed" + (f", memory profile {hs.get('memory_profile')}" if hs.get("memory_profile") else "") + (f", device {hs.get('device')}" if hs.get("device") else "") + "."
+        words = f"Comfy at {url} is ready: the generation pack is installed" + (f", memory profile {hs.get('memory_profile')}" if hs.get("memory_profile") else "") + (f", device {_device_name(hs.get('device'))}" if _device_name(hs.get("device")) else "") + "."
     return _ok(words, {"url": url, "reachable": bool(hs.get("reachable")), "installed": bool(hs.get("installed")), "supported": bool(hs.get("supported")),
-                       "memoryProfile": hs.get("memory_profile"), "device": hs.get("device"), "hasKey": has_key, "message": hs.get("message")})
+                       "memoryProfile": hs.get("memory_profile"), "device": _device_name(hs.get("device")) or None, "hasKey": has_key, "message": hs.get("message")})
 
 
 async def t_comfy_workflows(a: Agent, args: dict) -> dict:
@@ -775,8 +795,9 @@ async def t_comfy_workflows(a: Agent, args: dict) -> dict:
     lines = []
     for w in found.get("workflows") or []:
         slots = [{k: s.get(k) for k in ("name", "type", "required", "default", "min", "max", "choices") if s.get(k) is not None} for s in w.get("slots") or [] if isinstance(s, dict)]
-        rows.append({"id": w.get("id"), "title": w.get("title"), "description": w.get("description"), "ready": bool(w.get("ready")), "slots": slots})
-        lines.append(f"{w.get('id')} · {w.get('title') or ''} · {'ready' if w.get('ready') else 'not ready'} · slots: " + (", ".join(f"{s['name']} ({s['type']})" for s in slots) or "none"))
+        lacks = [] if w.get("ready") else _missing(w.get("readiness") if isinstance(w.get("readiness"), dict) else {})
+        rows.append({"id": w.get("id"), "title": w.get("title"), "description": w.get("description"), "ready": bool(w.get("ready")), "missing": lacks, "slots": slots})
+        lines.append(f"{w.get('id')} · {w.get('title') or ''} · {'ready' if w.get('ready') else 'not ready' + (' (missing: ' + '; '.join(lacks) + ')' if lacks else '')} · slots: " + (", ".join(f"{s['name']} ({s['type']})" for s in slots) or "none"))
     if not rows:
         return _ok("The Comfy server offers no workflows.", {"workflows": []})
     return _ok(f"{len(rows)} workflow{'s' if len(rows) != 1 else ''}:\n" + "\n".join(lines), {"workflows": rows, "memoryProfile": found.get("memory_profile")})

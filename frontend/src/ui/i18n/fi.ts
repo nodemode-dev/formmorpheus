@@ -1046,5 +1046,6 @@ export const fi: Record<string, string> = {
   'Comfy': 'Comfy', 'Comfy server': 'Comfy-palvelin', 'Sign-in key': 'Kirjautumisavain',
   'Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.': 'Luo lähettää kuvia tälle Comfy-palvelimelle ja tuo tulokset takaisin. Se tarvitsee Comfy-FormBridge-Suiten palvelimen custom_nodes-kansioon.',
   'Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.': 'Vain palvelimelle, joka sitä pyytää. Se säilytetään tämän tietokoneen avainnipussa ja lähetetään vain sille palvelimelle.',
+  'Comfy made nothing to add.': 'Comfy ei tehnyt mitään lisättävää.',
   'Connected': 'Yhdistetty', 'Test': 'Testaa', 'Comfy server address': 'Comfy-palvelimen osoite', 'A key is saved.': 'Avain on tallennettu.', 'No key saved.': 'Avainta ei ole tallennettu.',
 };

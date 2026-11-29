@@ -1004,5 +1004,6 @@ export const sv: Record<string, string> = {
   'Comfy': 'Comfy', 'Comfy server': 'Comfy-server', 'Sign-in key': 'Inloggningsnyckel',
   'Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.': 'Generera skickar bilder till den här Comfy-servern och hämtar tillbaka resultaten. Det kräver Comfy-FormBridge-Suite i serverns mapp custom_nodes.',
   'Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.': 'Bara för en server som ber om en. Den sparas i den här datorns nyckelring och skickas bara till den servern.',
+  'Comfy made nothing to add.': 'Comfy skapade inget att lägga till.',
   'Connected': 'Ansluten', 'Test': 'Testa', 'Comfy server address': 'Adress till Comfy-servern', 'A key is saved.': 'En nyckel är sparad.', 'No key saved.': 'Ingen nyckel sparad.',
 };

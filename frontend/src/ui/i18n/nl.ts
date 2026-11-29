@@ -1073,5 +1073,6 @@ export const nl: Record<string, string> = {
   'Comfy': 'Comfy', 'Comfy server': 'Comfy-server', 'Sign-in key': 'Aanmeldsleutel',
   'Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.': 'Genereren stuurt beelden naar deze Comfy-server en haalt de resultaten terug. Het heeft Comfy-FormBridge-Suite nodig in de map custom_nodes van de server.',
   'Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.': 'Alleen voor een server die erom vraagt. Hij wordt bewaard in de sleutelhanger van deze computer en alleen naar die server gestuurd.',
+  'Comfy made nothing to add.': 'Comfy heeft niets gemaakt om toe te voegen.',
   'Connected': 'Verbonden', 'Test': 'Testen', 'Comfy server address': 'Adres van de Comfy-server', 'A key is saved.': 'Er is een sleutel opgeslagen.', 'No key saved.': 'Geen sleutel opgeslagen.',
 };

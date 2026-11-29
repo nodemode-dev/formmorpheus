@@ -28,6 +28,11 @@ Last updated: 2026-11-29 · free library names compared the way the engine store
 - `Asset.generated` is optional and passes through `.fmo` untouched; `normalize.ts` drops it when it has no workflow string, so a damaged note never blocks a movie from opening.
 - The command, the Create entry and the Preferences section are skipped when `platform.kind === 'ipad'`.
 - Open: the mask track uses luminance mode, to be confirmed on a real run with the pack installed.
+- The error box, the readiness list and the slot-form area keep a reserved minimum height and switch with `visibility` (class `is-empty`), not `display: none`, so the card, which is anchored at the bottom, never jumps after a fetch.
+- The readiness that `GET /api/comfy/workflows` attaches to each workflow is used as is; `/readiness` is called only when it is missing.
+- Slot type `media` (a still, a sequence or a movie) is filled the same way as `video`, `movie` and `frames`: the source block's file.
+- The agent runs need the renderer and the video pool, which `BridgeDeps` does not carry, so the app registers them once through `setComfyDeps`.
+- The close button uses the repo's `icon('close')`.
 
 ## unreleased · free library names compared the way the engine stores them
 ## v0.38.1 · free library names compared the way the engine stores them

@@ -57,6 +57,7 @@ Last updated: 2026-11-29 · the fixes of 0.38.1
 - "comfyui" appears only as a wire key and error code of the pack's contract. Our own code for a too-old server is `too_old`.
 - The `/api/comfy/*` routes are desktop-only in `setup/api_contract_check`, and `docs/api-contract.json` was regenerated.
 - The MCP reads call `comfy_bridge` in the engine and need no window. `comfy_generate` checks the handshake before asking, so a person is not asked when the pack is missing. The wait is 30 minutes for the work (a CPU Comfy is slow) and the consent wait stays 2 minutes. `services/bridge.py` is unchanged: its generic queue carries the new kind.
+- Review fixes: slot names cannot be `.` or `..`; keyframes must sit on multiples of 8; non-numeric start, frames or rate answer 400; the keyring key and the can-store probe are cached in memory and dropped on set or clear; a new host clears the saved key (`keyCleared` in the answer); uploads to Comfy stream from the slot files with no second copy; a run upload touches its folder every minute so the 30 minute sweep leaves it alone.
 
 ## v0.38.1 · a save never replaces a different movie
 

@@ -1132,5 +1132,6 @@ export const zhCN: Record<string, string> = {
   'Comfy': 'Comfy', 'Comfy server': 'Comfy 服务器', 'Sign-in key': '登录密钥',
   'Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.': '“生成”会把图片发送到此 Comfy 服务器并取回结果。服务器的 custom_nodes 文件夹中需要有 Comfy-FormBridge-Suite。',
   'Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.': '仅用于要求密钥的服务器。它保存在这台电脑的钥匙串中，只发送给该服务器。',
+  'Comfy made nothing to add.': 'Comfy 没有生成可添加的内容。',
   'Connected': '已连接', 'Test': '测试', 'Comfy server address': 'Comfy 服务器地址', 'A key is saved.': '已保存密钥。', 'No key saved.': '未保存密钥。',
 };

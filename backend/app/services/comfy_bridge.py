@@ -1,8 +1,4 @@
-"""Talks to the person's own Comfy server through the FormBridge pack (contract 1, prefix /formbridge/v1).
-
-Standard library urllib, always run in a thread, plus the pinned websockets client for progress and previews.
-The address lives in settings.json under "comfy_url" (FORMMORPHEUS_COMFY_URL wins); an optional sign-in key
-lives in the system keyring, never in settings.json."""
+"""Client for the person's own Comfy server through the FormBridge pack, contract 1."""
 import asyncio
 import json
 import logging
@@ -56,8 +52,6 @@ class ComfyError(Exception):
         self.detail = detail
 
 
-# ---- keyring ----
-
 def _keyring():
     if sys.platform.startswith("linux"):
         import ctypes.util
@@ -69,25 +63,33 @@ def _keyring():
     return keyring
 
 
+_cache: dict = {}
+
+
 def _key() -> str | None:
-    try:
-        return _keyring().get_password(SERVICE, KEY_ACCOUNT) or None
-    except Exception:
-        return None
+    if "key" not in _cache:
+        try:
+            _cache["key"] = _keyring().get_password(SERVICE, KEY_ACCOUNT) or None
+        except Exception:
+            _cache["key"] = None
+    return _cache["key"]
 
 
 def can_store() -> bool:
-    try:
-        _keyring().get_password(SERVICE, "comfy-probe")
-        return True
-    except Exception:
-        return False
+    if "store" not in _cache:
+        try:
+            _keyring().get_password(SERVICE, "comfy-probe")
+            _cache["store"] = True
+        except Exception:
+            _cache["store"] = False
+    return _cache["store"]
 
 
 def set_key(key: str) -> None:
     clean = (key or "").strip()
     if not clean:
         raise ComfyError("There is no key to save.", 422)
+    _cache.pop("key", None)
     try:
         _keyring().set_password(SERVICE, KEY_ACCOUNT, clean)
     except Exception:
@@ -95,13 +97,12 @@ def set_key(key: str) -> None:
 
 
 def clear_key() -> None:
+    _cache.pop("key", None)
     try:
         _keyring().delete_password(SERVICE, KEY_ACCOUNT)
     except Exception:
         pass
 
-
-# ---- address ----
 
 def normalize_url(url: str) -> str:
     sorry = ComfyError("That is not a Comfy address. Use one such as http://127.0.0.1:8188.", 422)
@@ -136,13 +137,16 @@ def current_url() -> str:
         return DEFAULT_URL
 
 
-def save_url(url: str) -> str:
+def save_url(url: str) -> bool:
     clean = normalize_url(url) if (url or "").strip() else DEFAULT_URL
+    before = urllib.parse.urlsplit(current_url()).netloc
     config.update_settings(lambda s: {**s, SETTING: clean})
-    return clean
+    moved = urllib.parse.urlsplit(clean).netloc != before
+    if moved and _key() is not None:
+        clear_key()
+        return True
+    return False
 
-
-# ---- http ----
 
 class _SameHost(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -227,8 +231,6 @@ def _call(method: str, path: str, body=None, timeout: float = STATUS_TIMEOUT, he
     return out
 
 
-# ---- handshake, workflows, readiness ----
-
 def handshake(base: str | None = None) -> dict:
     base = base or current_url()
     try:
@@ -289,8 +291,6 @@ def workflows() -> dict:
     return {"workflows": items, "memory_profile": hs.get("memory_profile")}
 
 
-# ---- websocket follower ----
-
 _events: dict[str, dict] = {}
 _follow: dict = {"task": None, "base": None, "last": 0.0}
 
@@ -345,7 +345,6 @@ async def _follower(base: str) -> None:
 
 
 def follow(base: str) -> None:
-    """Keeps one websocket open for this engine's client id while jobs are being watched."""
     _follow["last"] = time.time()
     task = _follow["task"]
     if task is not None and not task.done() and _follow["base"] == base:
@@ -362,8 +361,6 @@ def stop_follow() -> None:
         task.cancel()
 
 
-# ---- job folders ----
-
 def job_folder(name: str) -> Path:
     path = config.jobs_dir() / (FOLDER_PREFIX + name)
     path.mkdir(parents=True, exist_ok=True)
@@ -378,8 +375,6 @@ def safe_name(name: str, fallback: str) -> str:
     base = _SAFE.sub("-", Path(name or "").name).strip(".-")[:100]
     return base or fallback
 
-
-# ---- inputs ----
 
 def _sniff_ext(path: Path) -> str:
     with open(path, "rb") as f:
@@ -403,28 +398,28 @@ def _sniff_ext(path: Path) -> str:
 
 def upload_input(kind: str, files: list[Path], base: str, fps: float | None = None) -> dict:
     boundary = "fmcomfy" + uuid.uuid4().hex
-    folder = files[0].parent
-    body_path = folder / ("." + boundary + ".body")
-    try:
-        with open(body_path, "wb") as out:
-            def field(name: str, value: str) -> None:
-                out.write(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode("utf-8"))
-            field("kind", kind)
-            if fps:
-                field("fps", repr(float(fps)))
-            for path in files:
-                out.write(f'--{boundary}\r\nContent-Disposition: form-data; name="files"; filename="{path.name}"\r\n'
-                          f"Content-Type: application/octet-stream\r\n\r\n".encode("utf-8"))
-                with open(path, "rb") as src:
-                    shutil.copyfileobj(src, out, 1024 * 1024)
-                out.write(b"\r\n")
-            out.write(f"--{boundary}--\r\n".encode("utf-8"))
-        size = body_path.stat().st_size
-        with open(body_path, "rb") as body:
-            answer = _call("POST", "/inputs", body=body, timeout=LONG_TIMEOUT, base=base,
-                           headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "Content-Length": str(size)})
-    finally:
-        body_path.unlink(missing_ok=True)
+    pieces: list = [f'--{boundary}\r\nContent-Disposition: form-data; name="kind"\r\n\r\n{kind}\r\n'.encode("utf-8")]
+    if fps:
+        pieces.append(f'--{boundary}\r\nContent-Disposition: form-data; name="fps"\r\n\r\n{float(fps)!r}\r\n'.encode("utf-8"))
+    for path in files:
+        pieces.append(f'--{boundary}\r\nContent-Disposition: form-data; name="files"; filename="{path.name}"\r\n'
+                      f"Content-Type: application/octet-stream\r\n\r\n".encode("utf-8"))
+        pieces.append(path)
+        pieces.append(b"\r\n")
+    pieces.append(f"--{boundary}--\r\n".encode("utf-8"))
+    size = sum(p.stat().st_size if isinstance(p, Path) else len(p) for p in pieces)
+
+    def stream():
+        for p in pieces:
+            if isinstance(p, Path):
+                with open(p, "rb") as src:
+                    while chunk := src.read(1024 * 1024):
+                        yield chunk
+            else:
+                yield p
+
+    answer = _call("POST", "/inputs", body=stream(), timeout=LONG_TIMEOUT, base=base,
+                   headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "Content-Length": str(size)})
     found = answer.get("input")
     if not isinstance(found, dict) or not found.get("id"):
         raise ComfyError("Comfy did not take the uploaded picture.", 502)
@@ -456,11 +451,7 @@ def _named(files: list[Path]) -> list[Path]:
     return out
 
 
-# ---- plates from the library ----
-
 def extract_source(slot: str, slot_type: str, spec: dict, folder: Path) -> list[Path]:
-    """Pulls an asset out of a library movie and, unless the slot takes a movie, turns it into PNG frames with the
-    person's own ffmpeg."""
     from app.routers.library import project_path
     from app.services import ffmpeg as ff
 
@@ -490,15 +481,18 @@ def extract_source(slot: str, slot_type: str, spec: dict, folder: Path) -> list[
     info = ff.probe()
     if info is None:
         raise ComfyError("Taking frames from a video needs ffmpeg. Add it in Preferences, Video Tools.", 409)
-    start = max(0.0, float(spec.get("start") or 0))
-    count = 1 if slot_type in STILL_KINDS else max(1, min(int(spec.get("frames") or 0) or 2000, 10000))
+    try:
+        start = max(0.0, float(spec.get("start") or 0))
+        count = 1 if slot_type in STILL_KINDS else max(1, min(int(spec.get("frames") or 0) or 2000, 10000))
+        fps = float(spec["fps"]) if spec.get("fps") else None
+    except (TypeError, ValueError, OverflowError):
+        raise ComfyError(f"The source for {slot} has a start, frame count or rate that is not a number.", 400, "bad_request")
     frames = dest / "frames"
     frames.mkdir(exist_ok=True)
     args = [info.path, "-hide_banner", "-nostdin", "-loglevel", "error", "-protocol_whitelist", "file",
             "-ss", f"{start:.6f}", "-i", str(raw), "-frames:v", str(count)]
-    fps = spec.get("fps")
     if fps and slot_type not in STILL_KINDS:
-        args += ["-vf", f"fps={max(1.0, min(float(fps), 240.0)):.6f}"]
+        args += ["-vf", f"fps={max(1.0, min(fps, 240.0)):.6f}"]
     args += ["-y", str(frames / "frame_%05d.png")]
     try:
         done = subprocess.run(args, capture_output=True, timeout=LONG_TIMEOUT, check=False)
@@ -510,10 +504,7 @@ def extract_source(slot: str, slot_type: str, spec: dict, folder: Path) -> list[
     return out
 
 
-# ---- jobs ----
-
 def start_job(wid: str, slots: dict, media: dict[str, list[Path]], sources: dict, folder: Path, reuse: bool) -> dict:
-    """Blocking: uploads every media slot, then queues the job. Run in a thread."""
     base = current_url()
     _need_ready(base)
     entry = workflow(wid, base)
@@ -531,8 +522,13 @@ def start_job(wid: str, slots: dict, media: dict[str, list[Path]], sources: dict
         if kind == "keyframes":
             at = values.get(slot)
             frames = at if isinstance(at, list) and len(at) == len(files) else list(range(0, 8 * len(files), 8))
-            values[slot] = [{"frame": int(f if not isinstance(f, dict) else f.get("frame", 0)),
-                             "input": upload_input("still", [p], base)["id"]} for f, p in zip(frames, files)]
+            try:
+                numbers = [int(f if not isinstance(f, dict) else f.get("frame", 0)) for f in frames]
+            except (TypeError, ValueError, OverflowError):
+                raise ComfyError(f"The keyframes of {slot} must be frame numbers.", 400, "bad_slot")
+            if any(n < 0 or n % 8 for n in numbers):
+                raise ComfyError(f"The keyframes of {slot} must sit on frames 0, 8, 16 and so on.", 400, "bad_slot")
+            values[slot] = [{"frame": n, "input": upload_input("still", [p], base)["id"]} for n, p in zip(numbers, files)]
             continue
         upload_kind = _kind_for(kind, files)
         if upload_kind == "still" and len(files) != 1:
@@ -589,7 +585,6 @@ def result_files(job: dict) -> list[dict]:
 
 
 def fetch_file(job_id: str, n: int) -> tuple[Path, str]:
-    """Blocking: downloads result file n of a finished job into its job folder once, then serves it from there."""
     job = _call("GET", f"/jobs/{_check_job(job_id)}").get("job") or {}
     if job.get("state") != "done":
         raise ComfyError("That job has not finished yet.", 409, "not_ready")

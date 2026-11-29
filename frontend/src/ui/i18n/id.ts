@@ -1095,5 +1095,6 @@ export const id: Record<string, string> = {
   'Comfy': 'Comfy', 'Comfy server': 'Server Comfy', 'Sign-in key': 'Kunci masuk',
   'Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.': 'Buat mengirim gambar ke server Comfy ini dan membawa hasilnya kembali. Diperlukan Comfy-FormBridge-Suite di folder custom_nodes server.',
   'Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.': 'Hanya untuk server yang memintanya. Disimpan di keychain komputer ini dan hanya dikirim ke server itu.',
+  'Comfy made nothing to add.': 'Comfy tidak membuat apa pun untuk ditambahkan.',
   'Connected': 'Terhubung', 'Test': 'Uji', 'Comfy server address': 'Alamat server Comfy', 'A key is saved.': 'Sebuah kunci tersimpan.', 'No key saved.': 'Belum ada kunci tersimpan.',
 };

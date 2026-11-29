@@ -912,5 +912,6 @@ export const cs: Record<string, string> = {
   'Comfy': 'Comfy', 'Comfy server': 'Server Comfy', 'Sign-in key': 'Přihlašovací klíč',
   'Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.': 'Vytvořit odešle obrázky na tento server Comfy a přinese výsledky zpět. Potřebuje Comfy-FormBridge-Suite ve složce custom_nodes serveru.',
   'Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.': 'Jen pro server, který ho vyžaduje. Je uložen v klíčence tohoto počítače a odesílá se jen tomuto serveru.',
+  'Comfy made nothing to add.': 'Comfy nevytvořil nic k přidání.',
   'Connected': 'Připojeno', 'Test': 'Vyzkoušet', 'Comfy server address': 'Adresa serveru Comfy', 'A key is saved.': 'Klíč je uložen.', 'No key saved.': 'Není uložen žádný klíč.',
 };

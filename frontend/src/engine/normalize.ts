@@ -231,7 +231,6 @@ export function normalizeMovie(raw: unknown): Movie {
   m.onion = onion(isObj(m.onion) ? m.onion : {});
   m.tracks = trackList(m.tracks);
   m.assets = isObj(m.assets) ? m.assets : {};
-  // a Comfy result keeps its record as written; one that is not an object with a workflow name is dropped
   for (const a of Object.values(m.assets as Obj)) if (isObj(a) && 'generated' in a && !(isObj(a.generated) && typeof a.generated.workflow === 'string')) delete a.generated;
   if (isObj(m.camera)) { const cam: Obj = { ...m.camera }; laneSplit(cam); m.camera = cam; }
   else delete m.camera;

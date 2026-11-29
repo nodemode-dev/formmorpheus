@@ -1,11 +1,9 @@
-"""Comfy at /api/comfy: generation through the person's own Comfy server and its FormBridge pack.
-
-Every call to Comfy runs in a thread (services/comfy_bridge.py). Uploaded plate frames are streamed into a job folder
-under config.jobs_dir(), so the existing export-job sweep removes what is left behind. Desktop only: the iPad engine
-does not serve these routes."""
+"""Generation through the person's own Comfy server at /api/comfy; desktop only."""
 import asyncio
 import json
+import os
 import re
+import time
 import shutil
 from pathlib import Path
 
@@ -20,7 +18,7 @@ router = APIRouter(tags=["comfy"])
 MAX_FIELD = 1024 * 1024
 MAX_UPLOAD = 8 * 1024 * 1024 * 1024
 MAX_PARTS = 20000
-_SLOT = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
+_SLOT = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$")
 _DISPO = re.compile(r'(\w+)="([^"]*)"')
 
 
@@ -61,8 +59,8 @@ async def status() -> dict:
 
 @router.put("/server")
 async def server(body: ServerBody) -> dict:
-    await _run(cb.save_url, body.url)
-    return await _run(_status)
+    cleared = await _run(cb.save_url, body.url)
+    return {**await _run(_status), "keyCleared": cleared}
 
 
 @router.put("/key")
@@ -87,8 +85,6 @@ async def readiness(wid: str) -> dict:
     return await _run(cb.readiness, wid)
 
 
-# ---- multipart, streamed to disk (the engine has no multipart library) ----
-
 async def _read_multipart(request: Request, folder: Path) -> tuple[dict[str, str], dict[str, list[Path]]]:
     ctype = request.headers.get("content-type", "")
     m = re.search(r'boundary="?([^";]+)"?', ctype)
@@ -104,6 +100,7 @@ async def _read_multipart(request: Request, folder: Path) -> tuple[dict[str, str
     sink = None
     value = bytearray()
     parts = 0
+    touched = time.monotonic()
 
     def finish() -> None:
         nonlocal sink, value
@@ -141,6 +138,9 @@ async def _read_multipart(request: Request, folder: Path) -> tuple[dict[str, str
             if total > MAX_UPLOAD:
                 raise HTTPException(413, {"message": "The run is larger than 8 GB."})
             buf += chunk
+            if time.monotonic() - touched > 60:
+                touched = time.monotonic()
+                os.utime(folder)
             while True:
                 if state in ("preamble", "body"):
                     at = buf.find(sep)

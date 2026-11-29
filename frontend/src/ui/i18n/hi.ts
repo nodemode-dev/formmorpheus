@@ -1094,5 +1094,6 @@ export const hi: Record<string, string> = {
   'Comfy': 'Comfy', 'Comfy server': 'Comfy सर्वर', 'Sign-in key': 'साइन-इन कुंजी',
   'Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.': 'बनाएँ तस्वीरें इस Comfy सर्वर को भेजता है और नतीजे वापस लाता है। इसके लिए सर्वर के custom_nodes फ़ोल्डर में Comfy-FormBridge-Suite चाहिए।',
   'Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.': 'सिर्फ़ उस सर्वर के लिए जो इसे माँगता हो। यह इस कंप्यूटर की कीचेन में रखी जाती है और केवल उसी सर्वर को भेजी जाती है।',
+  'Comfy made nothing to add.': 'Comfy ने जोड़ने के लिए कुछ नहीं बनाया।',
   'Connected': 'जुड़ा हुआ', 'Test': 'जाँचें', 'Comfy server address': 'Comfy सर्वर का पता', 'A key is saved.': 'एक कुंजी सहेजी हुई है।', 'No key saved.': 'कोई कुंजी सहेजी नहीं है।',
 };

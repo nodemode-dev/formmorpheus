@@ -1037,5 +1037,6 @@ export const tr: Record<string, string> = {
   'Comfy': 'Comfy', 'Comfy server': 'Comfy sunucusu', 'Sign-in key': 'Oturum açma anahtarı',
   'Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.': 'Oluştur, resimleri bu Comfy sunucusuna gönderir ve sonuçları geri getirir. Sunucunun custom_nodes klasöründe Comfy-FormBridge-Suite olması gerekir.',
   'Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.': 'Yalnızca anahtar isteyen bir sunucu için. Bu bilgisayarın anahtar zincirinde saklanır ve yalnızca o sunucuya gönderilir.',
+  'Comfy made nothing to add.': 'Comfy eklenecek bir şey üretmedi.',
   'Connected': 'Bağlandı', 'Test': 'Dene', 'Comfy server address': 'Comfy sunucusunun adresi', 'A key is saved.': 'Bir anahtar kayıtlı.', 'No key saved.': 'Kayıtlı anahtar yok.',
 };

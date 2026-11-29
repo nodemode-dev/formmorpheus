@@ -1092,5 +1092,6 @@ export const ja: Record<string, string> = {
   'Comfy': 'Comfy', 'Comfy server': 'Comfy サーバー', 'Sign-in key': 'サインインキー',
   'Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.': '「生成」は画像をこの Comfy サーバーに送り、結果を持ち帰ります。サーバーの custom_nodes フォルダに Comfy-FormBridge-Suite が必要です。',
   'Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.': 'キーを求めるサーバー専用です。このコンピュータのキーチェーンに保管され、そのサーバーにだけ送られます。',
+  'Comfy made nothing to add.': 'Comfy は追加するものを何も作りませんでした。',
   'Connected': '接続済み', 'Test': 'テスト', 'Comfy server address': 'Comfy サーバーのアドレス', 'A key is saved.': 'キーが保存されています。', 'No key saved.': '保存されたキーはありません。',
 };

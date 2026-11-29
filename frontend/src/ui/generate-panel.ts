@@ -1,5 +1,3 @@
-// The Generate card: pick a mode, see whether the Comfy server is ready for it, fill its settings and run it on the
-// selected blocks; the result lands on new tracks. Built once, then patched in place.
 import type { Engine } from '../engine/engine';
 import { ApiError } from '../io/api';
 import { comfyApi, readinessWords, type ComfyJob, type ComfyJobState, type ComfyReadiness, type ComfySlot, type ComfyStatus, type ComfyWorkflow } from '../io/comfy-api';
@@ -11,7 +9,6 @@ import { t } from './i18n';
 import '../styles/comfy-generate.css';
 
 const STORE = 'formmorpheus.comfygen';
-const X = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
 const isAbort = (e: unknown): boolean => e instanceof DOMException && e.name === 'AbortError';
 const message = (e: unknown): string => (e instanceof ApiError || e instanceof Error ? e.message : String(e));
@@ -59,13 +56,13 @@ export class GeneratePanel {
     this.root = el<HTMLElement>(
       '<section class="fm-gen" role="dialog" hidden data-automation-id="comfy-generate-card">' +
       '<div class="fm-gen-head"><span class="fm-gen-icon"></span><span class="fm-gen-title"></span><button class="fm-gen-x" type="button"></button></div>' +
-      '<div class="fm-gen-err" role="alert" hidden></div>' +
+      '<div class="fm-gen-err is-empty" role="alert"></div>' +
       '<div class="fm-gen-body"></div></section>');
     this.root.setAttribute('aria-label', t('Generate with Comfy'));
     q(this.root, '.fm-gen-icon').innerHTML = icon('genPlug', 16);
     setText(q(this.root, '.fm-gen-title'), t('Generate with Comfy'));
     const closeBtn = q<HTMLButtonElement>(this.root, '.fm-gen-x');
-    closeBtn.innerHTML = X;
+    closeBtn.innerHTML = icon('close', 14);
     closeBtn.setAttribute('aria-label', t('Close'));
     closeBtn.addEventListener('click', () => this.close());
     this.err = q(this.root, '.fm-gen-err');
@@ -137,7 +134,7 @@ export class GeneratePanel {
     void this.refresh();
   }
 
-  // Closing leaves a running job running: its result still lands.
+  // a running job keeps running so its result still lands
   close(): void {
     if (!this.open) return;
     this.open = false;
@@ -147,7 +144,6 @@ export class GeneratePanel {
     this.returnFocus = null;
   }
 
-  /** Reads the server again; the settings call this after the address or key changed. */
   async refresh(): Promise<void> {
     try {
       this.st = await comfyApi.status();
@@ -164,8 +160,8 @@ export class GeneratePanel {
     this.patch();
   }
 
-  private showErr(text: string): void { setText(this.err, text); setHidden(this.err, false); }
-  private clearErr(): void { setHidden(this.err, true); }
+  private showErr(text: string): void { setText(this.err, text); setClass(this.err, 'is-empty', false); }
+  private clearErr(): void { setClass(this.err, 'is-empty', true); }
 
   private workflow(): ComfyWorkflow | null { return this.workflows?.find((w) => w.id === MODE_WORKFLOW[this.picked]) ?? null; }
 
@@ -186,6 +182,7 @@ export class GeneratePanel {
   private async loadReadiness(): Promise<void> {
     const wf = this.workflow();
     if (!wf || this.readiness.has(wf.id)) return;
+    if (wf.readiness) { this.readiness.set(wf.id, wf.readiness); this.patch(); return; }
     try {
       this.readiness.set(wf.id, await comfyApi.readiness(wf.id));
     } catch (e) {
@@ -194,7 +191,6 @@ export class GeneratePanel {
     this.patch();
   }
 
-  // ---- the slot form: one per workflow, made the first time it is picked and kept ----
 
   private formFor(wf: ComfyWorkflow): SlotForm {
     const had = this.forms.get(wf.id);
@@ -256,7 +252,6 @@ export class GeneratePanel {
     return { control: n, read: () => (n.value === '' ? undefined : s.type === 'float' ? Number(n.value) : Math.round(Number(n.value))) };
   }
 
-  // ---- running ----
 
   private async run(again: boolean): Promise<void> {
     const wf = this.workflow();
@@ -327,7 +322,6 @@ export class GeneratePanel {
     setClass(this.preview.parentElement as HTMLElement, 'is-empty', !src);
   }
 
-  // ---- patching ----
 
   private patchProgress(): void {
     const j = this.job;
@@ -354,7 +348,7 @@ export class GeneratePanel {
       else if (st.message) line = st.message;
       else if (st.installed && st.comfy) line = t('This Comfy server is too old. It needs version {v} or newer.').replace('{v}', st.comfy.minimum);
       else line = t('Comfy-FormBridge-Suite is not installed. Put it in the custom_nodes folder of your Comfy server and restart it.');
-    } else if (!this.err.hidden) line = t('The Comfy server could not be reached.');
+    } else if (!this.err.classList.contains('is-empty')) line = t('The Comfy server could not be reached.');
     setText(q(this.server, '.fm-gen-servertext'), line);
 
     const wf = up ? this.workflow() : null;
@@ -370,7 +364,7 @@ export class GeneratePanel {
       create: (w) => { const li = document.createElement('li'); li.textContent = w; return li; },
       update: () => undefined,
     });
-    setHidden(this.ready, !words.length);
+    setClass(this.ready, 'is-empty', !words.length);
 
     const cur = wf ? this.formFor(wf) : null;
     for (const f of this.forms.values()) setHidden(f.box, f !== cur);

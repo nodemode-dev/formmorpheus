@@ -915,5 +915,6 @@ export const srLatn: Record<string, string> = {
   'Comfy': 'Comfy', 'Comfy server': 'Comfy server', 'Sign-in key': 'Ključ za prijavu',
   'Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.': 'Napravi šalje slike ovom Comfy serveru i vraća rezultate. Potreban je Comfy-FormBridge-Suite u fascikli custom_nodes na serveru.',
   'Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.': 'Samo za server koji ga traži. Čuva se u priveziku za ključeve ovog računara i šalje se samo tom serveru.',
+  'Comfy made nothing to add.': 'Comfy nije napravio ništa za dodavanje.',
   'Connected': 'Povezano', 'Test': 'Probaj', 'Comfy server address': 'Adresa Comfy servera', 'A key is saved.': 'Ključ je sačuvan.', 'No key saved.': 'Nijedan ključ nije sačuvan.',
 };

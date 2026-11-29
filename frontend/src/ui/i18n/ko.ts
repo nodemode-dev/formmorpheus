@@ -1092,5 +1092,6 @@ export const ko: Record<string, string> = {
   'Comfy': 'Comfy', 'Comfy server': 'Comfy 서버', 'Sign-in key': '로그인 키',
   'Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.': '생성은 이미지를 이 Comfy 서버로 보내고 결과를 가져옵니다. 서버의 custom_nodes 폴더에 Comfy-FormBridge-Suite가 필요합니다.',
   'Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.': '키를 요구하는 서버에만 필요합니다. 이 컴퓨터의 키체인에 보관되며 해당 서버로만 전송됩니다.',
+  'Comfy made nothing to add.': 'Comfy가 추가할 것을 만들지 않았습니다.',
   'Connected': '연결됨', 'Test': '테스트', 'Comfy server address': 'Comfy 서버 주소', 'A key is saved.': '키가 저장되어 있습니다.', 'No key saved.': '저장된 키가 없습니다.',
 };

@@ -988,5 +988,6 @@ export const el: Record<string, string> = {
   'Comfy': 'Comfy', 'Comfy server': 'Διακομιστής Comfy', 'Sign-in key': 'Κλειδί σύνδεσης',
   'Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.': 'Η Δημιουργία στέλνει εικόνες σε αυτόν τον διακομιστή Comfy και φέρνει πίσω τα αποτελέσματα. Χρειάζεται το Comfy-FormBridge-Suite στον φάκελο custom_nodes του διακομιστή.',
   'Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.': 'Μόνο για διακομιστή που το ζητά. Φυλάσσεται στην Κλειδοθήκη αυτού του υπολογιστή και αποστέλλεται μόνο σε αυτόν τον διακομιστή.',
+  'Comfy made nothing to add.': 'Το Comfy δεν έφτιαξε τίποτα για προσθήκη.',
   'Connected': 'Συνδεδεμένο', 'Test': 'Δοκιμή', 'Comfy server address': 'Διεύθυνση του διακομιστή Comfy', 'A key is saved.': 'Υπάρχει αποθηκευμένο κλειδί.', 'No key saved.': 'Δεν υπάρχει αποθηκευμένο κλειδί.',
 };

@@ -1,5 +1,3 @@
-// Generating through a Comfy server: the source pictures come from the selected blocks, the job runs on the engine,
-// and the results come back through the same import as any file, placed on new tracks at the source's start in one step.
 import type { Engine } from '../../engine/engine';
 import * as ops from '../../engine/ops';
 import type { Renderer } from '../../engine/render';
@@ -23,7 +21,7 @@ export interface Sources { video: Content | null; paint: Content | null; flip: C
 export interface Placed { blocks: number; text: string }
 
 const PAINTED: ReadonlyArray<Content['kind']> = ['drawing', 'flipbook', 'image'];
-const isMedia = (type: string): boolean => ['image', 'mask', 'frames', 'movie', 'video', 'keyframes'].includes(type);
+const isMedia = (type: string): boolean => ['image', 'mask', 'frames', 'movie', 'video', 'media', 'keyframes'].includes(type);
 export const plainSlot = (type: string): boolean => !isMedia(type) && type !== 'points';
 
 function find(tracks: Track[], id: string): { c: Content; row: number } | null {
@@ -31,7 +29,6 @@ function find(tracks: Track[], id: string): { c: Content; row: number } | null {
   return null;
 }
 
-/** The blocks a mode works from: the selected ones, and for a video the drawing painted over it at its start. */
 export function sources(engine: Engine): Sources {
   const m = engine.movie;
   const out: Sources = { video: null, paint: null, flip: null, still: null };
@@ -53,7 +50,6 @@ export function sources(engine: Engine): Sources {
   return out;
 }
 
-/** What the mode needs and is missing, in words; empty when it can run. */
 export function missing(mode: ComfyMode, s: Sources): string {
   if (mode === 'fluid') return s.flip ? '' : 'Select a Flipbook with the painted keyframes.';
   if (mode === 'animate') return s.still ? '' : 'Select a Drawing, Flipbook or picture to animate.';
@@ -82,7 +78,6 @@ async function still(d: ComfyDeps, m: Movie, blocks: Array<{ c: Content; local: 
   return png(cv, name);
 }
 
-/** The painted strokes as a mask: white where paint is, black elsewhere. */
 async function paintMask(d: ComfyDeps, m: Movie, paint: Content, local: number): Promise<File> {
   const cv = canvas(m);
   draw(d, m, paint, local, cv);
@@ -94,7 +89,7 @@ async function paintMask(d: ComfyDeps, m: Movie, paint: Content, local: number):
   return png(cv, 'mask.png');
 }
 
-/** The local frames where each drawing of the first row starts, moved onto the 8k grid the video workflows step on. */
+// the video workflows step on an 8k+1 grid
 function keyFrames(c: Content): number[] {
   const row = c.flip.find((f) => !f.hidden) ?? c.flip[0];
   if (!row) return [0];
@@ -115,12 +110,10 @@ function videoFile(d: ComfyDeps, m: Movie, c: Content): File {
   return new File([blob], a.name || 'source.mp4', { type: a.mime || blob.type });
 }
 
-/** The block a result lines up with: its start, and the track row it goes above. */
 export function anchor(mode: ComfyMode, s: Sources): Content | null {
   return mode === 'fluid' ? s.flip : mode === 'animate' ? s.still : s.video;
 }
 
-/** Fills each media slot of the workflow from the selected blocks. */
 export async function collect(d: ComfyDeps, mode: ComfyMode, wf: ComfyWorkflow, s: Sources): Promise<{ files: Array<{ slot: string; file: File }>; slots: Record<string, unknown> }> {
   const m = d.engine.movie;
   if (!m) throw new Error('Open a movie first.');
@@ -128,7 +121,7 @@ export async function collect(d: ComfyDeps, mode: ComfyMode, wf: ComfyWorkflow, 
   const slots: Record<string, unknown> = {};
   for (const slot of wf.slots) {
     const t = slot.type;
-    if (t === 'video' || t === 'movie' || t === 'frames') {
+    if (t === 'video' || t === 'movie' || t === 'frames' || t === 'media') {
       if (s.video && mode !== 'fluid' && mode !== 'animate') files.push({ slot: slot.name, file: videoFile(d, m, s.video) });
     } else if (t === 'mask') {
       if (s.paint) files.push({ slot: slot.name, file: await paintMask(d, m, s.paint, Math.max(0, (s.video?.start ?? s.paint.start) - s.paint.start)) });
@@ -159,7 +152,6 @@ const SLEEP = (ms: number, signal: AbortSignal): Promise<void> => new Promise((r
   signal.addEventListener('abort', () => { window.clearTimeout(id); res(); }, { once: true });
 });
 
-/** Follows the job until it ends, handing each state to `tick`. */
 export async function follow(job: ComfyJob, tick: (s: ComfyJobState) => void, signal: AbortSignal): Promise<ComfyJob> {
   let cur = job;
   while (cur.state === 'queued' || cur.state === 'running') {
@@ -179,8 +171,6 @@ export async function follow(job: ComfyJob, tick: (s: ComfyJobState) => void, si
 
 const EXT: Record<string, string> = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg' };
 
-/** Brings the job's results in: the shot as a video block on a new track at the anchor's start, a matte or mask on its own
- *  track above it, all in one undo step. A text output is handed back instead. */
 export async function land(d: ComfyDeps, mode: ComfyMode, wf: ComfyWorkflow, job: ComfyJob, s: Sources, prompt: string, signal: AbortSignal): Promise<Placed> {
   const m = d.engine.movie;
   const at = anchor(mode, s);
@@ -216,7 +206,7 @@ export async function land(d: ComfyDeps, mode: ComfyMode, wf: ComfyWorkflow, job
     let next: Movie = { ...mv, assets: { ...mv.assets, ...table } };
     const row = Math.max(0, next.tracks.findIndex((tr) => tr.content.some((c) => c.id === at.id)));
     const ids: string[] = [];
-    // the shot first, then each mask above it, so the mask sits directly over what it cuts
+    // masks last so each sits directly over what it cuts
     for (const g of [...got.filter((x) => !x.mask), ...got.filter((x) => x.mask)]) {
       for (const c0 of g.r.contents) {
         const c: Content = { ...c0, start: at.start, ...(g.mask ? { mask: 'luminance' as const } : {}) };
@@ -234,10 +224,9 @@ export async function land(d: ComfyDeps, mode: ComfyMode, wf: ComfyWorkflow, job
 export const randomSeed = (): number => Math.floor(Math.random() * 2 ** 31);
 
 let shared: ComfyDeps | null = null;
-/** The window's renderer and video pool, for runs an agent asks for. */
+// BridgeDeps carries no renderer or video pool
 export function setComfyDeps(d: ComfyDeps): void { shared = d; }
 
-/** A run an agent asked for, on the window's selection: the mode's workflow with the given values, landed like the card does. */
 export async function runComfyFromAgent(req: { mode: string; prompt?: string; seed?: number; slots?: Record<string, unknown> }): Promise<Placed> {
   const d = shared;
   if (!d || !d.engine.movie) return { blocks: 0, text: 'Open a movie first.' };

@@ -1097,5 +1097,6 @@ export const ar: Record<string, string> = {
   'Comfy': 'Comfy', 'Comfy server': 'خادم Comfy', 'Sign-in key': 'مفتاح تسجيل الدخول',
   'Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.': 'يرسل «إنشاء» الصور إلى خادم Comfy هذا ويعيد النتائج. يحتاج إلى Comfy-FormBridge-Suite في مجلد custom_nodes في الخادم.',
   'Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.': 'فقط لخادم يطلب مفتاحًا. يُحفظ في سلسلة المفاتيح بهذا الكمبيوتر ويُرسل إلى ذلك الخادم فقط.',
+  'Comfy made nothing to add.': 'لم يصنع Comfy شيئًا لإضافته.',
   'Connected': 'متصل', 'Test': 'اختبار', 'Comfy server address': 'عنوان خادم Comfy', 'A key is saved.': 'يوجد مفتاح محفوظ.', 'No key saved.': 'لا يوجد مفتاح محفوظ.',
 };

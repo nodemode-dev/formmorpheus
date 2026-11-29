@@ -1132,5 +1132,6 @@ export const vi: Record<string, string> = {
   'Comfy': 'Comfy', 'Comfy server': 'Máy chủ Comfy', 'Sign-in key': 'Khóa đăng nhập',
   'Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.': 'Tạo sẽ gửi ảnh tới máy chủ Comfy này và mang kết quả về. Cần có Comfy-FormBridge-Suite trong thư mục custom_nodes của máy chủ.',
   'Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.': 'Chỉ dành cho máy chủ yêu cầu. Khóa được lưu trong chuỗi khóa của máy tính này và chỉ gửi tới máy chủ đó.',
+  'Comfy made nothing to add.': 'Comfy không tạo ra gì để thêm.',
   'Connected': 'Đã kết nối', 'Test': 'Thử', 'Comfy server address': 'Địa chỉ máy chủ Comfy', 'A key is saved.': 'Đã lưu một khóa.', 'No key saved.': 'Chưa lưu khóa nào.',
 };

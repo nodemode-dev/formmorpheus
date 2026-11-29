@@ -1,4 +1,3 @@
-// Preferences, Comfy: the server's address with a Test, and an optional sign-in key kept in the keychain.
 import { ApiError } from '../io/api';
 import { comfyApi, type ComfyStatus } from '../io/comfy-api';
 import { el, setDisabled, setText, setValue } from './dom';
