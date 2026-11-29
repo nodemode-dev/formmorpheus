@@ -37,6 +37,9 @@ import { ContentMenu } from '../ui/content-menu';
 import { LipsyncDialog } from '../ui/lipsync-dialog';
 import { VoicePanel } from '../ui/voice-panel';
 import { AiVoicePanel } from '../ui/ai-voice-panel';
+import { GeneratePanel } from '../ui/generate-panel';
+import { COMFY_CHANGED, COMFY_SECTION } from '../ui/comfy-settings';
+import { setComfyDeps } from './features/comfy-generate';
 import { SubtitlesPanel } from '../ui/subtitles-panel';
 import type { SpeakRequest } from '../io/voice-api';
 import { speakToTimeline } from './voice-commands';
@@ -142,7 +145,7 @@ const FLIP_RATES = [6, 8, 12, 15, 24, 30];
 const FLIP_FPS_MENU = { label: 'Flipbook at frame rate', items: FLIP_RATES.map((n) => `add-flipbook-${n}`) };
 /** The Create menu: what to make, then what to bring in. */
 /** Under the card's More row: what the four tiles and three rows leave out. */
-const CREATE_MORE: CreateItem[] = [FLIP_FPS_MENU, ...SHAPE_CREATE_ITEMS, '-', 'import-audio', 'record-audio', 'ai-voice', 'subtitles', '-', 'create-opens-paint'];
+const CREATE_MORE: CreateItem[] = [FLIP_FPS_MENU, ...SHAPE_CREATE_ITEMS, '-', 'import-audio', 'record-audio', 'ai-voice', 'subtitles', ...(platform.kind === 'ipad' ? [] : ['-', 'comfy-generate']), '-', 'create-opens-paint'];
 const CUSTOM_TITLE_KEY ='formmorpheus.customTitleBar';
 const stored = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
 const store = (k: string, v: string): void => { try { localStorage.setItem(k, v); } catch { /* this session only */ } };
@@ -728,6 +731,17 @@ export function startApp(): void {
     { id: 'record-audio', label: 'Record sound...', icon: 'audio', enabled: has, run: () => { aiVoice.close(); subtitlesPanel.close(); voicePanel.show(); } },
     { id: 'ai-voice', label: 'AI Voice...', icon: 'audio', enabled: () => has(), run: () => { voicePanel.close(); subtitlesPanel.close(); aiVoice.show(); } },
     { id: 'subtitles', label: 'Subtitles...', icon: 'text', enabled: has, run: () => { voicePanel.close(); aiVoice.close(); subtitlesPanel.show(); } },
+    // Generate with Comfy: desktop only, the card is made the first time it opens
+    ...(platform.kind === 'ipad' ? [] : [(() => {
+      let gen: GeneratePanel | null = null;
+      setComfyDeps({ engine, renderer, video });
+      document.addEventListener(COMFY_CHANGED, () => { if (gen?.isOpen) void gen.refresh(); });
+      return { id: 'comfy-generate', label: 'Generate with Comfy...', icon: 'genPlug', enabled: () => has(), run: () => {
+        voicePanel.close(); aiVoice.close(); subtitlesPanel.close();
+        gen ??= new GeneratePanel({ engine, renderer, video }, () => settings.show(COMFY_SECTION));
+        gen.show();
+      } };
+    })()]),
     { id: 'sound-card', label: 'Sound options...', enabled: () => engine.selected.some((c) => c.kind === 'audio'), run: () => soundCard.show() },
     { id: 'import-file', label: 'File...', icon: 'upload', enabled: has, run: () => pickFor(MEDIA_ACCEPT) },
     { id: 'import-font', label: 'Import font...', enabled: has, run: () => pickFor('.otf,.ttf,.ttc,.woff,.woff2') },
