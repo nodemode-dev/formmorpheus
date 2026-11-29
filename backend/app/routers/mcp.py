@@ -253,7 +253,10 @@ async def _gate(a: Agent, kind: str, what: str) -> str | None:
         _declined[0] = time.monotonic() + DECLINE_PAUSE
         return "The person said no in the FormMorpheus window, so nothing was done."
     if said == "always" and always:
-        agent_access.set_choice("allowed")
+        try:
+            agent_access.set_choice("allowed")
+        except agent_access.NeedsKeyring:
+            pass   # the keyring would not keep the key, so this answer counts as once
     return None
 
 

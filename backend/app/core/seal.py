@@ -44,6 +44,10 @@ def _load(create: bool) -> bytes | None:
             stored = ring.get_password(SERVICE, ACCOUNT)
         key = bytes.fromhex(stored) if stored else None
     except Exception:
+        key = None
+        create = True
+    if create and key is None:
+        # a keyring that refuses the key or does not keep it cannot seal anything, so it counts as none
         _CACHE.update(available=False, key=None)
         return None
     _CACHE.update(available=True, key=key)
@@ -53,6 +57,11 @@ def _load(create: bool) -> bytes | None:
 def available() -> bool:
     _load(False)
     return _CACHE["available"]
+
+
+def ready() -> bool:
+    """True when the key is in the keyring, made now if need be, so a choice can be sealed."""
+    return _load(True) is not None
 
 
 def sealed(values: dict) -> dict:

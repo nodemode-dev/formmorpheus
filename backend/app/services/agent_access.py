@@ -26,7 +26,7 @@ def choice() -> str:
 def set_choice(value: str) -> dict:
     if value not in CHOICES:
         raise ValueError(f"The choice is one of {', '.join(CHOICES)}.")
-    if value == "allowed" and not can_allow():
+    if value == "allowed" and not seal.ready():
         raise NeedsKeyring("Allowed needs a system keyring on this computer, and none was found, so outside agents keep asking.")
     mark = {"allowed": {"agentsAllowed": True}, "blocked": {"agentsBlocked": True}}.get(value, {})
 
