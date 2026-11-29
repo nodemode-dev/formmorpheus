@@ -7,6 +7,14 @@ Last updated: 2026-11-27 · scenes of your own
 
 ---
 
+## unreleased · a save never replaces a different movie
+
+- refers-to: routers/library.py :: _all_movies, _lands_on_other_movie, write_project
+- kind: decision
+- logged: 2026-11-28
+
+- `PUT /api/library/{name}` answers 409 when the name only cleans into another movie's name (a trailing dot or space, a separator) or differs from a movie in the library only by case. On a case-insensitive disk both are one file, so the save would have replaced that movie with no copy in Recently Deleted. A first save under a name that needs cleaning still works, and the window carries on with the cleaned name the engine answers with.
+
 ## v0.37.0 · scenes of your own
 
 - refers-to: routers/scenes.py; services/scenes.py; routers/trash.py :: _meta, restore; main.py
