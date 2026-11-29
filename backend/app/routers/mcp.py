@@ -243,14 +243,16 @@ async def _gate(a: Agent, kind: str, what: str) -> str | None:
         return OFF
     if time.monotonic() < _declined[0]:
         return DECLINED
-    offers = ["deny", "once"] if kind == "asks" else ["deny", "once", "always"]
+    # a standing yes needs a keyring to seal it, so without one the window offers only this once
+    always = kind == "changes" and agent_access.can_allow()
+    offers = ["deny", "once", "always"] if always else ["deny", "once"]
     said = await bridge.ask("" if a.inapp else a.name, what, offers, CONSENT_WAIT)
     if said is None:
         return f"Nobody answered in the FormMorpheus window within {int(CONSENT_WAIT // 60)} minutes, so nothing was done. Ask the person to answer there, then retry."
     if said == "deny":
         _declined[0] = time.monotonic() + DECLINE_PAUSE
         return "The person said no in the FormMorpheus window, so nothing was done."
-    if said == "always" and kind == "changes":
+    if said == "always" and always:
         agent_access.set_choice("allowed")
     return None
 

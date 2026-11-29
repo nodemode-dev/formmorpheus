@@ -80,6 +80,7 @@ export class SettingsDialog extends Dialog {
     void outsideAgents.set(v as StoredChoice).then(() => setHidden(this.agentsChanged, true), () => { toast(t('The engine did not keep the Outside agents setting. Start it with ./formmorpheus, then try again.'), 'error'); void this.loadAgents(); });
   });
   private readonly agentsChanged = el(`<p class="cv-note" role="status" hidden>${t('The Outside agents setting was changed outside FormMorpheus, so FormMorpheus asks again.')}</p>`);
+  private readonly agentsNoKeyring = el(`<p class="cv-note" role="status" hidden>${t('Allowed and Always allow need a system keyring on this computer, and none was found, so outside agents ask each time.')}</p>`);
 
   constructor(private readonly onPrefs: (p: Prefs) => void) {
     super('Preferences', 620);
@@ -178,7 +179,7 @@ export class SettingsDialog extends Dialog {
     terminalRow.append(terminalBtn);
     if (platform.kind === 'ipad') terminalRow.hidden = true;
     if (platform.kind !== 'ipad') add('Agents',
-      grp('Outside Agents', this.agentsRow.el, this.agentsChanged, nt(t('Off by default. Ask: an outside agent such as Claude Code, Codex, Cursor or Antigravity asks you in this window before it changes a movie. Allowed: it works without asking. Blocked: every agent is refused, the ones in the terminal panel included.'))),
+      grp('Outside Agents', this.agentsRow.el, this.agentsChanged, this.agentsNoKeyring, nt(t('Off by default. Ask: an outside agent such as Claude Code, Codex, Cursor or Antigravity asks you in this window before it changes a movie. Allowed: it works without asking. Blocked: every agent is refused, the ones in the terminal panel included.'))),
       grp('Connect a Client', mcpRow('MCP address', `http://127.0.0.1:${mcpPort}/mcp`), mcpRow('Standard input and output', './formmorpheus mcp'), nt(t('Give an MCP client the address, or, for a client that starts its own server, the command, run in the FormMorpheus folder.'))),
       grp('Terminal', terminalRow, nt(t('The terminal panel runs a shell, Claude Code, Codex, Cursor and Antigravity beside the Stage and the Timeline.'))));
     for (const name of SECTION_ORDER) {
@@ -310,6 +311,9 @@ export class SettingsDialog extends Dialog {
     const st = await outsideAgents.get();
     this.agentsRow.set(st.value);
     setHidden(this.agentsChanged, !st.changedOutside);
+    setHidden(this.agentsNoKeyring, st.keyring);
+    const allowed = this.agentsRow.el.querySelector<HTMLOptionElement>('option[value="allowed"]');
+    if (allowed && allowed.disabled !== !st.keyring) allowed.disabled = !st.keyring;
   }
 
   private change(patch: Partial<Prefs>): void {
