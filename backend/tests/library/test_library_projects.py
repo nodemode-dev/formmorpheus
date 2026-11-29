@@ -280,3 +280,40 @@ def test_a_poster_over_eight_megabytes_is_refused(client):
     r = client.put("/api/library/Film/poster", content=PNG + b"\x00" * (8 * 1024 * 1024))
     assert r.status_code == 413
     assert client.get("/api/library/Film/poster").status_code == 204
+
+
+def test_a_save_whose_name_differs_only_by_case_keeps_the_other_movie(client):
+    save(client, "intro", movie_id="first")
+    r = client.put("/api/library/Intro", content=movie_bytes(movie_id="second"))
+    assert r.status_code == 409
+    assert names(client) == ["intro"]
+    assert read_json(client.get("/api/library/intro").content)["id"] == "first"
+
+
+@pytest.mark.parametrize("raw", ["Intro.", "Intro ", " Intro", "Intro. .fmo"])
+def test_a_save_whose_name_only_cleans_into_another_movie_keeps_it(client, raw):
+    save(client, "Intro", movie_id="first")
+    r = client.put(f"/api/library/{raw}", content=movie_bytes(movie_id="second"))
+    assert r.status_code == 409
+    assert read_json(client.get("/api/library/Intro").content)["id"] == "first"
+
+
+def test_a_save_whose_name_differs_only_by_unicode_form_keeps_the_other_movie(client):
+    save(client, "Café", movie_id="first")
+    r = client.put("/api/library/Café", content=movie_bytes(movie_id="second"))
+    assert r.status_code == 409
+    assert read_json(client.get("/api/library/Café").content)["id"] == "first"
+
+
+def test_a_new_name_that_needs_cleaning_is_still_saved(client):
+    r = client.put("/api/library/Intro.", content=movie_bytes())
+    assert r.status_code == 200
+    assert r.json()["name"] == "Intro"
+
+
+def test_a_case_twin_inside_a_stack_is_refused_too(client):
+    save(client, "A")
+    save(client, "Scene")
+    client.post("/api/library/_stacks", json={"name": "Shorts", "items": ["Scene"]})
+    assert client.put("/api/library/scene", content=movie_bytes()).status_code == 409
+    assert names(client) == ["A", "Scene"]

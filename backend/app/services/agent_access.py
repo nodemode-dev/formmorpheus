@@ -18,10 +18,11 @@ def choice() -> str:
 def set_choice(value: str) -> dict:
     if value not in CHOICES:
         raise ValueError(f"The choice is one of {', '.join(CHOICES)}.")
-    stored = {k: v for k, v in config.read_settings().items() if k not in ("agentsAllowed", "agentsBlocked", seal.FIELD)}
-    if value == "allowed":
-        stored["agentsAllowed"] = True
-    elif value == "blocked":
-        stored["agentsBlocked"] = True
-    config.write_settings(seal.sign(stored))
+    mark = {"allowed": {"agentsAllowed": True}, "blocked": {"agentsBlocked": True}}.get(value, {})
+
+    def change(settings: dict) -> dict:
+        stored = {k: v for k, v in settings.items() if k not in ("agentsAllowed", "agentsBlocked", seal.FIELD)}
+        return seal.sign({**stored, **mark})
+
+    config.update_settings(change)
     return state()

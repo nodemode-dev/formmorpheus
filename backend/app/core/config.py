@@ -1,9 +1,14 @@
 import json
 import os
 import sys
+import threading
+import uuid
+from collections.abc import Callable
 from pathlib import Path
 
 from app import __version__
+
+_settings_lock = threading.RLock()
 
 APP_NAME = "formmorpheus"
 VERSION = __version__
@@ -75,9 +80,21 @@ def read_settings() -> dict:
 
 def write_settings(data: dict) -> None:
     path = settings_path()
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.part")
-    tmp.write_text(json.dumps(data), "utf-8")
-    os.replace(tmp, path)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.part")
+    with _settings_lock:
+        try:
+            tmp.write_text(json.dumps(data), "utf-8")
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+def update_settings(change: Callable[[dict], dict]) -> dict:
+    """Reads, changes and writes settings.json as one step, so two writers never undo each other's change."""
+    with _settings_lock:
+        data = change(read_settings())
+        write_settings(data)
+        return data
 
 
 def library_source() -> str:

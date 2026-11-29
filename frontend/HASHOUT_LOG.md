@@ -7,6 +7,14 @@ Last updated: 2026-11-28 · the interface on iPad for 0.32.0 to 0.37.0
 
 ---
 
+## unreleased · free library names compared the way the engine stores them
+
+- refers-to: io/library-name.ts; app/app.ts :: freeLibraryName
+- kind: decision
+- logged: 2026-11-28
+
+- A new, adopted or duplicated movie takes a name only when no movie has it after the engine's cleaning (separators to `-`, spaces and dots trimmed, the `.fmo` extension dropped) and ignoring case and Unicode form, so it never asks the engine to save over another movie. The engine refuses such a save as well.
+
 ## v0.38.0 · the interface on iPad for 0.32.0 to 0.37.0
 
 - refers-to: styles/ipad-window.css; app/app.ts (the `ai-voice` command, `stage.nav.onContext`); ui/ai-voice-panel.ts; ui/subtitles-panel.ts :: allowListening; app/features/depth.ts

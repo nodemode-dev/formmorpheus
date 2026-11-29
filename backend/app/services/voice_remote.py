@@ -125,11 +125,13 @@ def save_local(base: str, model: str, voice: str, key: str | None) -> dict:
         _set_secret(LOCAL_ACCOUNT, key.strip())
     elif key == "":
         _delete_secret(LOCAL_ACCOUNT)
-    settings = config.read_settings()
-    section = settings.get("voice") if isinstance(settings.get("voice"), dict) else {}
-    section["local"] = {"base": clean, "model": (model or "").strip(), "voice": (voice or "").strip()}
-    settings["voice"] = section
-    config.write_settings(settings)
+    local = {"base": clean, "model": (model or "").strip(), "voice": (voice or "").strip()}
+
+    def change(settings: dict) -> dict:
+        section = settings.get("voice") if isinstance(settings.get("voice"), dict) else {}
+        return {**settings, "voice": {**section, "local": local}}
+
+    config.update_settings(change)
     return local_settings()
 
 

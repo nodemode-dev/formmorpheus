@@ -7,6 +7,7 @@ import uuid
 import shutil
 import threading
 import time
+import unicodedata
 import zipfile
 from pathlib import Path
 
@@ -61,6 +62,28 @@ def project_path(name: str) -> Path:
     return find_movie(stem) or config.library_dir() / f"{stem}{config.PROJECT_EXT}"
 
 
+def _all_movies() -> list[Path]:
+    paths = [p for p in config.library_dir().glob(f"*{config.PROJECT_EXT}") if p.is_file()]
+    for d in _stack_dirs():
+        paths += [p for p in d.glob(f"*{config.PROJECT_EXT}") if p.is_file()]
+    return paths
+
+
+def _lands_on_other_movie(name: str, path: Path) -> bool:
+    """A save names one movie: a name that only cleans into an existing movie's name, or that differs from one
+    only by case or by Unicode form (one file on a case-insensitive or form-insensitive disk), would replace that other
+    movie, so it is refused."""
+    raw = name[: -len(config.PROJECT_EXT)] if name.lower().endswith(config.PROJECT_EXT) else name
+    if raw != path.stem and path.is_file():
+        return True
+    key = _name_key(path.stem)
+    return any(p.stem != path.stem and _name_key(p.stem) == key for p in _all_movies())
+
+
+def _name_key(stem: str) -> str:
+    return unicodedata.normalize("NFC", stem).casefold()
+
+
 def entry(path: Path) -> dict:
     st = path.stat()
     out = {"name": path.stem, "file": path.name, "path": str(path), "size": st.st_size, "modified": st.st_mtime,
@@ -84,10 +107,7 @@ def unique_path(stem: str, folder: Path | None = None) -> Path:
 def list_projects() -> dict:
     _migrate()
     folder = config.library_dir()
-    paths = [p for p in folder.glob(f"*{config.PROJECT_EXT}") if p.is_file()]
-    for d in _stack_dirs():
-        paths += [p for p in d.glob(f"*{config.PROJECT_EXT}") if p.is_file()]
-    items = [entry(p) for p in paths]
+    items = [entry(p) for p in _all_movies()]
     items.sort(key=lambda e: e["modified"], reverse=True)
     return {"folder": str(folder), "items": items}
 
@@ -429,6 +449,8 @@ def read_preview(name: str, v: str | None = None) -> Response:
 @router.put("/{name}")
 async def write_project(name: str, request: Request) -> dict:
     path = project_path(name)
+    if _lands_on_other_movie(name, path):
+        raise HTTPException(409, "Another movie already has that name.")
     body = await read_limited(request, config.MAX_PROJECT_BYTES, "The project is too large to save.")
     if body[:4] != b"PK\x03\x04":
         raise HTTPException(400, "That is not a FormMorpheus project.")
