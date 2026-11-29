@@ -5,6 +5,14 @@ export interface Release { version: string; name: string; additions: Addition[] 
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.39.0', name: 'Generate with Comfy',
+    additions: [
+      { title: 'Make video with a Comfy server', text: 'Create, Generate with Comfy sends pictures from the Timeline to your Comfy server and brings the result back on new tracks, in one undo step. Desktop only.', command: 'comfy-generate' },
+      { title: 'Seven ways to generate', text: 'A fluid shot from Flipbook keyframes, animate a drawing, or erase, add or relight something in a video from a drawing painted over its first frame. Matte and Upscale work on a video block.', command: 'comfy-generate' },
+      { title: 'Agents can generate too', text: 'Outside agents can check the server and follow its jobs, and ask your approval to generate from the blocks you have selected.', command: 'comfy-generate' },
+    ],
+  },
+  {
     version: '0.38.0', name: 'More on the iPad',
     additions: [
       { title: 'AI Voice on iPad', text: 'Speak with your own online key, or through a speech server on a computer on the same network. The built-in voice needs a computer.', command: 'ai-voice' },
