@@ -361,9 +361,9 @@ def _quote(word: str, fish: bool) -> str:
 
 _SHIM_TARGET = re.compile(r'"%dp0%\\([^"%]+)"\s*%\*')
 _SHIM_PROG = re.compile(r'SET "_prog=((?:%dp0%\\)?[^"%]+)"', re.I)
-_CMD_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-_CMD_SPECIAL = re.compile(r"[&|<>^!()]")
-_CMD_JOIN = re.compile(r"[&|<>^]")
+# the command interpreter and the .cmd it runs (which re-reads %*) act on these even inside quotes
+_CMD_REFUSED = re.compile(r'[&|<>^()!%"\x00-\x1f\x7f]')
+_CMD_LONG_TEXT = "pass long text through standard input or a file if the program supports it"
 
 
 def _batch(path: str) -> bool:
@@ -404,33 +404,29 @@ def _shim_target(shim: str, env: dict) -> list[str] | None:
     return None
 
 
-def _cmd_word(word: str) -> str:
-    """One argument for a .cmd or .bat the command interpreter has to run. It does not read the backslash-escaped quotes
-    the Windows command line gets, so a quote is passed as an apostrophe. It expands % even inside quotes and ends the
-    line at a control character, so those are refused, and so are its special characters in a word without a space or
-    tab, the only words the command line puts in quotes."""
-    word = word.replace('"', "'")
-    if _CMD_CONTROL.search(word) or "%" in word:
-        raise LookupError("That text cannot be passed to the program: leave out % and line breaks.")
-    if _CMD_SPECIAL.search(word) and not (" " in word or "\t" in word):
-        raise LookupError("That text cannot be passed to the program: put a space around & | < > ^ ! ( and ).")
-    return word
+def _quoted(word: str) -> bool:
+    return word == "" or " " in word or "\t" in word
 
 
 def _cmd_words(words: list[str]) -> list[str]:
-    """Every word checked by _cmd_word. When the program's path has a space or tab it is put in quotes, and the command
-    interpreter then drops the first and the last quote of the line, which moves the quoting of every word after it, so
-    & | < > and ^ are refused in every word."""
-    out = [_cmd_word(w) for w in words]
-    if (" " in out[0] or "\t" in out[0]) and any(_CMD_JOIN.search(w) for w in out):
-        raise LookupError("That text cannot be passed to the program: leave out & | < > and ^, or install the program in a folder without spaces.")
-    return out
+    """The words of a .cmd or .bat the command interpreter has to run, unchanged. Quoting does not protect a word there,
+    so any word, the program's path included, with & | < > ^ ( ) ! % " or a control character is refused, spaces or
+    not. A quoted path keeps its quotes only when no other word is quoted, so then no word may have a space either."""
+    for i, word in enumerate(words):
+        if _CMD_REFUSED.search(word):
+            where = "the program's path" if i == 0 else "the text"
+            raise LookupError(f"That text cannot be passed to the program: {where} has one of & | < > ^ ( ) ! % \" or a "
+                              f"line break, which the command interpreter would read; {_CMD_LONG_TEXT}.")
+    if _quoted(words[0]) and any(_quoted(w) for w in words[1:]):
+        raise LookupError("That text cannot be passed to the program: its path has a space, so the text cannot; "
+                          f"{_CMD_LONG_TEXT}, or install the program in a folder without spaces.")
+    return list(words)
 
 
 def start_argv(cmd: list, env: dict | None = None, platform: str | None = None) -> list[str]:
     """How a program is started, the same for a tab, Chat and a check: through the person's login shell on macOS and Linux
     (exec, so the process is the program), directly on Windows. An npm .cmd shim is started as the program or the node
-    script it names; another .cmd or .bat goes through the command interpreter, with each argument checked."""
+    script it names, with no command interpreter; another .cmd or .bat goes through it, with every word checked."""
     words = [str(c) for c in cmd]
     env = os.environ if env is None else env
     if windows(platform):
@@ -438,7 +434,8 @@ def start_argv(cmd: list, env: dict | None = None, platform: str | None = None) 
             direct = _shim_target(words[0], env)
             if direct:
                 return [*direct, *words[1:]]
-            return [env.get("COMSPEC") or "cmd.exe", "/c", *_cmd_words(words)]
+            # /d skips the interpreter's AutoRun commands
+            return [env.get("COMSPEC") or "cmd.exe", "/d", "/c", *_cmd_words(words)]
         return words
     shell = login_shell(env, platform)
     fish = Path(shell).name == "fish"
