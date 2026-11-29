@@ -17,20 +17,21 @@ Last updated: 2026-11-27 · scenes of your own
 
 ## unreleased · agent programs from an npm shim start without the command interpreter
 
-- refers-to: services/agent_lookup.py :: _shim_target, _cmd_word, start_argv (finder 1.0.2); setup/agents.py :: LOOKUP_HASHES
+- refers-to: services/agent_lookup.py :: _shim_target, _CMD_REFUSED, _cmd_words, start_argv (finder 1.0.2); setup/agents.py :: LOOKUP_HASHES
 - kind: decision
 - logged: 2026-11-28
 
 - On Windows an npm `.cmd` shim is read and started as what it names: the program, or the script with the `node.exe` beside the shim or the `node` on PATH. The program then gets its arguments exactly as given, quotes and `&` included.
-- Any other `.cmd` or `.bat` still goes through the command interpreter. It does not read the backslash-escaped quotes of the Windows command line, so a quote in an argument is passed as an apostrophe; it expands `%` inside quotes and ends at a line break, so an argument with `%` or a control character is refused; `& | < > ^ ! ( )` are refused in an argument with no space or tab, the only arguments the command line quotes. When the program's own path has a space or tab, the interpreter drops the first and last quote of the line, so `& | < > ^` are refused in every argument. A name ending in dots or spaces counts as a `.cmd` or `.bat`, a shim whose node is itself a `.cmd` or `.bat` keeps the interpreter, and a `--version` check that is refused reports the program as broken.
+- Any other `.cmd` or `.bat` still goes through the command interpreter (`/d /c`, so no AutoRun command runs first). Quoting does not protect a word there: the interpreter and the `.cmd`, which reads its `%*` again, act on `& | < > ^ ( ) ! %` and `"` even inside quotes. So every word, the program's path included, with any of those or a control character (`\x00`-`\x1f`, `\x7f`) is refused, spaces or not, and the message says to pass long text through standard input or a file when the program supports it. Words are passed unchanged; the earlier apostrophe swap for quotes and the space-based exceptions are gone. A quoted path keeps its quotes only when it is the one quoted word on the line, so when the path has a space no other word may have one. A name ending in dots or spaces counts as a `.cmd` or `.bat`, a shim whose node is itself a `.cmd` or `.bat` keeps the interpreter, and a `--version` check that is refused reports the program as broken.
 
 ## unreleased · import conversions read only the file they are given
 
-- refers-to: routers/transcode.py :: LOCAL_ONLY, LIST_ENDINGS, LIST_HEADS, _input_name, _starts_as_a_list, _duration, _command, _heif_with_ffmpeg, start
+- refers-to: routers/transcode.py :: LOCAL_ONLY, CONVERT_LOCAL_ONLY, MEDIA_DEMUXERS, LIST_DEMUXERS, LIST_ENDINGS, LIST_HEADS, _input_name, _starts_as_a_list, demuxer_of, _duration, _pinned_input, _command, _heif_with_ffmpeg, start
 - kind: decision
 - logged: 2026-11-28
 
 - Every ffmpeg read of an imported file passes `-protocol_whitelist file`, as the proxy and the audio encodes do. An import that starts as a text list of other files (a playlist, a concat list, an SDP description) answers 400, and a playlist or list ending is stored as `in.bin`, so ffmpeg goes by the content.
+- The first-bytes check is a quick early answer, not the guard. The guard is the container: the probe runs with `-format_whitelist` set to MEDIA_DEMUXERS (real containers only), and the container it names is checked again against that list and LIST_DEMUXERS (hls, dash, concat, imf, sdp, image sequences and the like), so a list or manifest is refused whatever its first bytes. The conversion is then pinned with `-f` to that container, held to the same list, and given `-protocol_whitelist file,pipe`. A HEIC picture read by ffmpeg is pinned to the mov demuxer. No ffprobe is needed: the probe is the person's ffmpeg itself, so an install without ffprobe still converts.
 
 ## unreleased · settings writers never undo each other
 
