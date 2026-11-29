@@ -55,6 +55,17 @@ def no_ring(monkeypatch) -> None:
 
 
 @pytest.fixture
+def forgetful_ring(monkeypatch) -> None:
+    """A keyring that answers but keeps nothing it is given."""
+    from types import SimpleNamespace
+
+    from app.core import seal
+
+    monkeypatch.setattr(seal, "_ring", lambda: SimpleNamespace(get_password=lambda *a: None, set_password=lambda *a: None))
+    monkeypatch.setattr(seal, "_CACHE", {"tried": False, "available": False, "key": None})
+
+
+@pytest.fixture
 def window_headers() -> dict:
     from app.core import window_key
 

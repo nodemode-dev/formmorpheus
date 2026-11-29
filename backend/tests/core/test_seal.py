@@ -86,3 +86,14 @@ def test_reset_forgets_what_was_learnt_about_the_keychain(ring):
     assert seal._CACHE["key"] is not None
     seal.reset()
     assert seal._CACHE == {"tried": False, "available": False, "key": None}
+
+
+def test_a_keyring_that_keeps_nothing_counts_as_none(forgetful_ring):
+    assert seal.ready() is False
+    assert seal.available() is False
+    assert seal.effective({"agentsAllowed": True})["seal"] == "unavailable"
+
+
+def test_ready_makes_the_key_when_a_keyring_is_there(ring):
+    assert seal.ready() is True
+    assert seal.available() is True

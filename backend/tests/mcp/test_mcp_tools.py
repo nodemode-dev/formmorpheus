@@ -234,3 +234,11 @@ def test_without_a_keyring_an_always_answer_counts_as_once(client, monkeypatch, 
     result = call(client, "manage_movie", {"action": "create", "name": "First"})
     assert "isError" not in result
     assert agent_access.choice() == "ask"
+
+
+def test_an_always_answer_the_keyring_cannot_keep_counts_as_once(client, monkeypatch, forgetful_ring):
+    answer_with(monkeypatch, "always")
+    result = call(client, "manage_movie", {"action": "create", "name": "First"})
+    assert "isError" not in result
+    assert names(client) == ["First"]
+    assert agent_access.state()["keyring"] is False

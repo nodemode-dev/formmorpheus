@@ -131,3 +131,9 @@ def test_without_a_keyring_the_route_refuses_allowed_with_a_plain_reason(client,
     assert res.status_code == 422
     assert "keyring" in res.json()["detail"]
     assert client.get("/api/agents").json()["choice"] == "ask"
+
+
+def test_a_keyring_that_keeps_nothing_refuses_allowed(data_dir, forgetful_ring):
+    with pytest.raises(agent_access.NeedsKeyring):
+        agent_access.set_choice("allowed")
+    assert agent_access.state() == {"choice": "ask", "changedOutside": False, "seal": "unavailable", "keyring": False}
