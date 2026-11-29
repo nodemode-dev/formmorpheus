@@ -43,6 +43,21 @@ Last updated: 2026-11-29 · the fixes of 0.38.1
 - `_ring()` is the one place keyring is imported, so the tests swap in an in-memory keyring (tests/conftest.py, autouse) and never reach the system one.
 - A keyring that answers but refuses the key or does not keep it counts as none: `_load(True)` then marks the seal unavailable. `set_choice("allowed")` first makes the key (`seal.ready()`) and raises `NeedsKeyring` when it cannot, so an unsealed yes is never written, and an Always answer in that case counts as Allow once.
 
+## unreleased · the engine reaches a Comfy server, and agents use it
+
+- refers-to: services/comfy_bridge.py; routers/comfy.py; routers/mcp.py :: COMFY_WAIT, COMFY_MODES, _comfy, t_comfy_status, t_comfy_workflows, t_comfy_job, t_comfy_generate; main.py; setup/api_contract_check
+- kind: decision
+- logged: 2026-11-29
+
+- The client uses stdlib `urllib` inside `asyncio.to_thread` and the pinned `websockets` client. Status calls time out after 3 seconds, transfers after 600. Redirects are followed only on the same host, and a loopback address never goes through a proxy.
+- `POST /api/comfy/run` is parsed by the engine's own streaming multipart reader because no multipart library is allowed: 1 MB per field, 8 GB in all, and it refuses a missing boundary, a truncated body, an unsafe slot name and more than 20000 parts.
+- One client id per engine start and one websocket follower keep the latest progress, preview and state for up to 64 jobs. It reconnects after 2 seconds and stops after 5 idle minutes; polling every 1.5 seconds is the fallback.
+- The address is `comfy_url` in the settings and `FORMMORPHEUS_COMFY_URL` wins. The optional sign-in key is in the keyring (account `comfy-key`) and goes out as a Bearer header to that one server; `PUT /key` answers 503 when there is no keyring, and no route or tool returns the key, only whether one is saved.
+- Results are kept in `Jobs/comfy-<job>/` and go with the existing orphan sweep after 30 minutes idle.
+- "comfyui" appears only as a wire key and error code of the pack's contract. Our own code for a too-old server is `too_old`.
+- The `/api/comfy/*` routes are desktop-only in `setup/api_contract_check`, and `docs/api-contract.json` was regenerated.
+- The MCP reads call `comfy_bridge` in the engine and need no window. `comfy_generate` checks the handshake before asking, so a person is not asked when the pack is missing. The wait is 30 minutes for the work (a CPU Comfy is slow) and the consent wait stays 2 minutes. `services/bridge.py` is unchanged: its generic queue carries the new kind.
+
 ## v0.38.1 · a save never replaces a different movie
 
 - refers-to: routers/library.py :: _all_movies, _lands_on_other_movie, write_project

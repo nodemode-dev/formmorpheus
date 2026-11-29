@@ -15,6 +15,20 @@ Last updated: 2026-11-29 · free library names compared the way the engine store
 
 - Under Licenses, a Third-party notices button opens the full licence texts the engine serves from `/api/notices` (THIRD-PARTY-NOTICES.txt, over a megabyte). They are asked for the first time the button opens them and set once as the text of a `pre` built with the dialog; a failed load says the same file is installed with the app and asks again next time.
 
+## unreleased · Generate with Comfy
+
+- refers-to: ui/generate-panel.ts; ui/comfy-settings.ts; io/comfy-api.ts; app/features/comfy-generate.ts; app/app.ts (the `comfy-generate` command, `CREATE_MORE`); ui/settings-dialog.ts; engine/types.ts :: Asset.generated; engine/normalize.ts; app/agent-bridge.ts; styles/comfy-generate.css
+- kind: decision
+- logged: 2026-11-29
+
+- The card is made the first time it opens and nothing is fetched before. Its forms are built once and toggled with `hidden`; the progress bar and the preview keep their space so a result arriving moves nothing.
+- One mode-to-workflow map lives in the window (Fluid `video.fluid`, Animate `video.animate`, Erase `video.clean`, Add and Relight `video.shot`, Matte `video.matte`, Upscale `video.upscale`), so the card and the agent tool read one source of truth. Sources are the selected blocks. The paint-over is the selected Drawing or Flipbook, or the first one on a higher track that covers the video's start.
+- Keyframes snap to multiples of 8 within the block, as the workflows expect. The mask is the paint-over's alpha, white on black.
+- Results are placed directly (`importMedia`, `importSequence`, preload, `firstPictures`) inside one `engine.run` named `Comfy: <title>`, so the shot, the mask and the provenance are one undo step. The agent path (`runComfyFromAgent`) uses the same code and saves the movie afterwards, as `add_voice` does.
+- `Asset.generated` is optional and passes through `.fmo` untouched; `normalize.ts` drops it when it has no workflow string, so a damaged note never blocks a movie from opening.
+- The command, the Create entry and the Preferences section are skipped when `platform.kind === 'ipad'`.
+- Open: the mask track uses luminance mode, to be confirmed on a real run with the pack installed.
+
 ## unreleased · free library names compared the way the engine stores them
 ## v0.38.1 · free library names compared the way the engine stores them
 

@@ -729,6 +729,40 @@ Each line is a row with its **start** and **end** in seconds (type `12.5` or `1:
 
 Add Text from Create. Type the words, and the Text card opens: **font** (the bundled fonts and any you imported), **size**, **weight**, **color** and **alignment**. Double-click the block to edit again. Each change is one undo step.
 
+## Generate with Comfy
+
+Generate sends pictures from your movie to a Comfy server and brings the result back as video blocks on the Timeline. It is for the desktop only: on iPad the command and the Preferences section are not there. FormMorpheus does not run the generation itself. The Comfy server does the work, so it needs Comfy-FormBridge-Suite installed in the server's `custom_nodes` folder, the models its workflows use, and some patience on a computer without a graphics card.
+
+### Connect to a server
+
+1. Open Preferences (Ctrl+,) and choose **Comfy**. Type the server's address in **Comfy server address**. The default is `http://127.0.0.1:8188`, a Comfy server on this computer. The `FORMMORPHEUS_COMFY_URL` variable, when you set it, wins over the saved address.
+2. Press **Test**. The card says **Connected** with the address, or says in a sentence what is wrong: the server could not be reached, Comfy-FormBridge-Suite is not installed, or the server is too old and needs a newer version.
+3. A server that asks for a sign-in key takes it in **Sign-in key**. **Save key** keeps it in this computer's keychain, never in the settings file, and it is sent only to that server. **Forget key** removes it. A computer with no keychain FormMorpheus can use says so and keeps no key.
+
+### Make something
+
+Open the card from Create · **Generate with Comfy...**. Pick a **Mode**, select what it needs on the Timeline, and press **Generate**. The card tells you in a sentence what to select until the selection fits, and says when the Comfy server has no workflow for the mode or is not ready for it.
+
+| Mode | Select | What you get |
+|---|---|---|
+| **Fluid shot from flipbook keyframes** | a Flipbook whose frames are the painted keyframes | a video that moves through your keyframes |
+| **Animate a drawing** | a Drawing, a Flipbook or a picture | a video that brings it to life |
+| **Erase on a video** | a video block, and a Drawing above it painted over the first frame | the video with the painted area taken out |
+| **Add to a video** | a video block, and a Drawing above it painted over the first frame | the video with what you painted added |
+| **Relight a video** | a video block, and a Drawing above it painted over the first frame | the video lit the way you painted |
+| **Matte** | a video block | a matte of the subject |
+| **Upscale** | a video block | the video at a larger size |
+
+The painted area of the Drawing above the video is what the server is told to change. Keyframes of a Flipbook snap to every eighth frame within the block.
+
+While it works, **Progress** shows the place in the queue, then a bar with Step of steps and a preview picture, and **Cancel** stops the job. When it is done the results are placed as one undo step: a new video block on a new track at the start of the source block, a mask on its own track when the mode makes one, and a note of where it came from kept with the video. The seed used is shown, and **Retry with another seed** runs the same job again for a different result. A caption or prompt result adds its words to the prompt box instead.
+
+**Not ready.** When the server lacks something, the card lists it in plain words: a missing node pack, missing nodes, or a missing model with its size and the folder to put it in, and a reminder to accept a model's terms at its source first when it needs that. Generate stays off until the server has everything.
+
+### Where it keeps things
+
+Results received wait in `comfy-` folders inside the **Jobs** folder of the data folder until the window has placed them, and the engine removes them after they have been idle for 30 minutes. The results you placed are part of the movie and are saved in the `.fmo` like any video, with their origin.
+
 ## Export
 
 ![The Export card on its Quick share tab, with the Save to row under the tabs and the tiles for video, animated GIF, frames, sprite sheet and movie file.](img/export-card.webp)
@@ -791,6 +825,7 @@ Open with Ctrl+, (File or Edit menu). The pages:
 - **Timeline**: undo steps, scrub speed (Precise, Medium or Fast, which also sets how fast scrubbing the frame strip moves), two and three-finger tap for undo and redo, and ask before deleting.
 - **Pen and Tablet**: the test pad, the pressure curve and what the pen's eraser end and buttons do (see Pen tablets).
 - **Video Tools** (desktop only): which ffmpeg FormMorpheus uses and what it can encode, and Download ffmpeg and Remove for the family's build (see Engine formats).
+- **Comfy** (desktop only): the Comfy server's address, Test, and the sign-in key (see Generate with Comfy).
 - **Agents** (desktop only): whether outside agents may work on your movies, the address and command that connect a client, and a button that opens the terminal panel (see Agents).
 - **Interface** (GPU): **GPU compositing** draws the Stage and exports on the graphics card. It is on when the card is faster and gives the same picture as the processor, and otherwise the processor does the work. Open the app with `?gpu=force` at the end of the address to skip the speed test.
 
@@ -837,6 +872,7 @@ An outside agent is a program on your computer, such as Claude Code, Codex, Curs
 - **Reads** run at once: the version, the library folder and what your ffmpeg can encode (`get_context`), the movie list (`list_movies`), one movie's size, frame rate, length, tracks and content (`get_movie`), a movie's poster and preview (`get_movie_picture`), the saved characters in your Characters library (`list_characters`), which voices are ready on this computer and what each can speak with (`list_voices`), a movie's subtitles with their look and each line's start and end in seconds and frames (`list_subtitles`), and the other commands (`list_commands`). `run_command` also reads Recently Deleted, the Exports folder, stacks, fonts and the encoders your ffmpeg has.
 - **Changes to the library** are made by `manage_movie`: create an empty movie, rename, duplicate, delete and restore. Delete moves a movie to Recently Deleted and never erases it. `run_command` also sets a movie's tags and its stack.
 - **Five always ask first**: `export_movie` makes a file in the Exports folder, `import_file` brings a picture, video, sound or font file into a movie and saves it, `add_character` puts a copy of a saved character into a movie at the Playhead (or a frame the agent names), as Add to Movie in the Characters panel does, and saves the movie, and `add_voice` speaks a line with the built-in voice, a voice app on this computer or an online voice and puts the sound on the movie's Timeline at the Playhead (or a frame the agent names), as AI Voice does, and saves the movie, and `set_subtitles` changes a movie's subtitles (lines in seconds or the text of a .srt or .vtt file, replacing or adding to the lines, making lines from AI voices, showing or hiding them and their look), as the Subtitles card does, and saves the movie. All five need the FormMorpheus window open. You approve each one in it, and the window opens that movie to carry it out (`add_character`, `add_voice` and `set_subtitles` use the movie already open when the agent names none).
+- **Comfy**: `comfy_status` reads whether your Comfy server can be reached and is ready (it shows only whether a sign-in key is saved, never the key), `comfy_workflows` lists what the server can make and what it is missing, and `comfy_job` follows one job. `comfy_generate` always asks first: with your yes, the window sends the blocks selected on its Timeline to the Comfy server for a mode (fluid, animate, erase, add, relight, matte or upscale), waits for the job, places the results on new tracks and saves the movie. It waits up to 2 minutes for your answer and 30 minutes for the work, and it does not ask when the server cannot do the job anyway.
 
 Agents work only on FormMorpheus's own data: your movie library, your Characters library (the Characters folder in the data folder), Recently Deleted, the Exports folder and the added fonts. None of these tools reads another file or folder on your computer, and an import takes only a file that is already inside the library folder. A program you run in the terminal panel can still do whatever it can do on its own, as in any terminal.
 
@@ -888,6 +924,12 @@ The terminal panel runs a shell and the agent programs beside the Stage and the 
 - **Where they work**: Claude Code, Codex and Cursor work in the `Agent` folder inside your settings folder (Preferences · General shows where it is); `FORMMORPHEUS_AGENT_DIR` picks another. Antigravity works in a folder of its own there. When a program is installed but not found, set its path in `FORMMORPHEUS_CLAUDE_BIN`, `FORMMORPHEUS_CODEX_BIN`, `FORMMORPHEUS_CURSOR_BIN` or `FORMMORPHEUS_ANTIGRAVITY_BIN`.
 
 Closing FormMorpheus ends every tab.
+
+## New in 0.39.0
+
+**Generate with Comfy.** Create · Generate with Comfy... sends the selected blocks to a Comfy server and brings the result back on new tracks, in one undo step. It makes a fluid shot from the keyframes of a Flipbook, animates a drawing, erases, adds or relights something in a video from a drawing painted over its first frame, makes a matte, or upscales a video. It needs Comfy-FormBridge-Suite on the server. Preferences · Comfy holds the server's address, Test and the sign-in key. Desktop only. See Generate with Comfy.
+
+**Agents and Comfy.** `comfy_status`, `comfy_workflows` and `comfy_job` read, and `comfy_generate` asks first. See Agents.
 
 ## New in 0.38.0
 
