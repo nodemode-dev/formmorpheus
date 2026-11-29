@@ -83,12 +83,13 @@ export const outsideAgents = {
       for (const request of had.requests ?? []) outsideAgents.show(request);
     } catch { return; }
   },
-  async get(): Promise<StoredChoiceState> {
+  /** `keyring` false: this computer has no system keyring, so Allowed cannot be kept and the engine asks each time. */
+  async get(): Promise<StoredChoiceState & { keyring: boolean }> {
     try {
-      const s = await call<{ choice?: unknown; changedOutside?: unknown }>('/api/agents');
+      const s = await call<{ choice?: unknown; changedOutside?: unknown; keyring?: unknown }>('/api/agents');
       choice = s.choice === 'blocked' || s.choice === 'allowed' ? s.choice : 'ask';
-      return { value: choice, changedOutside: s.changedOutside === true };
-    } catch { return { value: choice, changedOutside: false }; }
+      return { value: choice, changedOutside: s.changedOutside === true, keyring: s.keyring !== false };
+    } catch { return { value: choice, changedOutside: false, keyring: true }; }
   },
   async set(value: StoredChoice): Promise<void> {
     await call('/api/agents/choice', 'POST', { value });

@@ -850,7 +850,7 @@ Open Preferences (Ctrl+,) and choose **Agents**. **Outside agents** has three ch
 | Allowed | Changes to the library go ahead without asking. An export or an import still asks each time. |
 | Blocked | Every agent is refused, reads included, and so are the agents in the terminal panel. A question that was waiting is answered Deny. |
 
-An agent you open yourself in the terminal panel is treated as yours: under Ask or Allowed it makes library changes without asking, and an export or an import still asks. Where the system has a keychain, FormMorpheus seals the choice with a key kept there. If the setting is changed from outside the app to allow agents, FormMorpheus ignores that change, asks again, and says so in Preferences.
+An agent you open yourself in the terminal panel is treated as yours: under Ask or Allowed it makes library changes without asking, and an export or an import still asks. FormMorpheus seals the choice with a key kept in the system keychain. If the setting is changed from outside the app to allow agents, FormMorpheus ignores that change, asks again, and says so in Preferences. On a computer with no system keyring at all, such as some Linux setups without a secret service, Allowed cannot be sealed, so it is not offered: outside agents ask each time, the question in the window has no Always allow, and Preferences says that Allowed and Always allow need a system keyring on this computer.
 
 ### Connect a client
 
@@ -872,7 +872,7 @@ When an agent needs your yes, a box opens in the middle of the FormMorpheus wind
 
 - **Deny**: nothing is done. For the next 2 minutes the agent's requests that need your yes are refused without asking again. Escape also denies.
 - **Allow once**: this one request goes ahead.
-- **Always allow all outside agents**: sets Outside agents to Allowed. It is not offered for an export or an import, which always ask.
+- **Always allow all outside agents**: sets Outside agents to Allowed. It is not offered for an export or an import, which always ask, nor on a computer with no system keyring.
 
 If nobody answers within 2 minutes, the question closes and nothing is done.
 

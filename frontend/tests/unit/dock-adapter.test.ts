@@ -84,15 +84,23 @@ describe('outsideAgents', () => {
     outsideAgents.show(req('a'));
     await outsideAgents.answer('a', 'always');
     replies.push({ status: -1 });
-    expect(await outsideAgents.get()).toEqual({ value: 'allowed', changedOutside: false });
+    expect(await outsideAgents.get()).toEqual({ value: 'allowed', changedOutside: false, keyring: true });
   });
 
   it('reads the stored choice and treats unknown values as ask', async () => {
     const { outsideAgents } = await load();
     replies.push({ body: { choice: 'blocked', changedOutside: true } });
-    expect(await outsideAgents.get()).toEqual({ value: 'blocked', changedOutside: true });
+    expect(await outsideAgents.get()).toEqual({ value: 'blocked', changedOutside: true, keyring: true });
     replies.push({ body: { choice: 'whatever', changedOutside: 'yes' } });
-    expect(await outsideAgents.get()).toEqual({ value: 'ask', changedOutside: false });
+    expect(await outsideAgents.get()).toEqual({ value: 'ask', changedOutside: false, keyring: true });
+  });
+
+  it('says when the engine has no system keyring and Allowed cannot be kept', async () => {
+    const { outsideAgents } = await load();
+    replies.push({ body: { choice: 'ask', changedOutside: false, keyring: false } });
+    expect(await outsideAgents.get()).toEqual({ value: 'ask', changedOutside: false, keyring: false });
+    replies.push({ body: { choice: 'allowed', keyring: true } });
+    expect((await outsideAgents.get()).keyring).toBe(true);
   });
 
   it('withdraws every waiting request when agents are blocked', async () => {

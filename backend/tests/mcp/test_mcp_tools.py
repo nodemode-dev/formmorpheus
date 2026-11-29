@@ -209,3 +209,36 @@ def test_inside_refuses_a_path_that_climbs_out_of_the_folder(tmp_path):
     assert mcp._inside(folder / "a.fmo", folder) is True
     assert mcp._inside(folder, folder) is True
     assert mcp._inside(folder / ".." / "secret.txt", folder) is False
+
+
+def test_without_a_keyring_a_stored_allowed_still_asks(client, no_ring):
+    from app.core import config
+
+    config.write_settings({"agentsAllowed": True})
+    result = call(client, "manage_movie", {"action": "create", "name": "First"})
+    assert result["isError"] is True
+    assert text(result) == mcp.OFF
+    assert names(client) == []
+
+
+def test_without_a_keyring_the_window_does_not_offer_always(client, monkeypatch, no_ring):
+    seen = []
+    answer_with(monkeypatch, "once", seen)
+    call(client, "manage_movie", {"action": "create", "name": "First"})
+    assert seen[0][2] == ["deny", "once"]
+    assert names(client) == ["First"]
+
+
+def test_without_a_keyring_an_always_answer_counts_as_once(client, monkeypatch, no_ring):
+    answer_with(monkeypatch, "always")
+    result = call(client, "manage_movie", {"action": "create", "name": "First"})
+    assert "isError" not in result
+    assert agent_access.choice() == "ask"
+
+
+def test_an_always_answer_the_keyring_cannot_keep_counts_as_once(client, monkeypatch, forgetful_ring):
+    answer_with(monkeypatch, "always")
+    result = call(client, "manage_movie", {"action": "create", "name": "First"})
+    assert "isError" not in result
+    assert names(client) == ["First"]
+    assert agent_access.state()["keyring"] is False

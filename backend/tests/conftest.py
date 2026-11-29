@@ -23,6 +23,48 @@ def data_dir(tmp_path, monkeypatch) -> Path:
     return path
 
 
+@pytest.fixture(autouse=True)
+def ring(monkeypatch) -> dict:
+    """An in-memory keyring for the settings seal, so no test reaches the system one."""
+    from types import SimpleNamespace
+
+    from app.core import seal
+
+    store: dict = {}
+    fake = SimpleNamespace(
+        get_password=lambda service, account: store.get((service, account)),
+        set_password=lambda service, account, value: store.__setitem__((service, account), value),
+    )
+    monkeypatch.setattr(seal, "_ring", lambda: fake)
+    monkeypatch.setattr(seal, "_CACHE", {"tried": False, "available": False, "key": None})
+    return store
+
+
+@pytest.fixture
+def no_ring(monkeypatch) -> None:
+    """A computer with no system keyring at all."""
+    from types import SimpleNamespace
+
+    from app.core import seal
+
+    def missing(*args):
+        raise RuntimeError("no keyring")
+
+    monkeypatch.setattr(seal, "_ring", lambda: SimpleNamespace(get_password=missing, set_password=missing))
+    monkeypatch.setattr(seal, "_CACHE", {"tried": False, "available": False, "key": None})
+
+
+@pytest.fixture
+def forgetful_ring(monkeypatch) -> None:
+    """A keyring that answers but keeps nothing it is given."""
+    from types import SimpleNamespace
+
+    from app.core import seal
+
+    monkeypatch.setattr(seal, "_ring", lambda: SimpleNamespace(get_password=lambda *a: None, set_password=lambda *a: None))
+    monkeypatch.setattr(seal, "_CACHE", {"tried": False, "available": False, "key": None})
+
+
 @pytest.fixture
 def window_headers() -> dict:
     from app.core import window_key

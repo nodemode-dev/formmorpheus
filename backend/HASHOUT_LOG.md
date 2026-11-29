@@ -7,6 +7,16 @@ Last updated: 2026-11-27 · scenes of your own
 
 ---
 
+## unreleased · with no system keyring a stored Allowed reads as Ask
+
+- refers-to: core/seal.py :: _ring, effective; services/agent_access.py :: NeedsKeyring, can_allow, state, set_choice; routers/mcp.py :: _gate
+- kind: decision
+- logged: 2026-11-28
+
+- Replaces "without a keychain the value is used as written" below. When no system keyring answers at all (a Linux desktop with no secret service, for example), the seal cannot be made, so a yes in settings.json cannot be told apart from one written by another program. `effective` then reads `agentsAllowed` as false (`seal: unavailable`), Ask and Blocked read as written, and the file is left as it is. `set_choice("allowed")` raises `NeedsKeyring` (the route answers 422 with a plain reason), and the question in the window offers only Deny and Allow once, so an Always answer cannot be given. `GET /api/agents` carries `keyring: false`, and Preferences shows a note and greys out Allowed. When a keyring is there nothing changes.
+- `_ring()` is the one place keyring is imported, so the tests swap in an in-memory keyring (tests/conftest.py, autouse) and never reach the system one.
+- A keyring that answers but refuses the key or does not keep it counts as none: `_load(True)` then marks the seal unavailable. `set_choice("allowed")` first makes the key (`seal.ready()`) and raises `NeedsKeyring` when it cannot, so an unsealed yes is never written, and an Always answer in that case counts as Allow once.
+
 ## unreleased · a save never replaces a different movie
 
 - refers-to: routers/library.py :: _all_movies, _lands_on_other_movie, write_project

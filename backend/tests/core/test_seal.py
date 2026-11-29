@@ -1,32 +1,6 @@
-import sys
-from types import SimpleNamespace
-
-import pytest
-
 from app.core import seal
 
-
-@pytest.fixture
-def ring(monkeypatch):
-    store = {}
-    fake = SimpleNamespace(
-        get_password=lambda service, account: store.get((service, account)),
-        set_password=lambda service, account, value: store.__setitem__((service, account), value),
-    )
-    monkeypatch.setitem(sys.modules, "keyring", fake)
-    monkeypatch.setattr(seal, "_no_ld_probe", lambda: None)
-    monkeypatch.setattr(seal, "_CACHE", {"tried": False, "available": False, "key": None})
-    return store
-
-
-@pytest.fixture
-def no_ring(monkeypatch):
-    def broken(*args):
-        raise RuntimeError("no keychain")
-
-    monkeypatch.setitem(sys.modules, "keyring", SimpleNamespace(get_password=broken, set_password=broken))
-    monkeypatch.setattr(seal, "_no_ld_probe", lambda: None)
-    monkeypatch.setattr(seal, "_CACHE", {"tried": False, "available": False, "key": None})
+# the ring and no_ring fixtures live in tests/conftest.py
 
 
 def test_only_the_agent_choice_is_sealed():
@@ -89,10 +63,22 @@ def test_agents_cannot_be_on_before_any_key_exists(ring):
     assert seen["seal"] == "broken"
 
 
-def test_without_a_keychain_the_seal_is_reported_unavailable(no_ring):
+def test_without_a_keyring_a_stored_allowed_reads_as_ask(no_ring):
     assert seal.available() is False
-    assert seal.effective({"agentsAllowed": True, "seal": "x"}) == {"agentsAllowed": True, "seal": "unavailable", "sealBroken": False}
+    assert seal.effective({"agentsAllowed": True, "seal": "x"}) == {"agentsAllowed": False, "seal": "unavailable", "sealBroken": False}
+    assert seal.effective({"agentsAllowed": True, "theme": "dark"})["agentsAllowed"] is False
     assert seal.sign({"agentsAllowed": True, "seal": "old"}) == {"agentsAllowed": True}
+
+
+def test_without_a_keyring_ask_and_blocked_read_as_written(no_ring):
+    assert seal.effective({"theme": "dark"}) == {"theme": "dark", "seal": "unavailable", "sealBroken": False}
+    assert seal.effective({"agentsBlocked": True}) == {"agentsBlocked": True, "seal": "unavailable", "sealBroken": False}
+
+
+def test_with_a_keyring_a_sealed_allowed_is_unchanged(ring):
+    signed = seal.sign({"agentsAllowed": True})
+    assert seal.effective(signed)["agentsAllowed"] is True
+    assert seal.effective(signed)["seal"] == "ok"
 
 
 def test_reset_forgets_what_was_learnt_about_the_keychain(ring):
@@ -100,3 +86,14 @@ def test_reset_forgets_what_was_learnt_about_the_keychain(ring):
     assert seal._CACHE["key"] is not None
     seal.reset()
     assert seal._CACHE == {"tried": False, "available": False, "key": None}
+
+
+def test_a_keyring_that_keeps_nothing_counts_as_none(forgetful_ring):
+    assert seal.ready() is False
+    assert seal.available() is False
+    assert seal.effective({"agentsAllowed": True})["seal"] == "unavailable"
+
+
+def test_ready_makes_the_key_when_a_keyring_is_there(ring):
+    assert seal.ready() is True
+    assert seal.available() is True

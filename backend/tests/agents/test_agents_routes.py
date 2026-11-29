@@ -101,3 +101,39 @@ def test_a_valid_answer_reaches_the_bridge(client, world):
     res = client.post("/api/agents/consent/q1", json={"choice": "once"})
     assert res.status_code == 200 and res.json() == {"ok": True}
     assert world["answered"] == [("q1", "once")]
+
+
+def test_state_says_a_keyring_is_there(client, world):
+    assert client.get("/api/agents").json()["keyring"] is True
+
+
+def test_without_a_keyring_a_stored_allowed_reads_as_ask(data_dir, no_ring):
+    config.write_settings({"agentsAllowed": True})
+    assert agent_access.state() == {"choice": "ask", "changedOutside": False, "seal": "unavailable", "keyring": False}
+    assert config.read_settings() == {"agentsAllowed": True}
+
+
+def test_without_a_keyring_blocked_still_blocks(data_dir, no_ring):
+    agent_access.set_choice("blocked")
+    assert agent_access.choice() == "blocked"
+
+
+def test_without_a_keyring_allowed_cannot_be_chosen(data_dir, no_ring):
+    agent_access.set_choice("ask")
+    with pytest.raises(agent_access.NeedsKeyring):
+        agent_access.set_choice("allowed")
+    assert "agentsAllowed" not in config.read_settings()
+    assert agent_access.choice() == "ask"
+
+
+def test_without_a_keyring_the_route_refuses_allowed_with_a_plain_reason(client, world, no_ring):
+    res = client.post("/api/agents/choice", json={"value": "allowed"})
+    assert res.status_code == 422
+    assert "keyring" in res.json()["detail"]
+    assert client.get("/api/agents").json()["choice"] == "ask"
+
+
+def test_a_keyring_that_keeps_nothing_refuses_allowed(data_dir, forgetful_ring):
+    with pytest.raises(agent_access.NeedsKeyring):
+        agent_access.set_choice("allowed")
+    assert agent_access.state() == {"choice": "ask", "changedOutside": False, "seal": "unavailable", "keyring": False}
