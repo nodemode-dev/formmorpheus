@@ -292,3 +292,84 @@ def test_sentence_for_a_found_program_gives_the_path_and_how():
     assert "/x/codex" in said and agent_lookup.HOW["shell"] in said
     broken = agent_lookup.sentence(agent_lookup.Found("codex", "Codex", "/x/codex", "path", "broken", error="E42"))
     assert "E42" in broken
+
+
+NODE_SHIM = """@ECHO off
+GOTO start
+:find_dp0
+SET dp0=%~dp0
+EXIT /b
+:start
+SETLOCAL
+CALL :find_dp0
+
+IF EXIST "%dp0%\\node.exe" (
+  SET "_prog=%dp0%\\node.exe"
+) ELSE (
+  SET "_prog=node"
+  SET PATHEXT=%PATHEXT:;.JS;=;%
+)
+
+endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\pkg\\cli.js" %*
+"""
+EXE_SHIM = '@ECHO off\r\n"%dp0%\\node_modules\\pkg\\bin\\tool.exe"   %*\r\n'
+PROMPT = 'make the title say "Hi & welcome" (FormMorpheus window: movie "Tom & Jerry")'
+
+
+def shim(folder: Path, text: str, *files: str) -> Path:
+    for rel in files:
+        target = folder.joinpath(*rel.split("\\"))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("")
+    path = folder / "claude.cmd"
+    path.write_text(text)
+    return path
+
+
+def test_start_argv_on_windows_runs_an_npm_shim_with_the_node_beside_it(tmp_path):
+    path = shim(tmp_path, NODE_SHIM, "node.exe", "node_modules\\pkg\\cli.js")
+    argv = agent_lookup.start_argv([str(path), "--flag", PROMPT], {"COMSPEC": "C:\\cmd.exe"}, "win32")
+    assert argv == [str(tmp_path / "node.exe"), str(tmp_path / "node_modules" / "pkg" / "cli.js"), "--flag", PROMPT]
+
+
+def test_start_argv_on_windows_runs_an_npm_shim_with_node_from_path(tmp_path):
+    path = shim(tmp_path / "npm", NODE_SHIM, "node_modules\\pkg\\cli.js")
+    node = exe(tmp_path / "bin" / "node")
+    argv = agent_lookup.start_argv([str(path), PROMPT], {"PATH": str(node.parent)}, "win32")
+    assert argv == [str(node), str(tmp_path / "npm" / "node_modules" / "pkg" / "cli.js"), PROMPT]
+
+
+def test_start_argv_on_windows_runs_the_program_an_npm_shim_names(tmp_path):
+    path = shim(tmp_path, EXE_SHIM, "node_modules\\pkg\\bin\\tool.exe")
+    argv = agent_lookup.start_argv([str(path), PROMPT], {}, "win32")
+    assert argv == [str(tmp_path / "node_modules" / "pkg" / "bin" / "tool.exe"), PROMPT]
+
+
+def test_start_argv_on_windows_keeps_the_interpreter_when_the_shim_target_is_missing(tmp_path):
+    path = shim(tmp_path, NODE_SHIM)
+    argv = agent_lookup.start_argv([str(path), "-v"], {"COMSPEC": "C:\\cmd.exe"}, "win32")
+    assert argv == ["C:\\cmd.exe", "/c", str(path), "-v"]
+
+
+def test_start_argv_on_windows_passes_quotes_to_a_cmd_as_apostrophes():
+    argv = agent_lookup.start_argv(["C:\\x\\claude.cmd", "--flag", PROMPT], {"COMSPEC": "C:\\cmd.exe"}, "win32")
+    assert argv[:4] == ["C:\\cmd.exe", "/c", "C:\\x\\claude.cmd", "--flag"]
+    assert argv[4] == "make the title say 'Hi & welcome' (FormMorpheus window: movie 'Tom & Jerry')"
+    line = subprocess.list2cmdline(argv[1:])
+    assert '\\"' not in line
+    assert line.endswith('"' + argv[4] + '"')
+
+
+@pytest.mark.parametrize("word", ["a&b", "x|y", "(z)", "a^b", "say\nhi", "tab\there\x00", "50% off", "%PATH%", "a\x7fb"])
+def test_start_argv_on_windows_refuses_text_the_interpreter_would_read_for_a_cmd(word):
+    with pytest.raises(LookupError):
+        agent_lookup.start_argv(["C:\\x\\claude.cmd", word], {}, "win32")
+
+
+def test_start_argv_on_windows_refuses_a_shim_path_the_interpreter_would_read():
+    with pytest.raises(LookupError):
+        agent_lookup.start_argv(["C:\\a&b\\claude.cmd", "-v"], {}, "win32")
+
+
+def test_start_argv_on_windows_leaves_an_exe_argument_as_it_is():
+    assert agent_lookup.start_argv(["C:\\x\\claude.exe", 'say "hi" & 50%'], {}, "win32") == ["C:\\x\\claude.exe", 'say "hi" & 50%']
