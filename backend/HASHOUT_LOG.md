@@ -7,6 +7,19 @@ Last updated: 2026-11-27 · scenes of your own
 
 ---
 
+## unreleased · the shared finder is 1.1.0, the family's one Windows starter
+
+- refers-to: services/agent_lookup.py (finder 1.1.0, copied byte for byte from FormVis) :: CommandLineRefused, REFUSAL, plain_name, batch_file, shim_target, cmd_safe, start_argv, check; setup/agents.py :: LOOKUP_HASHES; routers/terminal.py :: REFUSED, claude_open, agent_open; tests/agents/test_agent_lookup.py; tests/agents/test_agent_refusal_route.py (new)
+- kind: fix
+- logged: 2026-11-29
+
+- Why: the family's copies of the finder had drifted into several different 1.0.2 files. 1.1.0 is the one canonical file (SHA-256 `313fcd40541199c920314516026a0b225aeb4915e9a5dc26bf51d1ba05f1da8e`), recorded in `LOOKUP_HASHES` beside the earlier versions, so `./formmorpheus agents sync --check` holds the copy to it.
+- What changes here: npm shims are read in any letter case, with trailing dots or spaces or a `::$DATA` stream name; pnpm shims (which set `NODE_PATH`, not carried over) and bun shims are followed too, and a shim whose lines name different runners is not. Any other `.cmd` or `.bat` still goes through `cmd.exe /c` with the same character rule, plus one more: a program path with a space may not hold `@` or be followed by a word with a space or an empty word.
+- The refusal is now `agent_lookup.CommandLineRefused`, an `OSError`, where this copy raised `LookupError`. The open routes catch it with `LookupError` (`REFUSED`) so it still answers 409 with its words, not 500, and `check` still reports it as broken.
+- The interpreter is started as `cmd.exe /c`; the `/d` this copy added is gone with the canonical file. Removed, quoted exactly: `            return [env.get("COMSPEC") or "cmd.exe", "/d", "/c", *_cmd_words(words)]`, `_SHIM_TARGET = re.compile(r'"%dp0%\\([^"%]+)"\s*%\*')`, `_SHIM_PROG = re.compile(r'SET "_prog=((?:%dp0%\\)?[^"%]+)"', re.I)` and, in `check`, `        except LookupError as exc:` / `            kept = ("broken", None, str(exc), time.monotonic())`.
+- Nothing in this app wrapped `start_argv`; `claude_code.tab_argv` and `agent_programs.open_tab` call it as before. macOS and Linux are unchanged.
+- Seen: the agent tests on macOS with `platform="win32"` and shims in a temporary folder. Not run: Windows itself, or a real pnpm or bun install.
+
 ## unreleased · with no system keyring a stored Allowed reads as Ask
 
 - refers-to: core/seal.py :: _ring, effective; services/agent_access.py :: NeedsKeyring, can_allow, state, set_choice; routers/mcp.py :: _gate
