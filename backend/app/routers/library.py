@@ -7,6 +7,7 @@ import uuid
 import shutil
 import threading
 import time
+import unicodedata
 import zipfile
 from pathlib import Path
 
@@ -70,12 +71,17 @@ def _all_movies() -> list[Path]:
 
 def _lands_on_other_movie(name: str, path: Path) -> bool:
     """A save names one movie: a name that only cleans into an existing movie's name, or that differs from one
-    only by case (one file on a case-insensitive disk), would replace that other movie, so it is refused."""
+    only by case or by Unicode form (one file on a case-insensitive or form-insensitive disk), would replace that other
+    movie, so it is refused."""
     raw = name[: -len(config.PROJECT_EXT)] if name.lower().endswith(config.PROJECT_EXT) else name
     if raw != path.stem and path.is_file():
         return True
-    key = path.stem.casefold()
-    return any(p.stem != path.stem and p.stem.casefold() == key for p in _all_movies())
+    key = _name_key(path.stem)
+    return any(p.stem != path.stem and _name_key(p.stem) == key for p in _all_movies())
+
+
+def _name_key(stem: str) -> str:
+    return unicodedata.normalize("NFC", stem).casefold()
 
 
 def entry(path: Path) -> dict:

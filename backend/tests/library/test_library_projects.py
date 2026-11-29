@@ -298,6 +298,13 @@ def test_a_save_whose_name_only_cleans_into_another_movie_keeps_it(client, raw):
     assert read_json(client.get("/api/library/Intro").content)["id"] == "first"
 
 
+def test_a_save_whose_name_differs_only_by_unicode_form_keeps_the_other_movie(client):
+    save(client, "Café", movie_id="first")
+    r = client.put("/api/library/Café", content=movie_bytes(movie_id="second"))
+    assert r.status_code == 409
+    assert read_json(client.get("/api/library/Café").content)["id"] == "first"
+
+
 def test_a_new_name_that_needs_cleaning_is_still_saved(client):
     r = client.put("/api/library/Intro.", content=movie_bytes())
     assert r.status_code == 200
