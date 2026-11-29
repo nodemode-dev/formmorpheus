@@ -29,7 +29,7 @@ The server is `POST /mcp` on the engine: Streamable HTTP in stateless JSON, prot
 | Allowed | Changes to the library go ahead. An export or an import still asks. |
 | Blocked | Every agent is refused, reads included, and so are the agents in the terminal panel. Questions that were waiting are answered Deny. |
 
-The choice is kept in `settings.json` beside the library setting. Where the system has a keychain, it is sealed with a key kept there; a change made outside the app that allows agents is ignored, the app asks again, and Preferences says so. An agent in one of the panel's own tabs carries a token for that tab: its library changes are not asked about, and an export or an import still is.
+The choice is kept in `settings.json` beside the library setting. It is sealed with a key kept in the system keychain; a change made outside the app that allows agents is ignored, the app asks again, and Preferences says so. With no system keyring at all (some Linux setups without a secret service), a stored Allowed reads as Ask, Allowed cannot be chosen, the question in the window has no Always allow, and Preferences says that these need a system keyring on this computer. An agent in one of the panel's own tabs carries a token for that tab: its library changes are not asked about, and an export or an import still is.
 
 ## Connecting a client
 
