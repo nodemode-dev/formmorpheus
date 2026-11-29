@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
 from app.core import config
@@ -108,6 +109,22 @@ def set_library(body: LibraryBody) -> dict:
 @router.get("/health")
 def health() -> dict:
     return {"ok": True, "app": config.APP_NAME, "version": config.VERSION}
+
+
+NOTICES_CAP = 16 * 1024 * 1024
+
+
+@router.get("/notices", response_class=PlainTextResponse)
+def notices() -> PlainTextResponse:
+    """THIRD-PARTY-NOTICES.txt for About, Third-party notices; 404 when a build does not carry it."""
+    try:
+        with open(config.notices_path(), encoding="utf-8") as handle:
+            text = handle.read(NOTICES_CAP + 1)
+    except OSError:
+        raise HTTPException(404, "The third-party notices are not in this build.") from None
+    if len(text) > NOTICES_CAP:
+        raise HTTPException(500, "The third-party notices file is larger than expected.")
+    return PlainTextResponse(text, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/capabilities")

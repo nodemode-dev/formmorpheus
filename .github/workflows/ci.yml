@@ -149,3 +149,5 @@ jobs:
       - name: Engine tests
         run: python -m pytest
         working-directory: backend
+      - name: Third-party notices cover what ships
+        run: python setup/notices.py --check

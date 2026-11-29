@@ -7,6 +7,18 @@ Last updated: 2026-11-27 · scenes of your own
 
 ---
 
+## unreleased · THIRD-PARTY-NOTICES.txt holds the full licence texts of what ships
+
+- refers-to: ../setup/notices.py (new) :: python_sections, runtime_sections, NATIVE, npm_sections, crate_sections, binary_sections, render, parse, generate, check; ../setup/notices_python.py (new) :: requirement_roots, Wheel, closure, licence_files; ../setup/notices_crates.py (new) :: locked_crates, describe; ../setup/notices_texts/ (new); core/config.py :: NOTICES_NAME, notices_path; routers/system.py :: NOTICES_CAP, notices; ../setup/freeze_backend, freeze_backend.bat (--add-data); ../.github/workflows/ci.yml tests job; ../setup/lint_text SKIP_DIRS, SKIP_FILES; tests/scripts/test_notices.py, tests/routes/test_notices_route.py (new)
+- kind: decision
+- logged: 2026-11-29
+
+- NOTICE.md stays the human list of each component and why it is there. `THIRD-PARTY-NOTICES.txt` at the repository root now carries the full texts, modelled on FormDAM's `setup/notices.py`. Sources: every name pinned in `requirements.txt` that ships on at least one system (markers evaluated for macOS, Linux and Windows with packaging) and what it requires, with the licence files of its installed distribution or, for a package of another system, of its wheel in the `--wheels` folder; the PyInstaller bootloader (pin from `requirements_desktop.txt`, its COPYING.txt carries the bootloader exception); the interpreter's LICENSE.txt and the native libraries frozen with it (OpenSSL, libffi, zlib, bzip2, xz, Expat, the Linux GCC runtime) and the Linux AppImage's LGPL libraries, whose upstream texts are kept in `setup/notices_texts/`; the npm packages `package-lock.json` does not mark dev; every crate `Cargo.lock` reaches from `formmorpheus`, read from each crate's Cargo.toml and licence files in the registry cache (`--cargo` asks `cargo metadata` instead), with a note for the 34 crates that publish no licence file; and what the app downloads on request: the ffmpeg build (its formai-binaries release carries its own notices, the LGPL text and the source), the voice model, the listening model and the voice runtime package the person's Python installs. Engine constants are read with `ast`, so writing the file imports nothing of the engine.
+- A package pinned for a system that is neither installed nor in the wheels folder keeps its section from the previous file and is named on stderr. Identical texts are printed once at the end. Written twice in the same environment the file is byte-identical.
+- `--check` (CI tests job, after the engine tests) fails when a pinned version differs from the listed one, an installed shipped package has no section, the npm, crate or download lists differ from the lock files and engine records in either direction, or a runtime section is missing. It needs no cargo and no network.
+- The engine serves the file as text from `GET /api/notices` (404 when a build lacks it, capped at 16 MiB, `no-store`), behind the window key; a frozen engine reads it from its bundle root, where `--add-data` puts it. The text lint skips the file and `setup/notices_texts/`, since licence texts are quoted as their authors wrote them.
+- Not covered: the iPad engine does not serve `/api/notices` yet (the contract check lists it).
+
 ## unreleased · the shared finder is 1.1.0, the family's one Windows starter
 
 - refers-to: services/agent_lookup.py (finder 1.1.0, copied byte for byte from FormVis) :: CommandLineRefused, REFUSAL, plain_name, batch_file, shim_target, cmd_safe, start_argv, check; setup/agents.py :: LOOKUP_HASHES; routers/terminal.py :: REFUSED, claude_open, agent_open; tests/agents/test_agent_lookup.py; tests/agents/test_agent_refusal_route.py (new)

@@ -1,6 +1,6 @@
 # FormMorpheus notices
 
-FormMorpheus is licensed under the Apache License 2.0 (`LICENSE`). It includes or depends on the following work. Every new dependency, binary, model or data file gets a row here before it ships.
+FormMorpheus is licensed under the Apache License 2.0 (`LICENSE`). It includes or depends on the following work. Every new dependency, binary, model or data file gets a row here before it ships. This is the human list; the full licence texts (copyright lines, conditions and disclaimers) of everything that ships are in `THIRD-PARTY-NOTICES.txt`, written and checked by `setup/notices.py`, installed with every build beside this file and `LICENSE`, frozen into the engine and shown under About FormMorpheus, Third-party notices.
 
 | Component | Use | License |
 | --- | --- | --- |
