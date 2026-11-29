@@ -23,7 +23,7 @@ AGENTS_ROUTER = ROOT / "backend" / "app" / "routers" / "agents.py"
 DOCK_MODULE = ROOT / "frontend" / "src" / "dock"
 LOOKUP = ROOT / "backend" / "app" / "services" / "agent_lookup.py"
 LOOKUP_HASHES = {"1.0.0": "252ea9bb9419d4990f174f91914f09800497bc69e98f849f5643bbf4217cc3f3", "1.0.1": "62667f9b68b7d101e1896ce617240424e33b7e498c560bc79d45f0ab26c77d51",
-                 "1.0.2": "fb825f40070a3c1d53f6723f919bd84d19383d0ae514be2947a54cd54a50d95b"}
+                 "1.0.2": "08e173783595396d887315c49a5c4f52cf4af8c04f8ef62a7e738bff5c11f622"}
 PORT = int(os.environ.get("FORMMORPHEUS_PORT") or 9494)
 PY = "python" if os.name == "nt" else "python3"
 USAGE = """usage: ./formmorpheus agents install [--dry-run]   set up Claude Code, Codex, Cursor and Antigravity here and in the folder you ran it from

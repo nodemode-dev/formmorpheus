@@ -371,5 +371,34 @@ def test_start_argv_on_windows_refuses_a_shim_path_the_interpreter_would_read():
         agent_lookup.start_argv(["C:\\a&b\\claude.cmd", "-v"], {}, "win32")
 
 
+def test_start_argv_on_windows_refuses_joining_characters_when_the_cmd_path_has_a_space():
+    with pytest.raises(LookupError):
+        agent_lookup.start_argv(["C:\\Program Files\\x\\claude.cmd", "Tom & Jerry"], {}, "win32")
+
+
+def test_start_argv_on_windows_keeps_spaced_text_for_a_cmd_path_with_a_space():
+    argv = agent_lookup.start_argv(["C:\\Program Files (x86)\\x\\tool.cmd", "say hi"], {"COMSPEC": "C:\\cmd.exe"}, "win32")
+    assert argv == ["C:\\cmd.exe", "/c", "C:\\Program Files (x86)\\x\\tool.cmd", "say hi"]
+
+
+@pytest.mark.parametrize("name", ["C:\\x\\claude.cmd.", "C:\\x\\claude.BAT ", "C:\\x\\claude.cmd. ."])
+def test_start_argv_on_windows_treats_a_trailing_dot_or_space_as_a_cmd(name):
+    with pytest.raises(LookupError):
+        agent_lookup.start_argv([name, "a&b"], {}, "win32")
+
+
+def test_start_argv_on_windows_never_starts_a_shim_through_a_node_that_is_a_cmd(tmp_path):
+    text = NODE_SHIM.replace("node.exe", "node.cmd").replace('SET "_prog=node"', 'SET "_prog=%dp0%\\node.bat"')
+    path = shim(tmp_path, text, "node.cmd", "node.bat", "node_modules\\pkg\\cli.js")
+    argv = agent_lookup.start_argv([str(path), "-v"], {"COMSPEC": "C:\\cmd.exe"}, "win32")
+    assert argv == ["C:\\cmd.exe", "/c", str(path), "-v"]
+
+
+def test_check_reports_text_the_interpreter_cannot_take_as_broken():
+    found = agent_lookup.Found("claude", "Claude Code", "C:\\a&b\\claude.cmd", "path", "found")
+    checked = agent_lookup.check(found, {}, platform="win32", fresh=True)
+    assert checked.state == "broken" and "cannot be passed" in checked.error
+
+
 def test_start_argv_on_windows_leaves_an_exe_argument_as_it_is():
     assert agent_lookup.start_argv(["C:\\x\\claude.exe", 'say "hi" & 50%'], {}, "win32") == ["C:\\x\\claude.exe", 'say "hi" & 50%']

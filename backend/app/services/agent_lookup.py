@@ -363,6 +363,12 @@ _SHIM_TARGET = re.compile(r'"%dp0%\\([^"%]+)"\s*%\*')
 _SHIM_PROG = re.compile(r'SET "_prog=((?:%dp0%\\)?[^"%]+)"', re.I)
 _CMD_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _CMD_SPECIAL = re.compile(r"[&|<>^!()]")
+_CMD_JOIN = re.compile(r"[&|<>^]")
+
+
+def _batch(path: str) -> bool:
+    # Windows drops trailing dots and spaces from a file name, so "x.cmd." still runs as a .cmd
+    return path.rstrip(". ").lower().endswith((".cmd", ".bat"))
 
 
 def _in_shim_folder(base: Path, rel: str) -> Path:
@@ -392,7 +398,8 @@ def _shim_target(shim: str, env: dict) -> list[str] | None:
             found = str(here) if here.is_file() else None
         else:
             found = shutil.which(prog, path=env.get("PATH"))
-        if found:
+        # a node that is itself a .cmd or .bat would bring the command interpreter back
+        if found and not _batch(found):
             return [found, str(target)]
     return None
 
@@ -410,6 +417,16 @@ def _cmd_word(word: str) -> str:
     return word
 
 
+def _cmd_words(words: list[str]) -> list[str]:
+    """Every word checked by _cmd_word. When the program's path has a space or tab it is put in quotes, and the command
+    interpreter then drops the first and the last quote of the line, which moves the quoting of every word after it, so
+    & | < > and ^ are refused in every word."""
+    out = [_cmd_word(w) for w in words]
+    if (" " in out[0] or "\t" in out[0]) and any(_CMD_JOIN.search(w) for w in out):
+        raise LookupError("That text cannot be passed to the program: leave out & | < > and ^, or install the program in a folder without spaces.")
+    return out
+
+
 def start_argv(cmd: list, env: dict | None = None, platform: str | None = None) -> list[str]:
     """How a program is started, the same for a tab, Chat and a check: through the person's login shell on macOS and Linux
     (exec, so the process is the program), directly on Windows. An npm .cmd shim is started as the program or the node
@@ -417,11 +434,11 @@ def start_argv(cmd: list, env: dict | None = None, platform: str | None = None) 
     words = [str(c) for c in cmd]
     env = os.environ if env is None else env
     if windows(platform):
-        if words[0].lower().endswith((".cmd", ".bat")):
+        if _batch(words[0]):
             direct = _shim_target(words[0], env)
             if direct:
                 return [*direct, *words[1:]]
-            return [env.get("COMSPEC") or "cmd.exe", "/c", *(_cmd_word(w) for w in words)]
+            return [env.get("COMSPEC") or "cmd.exe", "/c", *_cmd_words(words)]
         return words
     shell = login_shell(env, platform)
     fish = Path(shell).name == "fish"
@@ -473,6 +490,8 @@ def check(found: Found, env: dict | None = None, timeout: float = 15.0, fresh: b
             kept = ("broken", None, f"it gave no answer to --version in {timeout:g} seconds", time.monotonic())
         except OSError as exc:
             kept = ("broken", None, exc.strerror or str(exc), time.monotonic())
+        except LookupError as exc:
+            kept = ("broken", None, str(exc), time.monotonic())
         with _lock:
             _checked[key] = kept
     found.state, found.version, found.error = kept[0], kept[1], kept[2]
