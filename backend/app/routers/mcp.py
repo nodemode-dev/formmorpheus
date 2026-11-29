@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 
 from app.core import config, window_key
 from app.routers import characters, exports, fonts, jobs, library, trash, voice
-from app.services import agent_access, bridge, claude_code, movies, voice_remote, voice_runtime
+from app.services import agent_access, bridge, claude_code, comfy_bridge, movies, voice_remote, voice_runtime
 from app.services import ffmpeg as ff
 
 router = APIRouter()
@@ -29,6 +29,8 @@ EXPORT_WAIT = 600.0
 IMPORT_WAIT = 120.0
 VOICE_WAIT = 600.0
 SUBTITLE_WAIT = 120.0
+COMFY_WAIT = 1800.0
+COMFY_MODES = ["fluid", "animate", "erase", "add", "relight", "matte", "upscale"]
 MAX_SUBTITLE_LINES = 2000
 MAX_SUBTITLE_TEXT = 500
 MAX_SRT = 400_000
@@ -42,7 +44,8 @@ IMPORTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".bmp", ".tif", ".
 INSTRUCTIONS = ("FormMorpheus is an animation studio on this computer; its movies are .fmo files in the person's library folder. "
                 "Start with get_context. list_movies, get_movie and get_movie_picture read; manage_movie creates, renames, duplicates, "
                 "deletes (to Recently Deleted) and restores movies; list_characters reads the saved characters; list_voices reads the AI voices and "
-                "whether each is ready; list_subtitles reads a movie's subtitles; export_movie, import_file, add_character, add_voice and set_subtitles are carried out by the open "
+                "whether each is ready; list_subtitles reads a movie's subtitles; comfy_status, comfy_workflows and comfy_job read the person's Comfy server, "
+                "and comfy_generate makes video with it; export_movie, import_file, add_character, add_voice, set_subtitles and comfy_generate are carried out by the open "
                 "FormMorpheus window after the person agrees there. list_commands lists the other commands and run_command runs one. Changes need the "
                 "person's yes: outside agents are off until they allow them in the window.")
 NO_WINDOW = "Open FormMorpheus first: the FormMorpheus window does this ({what}), and none is open. Ask the person to open FormMorpheus, then retry."
@@ -152,6 +155,22 @@ TOOLS = [
                      "size": {"type": "number", "minimum": 2, "maximum": 15, "description": "Percent of the movie's height"},
                      "position": {"type": "string", "enum": ["top", "middle", "bottom"]}, "color": {"type": "string", "description": "#rrggbb"},
                      "band": {"type": "boolean", "description": "A dark band behind the words"}}}}),
+    _tool("comfy_status", "reads", "Reads the person's Comfy server without the window: its address, whether FormMorpheus can reach it, whether the "
+          "generation pack is installed and recent enough, its memory profile and device, and whether a sign-in key is stored. Nothing is changed.", {}),
+    _tool("comfy_workflows", "reads", "Reads the generation workflows the Comfy server offers: each one's id, title, what it makes, its slots (name, type, "
+          "default, limits) and whether everything it needs is installed there, with what is missing when not. Needs the pack installed.", {}),
+    _tool("comfy_job", "reads", "Reads one Comfy job by its id: its state (queued, running, done, failed, cancelled), progress, the result files when it is done, "
+          "and the reason when it failed. Nothing is changed.",
+          {"job": {"type": "string", "description": "A job id such as job_ followed by 24 hex digits"}}, ["job"]),
+    _tool("comfy_generate", "asks", "Asks first: the person approves in the FormMorpheus window, which then sends the blocks selected on its Timeline (and their "
+          "drawings or keyframes) to the Comfy server, waits for the job, and places the results on new tracks at the source's start, in the movie open there "
+          "(or in movie, which it opens), then saves the movie. mode: fluid (a shot from flipbook keyframes), animate (a drawing), erase, add or relight "
+          "(on a video block, from a drawing at its first frame), matte or upscale. prompt and seed are optional; slots sets other plain values of the workflow, "
+          "as comfy_workflows lists them. The Comfy server must be ready for that mode. Waits up to 2 minutes for the answer and 30 minutes for the work.",
+          {"mode": {"type": "string", "enum": COMFY_MODES}, "prompt": {"type": "string", "maxLength": 4000, "description": "What to make"},
+           "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647}, "slots": {"type": "object", "description": "Other plain slot values by slot name"},
+           "movie": {"type": "string", "description": "A movie's name, as list_movies gives it (default the movie open in the window)"}},
+          ["mode"]),
     _tool("list_commands", "reads", "Reads the commands that are not tools: id, class (reads, changes the library) and what each does; id returns one with its parameters.",
           {"id": _S}),
     _tool("run_command", "changes", "Changes the library or reads, as the command's class says: runs one command from list_commands with its params. "
@@ -727,6 +746,99 @@ async def t_set_subtitles(a: Agent, args: dict) -> dict:
     return _ok((into or "The movie") + f" now has {count} subtitle line{'s' if count != 1 else ''}, {'shown' if shown else 'not shown'} in the video"
                + (", and the movie was saved." if out.get("saved") else "; the movie is not saved yet."),
                {"movie": into or None, "lines": count, "show": shown, "saved": bool(out.get("saved"))})
+
+
+async def _comfy(fn, *a):
+    try:
+        return await asyncio.to_thread(fn, *a)
+    except comfy_bridge.ComfyError as exc:
+        raise ToolError(str(exc))
+
+
+async def t_comfy_status(a: Agent, args: dict) -> dict:
+    url = comfy_bridge.current_url()
+    hs = await _comfy(comfy_bridge.handshake, url)
+    has_key = comfy_bridge._key() is not None
+    if not hs.get("installed"):
+        words = f"Comfy at {url}: " + str(hs.get("message") or "not available.")
+    elif not hs.get("supported"):
+        words = f"Comfy at {url}: " + str(hs.get("message") or "too old for this pack.")
+    else:
+        words = f"Comfy at {url} is ready: the generation pack is installed" + (f", memory profile {hs.get('memory_profile')}" if hs.get("memory_profile") else "") + (f", device {hs.get('device')}" if hs.get("device") else "") + "."
+    return _ok(words, {"url": url, "reachable": bool(hs.get("reachable")), "installed": bool(hs.get("installed")), "supported": bool(hs.get("supported")),
+                       "memoryProfile": hs.get("memory_profile"), "device": hs.get("device"), "hasKey": has_key, "message": hs.get("message")})
+
+
+async def t_comfy_workflows(a: Agent, args: dict) -> dict:
+    found = await _comfy(comfy_bridge.workflows)
+    rows = []
+    lines = []
+    for w in found.get("workflows") or []:
+        slots = [{k: s.get(k) for k in ("name", "type", "required", "default", "min", "max", "choices") if s.get(k) is not None} for s in w.get("slots") or [] if isinstance(s, dict)]
+        rows.append({"id": w.get("id"), "title": w.get("title"), "description": w.get("description"), "ready": bool(w.get("ready")), "slots": slots})
+        lines.append(f"{w.get('id')} · {w.get('title') or ''} · {'ready' if w.get('ready') else 'not ready'} · slots: " + (", ".join(f"{s['name']} ({s['type']})" for s in slots) or "none"))
+    if not rows:
+        return _ok("The Comfy server offers no workflows.", {"workflows": []})
+    return _ok(f"{len(rows)} workflow{'s' if len(rows) != 1 else ''}:\n" + "\n".join(lines), {"workflows": rows, "memoryProfile": found.get("memory_profile")})
+
+
+async def t_comfy_job(a: Agent, args: dict) -> dict:
+    jid = str(args.get("job") or "").strip()
+    if not jid:
+        raise ToolError("Give job, a job id.")
+    out = await _comfy(comfy_bridge.job_status, jid)
+    job = out["job"]
+    files = comfy_bridge.result_files(job) if job.get("state") == "done" else []
+    state = str(job.get("state") or "unknown")
+    words = f"Job {jid} is {state}."
+    prog = job.get("progress")
+    if state == "running" and isinstance(prog, dict) and prog.get("max"):
+        words += f" Step {prog.get('value')} of {prog.get('max')}."
+    if state == "done":
+        words += f" {len(files)} result file{'s' if len(files) != 1 else ''}."
+    if state == "failed" and job.get("error"):
+        words += f" {job['error'] if isinstance(job['error'], str) else (job['error'].get('message') or '')}".rstrip()
+    return _ok(words, {"job": {"id": jid, "state": state, "progress": prog if isinstance(prog, dict) else None},
+                       "files": [{"name": f.get("name"), "kind": f.get("kind"), "bytes": f.get("bytes")} for f in files]})
+
+
+async def t_comfy_generate(a: Agent, args: dict) -> dict:
+    mode = str(args.get("mode") or "").strip()
+    if mode not in COMFY_MODES:
+        raise ToolError("mode is one of " + ", ".join(COMFY_MODES) + ".")
+    payload: dict = {"mode": mode}
+    if args.get("prompt") is not None:
+        if not isinstance(args["prompt"], str):
+            raise ToolError("prompt is text.")
+        payload["prompt"] = args["prompt"].strip()[:4000]
+    if args.get("seed") is not None:
+        try:
+            seed = int(args["seed"])
+        except (TypeError, ValueError):
+            seed = -1
+        if not 0 <= seed <= 2147483647:
+            raise ToolError("seed is a whole number from 0 to 2147483647.")
+        payload["seed"] = seed
+    if args.get("slots") is not None:
+        if not isinstance(args["slots"], dict) or len(args["slots"]) > 64 or any(not isinstance(k, str) or len(k) > 64 for k in args["slots"]):
+            raise ToolError("slots is an object of plain values by slot name, as comfy_workflows lists them.")
+        payload["slots"] = args["slots"]
+    movie = str(args.get("movie") or "").strip()
+    if movie:
+        payload["movie"] = _movie(movie).stem
+    hs = await _comfy(comfy_bridge.handshake)
+    if not hs.get("installed") or not hs.get("supported"):
+        raise ToolError("Nothing was generated. " + str(hs.get("message") or "The Comfy server is not ready."))
+    where = f"the movie {payload['movie']}" if movie else "the movie open in the window"
+    out = await _window(a, "comfy_generate", payload, f"send the selected blocks to the Comfy server ({mode}) and add the results to {where}", COMFY_WAIT)
+    try:
+        blocks = int(out.get("blocks") or 0)
+    except (TypeError, ValueError):
+        blocks = 0
+    into = str(out.get("movie") or payload.get("movie") or "")
+    note = str(out.get("text") or "")
+    return _ok(f"Made {blocks} block{'s' if blocks != 1 else ''} with Comfy ({mode})" + (f" in {into}" if into else "") + (", and the movie was saved." if out.get("saved") else "; the movie is not saved yet.") + (f" {note}" if note else ""),
+               {"mode": mode, "blocks": blocks, "movie": into or None, "saved": bool(out.get("saved")), "text": note or None})
 
 
 async def t_list_commands(a: Agent, args: dict) -> dict:

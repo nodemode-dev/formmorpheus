@@ -15,6 +15,7 @@ import type { Movie, SubtitleStyle, Track } from '../engine/types';
 import { placeCharacter, unpackCharacter } from '../ui/characters-panel';
 import { t } from '../ui/i18n';
 import type { SpokenOnTimeline } from './voice-commands';
+import { runComfyFromAgent } from './features/comfy-generate';
 
 export interface BridgeDeps {
   engine: Engine;
@@ -174,6 +175,27 @@ export function startAgentBridge(d: BridgeDeps): void {
     return { ok: true, content: done.name, seconds: done.seconds, movie: d.engine.libraryName ?? d.engine.movie?.name ?? '', saved };
   };
 
+  const generate = async (a: Args): Promise<Result> => {
+    const name = text(a.movie);
+    if (name) {
+      const blocked = await front(name);
+      if (blocked) return { ok: false, error: blocked };
+    }
+    if (!d.engine.movie) return { ok: false, error: t('FormMorpheus could not open that movie.') };
+    const seed = whole(a.seed);
+    const slots = a.slots && typeof a.slots === 'object' && !Array.isArray(a.slots) ? (a.slots as Record<string, unknown>) : undefined;
+    let done: { blocks: number; text: string };
+    try {
+      done = await runComfyFromAgent({ mode: text(a.mode), ...(text(a.prompt) ? { prompt: text(a.prompt) } : {}), ...(seed === undefined ? {} : { seed }), ...(slots ? { slots } : {}) });
+    } catch (e) {
+      if (e instanceof ApiError) return { ok: false, error: e.message };
+      throw e;
+    }
+    if (!done.blocks) return { ok: false, error: done.text || t('Comfy made nothing to add.') };
+    const saved = await d.save();
+    return { ok: true, blocks: done.blocks, text: done.text, movie: d.engine.libraryName ?? d.engine.movie?.name ?? '', saved };
+  };
+
   const setSubtitles = async (a: Args): Promise<Result> => {
     const name = text(a.movie);
     if (name) {
@@ -235,7 +257,7 @@ export function startAgentBridge(d: BridgeDeps): void {
     else {
       working = true;
       try {
-        result = item.kind === 'export_movie' ? await exportMovie(a) : item.kind === 'import_file' ? await importFile(item.id, a) : item.kind === 'add_character' ? await addCharacter(a) : item.kind === 'add_voice' ? await addVoice(a) : item.kind === 'set_subtitles' ? await setSubtitles(a) : { ok: false, error: t('This FormMorpheus window does not know that request.') };
+        result = item.kind === 'export_movie' ? await exportMovie(a) : item.kind === 'import_file' ? await importFile(item.id, a) : item.kind === 'add_character' ? await addCharacter(a) : item.kind === 'add_voice' ? await addVoice(a) : item.kind === 'set_subtitles' ? await setSubtitles(a) : item.kind === 'comfy_generate' ? await generate(a) : { ok: false, error: t('This FormMorpheus window does not know that request.') };
       } catch (e) {
         result = { ok: false, error: said(e, t('FormMorpheus could not do that.')) };
       }
