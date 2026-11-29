@@ -14,6 +14,8 @@ from app.routers import save_to, fonts,audio_encode, proxy, brushes, characters,
 from app.routers import agents, mcp, terminal
 from app.routers import video_tools
 from app.routers import voice
+from app.routers import comfy
+from app.services import comfy_bridge
 from app.routers import scenes
 from app.services import claude_code
 from app.services import terminal as terminals
@@ -50,6 +52,8 @@ app.include_router(proxy.router, prefix="/api/proxy")
 app.include_router(video_tools.router, prefix="/api/video-tools")
 app.include_router(voice.router, prefix="/api/voice")
 app.on_event("startup")(jobs.sweep)
+app.include_router(comfy.router, prefix="/api/comfy")
+app.on_event("shutdown")(comfy_bridge.stop_follow)
 app.include_router(files.router, prefix="/api/files")
 app.include_router(trash.router, prefix="/api/trash")
 app.include_router(recovery.router, prefix="/api/recovery")
