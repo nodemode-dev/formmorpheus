@@ -32,6 +32,14 @@ Last updated: 2026-11-27 · scenes of your own
 
 - Every ffmpeg read of an imported file passes `-protocol_whitelist file`, as the proxy and the audio encodes do. An import that starts as a text list of other files (a playlist, a concat list, an SDP description) answers 400, and a playlist or list ending is stored as `in.bin`, so ffmpeg goes by the content.
 
+## unreleased · settings writers never undo each other
+
+- refers-to: core/config.py :: write_settings, update_settings; routers/system.py :: set_library; services/agent_access.py :: set_choice; services/voice_remote.py :: save_local
+- kind: decision
+- logged: 2026-11-28
+
+- `update_settings(change)` reads, changes and writes settings.json under one lock, and each write uses its own part file, removed if the swap fails. Choosing a library folder reads the settings again after the copy, so an outside-agents choice or a voice setting made while a large library was copied is kept.
+
 ## v0.37.0 · scenes of your own
 
 - refers-to: routers/scenes.py; services/scenes.py; routers/trash.py :: _meta, restore; main.py

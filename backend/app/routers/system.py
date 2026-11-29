@@ -71,14 +71,13 @@ def set_library(body: LibraryBody) -> dict:
     if config.library_source() == "override":
         raise HTTPException(409, "The library folder is set by FORMMORPHEUS_LIBRARY_DIR, so it cannot be changed here.")
     old = config.library_dir()
-    settings = config.read_settings()
     if body.dir is None or not body.dir.strip():
-        settings.pop("libraryDir", None)
+        chosen = None
         target = config.default_library_dir()
         target.mkdir(parents=True, exist_ok=True)
     else:
         target = _safe_folder(body.dir)
-        settings["libraryDir"] = str(target)
+        chosen = str(target)
     copied = 0
     if body.copyMovies and target.resolve() != old.resolve():
         # Top-level movies and order file, the legacy stacks file, then each stack folder (movies + hidden order file).
@@ -100,7 +99,9 @@ def set_library(body: LibraryBody) -> dict:
             sub.mkdir(exist_ok=True)
             for src in list(d.glob(f"*{config.PROJECT_EXT}")) + [d / ".order.json"]:
                 copied += _copy(src, sub / src.name)
-    config.write_settings(settings)
+    # read again after the copy: a choice made in Preferences while it ran is kept
+    rest = lambda s: {k: v for k, v in s.items() if k != "libraryDir"}
+    config.update_settings(lambda s: rest(s) if chosen is None else {**rest(s), "libraryDir": chosen})
     return {"dir": str(config.library_dir()), "copied": copied, "source": config.library_source()}
 
 
