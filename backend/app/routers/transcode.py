@@ -50,6 +50,23 @@ JOBS: dict[str, Transcode] = {}
 MAX_CONCURRENT = 2
 PROBE_TIMEOUT = 30
 _slots: asyncio.Semaphore | None = None
+# ffmpeg reads only the one local file it is given: playlist and list formats name other files to open
+LOCAL_ONLY = ("-protocol_whitelist", "file")
+LIST_ENDINGS = frozenset({".m3u", ".m3u8", ".ffconcat", ".concat", ".txt", ".sdp", ".pls", ".xspf", ".cue"})
+LIST_HEADS = (b"#extm3u", b"ffconcat", b"<", b"#ext", b"file ", b"[playlist]", b"v=0")
+
+
+def _input_name(name: str) -> str:
+    suffix = Path(name).suffix[:12]
+    if not re.fullmatch(r"\.[A-Za-z0-9]+", suffix) or suffix.lower() in LIST_ENDINGS:
+        return "in.bin"
+    return "in" + suffix
+
+
+def _starts_as_a_list(src: Path) -> bool:
+    with open(src, "rb") as f:
+        head = f.read(64).lstrip(b"\xef\xbb\xbf \t\r\n").lower()
+    return head.startswith(LIST_HEADS)
 
 
 def _get(job_id: str) -> Transcode:
@@ -118,7 +135,7 @@ def capabilities() -> dict:
 async def _duration(path: str, src: Path) -> tuple[float, bool]:
     """Seconds and whether the first video stream carries alpha, from `ffmpeg -i`."""
     proc = await asyncio.create_subprocess_exec(
-        path, "-hide_banner", "-nostdin", "-i", str(src), stdin=asyncio.subprocess.DEVNULL,
+        path, "-hide_banner", "-nostdin", *LOCAL_ONLY, "-i", str(src), stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
     )
     _, err = await _communicate(proc)
@@ -132,7 +149,7 @@ async def _duration(path: str, src: Path) -> tuple[float, bool]:
 
 
 def _command(info: ff.FfmpegInfo, src: Path, out: Path, kind: str, alpha: bool, encoder: str) -> list[str]:
-    cmd = [info.path, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-i", str(src)]
+    cmd = [info.path, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats", *LOCAL_ONLY, "-i", str(src)]
     if kind == "audio":
         return cmd + ["-vn", "-map", "0:a:0", "-c:a", "pcm_s16le", "-ar", "48000", str(out)]
     # sizes must be even for 4:2:0
@@ -231,7 +248,7 @@ def _heif_with_ffmpeg(info: ff.FfmpegInfo, src: Path, out: Path) -> None:
     import subprocess
 
     done = subprocess.run(
-        [info.path, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-i", str(src), "-frames:v", "1", "-an", "-pix_fmt", "rgba", str(out)],
+        [info.path, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", *LOCAL_ONLY, "-i", str(src), "-frames:v", "1", "-an", "-pix_fmt", "rgba", str(out)],
         capture_output=True, text=True, timeout=120, check=False, stdin=subprocess.DEVNULL,
     )
     if done.returncode != 0 or not out.is_file() or out.stat().st_size == 0:
@@ -276,9 +293,11 @@ async def start(request: Request, kind: str, name: str = "import") -> dict:
     job_id = uuid.uuid4().hex[:16]
     folder = config.jobs_dir() / f"import-{job_id}"
     folder.mkdir(parents=True, exist_ok=True)
-    src = folder / ("in" + (Path(name).suffix[:12] if re.fullmatch(r"\.[A-Za-z0-9]+", Path(name).suffix[:12]) else ".bin"))
+    src = folder / _input_name(name)
     try:
         await _stream_to(request, src, MAX_IMPORT_BYTES)
+        if _starts_as_a_list(src):
+            raise HTTPException(400, "That file is not a picture, a video or a sound.")
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise
