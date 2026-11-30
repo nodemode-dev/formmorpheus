@@ -12,9 +12,13 @@ A Comfy server can now make video for your movie. Create · Generate with Comfy.
 - Preferences has a Comfy page: the server's address (a Comfy server on this computer by default, or `FORMMORPHEUS_COMFY_URL`), Test, and an optional sign-in key kept in this computer's keychain and sent only to that server.
 - When the server is not ready, the card lists what it lacks in plain words: the pack to install, the nodes, or each model with its size and the folder to put it in. Comfy-FormBridge-Suite must be installed in the server's `custom_nodes` folder.
 - Outside agents can check the server and follow its jobs, and `comfy_generate` makes video with your approval in the window, using the blocks you have selected. See Agents in the manual.
+- A long menu shows a soft fade and a small arrow at its bottom while more items are below, and they go once you reach the last item.
 
 ### Improved
 - A movie file whose note of where a video came from is damaged still opens; the note is dropped and the video stays.
+
+### Fixed
+- Windows and Linux: menus from the menu bar, their submenus and right-click menus such as the Stage menu no longer cover the menu bar. They stay at most three quarters of the window tall and scroll; right-click menus still open at the pointer.
 
 ## 0.38.1 · 2026-11-29
 
