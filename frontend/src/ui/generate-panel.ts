@@ -300,7 +300,7 @@ export class GeneratePanel {
       setText(this.step, t('Bringing the result in...'));
       const placed = await land(this.deps, mode, wf, done, src, form.prompt(), ctrl.signal);
       if (placed.text) this.onText(placed.text);
-      const seed = done.seed_used !== undefined ? ` · ${t('seed {n}').replace('{n}', String(done.seed_used))}` : '';
+      const seed = typeof done.seed_used === 'number' ? ` ·${t('seed {n}').replace('{n}', String(done.seed_used))}` : '';
       setText(this.status, placed.blocks ? t('{n} blocks added').replace('{n}', String(placed.blocks)) + seed : placed.text ? t('Words added to the prompt.') : t('The job gave nothing to place.'));
     } catch (e) {
       if (isAbort(e)) setText(this.status, t('Cancelled.'));

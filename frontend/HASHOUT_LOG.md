@@ -27,7 +27,7 @@ Last updated: 2026-11-29 · free library names compared the way the engine store
 - Results are placed directly (`importMedia`, `importSequence`, preload, `firstPictures`) inside one `engine.run` named `Comfy: <title>`, so the shot, the mask and the provenance are one undo step. The agent path (`runComfyFromAgent`) uses the same code and saves the movie afterwards, as `add_voice` does.
 - `Asset.generated` is optional and passes through `.fmo` untouched; `normalize.ts` drops it when it has no workflow string, so a damaged note never blocks a movie from opening.
 - The command, the Create entry and the Preferences section are skipped when `platform.kind === 'ipad'`.
-- Open: the mask track uses luminance mode, to be confirmed on a real run with the pack installed.
+- The mask track uses luminance mode, checked on a real run of `formbridge.selftest.matte` against a CPU Comfy: white keeps the result and black shows the source underneath. The shot and the matte land at the source's start, and one Undo removes both.
 - The error box, the readiness list and the slot-form area keep a reserved minimum height and switch with `visibility` (class `is-empty`), not `display: none`, so the card, which is anchored at the bottom, never jumps after a fetch.
 - The readiness that `GET /api/comfy/workflows` attaches to each workflow is used as is; `/readiness` is called only when it is missing.
 - Slot type `media` (a still, a sequence or a movie) is filled the same way as `video`, `movie` and `frames`: the source block's file.
