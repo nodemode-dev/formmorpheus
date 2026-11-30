@@ -154,7 +154,7 @@ def crate_sections(cargo: bool, offline: bool) -> List[Section]:
     for crate in notices_crates.locked_crates(TAURI):
         info = notices_crates.describe(crate, metadata)
         sections.append(Section("crate", crate[0], crate[1], info["licence"], info["source"], info["files"],
-                                CRATE_NOTES.get(info["state"], "")))
+                                info["note"] or CRATE_NOTES.get(info["state"], "")))
     return sections
 
 

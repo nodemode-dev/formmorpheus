@@ -73,3 +73,24 @@ def test_the_check_names_a_pinned_python_package_listed_at_another_version(notic
 def test_a_missing_file_is_reported(notices, tmp_path):
     problems = notices.check(str(tmp_path / "none.txt"))
     assert len(problems) == 1 and problems[0].endswith("none.txt is missing")
+
+
+def test_crates_published_without_a_licence_file_carry_the_vendored_texts_and_their_source(notices):
+    sections = notices.parse(NOTICES.read_text(encoding="utf-8"))
+    crates = {s.name: s for s in sections if s.kind == "crate"}
+    assert not [name for name, s in crates.items() if not s.files], "a crate still has no licence text"
+    assert "from https://github.com/madsmtm/objc2 at " in crates["objc2"].note
+    assert "reconstructed from the SPDX MPL-2.0 text" in crates["selectors"].note
+
+
+def test_a_vendored_folder_gives_its_files_without_source_txt_and_a_note(notices, tmp_path):
+    crates = __import__("notices_crates")
+    folder = tmp_path / "demo-1.0.0"
+    folder.mkdir()
+    (folder / "LICENSE").write_text("the text\n", encoding="utf-8")
+    (folder / "SOURCE.txt").write_text("Upstream licence files.\nRepository: https://example.org/demo\nRef: abc123\n",
+                                       encoding="utf-8")
+    files, note = crates.vendored_texts(("demo", "1.0.0"), str(tmp_path))
+    assert files == [("LICENSE", "the text\n")]
+    assert note.endswith("from https://example.org/demo at abc123.")
+    assert crates.vendored_texts(("absent", "0.1.0"), str(tmp_path)) is None
