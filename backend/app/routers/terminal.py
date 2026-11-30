@@ -9,7 +9,10 @@ from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisco
 from pydantic import BaseModel, Field
 
 from app.core import window_key
-from app.services import agent_programs, claude_code, terminal
+from app.services import agent_lookup, agent_programs, claude_code, terminal
+
+# the person's text that the Windows command interpreter would change is theirs to fix, so it is a conflict, not a fault
+REFUSED = (LookupError, agent_lookup.CommandLineRefused)
 
 router = APIRouter(prefix="/api", tags=["terminal"])
 
@@ -111,7 +114,7 @@ async def claude_open(body: ClaudeBody, request: Request) -> dict:
     terminal.bind(asyncio.get_running_loop())
     try:
         return claude_code.open_tab(body.prompt, body.cols, body.rows, body.fresh, body.resume)
-    except LookupError as exc:
+    except REFUSED as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except OSError as exc:
         raise HTTPException(status_code=500, detail=f"Claude Code could not start: {exc}") from None
@@ -125,7 +128,7 @@ async def agent_open(kind: str, body: AgentBody, request: Request) -> dict:
     terminal.bind(asyncio.get_running_loop())
     try:
         return agent_programs.open_tab(kind, body.cols, body.rows)
-    except LookupError as exc:
+    except REFUSED as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except OSError as exc:
         raise HTTPException(status_code=500, detail=f"{agent_programs.PROGRAMS[kind]['title']} could not start: {exc}") from None

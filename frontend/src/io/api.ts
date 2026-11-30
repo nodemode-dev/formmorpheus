@@ -67,6 +67,11 @@ async function picture(path: string, v: number | undefined, opts: { el?: Element
   return res;
 }
 
+/** The full third-party licence texts the engine carries (THIRD-PARTY-NOTICES.txt). */
+export async function thirdPartyNotices(): Promise<string> {
+  return (await request('/notices')).text();
+}
+
 const lib = (name: string): string =>`/library/${encodeURIComponent(name)}`;
 
 export const api = {

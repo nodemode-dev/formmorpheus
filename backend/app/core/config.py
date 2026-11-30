@@ -136,6 +136,15 @@ def trash_dir() -> Path:
     return _ensure(data_dir() / "Recently Deleted")
 
 
+NOTICES_NAME = "THIRD-PARTY-NOTICES.txt"
+
+
+def notices_path() -> Path:
+    """The full third-party licence texts: frozen into the engine (bundled at its root), or at the repository root."""
+    bundle = getattr(sys, "_MEIPASS", None)
+    return Path(bundle) / NOTICES_NAME if getattr(sys, "frozen", False) and bundle else REPO_DIR / NOTICES_NAME
+
+
 def dist_dir() -> Path | None:
     raw = os.environ.get("FORMMORPHEUS_DIST")
     path = Path(raw) if raw else REPO_DIR / "frontend" / "dist"

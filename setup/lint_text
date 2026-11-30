@@ -14,8 +14,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKIP_DIRS = {"node_modules", "dist", "target", "venv", ".git", "__pycache__", "build", "dist-engine", "gen"}
-SKIP_FILES = {"package-lock.json", "Cargo.lock", "lint_text", "lint_text_banned.txt"}
+# third-party licence texts are quoted as their authors wrote them
+SKIP_DIRS = {"node_modules", "dist", "target", "venv", ".git", "__pycache__", "build", "dist-engine", "gen", "notices_texts"}
+SKIP_FILES = {"package-lock.json", "Cargo.lock", "lint_text", "lint_text_banned.txt", "THIRD-PARTY-NOTICES.txt"}
 RULE_DOCS = {"CLAUDE.md", "AGENTS.md", ".docs/wiki/Contributing.md"}
 BINARY_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".icns", ".woff", ".woff2", ".ttf", ".otf", ".zip", ".mp4", ".mov", ".webm", ".wav", ".mp3", ".fmo", ".pdf", ".tif", ".tiff", ".wasm", ".gz"}
 MAX_BYTES = 4 * 1024 * 1024

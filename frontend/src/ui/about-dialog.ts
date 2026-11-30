@@ -1,6 +1,6 @@
 import notice from '../../../NOTICE.md?raw';
 import '../styles/onboarding.css';
-import { capabilities } from '../io/api';
+import { capabilities, thirdPartyNotices } from '../io/api';
 import { platform } from '../platform';
 import { VERSION } from '../version';
 import { Dialog } from './dialogs';
@@ -32,6 +32,8 @@ export class AboutDialog extends Dialog {
       <p class="fm-about-credits"></p>
       <button class="cv-btn fm-about-lic" type="button" aria-expanded="false">Licenses</button>
       <div class="fm-about-notice" hidden tabindex="0"></div>
+      <button class="cv-btn fm-about-lic fm-about-third" type="button" aria-expanded="false">Third-party notices</button>
+      <pre class="fm-about-notice fm-about-texts" hidden tabindex="0"></pre>
     </div>`);
     this.body.appendChild(root);
     setText(q(root, '.fm-about-ver'), VERSION);
@@ -44,6 +46,23 @@ export class AboutDialog extends Dialog {
       const show = this.lic.hidden;
       setHidden(this.lic, !show);
       this.toggle.setAttribute('aria-expanded', String(show));
+    });
+    // the full licence texts are over a megabyte, so they are asked for the first time they are opened
+    const texts = q(root, '.fm-about-texts');
+    const third = q<HTMLButtonElement>(root, '.fm-about-third');
+    let asked = false;
+    third.addEventListener('click', () => {
+      const show = texts.hidden;
+      if (show && !asked) {
+        asked = true;
+        setText(texts, t('Loading the notices...'));
+        thirdPartyNotices().then((body) => setText(texts, body)).catch(() => {
+          asked = false;
+          setText(texts, t('The notices could not be loaded. THIRD-PARTY-NOTICES.txt, installed with the app, holds the same text.'));
+        });
+      }
+      setHidden(texts, !show);
+      third.setAttribute('aria-expanded', String(show));
     });
     // iPad only: the device checks the owner runs (built on first use, from a template, before it is shown)
     if (platform.kind === 'ipad') {

@@ -7,6 +7,14 @@ Last updated: 2026-11-22 · the release builds for macOS and Linux finish
 
 ---
 
+## unreleased · the licence files ship in every installer
+
+- refers-to: tauri.conf.json :: bundle.resources
+- kind: decision
+- logged: 2026-11-29
+
+- `bundle.resources` now carries `LICENSE`, `NOTICE.md` and `THIRD-PARTY-NOTICES.txt` from the repository root into every bundle. `tauri.macos.conf.json` and `tauri.windows.conf.json` set `resources` to the engine folder; Tauri merges a platform file into this one as a JSON merge patch, so both maps are kept.
+
 ## v0.23.2 · the release builds for macOS and Linux finish
 
 - refers-to: ../build_app (the Linux AppImage plug-in step); ../setup/freeze_backend :: plain_framework_libraries, sign_engine (new, macOS only)

@@ -7,6 +7,15 @@ Last updated: 2026-11-29 · free library names compared the way the engine store
 
 ---
 
+## unreleased · About shows the third-party notices
+
+- refers-to: ui/about-dialog.ts :: AboutDialog (the Third-party notices button and text); io/api.ts :: thirdPartyNotices; styles/onboarding.css :: .fm-about-texts
+- kind: decision
+- logged: 2026-11-29
+
+- Under Licenses, a Third-party notices button opens the full licence texts the engine serves from `/api/notices` (THIRD-PARTY-NOTICES.txt, over a megabyte). They are asked for the first time the button opens them and set once as the text of a `pre` built with the dialog; a failed load says the same file is installed with the app and asks again next time.
+
+## unreleased · free library names compared the way the engine stores them
 ## v0.38.1 · free library names compared the way the engine stores them
 
 - refers-to: io/library-name.ts; app/app.ts :: freeLibraryName
