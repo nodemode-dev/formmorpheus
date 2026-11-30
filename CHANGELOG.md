@@ -2,6 +2,20 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.38.1 · 2026-11-29
+
+A fix release: saving, importing, settings and outside agents are more careful, and outside agents keep asking on a computer with no system keyring.
+
+### Changed
+- On a computer with no system keyring, such as some Linux setups without a secret service, Allowed for outside agents cannot be sealed, so it is not offered. Outside agents ask each time, the question in the window has no Always allow, a stored Allowed reads as Ask, and Preferences says why. With a keyring nothing changes.
+- Windows: an agent program that starts through a `.cmd` or `.bat` file and is not an npm install refuses a word with a character the command interpreter treats as special, and the message says to pass long text through standard input or a file.
+
+### Fixed
+- A save never replaces another movie whose name differs only by case, by the way an accented letter is written, or by characters the library cleans from names. A new, adopted or duplicated movie takes a name no other movie has.
+- An import reads only the file you give it, and a file that is a list of other files, such as a playlist, is refused.
+- A setting changed while a library folder is copied, or at the same moment as another setting, is kept.
+- Windows: an agent program installed with npm starts directly and gets its words exactly as given, also when its path has a space.
+
 ## 0.38.0 · 2026-11-28
 
 The iPad app gets AI Voice, listening for subtitles and My scenes, and its touch targets and Timeline top row are fixed. The iPad additions are new and wait for their check on the device; the list is in `docs/ios/BUILD.md`.

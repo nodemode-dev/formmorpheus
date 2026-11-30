@@ -2,8 +2,8 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.38.0
-Last updated: 2026-11-28 · the interface on iPad for 0.32.0 to 0.37.0
+Current build version: v0.38.1
+Last updated: 2026-11-29 · free library names compared the way the engine stores them
 
 ---
 
@@ -16,6 +16,7 @@ Last updated: 2026-11-28 · the interface on iPad for 0.32.0 to 0.37.0
 - Under Licenses, a Third-party notices button opens the full licence texts the engine serves from `/api/notices` (THIRD-PARTY-NOTICES.txt, over a megabyte). They are asked for the first time the button opens them and set once as the text of a `pre` built with the dialog; a failed load says the same file is installed with the app and asks again next time.
 
 ## unreleased · free library names compared the way the engine stores them
+## v0.38.1 · free library names compared the way the engine stores them
 
 - refers-to: io/library-name.ts; app/app.ts :: freeLibraryName
 - kind: decision
