@@ -15,6 +15,26 @@ Last updated: 2026-11-29 · free library names compared the way the engine store
 
 - Under Licenses, a Third-party notices button opens the full licence texts the engine serves from `/api/notices` (THIRD-PARTY-NOTICES.txt, over a megabyte). They are asked for the first time the button opens them and set once as the text of a `pre` built with the dialog; a failed load says the same file is installed with the app and asks again next time.
 
+## unreleased · Generate with Comfy
+
+- refers-to: ui/generate-panel.ts; ui/comfy-settings.ts; io/comfy-api.ts; app/features/comfy-generate.ts; app/app.ts (the `comfy-generate` command, `CREATE_MORE`); ui/settings-dialog.ts; engine/types.ts :: Asset.generated; engine/normalize.ts; app/agent-bridge.ts; styles/comfy-generate.css
+- kind: decision
+- logged: 2026-11-29
+
+- The card is made the first time it opens and nothing is fetched before. Its forms are built once and toggled with `hidden`; the progress bar and the preview keep their space so a result arriving moves nothing.
+- One mode-to-workflow map lives in the window (Fluid `video.fluid`, Animate `video.animate`, Erase `video.clean`, Add and Relight `video.shot`, Matte `video.matte`, Upscale `video.upscale`), so the card and the agent tool read one source of truth. Sources are the selected blocks. The paint-over is the selected Drawing or Flipbook, or the first one on a higher track that covers the video's start.
+- Keyframes snap to multiples of 8 within the block, as the workflows expect. The mask is the paint-over's alpha, white on black.
+- Results are placed directly (`importMedia`, `importSequence`, preload, `firstPictures`) inside one `engine.run` named `Comfy: <title>`, so the shot, the mask and the provenance are one undo step. The agent path (`runComfyFromAgent`) uses the same code and saves the movie afterwards, as `add_voice` does.
+- `Asset.generated` is optional and passes through `.fmo` untouched; `normalize.ts` drops it when it has no workflow string, so a damaged note never blocks a movie from opening.
+- The command, the Create entry and the Preferences section are skipped when `platform.kind === 'ipad'`.
+- The mask track uses luminance mode, checked on a real run of `formbridge.selftest.matte` against a CPU Comfy: white keeps the result and black shows the source underneath. The shot and the matte land at the source's start, and one Undo removes both.
+- The error box, the readiness list and the slot-form area keep a reserved minimum height and switch with `visibility` (class `is-empty`), not `display: none`, so the card, which is anchored at the bottom, never jumps after a fetch.
+- The readiness that `GET /api/comfy/workflows` attaches to each workflow is used as is; `/readiness` is called only when it is missing.
+- Slot type `media` (a still, a sequence or a movie) is filled the same way as `video`, `movie` and `frames`: the source block's file.
+- The agent runs need the renderer and the video pool, which `BridgeDeps` does not carry, so the app registers them once through `setComfyDeps`.
+- The close button uses the repo's `icon('close')`.
+- The card stays anchored at the bottom like the other cards, but `place()` caps its height at the room below the menu bar (`innerHeight - barFloor() - 4`). When it would still reach above the bar, it raises its own `bottom`. It runs on show (before the first paint), on window resize and from a ResizeObserver, and changes only inline styles. The body scrolls inside the card; the header, error box, action row and status line stay outside the scroll.
+
 ## unreleased · free library names compared the way the engine stores them
 ## v0.38.1 · free library names compared the way the engine stores them
 
@@ -2359,3 +2379,22 @@ Found by painting through the real app (new movie, brush library, Color panel, C
 
 Review fixes. A folder drop stops reading further batches once the 2000 file cap is reached (it only stopped adding before, so a huge tree was still enumerated). The zip sniffer keeps at most 20000 entry names (the name list had no bound). The unsupported message uses `--space-3` for its gap. Law 7: the curve preset label "iPad" is now "Linked tablet" (id unchanged), and the Pen Link and Pen and Tablet sentences no longer name a handwriting feature or a tablet product ("Turn off handwriting-to-text on the tablet ...", "Link a tablet or another browser ..."). The three changed sentences have no translations yet and show in English until added.
 - Noted, not changed: the tracker now sees plain mouse strokes on the canvas, so Pen and Tablet shows the "looks like a mouse" line to a mouse-only person who painted before opening it; harmless. The pen settings page and the paste, GPU and engine encode paths were read and found sound.
+
+## menus under the bar · more-below hint
+
+### ui/menu.ts, ui/popover.ts, ui/content-menu.ts, styles/panels.css
+- refers-to: menu.ts :: menuCap, barFloor, PopupMenu.openUnder, PopupMenu.openAt, PopupMenu.openBeside, PopupMenu.showMore, MenuBar.open; popover.ts :: Popover.showAt, Popover.openSub, Popover.place, Popover.showMore; content-menu.ts :: constructor
+- kind: fix
+- logged: 2026-11-29
+
+Port of the FormVis 2.8.3 and 2.8.4 menu fix (FORM-MENU-OVERLAP-FIX 1.2.0). The bar called the right-click routine, which flips a long menu above its point and clamps it to 4 px from the window top, over the bar; submenus clamped to the window top too, and the CSS cap (`100vh - 48px`) was larger than the room under the bar. Removed:
+- `b.menu.openAt(r.left, r.bottom + 4);` (MenuBar.open), now `openUnder`: top fixed under the button, inline `max-height` = `menuCap(top)` (75 percent of the window, never past the bottom) set before measuring.
+- `const top = Math.max(4, Math.min(fitsBelow ? y : y - h, window.innerHeight - h - 4));` (openAt, the Stage's right-click menu), now floored at `barFloor()` (`.cv-menubar` bottom + 4, or 4 when the bar is hidden for the system menu) with the same cap.
+- `const y = Math.max(pad, Math.min(row.top - pad, window.innerHeight - h - pad));` (openBeside), now floored at the root menu's floor and capped.
+- `this.panel.addEventListener('scroll', () => { if (this.panel.scrollTop !== this.subTop) this.closeSub(); }, { passive: true });` and every `this.panel` row read (insertBefore, children, scrollTop): the rows now live in `.cv-menu-list`, which scrolls; the card keeps its glass and holds the `.cv-menu-more` pill. Nothing outside menu.ts read the panel's children.
+- panels.css `.cv-menu { ... scroll-padding-block: var(--space-1); }` moved to the list, and `.cv-menu:has(> .cv-menu-item:nth-child(n + 16))` (both rules) now reads `> .cv-menu-list > .cv-menu-item`, so long menus keep the compact rows.
+- popover.ts `place`: `Math.max(MARGIN, ...)` for the top, and `openSub`'s `const y = Math.max(MARGIN, ...)`: a card opened at a point (`showAt`: every right-click card) now has `barFloor()` as its floor and `menuCap` as an inline cap; its submenus keep under the same floor and cap. `showFor` (anchored to a button) clears the inline cap and keeps the old 8 px margin, so cards opened from a button are as before.
+- Hint: the FormVis rules verbatim (fade by a mask on the list, 56 x 12 pill, 160 ms out, 490 ms back, `no-fade` on opening, reduced motion has no fade). The `.has-more` and `.no-fade` rules are written without the `.cv-menu` prefix so a list card uses them too. Popover takes an opt-in third argument `list`: the rows go in a `.cv-menu-list` inside the card (`body` points at it) with the pill beside; only the Stage content menu (`fm-cm`, 36 rows, the longest right-click menu) opts in. Other popovers were not converted because several append to `pop.el` directly or lay out the card themselves (paint-feel, paint-tools, paint-clip, Movie Settings, the keyframe card); they get the floor and cap only.
+- Behaviour kept: Popover cards clamp into the window instead of flipping at the pointer (as before); the menu-bar grow origin (`--fm-ox`, `--fm-oy`) is set in `openUnder`. No colours, glass, spacing or z-index changed; the system menu code (native-menu.ts) is untouched.
+- Seen, not changed: the Generate with Comfy card (Create menu > More) opens with its top at -212 px in a 1280 x 800 window, over the bar, in the unchanged build as well; it is a fixed card, not a menu.
+- Verified: `npx tsc --noEmit`; `npm run build`; `npx vitest run` (3419 passed, includes tests/unit/ui/menu.test.ts); headless Chrome over the production build served by the engine as setup/window_check does (uvicorn with FORMMORPHEUS_DIST), CPU 4x: every bar menu and Content > Add at 1871x1080, 1280x720, 1000x480, 800x320 (top 38 under a bar bottom of 33.5 in every frame, height at most 75 percent, last row by scroll and End); right-click Stage menu and content menu at 1280x800, 1871x1080, 1000x480 against a build of HEAD; hint timings at 1871x1080 unthrottled.

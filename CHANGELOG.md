@@ -2,6 +2,24 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.39.0 · 2026-11-29
+
+A Comfy server can now make video for your movie. Create · Generate with Comfy... sends pictures from the Timeline to it and brings the result back on new tracks. It is for the desktop; the iPad app does not have it.
+
+### New
+- Generate with Comfy... in the Create menu has seven modes: a fluid shot from the keyframes of a Flipbook, Animate a drawing, Erase on a video, Add to a video, Relight a video, Matte and Upscale. Erase, Add and Relight use a drawing painted over the video's first frame to say where to work. The card says in a sentence what to select until it fits.
+- The card shows the place in the queue, then a progress bar with a preview picture, with Cancel and Retry with another seed. The result lands on new tracks at the start of the source block, with a mask track when the mode makes one, in one undo step. A video made this way keeps a note of its workflow and seed in the movie file.
+- Preferences has a Comfy page: the server's address (a Comfy server on this computer by default, or `FORMMORPHEUS_COMFY_URL`), Test, and an optional sign-in key kept in this computer's keychain and sent only to that server.
+- When the server is not ready, the card lists what it lacks in plain words: the pack to install, the nodes, or each model with its size and the folder to put it in. Comfy-FormBridge-Suite must be installed in the server's `custom_nodes` folder.
+- Outside agents can check the server and follow its jobs, and `comfy_generate` makes video with your approval in the window, using the blocks you have selected. See Agents in the manual.
+- A long menu shows a soft fade and a small arrow at its bottom while more items are below, and they go once you reach the last item.
+
+### Improved
+- A movie file whose note of where a video came from is damaged still opens; the note is dropped and the video stays.
+
+### Fixed
+- Windows and Linux: menus from the menu bar, their submenus and right-click menus such as the Stage menu no longer cover the menu bar. They stay at most three quarters of the window tall and scroll; right-click menus still open at the pointer.
+
 ## 0.38.1 · 2026-11-29
 
 A fix release: saving, importing, settings and outside agents are more careful, and outside agents keep asking on a computer with no system keyring.

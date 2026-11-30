@@ -1,6 +1,7 @@
 import { el, q, setClass, setText } from './dom';
 import { icon } from './icons';
 import './icons-morph';
+import { barFloor, menuCap } from './menu';
 
 const MARGIN = 8;
 const GAP = 6;
@@ -14,6 +15,8 @@ export class Popover {
   private readonly subs = new Map<HTMLElement, HTMLElement>();
   private readonly hideFns: Array<() => void> = [];
   private open = false;
+  private floor = MARGIN;
+  private list: HTMLElement | null = null;
   /** Set by a card that stays open for presses on these targets (it still closes on Escape or any other outside press). */
   keep: ((target: Element) => boolean) | null = null;
   private readonly down =(e: PointerEvent): void => {
@@ -41,10 +44,17 @@ export class Popover {
   };
   private readonly blur = (): void => this.hide();
 
-  constructor(cls = '', width = 0) {
-    this.el = Popover.panel(`fm-pop ${cls}`.trim());
+  /** `list`: the rows go in a list that scrolls inside the card, which keeps its glass and shows the more-below hint. */
+  constructor(cls = '', width = 0, list = false) {
+    this.el = Popover.panel(`fm-pop ${list ? 'fm-pop-scroll ' : ''}${cls}`.trim());
     if (width) this.el.style.width = `${width}px`;
     this.body = this.el;
+    if (list) {
+      this.list = el<HTMLElement>('<div class="cv-menu-list" role="none"></div>');
+      this.el.append(this.list, el<HTMLElement>('<div class="cv-menu-more" aria-hidden="true"><svg viewBox="0 0 12 8"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>'));
+      this.body = this.list;
+      this.list.addEventListener('scroll', () => this.showMore(), { passive: true });
+    }
     this.el.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
     this.el.addEventListener('pointerover', (e) => {
       const row = (e.target as HTMLElement).closest<HTMLElement>('.fm-pop-row, .fm-cm-tile');
@@ -62,18 +72,36 @@ export class Popover {
 
   onHide(fn: () => void): void { this.hideFns.push(fn); }
 
+  /** At a point (a right-click, a shortcut): never above the menu bar, at most three quarters of the window tall. */
   showAt(x: number, y: number): void {
     this.anchor = null;
+    this.floor = barFloor();
+    this.el.style.maxHeight = `${menuCap(this.floor)}px`;
     this.reveal();
+    if (this.list) this.list.scrollTop = 0;
     this.place(x, y);
+    this.showMore(true);
+  }
+
+  /** A list card: the fade and pill show while rows remain below; `instant` (on opening) sets the state with no fade. */
+  private showMore(instant = false): void {
+    const l = this.list;
+    if (!l) return;
+    const more = this.open && l.scrollHeight - l.clientHeight - l.scrollTop > 1;
+    if (instant) setClass(this.el, 'no-fade', true);
+    setClass(this.el, 'has-more', more);
+    if (instant) { void getComputedStyle(this.el.lastElementChild ?? this.el).opacity; setClass(this.el, 'no-fade', false); }
   }
 
   showFor(anchor: HTMLElement, side: 'above' | 'below'): void {
     this.anchor = anchor;
+    this.floor = MARGIN;
+    this.el.style.maxHeight = '';
     this.reveal();
     // offset sizes, not getBoundingClientRect: the open animation scales the card, and that must not shift its place
     const r = anchor.getBoundingClientRect(), h = this.el.offsetHeight;
     this.place(r.left, side === 'above' ? r.top - h - GAP : r.bottom + GAP, r.left + r.width / 2, side === 'above' ? r.top : r.bottom);
+    this.showMore(true);
   }
 
   hide(): void {
@@ -115,11 +143,13 @@ export class Popover {
     }
     panel.hidden = false;
     setClass(row, 'is-open', true);
+    const floor = Math.max(MARGIN, this.floor);
+    panel.style.maxHeight = this.floor > MARGIN ? `${menuCap(floor)}px` : '';
     const r = row.getBoundingClientRect(), bw = panel.offsetWidth, bh = panel.offsetHeight;
     const right = r.right + 2, left = r.left - bw - 2;
     const toRight = right + bw + MARGIN <= window.innerWidth;
     const x = toRight ? right : Math.max(MARGIN, left);
-    const y = Math.max(MARGIN, Math.min(r.top - 6, window.innerHeight - bh - MARGIN));
+    const y = Math.max(floor, Math.min(r.top - 6, window.innerHeight - bh - MARGIN));
     panel.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     // the submenu grows from the row it opened beside
     panel.style.setProperty('--fm-ox', toRight ? '0px' : `${bw}px`);
@@ -159,7 +189,7 @@ export class Popover {
   private place(x: number, y: number, ox = x, oy = y): void {
     const w = this.el.offsetWidth, h = this.el.offsetHeight;
     const nx = Math.round(Math.max(MARGIN, Math.min(x, window.innerWidth - w - MARGIN)));
-    const ny = Math.round(Math.max(MARGIN, Math.min(y, window.innerHeight - h - MARGIN)));
+    const ny = Math.round(Math.max(this.floor, Math.min(y, window.innerHeight - h - MARGIN)));
     this.el.style.transform = `translate(${nx}px, ${ny}px)`;
     this.el.style.setProperty('--fm-ox', `${Math.round(Math.max(0, Math.min(w, ox - nx)))}px`);
     this.el.style.setProperty('--fm-oy', `${Math.round(Math.max(0, Math.min(h, oy - ny)))}px`);

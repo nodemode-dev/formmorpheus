@@ -426,6 +426,8 @@ export interface Asset {
   spoken?: { text: string; engine: 'builtin' | 'local' | 'online'; voice: string; cues: Array<{ start: number; end: number; text: string }> };
   /** Fonts: the family name registered for Text content. */
   family?: string;
+  /** Made on a Comfy server: the workflow, the mode, the seed it used, the job, the prompt and the block it was made from. */
+  generated?: { workflow: string; version: number; mode: string; seed: number; job: string; prompt?: string; source?: string };
 }
 
 /** One subtitle line: shown from movie frame `start` up to, not including, `end`. `from` is the sound block it was made from, so making them again replaces only those. */

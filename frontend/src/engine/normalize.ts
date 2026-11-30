@@ -231,6 +231,7 @@ export function normalizeMovie(raw: unknown): Movie {
   m.onion = onion(isObj(m.onion) ? m.onion : {});
   m.tracks = trackList(m.tracks);
   m.assets = isObj(m.assets) ? m.assets : {};
+  for (const a of Object.values(m.assets as Obj)) if (isObj(a) && 'generated' in a && !(isObj(a.generated) && typeof a.generated.workflow === 'string')) delete a.generated;
   if (isObj(m.camera)) { const cam: Obj = { ...m.camera }; laneSplit(cam); m.camera = cam; }
   else delete m.camera;
   // a guide line's role comes from the file: only the floor is known

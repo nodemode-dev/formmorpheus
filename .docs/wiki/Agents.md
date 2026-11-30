@@ -8,9 +8,9 @@ The server is `POST /mcp` on the engine: Streamable HTTP in stateless JSON, prot
 
 | Class | Tools | What happens |
 |---|---|---|
-| Reads | `get_context`, `list_movies`, `get_movie`, `get_movie_picture`, `list_characters`, `list_voices`, `list_subtitles`, `list_commands`, and through `run_command` the commands `list_deleted`, `list_exports`, `list_stacks`, `export_capabilities`, `list_fonts` | run at once; refused only when agents are blocked |
+| Reads | `get_context`, `list_movies`, `get_movie`, `get_movie_picture`, `list_characters`, `list_voices`, `list_subtitles`, `comfy_status`, `comfy_workflows`, `comfy_job`, `list_commands`, and through `run_command` the commands `list_deleted`, `list_exports`, `list_stacks`, `export_capabilities`, `list_fonts` | run at once; refused only when agents are blocked |
 | Changes the library | `manage_movie` (create, rename, duplicate, delete, restore) and, through `run_command`, `set_tags` and `set_stack` | ask in the window under Ask; go ahead under Allowed |
-| Asks first | `export_movie`, `import_file`, `add_character`, `add_voice`, `set_subtitles` | ask every time, then the open window carries them out |
+| Asks first | `export_movie`, `import_file`, `add_character`, `add_voice`, `set_subtitles`, `comfy_generate` | ask every time, then the open window carries them out |
 
 - A movie is found by name inside the library folder only. Delete moves a movie to Recently Deleted; nothing is erased.
 - `import_file` takes an absolute path inside the library folder, a picture, video, sound, font or layered image file, up to 2 GB. The window opens the movie, imports the file and saves the movie.
@@ -18,7 +18,9 @@ The server is `POST /mcp` on the engine: Streamable HTTP in stateless JSON, prot
 - `list_characters` reads the Characters library (one `.fmo` per character in `Characters/` of the data folder). `add_character {character, movie?, at?}` is carried out by the window: it opens `movie` (or uses the open one), places a copy of the character with fresh ids at `at` or the Playhead through the Characters panel's Add to Movie, and saves the movie.
 - `list_voices {engine?}` reads, for `builtin`, `local` and `online`, whether each is ready, why not when it is not, and its voices when it is. `add_voice {text, engine?, voice?, language?, speed?, model?, movie?, at?}` is carried out by the window: it speaks the text (at most 10000 characters, 2000 online, and online sends the text to that service), places the sound on the Timeline of `movie` (or the open movie) at `at` or the Playhead, and saves the movie.
 - `list_subtitles {movie}` reads the movie's subtitles from its file, without the window: whether the video shows them, the look, and each line with its id, start and end in seconds and frames (at most 500 lines, with a count of the rest). `set_subtitles {movie?, lines?, srt?, mode?, show?, from_voices?, style?}` is carried out by the window: `lines` (seconds) or `srt` (the text of a .srt or .vtt file) give the lines, `mode` is `replace` (default) or `add`, `from_voices` makes lines from every AI-voice sound, `show` turns them on or off and `style` sets font, size, position, color and band. It changes `movie` (or the open movie) and saves it. At most 2000 lines.
-- The server waits 2 minutes for an answer to a question, 10 minutes for an export or a spoken line and 2 minutes for an import or an added character.
+- `comfy_status` reads, in the engine and without the window, the Comfy server's address, whether it can be reached, whether Comfy-FormBridge-Suite is installed and recent enough, its memory profile and device, and only whether a sign-in key is saved. `comfy_workflows` reads the workflows the server offers, their slots and what each lacks. `comfy_job {job}` reads one job's state, progress, result files and failure reason. All three call `services/comfy_bridge.py` and turn its errors into plain tool errors.
+- `comfy_generate {mode, prompt?, seed?, slots?, movie?}` is carried out by the window. `mode` is fluid, animate, erase, add, relight, matte or upscale; the window's own mode-to-workflow map picks the workflow, and the sources are the blocks selected in the window, so the agent does not name files. The tool checks the handshake first, so a person is not asked when the pack is missing. After the yes the window sends the job, waits, places the results on new tracks at the source's start as one undo step, and saves the movie, as `add_voice` does (`runComfyFromAgent` in `app/features/comfy-generate.ts`, called from `app/agent-bridge.ts`).
+- The server waits 2 minutes for an answer to a question, 10 minutes for an export or a spoken line, 2 minutes for an import or an added character and 30 minutes for a Comfy job, which can be slow on a computer without a graphics card.
 - No tool reads another file or folder on the computer, and none returns the window key, a socket ticket or a tab's token.
 
 ## The Outside agents choice
@@ -71,6 +73,7 @@ The engine queues the question, the window polls `/api/mcp/bridge/next` with its
 | `FORMMORPHEUS_AGENT_DIR` | the working folder of the Claude Code, Codex and Cursor tabs (default `Agent` in the data folder) |
 | `FORMMORPHEUS_MCP_URL` | for `./formmorpheus mcp`: the engine's `/mcp` address; no engine is started then |
 | `FORMMORPHEUS_MCP_AUTOSTART` | for `./formmorpheus mcp`: `0` never starts an engine |
+| `FORMMORPHEUS_COMFY_URL` | the address of the Comfy server that `comfy_*` tools and Generate use; wins over the saved address (default `http://127.0.0.1:8188`) |
 
 The engine sets `FORMMORPHEUS_TERMINAL`, `FORMMORPHEUS_URL` and `FORMMORPHEUS_MCP_URL` in every tab, and `FORMMORPHEUS_INAPP_TOKEN` in the Codex, Cursor and Antigravity tabs. The launcher sets `FORMMORPHEUS_CALLER_DIR`. None of these is set by hand.
 

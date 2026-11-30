@@ -17,6 +17,10 @@
       "add_voice",
       "list_subtitles",
       "set_subtitles",
+      "comfy_status",
+      "comfy_workflows",
+      "comfy_job",
+      "comfy_generate",
       "list_commands",
       "run_command"
     ],
@@ -28,6 +32,9 @@
       "list_characters",
       "list_voices",
       "list_subtitles",
+      "comfy_status",
+      "comfy_workflows",
+      "comfy_job",
       "list_commands"
     ],
     "approval_gated": [
@@ -37,6 +44,7 @@
       "add_character",
       "add_voice",
       "set_subtitles",
+      "comfy_generate",
       "run_command"
     ],
     "asks_first": [
@@ -44,7 +52,8 @@
       "import_file",
       "add_character",
       "add_voice",
-      "set_subtitles"
+      "set_subtitles",
+      "comfy_generate"
     ],
     "commands": [
       {
