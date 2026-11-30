@@ -83,7 +83,7 @@ export class ContentMenu {
   private openX = 0;
   private openY = 0;
   constructor(private readonly engine: Engine) {
-    this.pop = new Popover('fm-cm', 264);
+    this.pop = new Popover('fm-cm', 264, true);
     const body = this.pop.body;
 
     const tileRow = el<HTMLElement>('<div class="fm-cm-tiles"></div>');

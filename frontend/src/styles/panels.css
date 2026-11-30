@@ -503,11 +503,22 @@
 .cv-menu-item:hover:not(:disabled), .cv-menu-item.is-focus:not(:disabled), .cv-menu-item:focus:not(:disabled) { background: color-mix(in srgb, var(--text-primary) 10%, transparent); color: var(--text-primary); outline: none; }
 .cv-menu-item:hover:not(:disabled) .cv-menu-keys, .cv-menu-keys { color: color-mix(in srgb, var(--text-primary) 45%, transparent); font-size: 13px; letter-spacing: 0.04em; }
 .cv-menu-sep { height: 1px; margin: 6px 10px; background: color-mix(in srgb, var(--text-primary) 12%, transparent); }
-/* A menu never runs past the window: it hangs from under the menu bar, scrolls inside itself (arrow keys focus a row, which scrolls into view),
-   and one of sixteen or more rows takes the compact row height. */
-.cv-menu { max-height: calc(100vh - var(--ctl-xl) - var(--space-2)); scroll-padding-block: var(--space-1); }
-.cv-menu:has(> .cv-menu-item:nth-child(n + 16)) .cv-menu-item { height: var(--ctl-sm); font-size: var(--fs-13); }
-.cv-menu:has(> .cv-menu-item:nth-child(n + 16)) .cv-menu-sep { margin-block: var(--space-1); }
+/* A menu never runs past the window: it hangs from under the menu bar, its rows scroll inside the card (arrow keys focus a row, which scrolls into view),
+   and one of sixteen or more rows takes the compact row height. menu.ts sets the real cap inline (three quarters of the window). While rows
+   remain below, the bottom rows fade into the card's glass (a mask on the list, so no colour is painted on the glass) under a small pill;
+   both go at the last row (160ms) and come back when the rows are scrolled up (490ms). */
+.cv-menu { max-height: calc(100vh - var(--ctl-xl) - var(--space-2)); }
+.cv-menu:has(> .cv-menu-list > .cv-menu-item:nth-child(n + 16)) .cv-menu-item { height: var(--ctl-sm); font-size: var(--fs-13); }
+.cv-menu:has(> .cv-menu-list > .cv-menu-item:nth-child(n + 16)) .cv-menu-sep { margin-block: var(--space-1); }
+@property --menu-more { syntax: '<number>'; inherits: false; initial-value: 0; }
+.cv-menu:not([hidden]), .fm-pop.fm-pop-scroll:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
+.cv-menu-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: var(--space-1); --menu-more: 0; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - min(88px, 40%)), rgb(0 0 0 / calc(1 - var(--menu-more))) calc(100% - min(22px, 10%))); mask-image: linear-gradient(to bottom, #000 calc(100% - min(88px, 40%)), rgb(0 0 0 / calc(1 - var(--menu-more))) calc(100% - min(22px, 10%))); transition: --menu-more 160ms ease-out; }
+.cv-menu-more { position: absolute; left: 50%; bottom: 6px; width: 56px; height: 12px; margin-left: -28px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--glass-border); border-radius: 999px; background: var(--glass-bg); color: var(--text-secondary); pointer-events: none; opacity: 0; transition: opacity 160ms ease-out; }
+.cv-menu-more svg { width: 12px; height: 8px; }
+.has-more > .cv-menu-list { --menu-more: 1; scroll-padding-block-end: min(88px, 40%); transition-duration: 490ms; }
+.has-more > .cv-menu-more { opacity: 1; transition-duration: 490ms; }
+.no-fade > .cv-menu-list, .no-fade > .cv-menu-more { transition: none; }
+@media (prefers-reduced-motion: reduce) { .cv-menu-list, .cv-menu-more { transition: none; } }
 .cv-brush-tip { cursor: grab; touch-action: none; }
 .cv-brush-tip:active { cursor: grabbing; }
 
