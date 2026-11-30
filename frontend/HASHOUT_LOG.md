@@ -33,6 +33,7 @@ Last updated: 2026-11-29 · free library names compared the way the engine store
 - Slot type `media` (a still, a sequence or a movie) is filled the same way as `video`, `movie` and `frames`: the source block's file.
 - The agent runs need the renderer and the video pool, which `BridgeDeps` does not carry, so the app registers them once through `setComfyDeps`.
 - The close button uses the repo's `icon('close')`.
+- The card stays anchored at the bottom like the other cards, but `place()` caps its height at the room below the menu bar (`innerHeight - barFloor() - 4`). When it would still reach above the bar, it raises its own `bottom`. It runs on show (before the first paint), on window resize and from a ResizeObserver, and changes only inline styles. The body scrolls inside the card; the header, error box, action row and status line stay outside the scroll.
 
 ## unreleased · free library names compared the way the engine stores them
 ## v0.38.1 · free library names compared the way the engine stores them

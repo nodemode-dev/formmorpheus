@@ -6,6 +6,7 @@ import { el, patchList, q, setClass, setDisabled, setHidden, setStyleVar, setTex
 import { enhanceSelect } from './dropdown';
 import { icon } from './icons';
 import { t } from './i18n';
+import { barFloor } from './menu';
 import '../styles/comfy-generate.css';
 
 const STORE = 'formmorpheus.comfygen';
@@ -95,7 +96,8 @@ export class GeneratePanel {
     const acts = el<HTMLElement>('<div class="fm-gen-acts"></div>');
     acts.append(this.go, this.retry, this.cancel);
     this.status = el<HTMLElement>('<div class="fm-gen-line" aria-live="polite"></div>');
-    q(this.root, '.fm-gen-body').append(serverRow, row('Mode', this.mode), this.source, this.ready, this.form, this.prog, this.step, frame, acts, this.status);
+    q(this.root, '.fm-gen-body').append(serverRow, row('Mode', this.mode), this.source, this.ready, this.form, this.prog, this.step, frame);
+    this.root.append(acts, this.status);
 
     (document.getElementById('overlay-root') ?? document.body).appendChild(this.root);
     enhanceSelect(this.mode);
@@ -118,7 +120,20 @@ export class GeneratePanel {
     });
     this.deps.engine.on('selection', () => { if (this.open) this.patch(); });
     this.deps.engine.on('projects', () => { if (this.open) this.patch(); });
+    window.addEventListener('resize', () => this.place());
+    new ResizeObserver(() => this.place()).observe(this.root);
     this.patch();
+  }
+
+  // bottom-anchored like the other cards, but never above the menu bar and never taller than the room below it
+  private place(): void {
+    if (!this.open) return;
+    const floor = barFloor();
+    const cap = `${Math.max(0, Math.floor(window.innerHeight - floor - 4))}px`;
+    if (this.root.style.maxHeight !== cap) this.root.style.maxHeight = cap;
+    this.root.style.removeProperty('bottom');
+    const r = this.root.getBoundingClientRect();
+    if (r.top < floor) this.root.style.bottom = `${Math.max(4, Math.floor(window.innerHeight - floor - r.height))}px`;
   }
 
   get isOpen(): boolean { return this.open; }
@@ -130,6 +145,7 @@ export class GeneratePanel {
     if (!was) this.returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setHidden(this.root, false);
     this.patch();
+    this.place();
     if (!was) this.mode.focus();
     void this.refresh();
   }
