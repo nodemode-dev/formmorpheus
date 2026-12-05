@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="https://formai.studio/"><b>Download FormMorpheus on formai.studio</b></a> ·
+  <a href="https://formai.tools/"><b>Download FormMorpheus on formai.tools</b></a> ·
   <a href="#run-it-from-source">Run it from source</a>
 </p>
 
@@ -130,9 +130,9 @@
 
 | Platform | Download | Release |
 |---|---|---|
-| macOS | [Download FormMorpheus for macOS](https://formai.studio/get/formmorpheus/macos) | [FormMorpheus releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formmorpheus-v&expanded=true) |
-| Windows | [Download FormMorpheus for Windows](https://formai.studio/get/formmorpheus/windows) | [FormMorpheus releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formmorpheus-v&expanded=true) |
-| Linux | [Download FormMorpheus for Linux](https://formai.studio/get/formmorpheus/linux) | [FormMorpheus releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formmorpheus-v&expanded=true) |
+| macOS | [Download FormMorpheus for macOS](https://formai.tools/get/formmorpheus/macos) | [FormMorpheus releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formmorpheus-v&expanded=true) |
+| Windows | [Download FormMorpheus for Windows](https://formai.tools/get/formmorpheus/windows) | [FormMorpheus releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formmorpheus-v&expanded=true) |
+| Linux | [Download FormMorpheus for Linux](https://formai.tools/get/formmorpheus/linux) | [FormMorpheus releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formmorpheus-v&expanded=true) |
 
 All FormMorpheus builds are compiled and released from [FormCompiler](https://github.com/nodemode-dev/formcompiler); this repo holds the source.
 
