@@ -2,6 +2,19 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.40.0 · 2026-12-08
+
+AI Voice no longer leaves you guessing, and you decide where its 500 MB go.
+
+### Fixed
+- Speak in the AI Voice card could stay dark with nothing said why, on both tabs. A line under it now says what is missing: a movie to open, the key to save on the Online tab, the setup to finish, a voice app's address, or text to type. The card no longer waits up to a minute for a hunt for Python before showing anything.
+- The built-in voice's download carries on after a dropped connection: it tries again by itself, picks up where it stopped, and keeps what it has if it still cannot finish, so the next try does not start over.
+- The setup note gave about 400 MB; it is about 500 MB (a 340 MB voice model and its runtime), and now says so.
+
+### New
+- The card shows where the built-in voice is kept, how much room it takes and how much is free on that drive, before you set it up and after. Show folder opens it; Change folder... moves it to a folder of your own, on another drive if you like (the listening model for subtitles moves with it); Use the default folder brings it back.
+- Remove the built-in voice is there whenever it has files, so a setup that broke half way can be cleared for a fresh install.
+
 ## 0.39.0 · 2026-11-29
 
 A Comfy server can now make video for your movie. Create · Generate with Comfy... sends pictures from the Timeline to it and brings the result back on new tracks. It is for the desktop; the iPad app does not have it.
