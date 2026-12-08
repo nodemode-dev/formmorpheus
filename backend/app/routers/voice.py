@@ -109,6 +109,34 @@ def builtin_remove() -> dict:
         raise _fail(exc)
 
 
+class FolderBody(BaseModel):
+    dir: str | None = Field(default=None, max_length=1000)
+
+
+@router.put("/builtin/folder")
+def builtin_folder(body: FolderBody) -> dict:
+    """Where the built-in voice (and the listening model) is kept: a folder of the person's own, or null for the data
+    folder's voice folder. What is already set up moves there."""
+    from app.routers.system import _safe_folder
+    job = voice_transcribe.job()
+    if job and job.get("state") == "running":
+        raise HTTPException(409, "Wait for the listening setup to finish or cancel it, then move the voice.")
+    target = _safe_folder(body.dir) if body.dir and body.dir.strip() else None
+    try:
+        return voice_runtime.move_to(target)
+    except voice_runtime.VoiceError as exc:
+        raise _fail(exc)
+
+
+@router.post("/builtin/reveal")
+def builtin_reveal() -> dict:
+    try:
+        voice_runtime.reveal()
+    except voice_runtime.VoiceError as exc:
+        raise _fail(exc)
+    return {"ok": True}
+
+
 @router.get("/builtin/voices")
 def builtin_voices() -> dict:
     try:

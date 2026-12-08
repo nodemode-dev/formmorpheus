@@ -1,5 +1,12 @@
 /** Korean, keyed by the English label (without a trailing "..."). */
 export const ko: Record<string, string> = {
+  'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.': '내장 음성은 이 컴퓨터에서 실행됩니다. 약 500MB의 일회성 다운로드(340MB 음성 모델과 전용 실행 환경)와 그 실행 환경용 Python 3.10~3.13이 필요합니다.',
+  'Kept in': '보관 위치', 'Show folder': '폴더 보기', 'Change folder': '폴더 변경', 'Use the default folder': '기본 폴더 사용', 'the default folder': '기본 폴더',
+  'Move the built-in voice?': '내장 음성을 옮길까요?', 'What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.': '이미 설치된 부분({size}MB)이 {dir}(으)로 옮겨지고, 앞으로 음성은 그곳에 보관됩니다.',
+  'Moving the voice': '음성을 옮기는 중', 'Checking the download': '다운로드 확인 중', 'Connection lost, trying again ({n})': '연결이 끊겨 다시 시도하는 중({n})', '{size} MB used': '{size}MB 사용 중', '{free} GB free on that drive': '해당 드라이브에 {free}GB 남음',
+  'Save your key above first: the online voice needs it.': '먼저 위에서 키를 저장하세요. 온라인 음성에 필요합니다.', 'Loading the voices': '음성 불러오는 중', 'No online voices came back for this key.': '이 키로 받은 온라인 음성이 없습니다.',
+  'Type what to say.': '말할 내용을 입력하세요.', 'The text is longer than {max} characters.': '텍스트가 {max}자를 넘습니다.', 'Give the address of the voice app first, then press Check.': '먼저 음성 앱 주소를 입력한 다음 확인을 누르세요.',
+  'Wait for the setup to finish.': '설정이 끝날 때까지 기다리세요.', 'Set up the built-in voice first.': '먼저 내장 음성을 설정하세요.', 'The built-in voice has no voices to choose. Remove it and set it up again.': '내장 음성에 고를 음성이 없습니다. 제거한 뒤 다시 설정하세요.', 'Checking the voices': '음성 확인 중',
   '1 min': '1분', '10 seconds': '10초', '20 seconds': '20초', '3 seconds': '3초', '5 min': '5분', '5 seconds': '5초',
   'A flipbook keeps at least one track.': '플립북에는 트랙이 하나 이상 있어야 합니다.', 'A frame could not be saved.': '프레임을 저장할 수 없습니다.',
   'A single PNG still': 'PNG 정지 이미지 한 장', 'A track needs a name.': '트랙에는 이름이 필요합니다.', 'About FormMorpheus': 'FormMorpheus 정보',

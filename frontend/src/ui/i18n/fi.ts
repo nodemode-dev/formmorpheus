@@ -1,5 +1,12 @@
 /** Finnish, keyed by the English label (without a trailing "..."). */
 export const fi: Record<string, string> = {
+  'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.': 'Sisäänrakennettu ääni toimii tällä tietokoneella. Se tarvitsee kertalatauksen, noin 500 Mt (340 Mt:n äänimalli ja oma ajoympäristö), sekä Python 3.10–3.13 tälle ajoympäristölle.',
+  'Kept in': 'Tallennettu kansioon', 'Show folder': 'Näytä kansio', 'Change folder': 'Vaihda kansio', 'Use the default folder': 'Käytä oletuskansiota', 'the default folder': 'oletuskansioon',
+  'Move the built-in voice?': 'Siirretäänkö sisäänrakennettu ääni?', 'What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.': 'Jo asennettu osa ({size} Mt) siirretään kohteeseen {dir}, ja ääni pidetään siellä tästä lähtien.',
+  'Moving the voice': 'Ääntä siirretään', 'Checking the download': 'Tarkistetaan latausta', 'Connection lost, trying again ({n})': 'Yhteys katkesi, yritetään uudelleen ({n})', '{size} MB used': '{size} Mt käytössä', '{free} GB free on that drive': '{free} Gt vapaana tällä asemalla',
+  'Save your key above first: the online voice needs it.': 'Tallenna ensin avaimesi yllä: verkkoääni tarvitsee sen.', 'Loading the voices': 'Ladataan ääniä', 'No online voices came back for this key.': 'Tällä avaimella ei saatu yhtään verkkoääntä.',
+  'Type what to say.': 'Kirjoita sanottava teksti.', 'The text is longer than {max} characters.': 'Teksti on pidempi kuin {max} merkkiä.', 'Give the address of the voice app first, then press Check.': 'Anna ensin äänisovelluksen osoite ja paina sitten Tarkista.',
+  'Wait for the setup to finish.': 'Odota, että asennus valmistuu.', 'Set up the built-in voice first.': 'Asenna ensin sisäänrakennettu ääni.', 'The built-in voice has no voices to choose. Remove it and set it up again.': 'Sisäänrakennetulla äänellä ei ole valittavia ääniä. Poista se ja asenna se uudelleen.', 'Checking the voices': 'Tarkistetaan ääniä',
   '1 min': '1 min', '10 seconds': '10 sekuntia', '20 seconds': '20 sekuntia', '3 seconds': '3 sekuntia', '5 min': '5 min', '5 seconds': '5 sekuntia',
   'A flipbook keeps at least one track.': 'Flipbookissa on oltava vähintään yksi raita.',
   'A frame could not be saved.': 'Ruutua ei voitu tallentaa.',

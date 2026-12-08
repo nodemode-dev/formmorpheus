@@ -7,6 +7,19 @@ Last updated: 2026-11-29 · free library names compared the way the engine store
 
 ---
 
+## unreleased · AI Voice says why Speak waits, where the built-in voice is kept, and moves it (issue #45)
+
+- refers-to: ui/ai-voice-panel.ts :: AiVoicePanel (whereBox, wherePath, whereSize, revealBtn, moveBtn, defaultBtn, reason, checking, moveBuiltin, whyNot, patch); io/voice-api.ts :: VoiceJob (step verify, retry), BuiltinStatus (custom, free), voiceApi.moveBuiltin, voiceApi.revealBuiltin; styles/ai-voice.css :: .fm-aiv-where, .fm-aiv-links, .fm-aiv-reason; ui/i18n/*.ts (the 23 new strings in 27 tables; es-MX and fr-CA fall back)
+- kind: fix
+- logged: 2026-12-08
+
+- Speak was disabled with nothing to say why. The report: Speak dark grey on both tabs, and no offer to set the voice up. Until `/api/voice/status` answers, `st` is null, which hides both the setup box and the key box and keeps Speak off; status probed for a system Python (20 s per candidate, and a Windows `python3` can be a placeholder) before answering, so on such a computer the card stayed empty. The engine no longer probes there (backend log), and `whyNot` puts the reason under Speak in the order the person would fix it: a movie to open, the status still being read, the key on the Online tab, the voice app's address, the setup to finish or start, the voice list (or that it came back empty, which means a broken install), then the text and its length.
+- Where it is kept: the folder, the room it takes and the room left on that drive show before setup and after it, so they can be checked before 500 MB lands. Show folder opens it (hidden while nothing is there), Change folder picks another with the system folder dialog (desktop only: a browser has no folder dialog), Use the default folder brings it back; a move confirms what moves first. Remove shows whenever there are files, so a setup that broke half way can be cleared, which it could not be while Remove lived in the ready box.
+- The setup note said about 400 MB; the runtime is about 165 MB installed and the model 337 MB, so it says about 500 MB now.
+- The step line shows Checking the download (step verify) and Connection lost, trying again (n) while the engine retries.
+- Moving files is "Moving the voice": the tables already hold "Moving" as in motion.
+- Checked in Chromium on a new movie: Offline before setup (the folder, 0 MB used and the free room, the reason "Set up the built-in voice first."), Online without a key (the reason "Save your key above first"). tsc and the unit tests (3419) pass. Not checked: the desktop app's folder dialog, Show folder in a desktop, a real setup end to end (the model's host cannot be reached here).
+
 ## unreleased · About shows the third-party notices
 
 - refers-to: ui/about-dialog.ts :: AboutDialog (the Third-party notices button and text); io/api.ts :: thirdPartyNotices; styles/onboarding.css :: .fm-about-texts

@@ -62,6 +62,11 @@
 .fm-aiv-link.is-danger:hover { color: var(--danger-text); }
 .fm-aiv-link:disabled { opacity: 0.5; cursor: default; text-decoration: none; }
 .fm-aiv-link:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; border-radius: var(--radius-xs); }
+.fm-aiv-where { margin-block: var(--space-2) var(--space-3); padding-block-start: var(--space-2); border-block-start: 1px solid var(--border-soft); }
+.fm-aiv-where .cv-input[readonly] { color: var(--text-secondary); text-overflow: ellipsis; }
+.fm-aiv-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.fm-aiv-reason { min-height: 1.4em; margin-block-start: var(--space-2); color: var(--warn); font-size: var(--fs-12); line-height: 1.4; }
+.fm-aiv-reason:empty { min-height: 0; margin: 0; }
 
 .fm-aiv-texthead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-block: var(--space-2) var(--space-1); }
 .fm-aiv-count { color: var(--text-muted); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }

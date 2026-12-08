@@ -1,5 +1,12 @@
 /** Turkish, keyed by the English label (without a trailing "..."). */
 export const tr: Record<string, string> = {
+  'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.': 'Yerleşik ses bu bilgisayarda çalışır. Bir kerelik yaklaşık 500 MB indirme (340 MB ses modeli ve kendi çalışma ortamı) ve bu ortam için Python 3.10 ile 3.13 arası bir sürüm gerekir.',
+  'Kept in': 'Konum', 'Show folder': 'Klasörü göster', 'Change folder': 'Klasörü değiştir', 'Use the default folder': 'Varsayılan klasörü kullan', 'the default folder': 'varsayılan klasöre',
+  'Move the built-in voice?': 'Yerleşik ses taşınsın mı?', 'What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.': 'Zaten kurulmuş olan kısım ({size} MB) {dir} konumuna taşınır ve ses bundan sonra orada tutulur.',
+  'Moving the voice': 'Ses taşınıyor', 'Checking the download': 'İndirme denetleniyor', 'Connection lost, trying again ({n})': 'Bağlantı koptu, yeniden deneniyor ({n})', '{size} MB used': '{size} MB kullanılıyor', '{free} GB free on that drive': 'O sürücüde {free} GB boş',
+  'Save your key above first: the online voice needs it.': 'Önce yukarıdaki anahtarınızı kaydedin: çevrimiçi ses buna ihtiyaç duyar.', 'Loading the voices': 'Sesler yükleniyor', 'No online voices came back for this key.': 'Bu anahtar için çevrimiçi ses gelmedi.',
+  'Type what to say.': 'Söylenecek metni yazın.', 'The text is longer than {max} characters.': 'Metin {max} karakterden uzun.', 'Give the address of the voice app first, then press Check.': 'Önce ses uygulamasının adresini girin, ardından Denetle\'ye basın.',
+  'Wait for the setup to finish.': 'Kurulumun bitmesini bekleyin.', 'Set up the built-in voice first.': 'Önce yerleşik sesi kurun.', 'The built-in voice has no voices to choose. Remove it and set it up again.': 'Yerleşik seste seçilecek ses yok. Kaldırıp yeniden kurun.', 'Checking the voices': 'Sesler denetleniyor',
   '1 min': '1 dk', '10 seconds': '10 saniye', '20 seconds': '20 saniye', '3 seconds': '3 saniye', '5 min': '5 dk', '5 seconds': '5 saniye',
   'A flipbook keeps at least one track.': 'Bir flipbook en az bir iz içermelidir.',
   'A frame could not be saved.': 'Bir kare kaydedilemedi.',

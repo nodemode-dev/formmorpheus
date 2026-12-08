@@ -1,5 +1,12 @@
 /** Simplified Chinese, keyed by the English label (without a trailing "..."). */
 export const zhCN: Record<string, string> = {
+  'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.': '内置语音在这台电脑上运行。需要一次性下载约 500 MB（340 MB 的语音模型及其自己的运行环境），该运行环境需要 Python 3.10 至 3.13。',
+  'Kept in': '存放位置', 'Show folder': '显示文件夹', 'Change folder': '更改文件夹', 'Use the default folder': '使用默认文件夹', 'the default folder': '默认文件夹',
+  'Move the built-in voice?': '移动内置语音？', 'What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.': '已安装的部分（{size} MB）将移到 {dir}，此后语音就存放在那里。',
+  'Moving the voice': '正在移动语音', 'Checking the download': '正在校验下载', 'Connection lost, trying again ({n})': '连接中断，正在重试（{n}）', '{size} MB used': '已用 {size} MB', '{free} GB free on that drive': '该磁盘剩余 {free} GB',
+  'Save your key above first: the online voice needs it.': '请先在上方保存密钥：在线语音需要它。', 'Loading the voices': '正在加载语音', 'No online voices came back for this key.': '此密钥没有返回任何在线语音。',
+  'Type what to say.': '输入要说的内容。', 'The text is longer than {max} characters.': '文本超过 {max} 个字符。', 'Give the address of the voice app first, then press Check.': '请先填写语音应用的地址，再按“检查”。',
+  'Wait for the setup to finish.': '请等待安装完成。', 'Set up the built-in voice first.': '请先安装内置语音。', 'The built-in voice has no voices to choose. Remove it and set it up again.': '内置语音没有可选的语音。请移除后重新安装。', 'Checking the voices': '正在检查语音',
   '1 min': '1 分钟', '10 seconds': '10 秒', '20 seconds': '20 秒', '3 seconds': '3 秒', '5 min': '5 分钟', '5 seconds': '5 秒',
   'A flipbook keeps at least one track.': '翻页动画至少保留一条轨道。', 'A frame could not be saved.': '无法存储某一帧。',
   'A single PNG still': '单张 PNG 静态图', 'A track needs a name.': '轨道需要名称。', 'About FormMorpheus': '关于 FormMorpheus',

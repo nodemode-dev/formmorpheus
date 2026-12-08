@@ -1,5 +1,12 @@
 /** Danish, keyed by the English label (without a trailing "..."). */
 export const da: Record<string, string> = {
+  'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.': 'Den indbyggede stemme kører på denne computer. Den kræver en engangsdownload på omkring 500 MB (en stemmemodel på 340 MB og dens eget runtime-miljø) og Python 3.10 til 3.13 til det miljø.',
+  'Kept in': 'Gemt i', 'Show folder': 'Vis mappe', 'Change folder': 'Skift mappe', 'Use the default folder': 'Brug standardmappen', 'the default folder': 'standardmappen',
+  'Move the built-in voice?': 'Flyt den indbyggede stemme?', 'What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.': 'Det, der allerede er sat op ({size} MB), flyttes til {dir}, og stemmen gemmes der fremover.',
+  'Moving the voice': 'Flytter stemmen', 'Checking the download': 'Kontrollerer downloaden', 'Connection lost, trying again ({n})': 'Forbindelsen blev afbrudt, prøver igen ({n})', '{size} MB used': '{size} MB brugt', '{free} GB free on that drive': '{free} GB ledigt på det drev',
+  'Save your key above first: the online voice needs it.': 'Gem først din nøgle ovenfor: onlinestemmen skal bruge den.', 'Loading the voices': 'Indlæser stemmerne', 'No online voices came back for this key.': 'Der kom ingen onlinestemmer tilbage for denne nøgle.',
+  'Type what to say.': 'Skriv, hvad der skal siges.', 'The text is longer than {max} characters.': 'Teksten er længere end {max} tegn.', 'Give the address of the voice app first, then press Check.': 'Angiv først adressen på stemmeappen, og tryk så på Kontroller.',
+  'Wait for the setup to finish.': 'Vent, til opsætningen er færdig.', 'Set up the built-in voice first.': 'Sæt først den indbyggede stemme op.', 'The built-in voice has no voices to choose. Remove it and set it up again.': 'Den indbyggede stemme har ingen stemmer at vælge. Fjern den, og sæt den op igen.', 'Checking the voices': 'Kontrollerer stemmerne',
   '1 min': '1 min.', '10 seconds': '10 sekunder', '20 seconds': '20 sekunder', '3 seconds': '3 sekunder', '5 min': '5 min.', '5 seconds': '5 sekunder',
   'A flipbook keeps at least one track.': 'En flipbook beholder mindst ét spor.',
   'A frame could not be saved.': 'Et billede kunne ikke gemmes.',

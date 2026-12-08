@@ -1,5 +1,12 @@
 /** Vietnamese, keyed by the English label (without a trailing "..."). */
 export const vi: Record<string, string> = {
+  'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.': 'Giọng tích hợp chạy trên máy tính này. Cần tải về một lần khoảng 500 MB (mô hình giọng 340 MB và môi trường chạy riêng), cùng Python 3.10 đến 3.13 cho môi trường đó.',
+  'Kept in': 'Lưu tại', 'Show folder': 'Hiện thư mục', 'Change folder': 'Đổi thư mục', 'Use the default folder': 'Dùng thư mục mặc định', 'the default folder': 'thư mục mặc định',
+  'Move the built-in voice?': 'Chuyển giọng tích hợp?', 'What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.': 'Phần đã cài ({size} MB) sẽ chuyển sang {dir}, và giọng sẽ được lưu ở đó từ nay.',
+  'Moving the voice': 'Đang chuyển giọng', 'Checking the download': 'Đang kiểm tra bản tải', 'Connection lost, trying again ({n})': 'Mất kết nối, đang thử lại ({n})', '{size} MB used': 'Đã dùng {size} MB', '{free} GB free on that drive': 'Còn trống {free} GB trên ổ đó',
+  'Save your key above first: the online voice needs it.': 'Hãy lưu khóa ở trên trước: giọng trực tuyến cần nó.', 'Loading the voices': 'Đang tải giọng', 'No online voices came back for this key.': 'Không có giọng trực tuyến nào cho khóa này.',
+  'Type what to say.': 'Nhập nội dung cần nói.', 'The text is longer than {max} characters.': 'Văn bản dài hơn {max} ký tự.', 'Give the address of the voice app first, then press Check.': 'Nhập địa chỉ ứng dụng giọng nói trước, rồi bấm Kiểm tra.',
+  'Wait for the setup to finish.': 'Chờ cài đặt xong.', 'Set up the built-in voice first.': 'Hãy cài giọng tích hợp trước.', 'The built-in voice has no voices to choose. Remove it and set it up again.': 'Giọng tích hợp không có giọng nào để chọn. Hãy gỡ và cài lại.', 'Checking the voices': 'Đang kiểm tra giọng',
   '1 min': '1 phút', '10 seconds': '10 giây', '20 seconds': '20 giây', '3 seconds': '3 giây', '5 min': '5 phút', '5 seconds': '5 giây',
   'A flipbook keeps at least one track.': 'Flipbook phải giữ lại ít nhất một rãnh.', 'A frame could not be saved.': 'Không thể lưu một khung hình.',
   'A single PNG still': 'Một ảnh PNG tĩnh', 'A track needs a name.': 'Rãnh cần có tên.', 'About FormMorpheus': 'Giới thiệu FormMorpheus',

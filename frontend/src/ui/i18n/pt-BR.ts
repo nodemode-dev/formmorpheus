@@ -1,5 +1,12 @@
 /** Brazilian Portuguese, keyed by the English label (without a trailing "..."). */
 export const ptBR: Record<string, string> = {
+  'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.': 'A voz embutida roda neste computador. Ela precisa de um download único de cerca de 500 MB (um modelo de voz de 340 MB e seu próprio ambiente) e do Python 3.10 a 3.13 para esse ambiente.',
+  'Kept in': 'Guardada em', 'Show folder': 'Mostrar pasta', 'Change folder': 'Mudar pasta', 'Use the default folder': 'Usar a pasta padrão', 'the default folder': 'a pasta padrão',
+  'Move the built-in voice?': 'Mover a voz embutida?', 'What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.': 'O que já está instalado ({size} MB) vai para {dir}, e a voz fica lá daqui em diante.',
+  'Moving the voice': 'Movendo a voz', 'Checking the download': 'Verificando o download', 'Connection lost, trying again ({n})': 'Conexão perdida, tentando de novo ({n})', '{size} MB used': '{size} MB em uso', '{free} GB free on that drive': '{free} GB livres nessa unidade',
+  'Save your key above first: the online voice needs it.': 'Salve primeiro sua chave acima: a voz online precisa dela.', 'Loading the voices': 'Carregando as vozes', 'No online voices came back for this key.': 'Nenhuma voz online voltou para esta chave.',
+  'Type what to say.': 'Digite o que dizer.', 'The text is longer than {max} characters.': 'O texto tem mais de {max} caracteres.', 'Give the address of the voice app first, then press Check.': 'Informe primeiro o endereço do app de voz e clique em Verificar.',
+  'Wait for the setup to finish.': 'Aguarde a instalação terminar.', 'Set up the built-in voice first.': 'Instale primeiro a voz embutida.', 'The built-in voice has no voices to choose. Remove it and set it up again.': 'A voz embutida não tem vozes para escolher. Remova-a e instale de novo.', 'Checking the voices': 'Verificando as vozes',
   '10 seconds': '10 segundos', '20 seconds': '20 segundos', '3 seconds': '3 segundos', '5 seconds': '5 segundos',
   'A flipbook keeps at least one track.': 'Um flipbook mantém pelo menos uma faixa.',
   'A frame could not be saved.': 'Não foi possível salvar um quadro.', 'A single PNG still': 'Uma imagem estática PNG',

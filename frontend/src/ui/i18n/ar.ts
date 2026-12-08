@@ -1,5 +1,12 @@
 /** Arabic, keyed by the English label (without a trailing "..."). */
 export const ar: Record<string, string> = {
+  'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.': 'يعمل الصوت المضمّن على هذا الحاسوب. يحتاج إلى تنزيل لمرة واحدة بحجم 500 ميغابايت تقريبًا (نموذج صوت بحجم 340 ميغابايت وبيئة تشغيل خاصة به)، وإلى Python من 3.10 إلى 3.13 لتلك البيئة.',
+  'Kept in': 'محفوظ في', 'Show folder': 'إظهار المجلد', 'Change folder': 'تغيير المجلد', 'Use the default folder': 'استخدام المجلد الافتراضي', 'the default folder': 'المجلد الافتراضي',
+  'Move the built-in voice?': 'نقل الصوت المضمّن؟', 'What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.': 'ما تم إعداده بالفعل ({size} ميغابايت) يُنقل إلى {dir}، ويُحفظ الصوت هناك من الآن فصاعدًا.',
+  'Moving the voice': 'جارٍ نقل الصوت', 'Checking the download': 'جارٍ التحقق من التنزيل', 'Connection lost, trying again ({n})': 'انقطع الاتصال، إعادة المحاولة ({n})', '{size} MB used': '{size} ميغابايت مستخدمة', '{free} GB free on that drive': '{free} غيغابايت متاحة على ذلك القرص',
+  'Save your key above first: the online voice needs it.': 'احفظ مفتاحك في الأعلى أولًا: يحتاجه الصوت عبر الإنترنت.', 'Loading the voices': 'جارٍ تحميل الأصوات', 'No online voices came back for this key.': 'لم تُرجع أي أصوات عبر الإنترنت لهذا المفتاح.',
+  'Type what to say.': 'اكتب ما يجب قوله.', 'The text is longer than {max} characters.': 'النص أطول من {max} حرف.', 'Give the address of the voice app first, then press Check.': 'أدخل عنوان تطبيق الصوت أولًا، ثم اضغط تحقق.',
+  'Wait for the setup to finish.': 'انتظر حتى ينتهي الإعداد.', 'Set up the built-in voice first.': 'أعدّ الصوت المضمّن أولًا.', 'The built-in voice has no voices to choose. Remove it and set it up again.': 'لا يحتوي الصوت المضمّن على أصوات للاختيار. أزِله ثم أعدّه من جديد.', 'Checking the voices': 'جارٍ التحقق من الأصوات',
   '1 min': 'دقيقة واحدة', '10 seconds': '10 ثوانٍ', '20 seconds': '20 ثانية', '3 seconds': '3 ثوانٍ', '5 min': '5 دقائق', '5 seconds': '5 ثوانٍ',
   'A flipbook keeps at least one track.': 'يحتفظ دفتر التقليب بمسار واحد على الأقل.',
   'A frame could not be saved.': 'تعذر حفظ إطار.',

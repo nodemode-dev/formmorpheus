@@ -7,6 +7,22 @@ Last updated: 2026-11-22 · the release builds for macOS and Linux finish
 
 ---
 
+## after v0.40.0 · the window check starts the browser again when it does not answer, and says why
+
+- refers-to: ../setup/window_check (`Pipe.__init__`, `Pipe.why`, `Pipe.call`, `main`)
+- kind: fix
+- logged: 2026-12-08
+
+- **What failed:** on the 0.40.0 pull request the CI window job stopped at `Target.createTarget: no answer`, before any page was opened. The browser never answered on its pipe. The same check passed three times out of three here on that branch (Chrome 158), so the cause was the runner's browser start, not the app.
+- **Now:**
+  - The check asks `Browser.getVersion` first, waiting 30 s, and starts the browser up to three times, each with a fresh profile, before it gives up.
+  - A call stops waiting as soon as the browser process has exited.
+  - Every "no answer" now carries the browser's exit code and the last 15 lines of its stderr, which is kept in the profile folder rather than thrown away, so the next failure names its cause.
+- **Also:**
+  - `--disable-dev-shm-usage` is passed.
+  - The pipe ends are copied above fd 10 before being placed at 3 and 4, so a pipe that already sits on 3 or 4 cannot be overwritten by the other.
+- **Checked here:** two normal runs pass. With a stand-in browser that exits with 7, the check makes three tries, prints the stand-in's message each time, and exits 1.
+
 ## unreleased · the licence files ship in every installer
 
 - refers-to: tauri.conf.json :: bundle.resources

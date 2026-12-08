@@ -647,9 +647,12 @@ Type what to say, choose a voice and press **Speak**: the spoken sound lands on 
 
 On the **Offline** tab, **Voice from** · **Built-in voice** is Kokoro. It runs on this computer, with no account and no internet once it is set up.
 
-- **Set up once.** Press the setup button in the card. FormMorpheus makes the voice its own runtime in the data folder, which needs Python 3.10 to 3.13 on your computer, and downloads the voice model, about 340 MB, checking the download before it is used. The card shows the step it is on and can cancel it. When no suitable Python is found, the card says so and nothing is installed.
+- **Set up once.** Press the setup button in the card. FormMorpheus makes the voice its own runtime, which needs Python 3.10 to 3.13 on your computer, and downloads the voice model, about 340 MB, checking the download before it is used: about 500 MB in all. The card shows the step it is on and can cancel it. When no suitable Python is found, the card says so and nothing is installed.
+- **A dropped connection.** The download tries again by itself and carries on from where it stopped. If it still cannot finish, press the setup button again later: what was already downloaded is kept, so it carries on rather than starting over.
 - **Voices and speed.** There are 54 voices. American and British English are listed first. **Speed** goes from 0.5 to 2.
-- **Remove.** The card can take the built-in voice away again, runtime and model together.
+- **Kept in.** The card shows the folder the voice is kept in, how much room it takes and how much is free on that drive, before setup and after it. **Show folder** opens it. **Change folder...** (in the desktop app) picks another folder, on another drive if you like; what is already set up moves there, and nothing moves when that drive has too little room. **Use the default folder** brings it back.
+- **Remove.** **Remove the built-in voice** takes the runtime and the model away again, including what a setup that did not finish left behind. Set it up again for a fresh install.
+- **When Speak cannot run yet**, the line under it says why: a movie to open, text to type, the setup to finish, a key to save on the Online tab, or a voice app's address to give.
 
 ### A voice app on this computer (your own cloned voice)
 
@@ -668,7 +671,7 @@ On the **Online** tab, an online voice (ElevenLabs) speaks with your own key. Th
 
 ### Where the voice files are
 
-The built-in voice lives in the **voice** folder of your data folder: its runtime in `voice/runtime` and its model in `voice/models`. The data folder is the one that holds the settings file: Preferences · General shows the settings and library folders, and `FORMMORPHEUS_DATA_DIR` moves it. A sound you have just spoken waits in `voice/out` until the window has placed it, and is removed within the hour if it never was. The sound you placed is part of the movie and is saved in the `.fmo` like any other sound.
+The built-in voice lives in the **voice** folder of your data folder unless you chose another folder for it in the card: its runtime in `runtime`, its model in `models` and the listening model in `listen`. On Windows the data folder is `%APPDATA%\formmorpheus`, so the voice is in `%APPDATA%\formmorpheus\voice` until you move it. The data folder is the one that holds the settings file: Preferences · General shows the settings and library folders, and `FORMMORPHEUS_DATA_DIR` moves it. A sound you have just spoken waits in `voice/out` until the window has placed it, and is removed within the hour if it never was. The sound you placed is part of the movie and is saved in the `.fmo` like any other sound.
 
 ### Subtitles and lip-sync
 
@@ -709,7 +712,7 @@ An AI voice adds its subtitles by itself when it speaks, one line for each sente
 
 Listening runs on this computer. It uses the built-in voice's runtime, and its own model, Whisper base, which is a one-time download of about 80 MB that you start from the card with **Download the listening model**. The card shows the progress and can cancel it. Nothing you record or import is sent anywhere. Because it uses the built-in voice's runtime, set the built-in voice up first, in the AI Voice card; until then the card says so.
 
-The model is kept in the **voice** folder of your data folder, in `voice/listen`, beside the built-in voice's own model. A sound of up to about two hours can be listened to in one go: split a longer block and listen to each part.
+The model is kept in the built-in voice's folder, in `listen`, beside the built-in voice's own model, and moves with it when that folder is changed in the AI Voice card. A sound of up to about two hours can be listened to in one go: split a longer block and listen to each part.
 
 **On iPad.** Listening uses the iPad's own speech recognition, on the iPad only, so there is no model to download and nothing is sent to a network. The iPad asks for permission to use speech recognition the first time; if you refused it, the card says to allow it in the Settings app. A language the iPad cannot recognize on the device is refused. Cancelling from the card does not stop a listen that is already running; it ends by itself.
 
