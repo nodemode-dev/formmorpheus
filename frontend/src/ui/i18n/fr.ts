@@ -1,5 +1,12 @@
 /** French, keyed by the English label (without a trailing "..."). */
 export const fr: Record<string, string> = {
+  'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.': 'La voix intégrée fonctionne sur cet ordinateur. Elle demande un téléchargement unique d\'environ 500 Mo (un modèle de voix de 340 Mo et son propre environnement), et Python 3.10 à 3.13 pour cet environnement.',
+  'Kept in': 'Enregistrée dans', 'Show folder': 'Afficher le dossier', 'Change folder': 'Changer de dossier', 'Use the default folder': 'Utiliser le dossier par défaut', 'the default folder': 'le dossier par défaut',
+  'Move the built-in voice?': 'Déplacer la voix intégrée ?', 'What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.': 'Ce qui est déjà installé ({size} Mo) est déplacé vers {dir}, et la voix y sera gardée désormais.',
+  'Moving the voice': 'Déplacement de la voix', 'Checking the download': 'Vérification du téléchargement', 'Connection lost, trying again ({n})': 'Connexion perdue, nouvel essai ({n})', '{size} MB used': '{size} Mo utilisés', '{free} GB free on that drive': '{free} Go libres sur ce disque',
+  'Save your key above first: the online voice needs it.': 'Enregistrez d\'abord votre clé ci-dessus : la voix en ligne en a besoin.', 'Loading the voices': 'Chargement des voix', 'No online voices came back for this key.': 'Aucune voix en ligne n\'a été renvoyée pour cette clé.',
+  'Type what to say.': 'Saisissez le texte à dire.', 'The text is longer than {max} characters.': 'Le texte dépasse {max} caractères.', 'Give the address of the voice app first, then press Check.': 'Indiquez d\'abord l\'adresse de l\'app de voix, puis appuyez sur Vérifier.',
+  'Wait for the setup to finish.': 'Attendez la fin de l\'installation.', 'Set up the built-in voice first.': 'Installez d\'abord la voix intégrée.', 'The built-in voice has no voices to choose. Remove it and set it up again.': 'La voix intégrée n\'a aucune voix à choisir. Supprimez-la et installez-la de nouveau.', 'Checking the voices': 'Vérification des voix',
   '10 seconds': '10 secondes', '20 seconds': '20 secondes', '3 seconds': '3 secondes', '5 seconds': '5 secondes',
   'A flipbook keeps at least one track.': 'Un flipbook conserve au moins une piste.',
   'A frame could not be saved.': 'Une image n\'a pas pu être enregistrée.', 'A single PNG still': 'Une image fixe PNG',

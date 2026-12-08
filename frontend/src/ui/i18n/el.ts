@@ -1,5 +1,12 @@
 /** Greek, keyed by the English label (without a trailing "..."). */
 export const el: Record<string, string> = {
+  'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.': 'Η ενσωματωμένη φωνή λειτουργεί σε αυτόν τον υπολογιστή. Χρειάζεται μία λήψη περίπου 500 MB (ένα μοντέλο φωνής 340 MB και δικό της περιβάλλον) και Python 3.10 έως 3.13 για αυτό το περιβάλλον.',
+  'Kept in': 'Αποθηκεύεται σε', 'Show folder': 'Εμφάνιση φακέλου', 'Change folder': 'Αλλαγή φακέλου', 'Use the default folder': 'Χρήση του προεπιλεγμένου φακέλου', 'the default folder': 'τον προεπιλεγμένο φάκελο',
+  'Move the built-in voice?': 'Μετακίνηση της ενσωματωμένης φωνής;', 'What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.': 'Ό,τι έχει ήδη εγκατασταθεί ({size} MB) μετακινείται στο {dir} και η φωνή θα φυλάσσεται εκεί από εδώ και πέρα.',
+  'Moving the voice': 'Μετακίνηση της φωνής', 'Checking the download': 'Έλεγχος της λήψης', 'Connection lost, trying again ({n})': 'Η σύνδεση χάθηκε, νέα προσπάθεια ({n})', '{size} MB used': '{size} MB σε χρήση', '{free} GB free on that drive': '{free} GB ελεύθερα σε αυτόν τον δίσκο',
+  'Save your key above first: the online voice needs it.': 'Αποθηκεύστε πρώτα το κλειδί σας παραπάνω: η διαδικτυακή φωνή το χρειάζεται.', 'Loading the voices': 'Φόρτωση φωνών', 'No online voices came back for this key.': 'Δεν επιστράφηκαν διαδικτυακές φωνές για αυτό το κλειδί.',
+  'Type what to say.': 'Πληκτρολογήστε τι θα ειπωθεί.', 'The text is longer than {max} characters.': 'Το κείμενο ξεπερνά τους {max} χαρακτήρες.', 'Give the address of the voice app first, then press Check.': 'Δώστε πρώτα τη διεύθυνση της εφαρμογής φωνής και πατήστε Έλεγχος.',
+  'Wait for the setup to finish.': 'Περιμένετε να ολοκληρωθεί η εγκατάσταση.', 'Set up the built-in voice first.': 'Εγκαταστήστε πρώτα την ενσωματωμένη φωνή.', 'The built-in voice has no voices to choose. Remove it and set it up again.': 'Η ενσωματωμένη φωνή δεν έχει φωνές για επιλογή. Αφαιρέστε την και εγκαταστήστε την ξανά.', 'Checking the voices': 'Έλεγχος φωνών',
   '1 min': '1 λεπτό', '10 seconds': '10 δευτερόλεπτα', '20 seconds': '20 δευτερόλεπτα', '3 seconds': '3 δευτερόλεπτα', '5 min': '5 λεπτά', '5 seconds': '5 δευτερόλεπτα',
   'A flipbook keeps at least one track.': 'Ένα flipbook διατηρεί τουλάχιστον ένα κομμάτι.',
   'A frame could not be saved.': 'Δεν ήταν δυνατή η αποθήκευση ενός καρέ.',

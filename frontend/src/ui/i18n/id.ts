@@ -1,5 +1,12 @@
 /** Indonesian, keyed by the English label (without a trailing "..."). */
 export const id: Record<string, string> = {
+  'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.': 'Suara bawaan berjalan di komputer ini. Suara ini perlu unduhan satu kali sekitar 500 MB (model suara 340 MB dan runtime-nya sendiri), serta Python 3.10 hingga 3.13 untuk runtime itu.',
+  'Kept in': 'Disimpan di', 'Show folder': 'Tampilkan folder', 'Change folder': 'Ganti folder', 'Use the default folder': 'Gunakan folder bawaan', 'the default folder': 'folder bawaan',
+  'Move the built-in voice?': 'Pindahkan suara bawaan?', 'What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.': 'Yang sudah terpasang ({size} MB) dipindahkan ke {dir}, dan suara disimpan di sana mulai sekarang.',
+  'Moving the voice': 'Memindahkan suara', 'Checking the download': 'Memeriksa unduhan', 'Connection lost, trying again ({n})': 'Koneksi terputus, mencoba lagi ({n})', '{size} MB used': '{size} MB terpakai', '{free} GB free on that drive': '{free} GB kosong di drive itu',
+  'Save your key above first: the online voice needs it.': 'Simpan dulu kunci Anda di atas: suara online membutuhkannya.', 'Loading the voices': 'Memuat suara', 'No online voices came back for this key.': 'Tidak ada suara online untuk kunci ini.',
+  'Type what to say.': 'Ketik apa yang ingin diucapkan.', 'The text is longer than {max} characters.': 'Teks lebih dari {max} karakter.', 'Give the address of the voice app first, then press Check.': 'Isi dulu alamat aplikasi suara, lalu tekan Periksa.',
+  'Wait for the setup to finish.': 'Tunggu hingga penyiapan selesai.', 'Set up the built-in voice first.': 'Siapkan dulu suara bawaan.', 'The built-in voice has no voices to choose. Remove it and set it up again.': 'Suara bawaan tidak punya suara untuk dipilih. Hapus lalu siapkan lagi.', 'Checking the voices': 'Memeriksa suara',
   '1 min': '1 menit', '10 seconds': '10 detik', '20 seconds': '20 detik', '3 seconds': '3 detik', '5 min': '5 menit', '5 seconds': '5 detik',
   'A flipbook keeps at least one track.': 'Flipbook harus memiliki setidaknya satu trek.',
   'A frame could not be saved.': 'Sebuah frame tidak dapat disimpan.',

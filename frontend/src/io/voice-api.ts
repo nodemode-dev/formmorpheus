@@ -6,8 +6,9 @@ export type VoiceEngine = 'builtin' | 'local' | 'online';
 export interface VoiceCue { start: number; end: number; text: string }
 export interface VoiceOption { id: string; name: string; language?: string; group?: string }
 /** The one-time setup of the built-in voice: finding Python, making its runtime, fetching the model. */
-export interface VoiceJob { state: 'running' | 'done' | 'failed' | 'cancelled'; step: 'python' | 'runtime' | 'model'; done: number; total: number; error: string }
-export interface BuiltinStatus { ready: boolean; runtime: boolean; model: boolean; python: string | null; folder: string; bytes: number; job: VoiceJob | null }
+export interface VoiceJob { state: 'running' | 'done' | 'failed' | 'cancelled'; step: 'python' | 'runtime' | 'model' | 'verify'; done: number; total: number; error: string; retry?: number }
+/** `folder` is where the runtime and the models are kept (`custom` when the person chose it), `bytes` what they take, `free` the room left on that drive. */
+export interface BuiltinStatus { ready: boolean; runtime: boolean; model: boolean; python: string | null; folder: string; custom: boolean; bytes: number; free: number | null; job: VoiceJob | null }
 export interface LocalStatus { base: string; model: string; voice: string; hasKey: boolean }
 export interface OnlineStatus { hasKey: boolean; canStore: boolean }
 export interface VoiceStatus { builtin: BuiltinStatus; local: LocalStatus; online: OnlineStatus }
@@ -44,6 +45,9 @@ export const voiceApi = {
   async builtinJob(): Promise<VoiceJob | null> { return ((await (await call('/builtin/job')).json()) as { job: VoiceJob | null }).job; },
   async cancelBuiltin(): Promise<void> { await call('/builtin/job', send('DELETE')); },
   async removeBuiltin(): Promise<void> { await call('/builtin', send('DELETE')); },
+  /** Keeps the built-in voice in `dir` (null: the default folder), moving what is already set up. */
+  async moveBuiltin(dir: string | null): Promise<BuiltinStatus> { return (await (await call('/builtin/folder', send('PUT', { dir }))).json()) as BuiltinStatus; },
+  async revealBuiltin(): Promise<void> { await call('/builtin/reveal', send('POST')); },
   async builtinVoices(): Promise<VoiceOption[]> { return ((await (await call('/builtin/voices')).json()) as { voices: VoiceOption[] }).voices; },
   async saveLocal(v: { base: string; model: string; voice: string; key?: string | null }): Promise<LocalStatus> { return (await (await call('/local', send('PUT', v))).json()) as LocalStatus; },
   async probeLocal(base: string): Promise<LocalProbe> { return (await (await call('/local/probe', send('POST', { base }))).json()) as LocalProbe; },

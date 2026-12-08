@@ -1,5 +1,12 @@
 /** Dutch, keyed by the English label (without a trailing "..."). */
 export const nl: Record<string, string> = {
+  'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.': 'De ingebouwde stem draait op deze computer. Hij heeft eenmalig een download van ongeveer 500 MB nodig (een stemmodel van 340 MB en een eigen runtime) en Python 3.10 tot 3.13 voor die runtime.',
+  'Kept in': 'Bewaard in', 'Show folder': 'Map tonen', 'Change folder': 'Map wijzigen', 'Use the default folder': 'Standaardmap gebruiken', 'the default folder': 'de standaardmap',
+  'Move the built-in voice?': 'Ingebouwde stem verplaatsen?', 'What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.': 'Wat al is ingesteld ({size} MB) gaat naar {dir}, en de stem blijft daar voortaan.',
+  'Moving the voice': 'Stem verplaatsen', 'Checking the download': 'Download controleren', 'Connection lost, trying again ({n})': 'Verbinding verbroken, nieuwe poging ({n})', '{size} MB used': '{size} MB in gebruik', '{free} GB free on that drive': '{free} GB vrij op dat station',
+  'Save your key above first: the online voice needs it.': 'Bewaar eerst hierboven je sleutel: de online stem heeft hem nodig.', 'Loading the voices': 'Stemmen laden', 'No online voices came back for this key.': 'Er kwamen geen online stemmen terug voor deze sleutel.',
+  'Type what to say.': 'Typ wat er gezegd moet worden.', 'The text is longer than {max} characters.': 'De tekst is langer dan {max} tekens.', 'Give the address of the voice app first, then press Check.': 'Geef eerst het adres van de stem-app en druk dan op Controleren.',
+  'Wait for the setup to finish.': 'Wacht tot de installatie klaar is.', 'Set up the built-in voice first.': 'Stel eerst de ingebouwde stem in.', 'The built-in voice has no voices to choose. Remove it and set it up again.': 'De ingebouwde stem heeft geen stemmen om te kiezen. Verwijder hem en stel hem opnieuw in.', 'Checking the voices': 'Stemmen controleren',
   '1 min': '1 min.', '10 seconds': '10 seconden', '20 seconds': '20 seconden', '3 seconds': '3 seconden', '5 min': '5 min.', '5 seconds': '5 seconden',
   'A flipbook keeps at least one track.': 'Een flipboek behoudt minstens één spoor.',
   'A frame could not be saved.': 'Een frame kon niet worden opgeslagen.',

@@ -1,5 +1,12 @@
 /** Japanese, keyed by the English label (without a trailing "..."). */
 export const ja: Record<string, string> = {
+  'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.': '内蔵の音声はこのコンピューターで動作します。約 500 MB の一度きりのダウンロード（340 MB の音声モデルと専用の実行環境）と、その実行環境用の Python 3.10 から 3.13 が必要です。',
+  'Kept in': '保存先', 'Show folder': 'フォルダーを表示', 'Change folder': 'フォルダーを変更', 'Use the default folder': '既定のフォルダーを使う', 'the default folder': '既定のフォルダー',
+  'Move the built-in voice?': '内蔵の音声を移動しますか？', 'What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.': 'インストール済みの分（{size} MB）が {dir} に移動し、今後はそこに保存されます。',
+  'Moving the voice': '音声を移動中', 'Checking the download': 'ダウンロードを確認中', 'Connection lost, trying again ({n})': '接続が切れました。再試行中（{n}）', '{size} MB used': '{size} MB 使用', '{free} GB free on that drive': 'そのドライブの空き {free} GB',
+  'Save your key above first: the online voice needs it.': '先に上でキーを保存してください。オンラインの音声に必要です。', 'Loading the voices': '音声を読み込み中', 'No online voices came back for this key.': 'このキーではオンラインの音声が返されませんでした。',
+  'Type what to say.': '話す内容を入力してください。', 'The text is longer than {max} characters.': 'テキストが {max} 文字を超えています。', 'Give the address of the voice app first, then press Check.': '先に音声アプリのアドレスを入力し、［確認］を押してください。',
+  'Wait for the setup to finish.': 'セットアップが終わるまでお待ちください。', 'Set up the built-in voice first.': '先に内蔵の音声をセットアップしてください。', 'The built-in voice has no voices to choose. Remove it and set it up again.': '内蔵の音声に選べる音声がありません。削除してセットアップし直してください。', 'Checking the voices': '音声を確認中',
   '1 min': '1 分', '10 seconds': '10 秒', '20 seconds': '20 秒', '3 seconds': '3 秒', '5 min': '5 分', '5 seconds': '5 秒',
   'A flipbook keeps at least one track.': 'フリップブックには少なくとも 1 つのトラックが必要です。', 'A frame could not be saved.': 'フレームを保存できませんでした。',
   'A single PNG still': 'PNG の静止画 1 枚', 'A track needs a name.': 'トラックには名前が必要です。', 'About FormMorpheus': 'FormMorpheus について',

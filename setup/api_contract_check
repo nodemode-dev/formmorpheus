@@ -20,6 +20,8 @@ have: ffmpeg, a socket server, or a folder dialog onto the file system.
   /api/comfy/*                   generation through the person's own Comfy server; hidden on iPad
   /api/window/*                  the window key guards a loopback server other programs can reach; the iPad's scheme
                                  handler answers only its own web view
+  /api/voice/builtin/folder, /api/voice/builtin/reveal
+                                 where the built-in voice is kept on disk; the iPad has no built-in voice
   x-websockets in the contract   sockets cannot be served through the scheme handler
 Everything else is required.
 
@@ -59,6 +61,8 @@ DESKTOP_ONLY = [
     ("*", "/api/video-tools/*"),
     ("*", "/api/comfy/*"),
     ("*", "/api/window/*"),
+    ("*", "/api/voice/builtin/folder"),
+    ("*", "/api/voice/builtin/reveal"),
     ("*", "/mcp"),
 ]
 

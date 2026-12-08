@@ -97,6 +97,15 @@ export class AiVoicePanel {
   private readonly speed: HTMLInputElement;
   private readonly speedVal: HTMLElement;
   private readonly removeBtn: HTMLButtonElement;
+  private readonly whereBox: HTMLElement;
+  private readonly wherePath: HTMLInputElement;
+  private readonly whereSize: HTMLElement;
+  private readonly revealBtn: HTMLButtonElement;
+  private readonly moveBtn: HTMLButtonElement;
+  private readonly defaultBtn: HTMLButtonElement;
+  private readonly reason: HTMLElement;
+  private moving = false;
+  private checking = false;
   private readonly localBox: HTMLElement;
   private readonly base: HTMLInputElement;
   private readonly model: HTMLInputElement;
@@ -193,7 +202,7 @@ export class AiVoicePanel {
     const setupActs = el<HTMLElement>('<div class="fm-aiv-acts"></div>');
     setupActs.append(this.setupBtn, this.setupCancel);
     this.setupBox.append(
-      para('fm-aiv-note', 'The built-in voice runs on this computer. It needs a one-time setup of about 400 MB, and Python 3.10 to 3.13 for its own runtime.'),
+      para('fm-aiv-note', 'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.'),
       this.prog, this.stepLine, setupActs,
     );
     this.readyBox = el<HTMLElement>('<div class="fm-aiv-ready" hidden></div>');
@@ -202,9 +211,19 @@ export class AiVoicePanel {
     this.speedVal = el<HTMLElement>('<span class="fm-aiv-val"></span>');
     const speedRow = el<HTMLElement>('<div class="fm-aiv-speed"></div>');
     speedRow.append(this.speed, this.speedVal);
+    this.readyBox.append(row('Voice', this.builtinVoice), row('Speed', speedRow));
+    // where the runtime and the model are kept, how much room they take, and the ways to move or remove them
+    this.whereBox = el<HTMLElement>('<div class="fm-aiv-where"></div>');
+    this.wherePath = named<HTMLInputElement>('<input class="cv-input" type="text" dir="ltr" readonly spellcheck="false">', 'Kept in');
+    this.whereSize = el<HTMLElement>('<div class="fm-aiv-line"></div>');
+    this.revealBtn = button('fm-aiv-link', 'Show folder');
+    this.moveBtn = button('fm-aiv-link', 'Change folder...');
+    this.defaultBtn = button('fm-aiv-link', 'Use the default folder');
     this.removeBtn = button('fm-aiv-link is-danger', 'Remove the built-in voice');
-    this.readyBox.append(row('Voice', this.builtinVoice), row('Speed', speedRow), this.removeBtn);
-    this.builtinBox.append(this.setupBox, this.readyBox);
+    const whereActs = el<HTMLElement>('<div class="fm-aiv-links"></div>');
+    whereActs.append(this.revealBtn, this.moveBtn, this.defaultBtn, this.removeBtn);
+    this.whereBox.append(row('Kept in', this.wherePath), this.whereSize, whereActs);
+    this.builtinBox.append(this.setupBox, this.readyBox, this.whereBox);
 
     // ---- offline: a voice app on this computer ----
     this.localBox = el<HTMLElement>('<div class="fm-aiv-src" hidden></div>');
@@ -261,7 +280,9 @@ export class AiVoicePanel {
     const acts = el<HTMLElement>('<div class="fm-aiv-acts"></div>');
     acts.append(this.go, this.cancel);
     this.status = el<HTMLElement>('<div class="fm-aiv-status" aria-live="polite"></div>');
-    q(this.root, '.fm-aiv-body').append(this.panels.offline, this.panels.online, textHead, this.text, this.startLine, acts, this.status);
+    // why Speak cannot run yet, said under it instead of a button that only looks dimmed
+    this.reason = el<HTMLElement>('<div class="fm-aiv-reason" aria-live="polite"></div>');
+    q(this.root, '.fm-aiv-body').append(this.panels.offline, this.panels.online, textHead, this.text, this.startLine, acts, this.reason, this.status);
 
     (document.getElementById('overlay-root') ?? document.body).appendChild(this.root);
     enhanceSelect(this.source);
@@ -280,6 +301,9 @@ export class AiVoicePanel {
     this.setupBtn.addEventListener('click', () => { void this.startSetup(); });
     this.setupCancel.addEventListener('click', () => { void this.cancelSetup(); });
     this.removeBtn.addEventListener('click', () => { void this.removeBuiltin(); });
+    this.revealBtn.addEventListener('click', () => { void voiceApi.revealBuiltin().catch((e: unknown) => this.showErr(message(e))); });
+    this.moveBtn.addEventListener('click', () => { void this.moveBuiltin(false); });
+    this.defaultBtn.addEventListener('click', () => { void this.moveBuiltin(true); });
     this.saveKeyBtn.addEventListener('click', () => { void this.saveKey(); });
     this.onlineKey.addEventListener('input', () => this.patch());
     this.onlineKey.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); void this.saveKey(); } });
@@ -355,12 +379,16 @@ export class AiVoicePanel {
   // ---- reading the engine ----
 
   private async refresh(): Promise<void> {
+    this.checking = true;
+    if (!this.st) this.patch();
     try {
       this.st = await voiceApi.status();
     } catch (e) {
       this.showErr(message(e));
       this.patch();
       return;
+    } finally {
+      this.checking = false;
     }
     const loc = this.st.local;
     if (!this.opts.local.base && !this.opts.local.model && !this.opts.local.voice) {
@@ -469,6 +497,44 @@ export class AiVoicePanel {
     this.builtinVoices = null;
     syncOptions(this.builtinVoice, [], true, '');
     this.patch();
+  }
+
+  /** Moves the built-in voice to a folder the person picks (or back to the default one), after saying what moves. */
+  private async moveBuiltin(toDefault: boolean): Promise<void> {
+    const st = this.st?.builtin;
+    if (!st || this.moving) return;
+    let dir: string | null = null;
+    if (!toDefault) {
+      if (!('__TAURI_INTERNALS__' in window)) return;
+      const core = await import('@tauri-apps/api/core');
+      const got = await core.invoke<string | string[] | null>('plugin:dialog|open', { options: { directory: true, multiple: false, title: t('Change folder...') } });
+      if (typeof got !== 'string' || !got) return;
+      dir = got;
+    }
+    const where = dir ?? t('the default folder');
+    const ok = st.bytes === 0 || await confirmAction(
+      t('Move the built-in voice?'),
+      t('What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.').replace('{size}', mb(st.bytes)).replace('{dir}', where),
+      t('Move'),
+    );
+    if (!ok) return;
+    this.clearErr();
+    this.moving = true;
+    setText(this.status, t('Moving the voice...'));
+    this.patch();
+    try {
+      const builtin = await voiceApi.moveBuiltin(dir);
+      if (this.st) this.st = { ...this.st, builtin };
+      setText(this.status, '');
+      this.builtinVoices = null;
+      if (builtin.ready) void this.loadBuiltin(true);
+    } catch (e) {
+      setText(this.status, '');
+      this.showErr(message(e));
+    } finally {
+      this.moving = false;
+      this.patch();
+    }
   }
 
   // ---- a voice app on this computer ----
@@ -631,12 +697,29 @@ export class AiVoicePanel {
     else this.prog.removeAttribute('aria-valuenow');
     let step = '';
     if (job) {
-      step = job.step === 'python' ? t('Finding Python') : job.step === 'runtime' ? t('Making the voice\'s runtime') : t('Downloading the voice model');
+      step = job.step === 'python' ? t('Finding Python') : job.step === 'runtime' ? t('Making the voice\'s runtime') : job.step === 'verify' ? t('Checking the download') : t('Downloading the voice model');
       if (sized) step += ` · ${t('{done} MB of {total} MB').replace('{done}', mb(job.done)).replace('{total}', mb(job.total))}`;
+      if (job.retry) step += ` · ${t('Connection lost, trying again ({n})').replace('{n}', String(job.retry))}`;
     }
     setText(this.stepLine, step);
     setDisabled(this.builtinVoice, !this.builtinVoices?.length);
-    setDisabled(this.removeBtn, speaking);
+
+    // where it is kept: shown before and after setup, so the room it takes can be checked and given back
+    const b = st?.builtin;
+    setHidden(this.whereBox, !b || IPAD);
+    if (b) {
+      setValue(this.wherePath, b.folder);
+      const used = t('{size} MB used').replace('{size}', mb(b.bytes));
+      setText(this.whereSize, b.free == null ? used : `${used} · ${t('{free} GB free on that drive').replace('{free}', (b.free / 1073741824).toFixed(1))}`);
+      setHidden(this.removeBtn, b.bytes === 0);
+      setHidden(this.revealBtn, b.bytes === 0);
+      setHidden(this.defaultBtn, !b.custom);
+      setHidden(this.moveBtn, !('__TAURI_INTERNALS__' in window));
+    }
+    const busyHere = speaking || !!job || this.moving;
+    setDisabled(this.removeBtn, busyHere);
+    setDisabled(this.moveBtn, busyHere);
+    setDisabled(this.defaultBtn, busyHere);
     setDisabled(this.checkBtn, !this.base.value.trim());
 
     // online
@@ -662,5 +745,29 @@ export class AiVoicePanel {
     setClass(this.go, 'is-busy', speaking);
     setDisabled(this.go, speaking || !this.engine.movie || !this.request());
     setHidden(this.cancel, !speaking);
+    setText(this.reason, speaking ? '' : this.whyNot());
+  }
+
+  /** What still stands in the way of Speak, in the order the person would fix it; empty when it can run. */
+  private whyNot(): string {
+    const st = this.st;
+    const text = this.text.value.trim();
+    if (!this.engine.movie) return t('Open a movie to place the voice on its Timeline.');
+    if (!st) return this.checking ? t('Checking the voices...') : '';
+    if (this.opts.tab === 'online') {
+      if (!st.online.hasKey) return t('Save your key above first: the online voice needs it.');
+      if (!this.onlineVoices?.length) return this.loadingOnline ? t('Loading the voices...') : t('No online voices came back for this key.');
+      if (!text) return t('Type what to say.');
+      if (text.length > MAX_ONLINE) return t('The text is longer than {max} characters.').replace('{max}', String(MAX_ONLINE));
+      return '';
+    }
+    if (this.opts.engine === 'local') {
+      if (!this.base.value.trim()) return t('Give the address of the voice app first, then press Check.');
+      return text ? '' : t('Type what to say.');
+    }
+    if (this.job?.state === 'running') return t('Wait for the setup to finish.');
+    if (!st.builtin.ready) return t('Set up the built-in voice first.');
+    if (!this.builtinVoices?.length) return this.loadingBuiltin ? t('Loading the voices...') : t('The built-in voice has no voices to choose. Remove it and set it up again.');
+    return text ? '' : t('Type what to say.');
   }
 }

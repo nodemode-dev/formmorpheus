@@ -7,6 +7,19 @@ Last updated: 2026-11-29 · the fixes of 0.38.1
 
 ---
 
+## unreleased · the built-in voice: a download that carries on, a folder of the person's choosing, a status that answers at once (issue #45)
+
+- refers-to: app/services/voice_runtime.py :: default_folder, folder, status, PARTS, _free, RETRIES, _download, move_to, reveal; app/routers/voice.py :: FolderBody, builtin_folder (PUT /api/voice/builtin/folder), builtin_reveal (POST /api/voice/builtin/reveal); ../setup/api_contract_check :: DESKTOP_ONLY; ../docs/api-contract.json
+- kind: fix
+- logged: 2026-12-08
+
+- The download: a dropped connection used to delete the .part and fail, so the next setup fetched all 325 MB again, and nothing retried. Now up to six tries, backing off 1 to 30 s (a cancel ends the wait at once), each asking for the rest with an HTTP range from the .part's size; a 200 to a range starts the .part again, a 416 throws it away. A failure or a cancel keeps the .part, so pressing setup again carries on. The checksum is taken over the whole .part at the end (step verify); only a file that is too large or does not match is thrown away. The job carries `retry` while it waits.
+- The folder: `voiceDir` in settings.json, like `libraryDir`; unset, it is the data folder's voice folder, as before. `move_to` moves runtime, models and listen (the listening model lives there too) after checking the room on the new drive and that the new folder holds no voice; a move that fails half way removes the half copy and moves back what had moved. The runtime is a venv: it runs from its new place because it finds its base Python through pyvenv.cfg. The route checks the folder with system._safe_folder (no system folders, not inside the data folder's own) and refuses while the listening model's setup runs. Spoken sounds still wait in the data folder's voice/out, which does not move.
+- `status` answers with `custom`, `free` (the room on that drive) and `bytes` over the three parts only, and no longer probes for a system Python: `python` is the one a setup found. The probe could take a minute on a computer whose python command is a placeholder, and the window showed nothing of the voice until status answered.
+- `reveal` opens the folder in the system file browser from the engine: the shell's reveal_folder opens only folders inside the data folder, and the voice may now be elsewhere.
+- The two routes are desktop-only in the contract check (the iPad has no built-in voice).
+- Checked with a throwaway script against a local server (not kept): a connection cut after 1 MB carried on with a range and the file matched; a server that ignores ranges started again and matched; a kept .part carried on; a bad checksum was thrown away; a move to another folder and back kept every file and settings.json; a folder that already holds a voice and a folder inside the current one were refused. The engine tests pass (857). Not checked: a real setup end to end, Windows.
+
 ## unreleased · THIRD-PARTY-NOTICES.txt holds the full licence texts of what ships
 
 - refers-to: ../setup/notices.py (new) :: python_sections, runtime_sections, NATIVE, npm_sections, crate_sections, binary_sections, render, parse, generate, check; ../setup/notices_python.py (new) :: requirement_roots, Wheel, closure, licence_files; ../setup/notices_crates.py (new) :: locked_crates, describe; ../setup/notices_texts/ (new); core/config.py :: NOTICES_NAME, notices_path; routers/system.py :: NOTICES_CAP, notices; ../setup/freeze_backend, freeze_backend.bat (--add-data); ../.github/workflows/ci.yml tests job; ../setup/lint_text SKIP_DIRS, SKIP_FILES; tests/scripts/test_notices.py, tests/routes/test_notices_route.py (new)

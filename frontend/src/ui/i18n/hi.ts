@@ -1,5 +1,12 @@
 /** Hindi, keyed by the English label (without a trailing "..."). */
 export const hi: Record<string, string> = {
+  'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.': 'बिल्ट-इन आवाज़ इसी कंप्यूटर पर चलती है। इसके लिए लगभग 500 MB का एक बार का डाउनलोड (340 MB का आवाज़ मॉडल और उसका अपना रनटाइम) और उस रनटाइम के लिए Python 3.10 से 3.13 चाहिए।',
+  'Kept in': 'यहाँ रखी है', 'Show folder': 'फ़ोल्डर दिखाएँ', 'Change folder': 'फ़ोल्डर बदलें', 'Use the default folder': 'डिफ़ॉल्ट फ़ोल्डर इस्तेमाल करें', 'the default folder': 'डिफ़ॉल्ट फ़ोल्डर',
+  'Move the built-in voice?': 'बिल्ट-इन आवाज़ ले जाएँ?', 'What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.': 'जो पहले से सेट है ({size} MB) वह {dir} में चला जाएगा, और आवाज़ अब से वहीं रहेगी।',
+  'Moving the voice': 'आवाज़ ले जाई जा रही है', 'Checking the download': 'डाउनलोड जाँचा जा रहा है', 'Connection lost, trying again ({n})': 'कनेक्शन टूटा, फिर कोशिश ({n})', '{size} MB used': '{size} MB इस्तेमाल', '{free} GB free on that drive': 'उस ड्राइव पर {free} GB खाली',
+  'Save your key above first: the online voice needs it.': 'पहले ऊपर अपनी कुंजी सहेजें: ऑनलाइन आवाज़ को इसकी ज़रूरत है।', 'Loading the voices': 'आवाज़ें लोड हो रही हैं', 'No online voices came back for this key.': 'इस कुंजी के लिए कोई ऑनलाइन आवाज़ नहीं मिली।',
+  'Type what to say.': 'क्या बोलना है, लिखें।', 'The text is longer than {max} characters.': 'टेक्स्ट {max} अक्षरों से लंबा है।', 'Give the address of the voice app first, then press Check.': 'पहले आवाज़ ऐप का पता दें, फिर जाँचें दबाएँ।',
+  'Wait for the setup to finish.': 'सेटअप पूरा होने तक रुकें।', 'Set up the built-in voice first.': 'पहले बिल्ट-इन आवाज़ सेट करें।', 'The built-in voice has no voices to choose. Remove it and set it up again.': 'बिल्ट-इन आवाज़ में चुनने के लिए कोई आवाज़ नहीं है। इसे हटाकर फिर से सेट करें।', 'Checking the voices': 'आवाज़ें जाँची जा रही हैं',
   '1 min': '1 मिनट', '10 seconds': '10 सेकंड', '20 seconds': '20 सेकंड', '3 seconds': '3 सेकंड', '5 min': '5 मिनट', '5 seconds': '5 सेकंड',
   'A flipbook keeps at least one track.': 'फ़्लिपबुक में कम से कम एक ट्रैक रहता है।',
   'A frame could not be saved.': 'एक फ़्रेम सहेजा नहीं जा सका।',

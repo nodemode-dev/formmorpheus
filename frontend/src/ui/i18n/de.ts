@@ -1,5 +1,12 @@
 /** German, keyed by the English label (without a trailing "..."). */
 export const de: Record<string, string> = {
+  'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.': 'Die eingebaute Stimme läuft auf diesem Computer. Sie braucht einmalig einen Download von etwa 500 MB (ein Stimmmodell von 340 MB und eine eigene Laufzeit) und Python 3.10 bis 3.13 für diese Laufzeit.',
+  'Kept in': 'Gespeichert in', 'Show folder': 'Ordner zeigen', 'Change folder': 'Ordner ändern', 'Use the default folder': 'Standardordner verwenden', 'the default folder': 'den Standardordner',
+  'Move the built-in voice?': 'Eingebaute Stimme verschieben?', 'What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.': 'Was schon eingerichtet ist ({size} MB), wird nach {dir} verschoben, und die Stimme liegt ab jetzt dort.',
+  'Moving the voice': 'Stimme wird verschoben', 'Checking the download': 'Download wird geprüft', 'Connection lost, trying again ({n})': 'Verbindung unterbrochen, neuer Versuch ({n})', '{size} MB used': '{size} MB belegt', '{free} GB free on that drive': '{free} GB frei auf diesem Laufwerk',
+  'Save your key above first: the online voice needs it.': 'Speichere zuerst oben deinen Schlüssel: Die Online-Stimme braucht ihn.', 'Loading the voices': 'Stimmen werden geladen', 'No online voices came back for this key.': 'Für diesen Schlüssel kamen keine Online-Stimmen zurück.',
+  'Type what to say.': 'Gib ein, was gesagt werden soll.', 'The text is longer than {max} characters.': 'Der Text ist länger als {max} Zeichen.', 'Give the address of the voice app first, then press Check.': 'Gib zuerst die Adresse der Stimmen-App an und drücke dann Prüfen.',
+  'Wait for the setup to finish.': 'Warte, bis die Einrichtung fertig ist.', 'Set up the built-in voice first.': 'Richte zuerst die eingebaute Stimme ein.', 'The built-in voice has no voices to choose. Remove it and set it up again.': 'Die eingebaute Stimme hat keine Stimmen zur Auswahl. Entferne sie und richte sie neu ein.', 'Checking the voices': 'Stimmen werden geprüft',
   '1 min': '1 Min.', '10 seconds': '10 Sekunden', '20 seconds': '20 Sekunden', '3 seconds': '3 Sekunden', '5 min': '5 Min.', '5 seconds': '5 Sekunden',
   'A flipbook keeps at least one track.': 'Ein Daumenkino behält mindestens eine Spur.',
   'A frame could not be saved.': 'Ein Einzelbild konnte nicht gespeichert werden.',

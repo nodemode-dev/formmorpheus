@@ -1,5 +1,12 @@
 /** Thai, keyed by the English label (without a trailing "..."). */
 export const th: Record<string, string> = {
+  'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.': 'เสียงในตัวทำงานบนคอมพิวเตอร์เครื่องนี้ ต้องดาวน์โหลดครั้งเดียวประมาณ 500 MB (โมเดลเสียง 340 MB และรันไทม์ของตัวเอง) และต้องมี Python 3.10 ถึง 3.13 สำหรับรันไทม์นั้น',
+  'Kept in': 'เก็บไว้ที่', 'Show folder': 'แสดงโฟลเดอร์', 'Change folder': 'เปลี่ยนโฟลเดอร์', 'Use the default folder': 'ใช้โฟลเดอร์เริ่มต้น', 'the default folder': 'โฟลเดอร์เริ่มต้น',
+  'Move the built-in voice?': 'ย้ายเสียงในตัวหรือไม่', 'What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.': 'สิ่งที่ติดตั้งไว้แล้ว ({size} MB) จะย้ายไปที่ {dir} และเสียงจะเก็บไว้ที่นั่นนับจากนี้',
+  'Moving the voice': 'กำลังย้ายเสียง', 'Checking the download': 'กำลังตรวจสอบไฟล์ที่ดาวน์โหลด', 'Connection lost, trying again ({n})': 'การเชื่อมต่อขาด กำลังลองใหม่ ({n})', '{size} MB used': 'ใช้ไป {size} MB', '{free} GB free on that drive': 'ว่าง {free} GB บนไดรฟ์นั้น',
+  'Save your key above first: the online voice needs it.': 'บันทึกคีย์ของคุณด้านบนก่อน เสียงออนไลน์ต้องใช้คีย์นี้', 'Loading the voices': 'กำลังโหลดเสียง', 'No online voices came back for this key.': 'ไม่มีเสียงออนไลน์สำหรับคีย์นี้',
+  'Type what to say.': 'พิมพ์สิ่งที่จะพูด', 'The text is longer than {max} characters.': 'ข้อความยาวเกิน {max} ตัวอักษร', 'Give the address of the voice app first, then press Check.': 'ใส่ที่อยู่ของแอปเสียงก่อน แล้วกดตรวจสอบ',
+  'Wait for the setup to finish.': 'รอให้การตั้งค่าเสร็จก่อน', 'Set up the built-in voice first.': 'ตั้งค่าเสียงในตัวก่อน', 'The built-in voice has no voices to choose. Remove it and set it up again.': 'เสียงในตัวไม่มีเสียงให้เลือก ให้ลบออกแล้วตั้งค่าใหม่', 'Checking the voices': 'กำลังตรวจสอบเสียง',
   '1 min': '1 นาที', '10 seconds': '10 วินาที', '20 seconds': '20 วินาที', '3 seconds': '3 วินาที', '5 min': '5 นาที', '5 seconds': '5 วินาที',
   'A flipbook keeps at least one track.': 'ฟลิปบุ๊กต้องมีอย่างน้อยหนึ่งแทร็ก',
   'A frame could not be saved.': 'ไม่สามารถบันทึกเฟรมได้',

@@ -1,5 +1,12 @@
 /** Italian, keyed by the English label (without a trailing "..."). */
 export const it: Record<string, string> = {
+  'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.': 'La voce integrata funziona su questo computer. Richiede un download unico di circa 500 MB (un modello vocale da 340 MB e il suo ambiente) e Python da 3.10 a 3.13 per quell\'ambiente.',
+  'Kept in': 'Salvata in', 'Show folder': 'Mostra cartella', 'Change folder': 'Cambia cartella', 'Use the default folder': 'Usa la cartella predefinita', 'the default folder': 'la cartella predefinita',
+  'Move the built-in voice?': 'Spostare la voce integrata?', 'What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.': 'Ciò che è già installato ({size} MB) viene spostato in {dir} e da ora la voce resta lì.',
+  'Moving the voice': 'Spostamento della voce', 'Checking the download': 'Verifica del download', 'Connection lost, trying again ({n})': 'Connessione persa, nuovo tentativo ({n})', '{size} MB used': '{size} MB occupati', '{free} GB free on that drive': '{free} GB liberi su quell\'unità',
+  'Save your key above first: the online voice needs it.': 'Salva prima la tua chiave qui sopra: la voce online ne ha bisogno.', 'Loading the voices': 'Caricamento delle voci', 'No online voices came back for this key.': 'Nessuna voce online è arrivata per questa chiave.',
+  'Type what to say.': 'Scrivi cosa dire.', 'The text is longer than {max} characters.': 'Il testo supera {max} caratteri.', 'Give the address of the voice app first, then press Check.': 'Indica prima l\'indirizzo dell\'app vocale, poi premi Verifica.',
+  'Wait for the setup to finish.': 'Attendi la fine dell\'installazione.', 'Set up the built-in voice first.': 'Installa prima la voce integrata.', 'The built-in voice has no voices to choose. Remove it and set it up again.': 'La voce integrata non ha voci da scegliere. Rimuovila e installala di nuovo.', 'Checking the voices': 'Verifica delle voci',
   '10 seconds': '10 secondi', '20 seconds': '20 secondi', '3 seconds': '3 secondi', '5 seconds': '5 secondi',
   'A flipbook keeps at least one track.': 'Un flipbook mantiene almeno una traccia.',
   'A frame could not be saved.': 'Non è stato possibile salvare un fotogramma.',

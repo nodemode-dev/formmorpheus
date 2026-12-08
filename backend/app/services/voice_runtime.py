@@ -111,8 +111,14 @@ class Cancelled(Exception):
     pass
 
 
-def folder() -> Path:
+def default_folder() -> Path:
     return config.data_dir() / "voice"
+
+
+def folder() -> Path:
+    """The voice folder: the one chosen in the AI Voice card (settings voiceDir), else the data folder's voice folder."""
+    raw = str(config.read_settings().get("voiceDir") or "").strip()
+    return Path(raw).expanduser() if raw else default_folder()
 
 
 def runtime_dir() -> Path:
@@ -273,11 +279,30 @@ def status() -> dict:
         "ready": runtime and model,
         "runtime": runtime,
         "model": model,
-        "python": find_python(),
+        # only the Python a setup already found: probing for one here can take a minute on a computer whose python
+        # command is a placeholder, and the window shows nothing of the voice until status answers
+        "python": _python.get("found"),
         "folder": str(folder()),
-        "bytes": _size(folder()) if folder().is_dir() else 0,
+        "custom": bool(str(config.read_settings().get("voiceDir") or "").strip()),
+        "bytes": sum(_size(folder() / part) for part in PARTS if (folder() / part).is_dir()),
+        "free": _free(folder()),
         "job": job(),
     }
+
+
+# runtime, models and the listening model: what the voice folder holds, and what moves when it moves
+PARTS = ("runtime", "models", "listen")
+
+
+def _free(path: Path) -> int | None:
+    """Bytes free on the drive the folder is on (its nearest existing parent), or None when that cannot be read."""
+    probe = path
+    while not probe.exists() and probe.parent != probe:
+        probe = probe.parent
+    try:
+        return shutil.disk_usage(probe).free
+    except OSError:
+        return None
 
 
 # setup
@@ -338,36 +363,80 @@ def _context() -> ssl.SSLContext:
     return context
 
 
+RETRIES = 6
+
+
 def _download(name: str, done_before: int) -> int:
+    """Fetches one model file into a .part beside it, then checks it and puts it in place.
+
+    A dropped connection is retried by itself, carrying on from the bytes already on disk (an HTTP range), so a 325 MB
+    file is not started again from nothing; a cancel or a failure keeps the .part, so the next setup carries on too.
+    Only a file that is too large or does not match its checksum is thrown away."""
     digest, size = MODELS[name]
     target = models_dir() / name
     part = target.with_name(target.name + ".part")
     opener = urllib.request.build_opener(_HttpsOnly(), urllib.request.HTTPSHandler(context=_context()))
-    request = urllib.request.Request(RELEASE + name, headers={"User-Agent": "FormMorpheus"})
+    for attempt in range(RETRIES):
+        _check()
+        have = part.stat().st_size if part.is_file() else 0
+        if have > size:
+            part.unlink(missing_ok=True)
+            have = 0
+        _set(done=done_before + have)
+        if have == size:
+            break
+        headers = {"User-Agent": "FormMorpheus"}
+        if have:
+            headers["Range"] = f"bytes={have}-"
+        try:
+            with opener.open(urllib.request.Request(RELEASE + name, headers=headers), timeout=60) as response:
+                if have and response.status != 206:
+                    have = 0   # the server sent the whole file: start the .part again
+                received = have
+                with part.open("ab" if have else "wb") as out:
+                    while True:
+                        _check()
+                        block = response.read(BLOCK)
+                        if not block:
+                            break
+                        received += len(block)
+                        if received > size:
+                            out.close()
+                            part.unlink(missing_ok=True)
+                            raise VoiceError(f"The download of {name} is larger than it should be, so it was not kept.", 502)
+                        out.write(block)
+                        _set(done=done_before + received)
+            if received == size:
+                break
+            raise OSError("the connection closed before the file was complete")
+        except urllib.error.HTTPError as exc:
+            if exc.code == 416:
+                part.unlink(missing_ok=True)   # the range no longer fits the file: start again
+            last = exc
+        except (urllib.error.URLError, OSError, TimeoutError) as exc:
+            last = exc
+        if attempt == RETRIES - 1:
+            raise VoiceError(f"Could not download the voice model ({name}). Check the internet connection and press "
+                             f"Set up again: it carries on from what was already downloaded. "
+                             f"{_last_line(str(getattr(last, 'reason', last)))}".strip(), 502)
+        _set(retry=attempt + 1)
+        if _cancel.wait(min(30, 2 ** attempt)):
+            raise Cancelled()
+    _set(step="verify", retry=0)
     hasher = hashlib.sha256()
-    received = 0
     try:
-        with opener.open(request, timeout=60) as response, part.open("wb") as out:
-            while True:
+        with part.open("rb") as source:
+            for block in iter(lambda: source.read(BLOCK), b""):
                 _check()
-                block = response.read(BLOCK)
-                if not block:
-                    break
-                received += len(block)
-                if received > size:
-                    raise VoiceError(f"The download of {name} is larger than it should be, so it was not kept.", 502)
-                out.write(block)
                 hasher.update(block)
-                _set(done=done_before + received)
-        if received != size or hasher.hexdigest() != digest:
-            raise VoiceError(f"The download of {name} did not match its checksum, so it was not kept. Try again.", 502)
-        os.replace(part, target)
-    except (urllib.error.URLError, OSError, TimeoutError) as exc:
-        raise VoiceError(f"Could not download the voice model ({name}). Check the internet connection and try again. "
-                         f"{_last_line(str(getattr(exc, 'reason', exc)))}".strip(), 502)
-    finally:
+    except OSError as exc:
+        raise VoiceError(f"Could not read the downloaded voice model ({name}). {_last_line(str(exc))}".strip(), 502)
+    if hasher.hexdigest() != digest:
         part.unlink(missing_ok=True)
-    return received
+        raise VoiceError(f"The download of {name} did not match its checksum, so it was not kept. Try again.", 502)
+    os.replace(part, target)
+    _set(step="model")
+    return size
 
 
 def _setup() -> None:
@@ -466,6 +535,65 @@ def remove() -> bool:
     if runtime_dir().exists() or models_dir().exists():
         raise VoiceError("Some of the built-in voice's files could not be removed. Close anything using them and try again.")
     return removed
+
+
+def move_to(target: Path | None) -> dict:
+    """Keeps the built-in voice in `target` from now on (None: back in the data folder), moving what is already set up.
+
+    The runtime, the models and the listening model move together; the runtime is a venv, which runs from any folder
+    because it finds its base Python through pyvenv.cfg. Nothing moves when the new drive has too little room or the
+    new folder already holds a voice; a move that fails half way puts back what it had moved."""
+    with _lock:
+        if _running():
+            raise VoiceError("Wait for the setup to finish or cancel it, then move the built-in voice.")
+    old = folder()
+    new = target if target is not None else default_folder()
+    if new.resolve() != old.resolve():
+        if old.resolve() in new.resolve().parents:
+            raise VoiceError("Choose a folder outside the one the voice is in now.", 400)
+        present = [part for part in PARTS if (old / part).exists()]
+        taken = [part for part in present if (new / part).exists()]
+        if taken:
+            raise VoiceError(f"{new} already holds a voice ({', '.join(taken)}). Choose an empty folder.", 409)
+        need = sum(_size(old / part) for part in present)
+        free = _free(new)
+        if free is not None and need > free:
+            raise VoiceError(f"There is not enough room there: the voice needs {need // 1048576} MB and the drive has "
+                             f"{free // 1048576} MB free.", 409)
+        new.mkdir(parents=True, exist_ok=True)
+        moved: list[str] = []
+        try:
+            for part in present:
+                shutil.move(str(old / part), str(new / part))
+                moved.append(part)
+        except OSError as exc:
+            if len(moved) < len(present) and (old / present[len(moved)]).exists():
+                # a move across drives copies then deletes: the half copy goes, the original is still whole
+                shutil.rmtree(new / present[len(moved)], ignore_errors=True)
+            for part in moved:
+                try:
+                    shutil.move(str(new / part), str(old / part))
+                except OSError:
+                    pass
+            raise VoiceError(f"The voice could not be moved, so it stays where it was. {_last_line(str(exc))}".strip(), 409)
+    chosen = None if target is None or target.resolve() == default_folder().resolve() else str(target)
+    rest = lambda s: {k: v for k, v in s.items() if k != "voiceDir"}
+    config.update_settings(lambda s: rest(s) if chosen is None else {**rest(s), "voiceDir": chosen})
+    _forget()
+    return status()
+
+
+def reveal() -> None:
+    """Shows the voice folder in the system's file browser."""
+    path = folder()
+    if not path.is_dir():
+        raise VoiceError("Nothing of the built-in voice is on this computer yet.", 404)
+    program = "open" if sys.platform == "darwin" else "explorer" if os.name == "nt" else "xdg-open"
+    try:
+        subprocess.Popen([program, str(path)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, env=_worker_env())
+    except OSError as exc:
+        raise VoiceError(f"Could not open the folder. {_last_line(str(exc))}".strip(), 502)
 
 
 # voices and speech

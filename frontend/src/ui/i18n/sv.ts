@@ -1,5 +1,12 @@
 /** Swedish, keyed by the English label (without a trailing "..."). */
 export const sv: Record<string, string> = {
+  'The built-in voice runs on this computer. It needs a one-time download of about 500 MB (a 340 MB voice model and its own runtime), and Python 3.10 to 3.13 for that runtime.': 'Den inbyggda rösten körs på den här datorn. Den behöver en engångsnedladdning på ungefär 500 MB (en röstmodell på 340 MB och en egen körmiljö) och Python 3.10 till 3.13 för den miljön.',
+  'Kept in': 'Sparad i', 'Show folder': 'Visa mapp', 'Change folder': 'Byt mapp', 'Use the default folder': 'Använd standardmappen', 'the default folder': 'standardmappen',
+  'Move the built-in voice?': 'Flytta den inbyggda rösten?', 'What is already set up ({size} MB) moves to {dir}, and the voice is kept there from now on.': 'Det som redan är installerat ({size} MB) flyttas till {dir}, och rösten sparas där från och med nu.',
+  'Moving the voice': 'Flyttar rösten', 'Checking the download': 'Kontrollerar nedladdningen', 'Connection lost, trying again ({n})': 'Anslutningen bröts, försöker igen ({n})', '{size} MB used': '{size} MB används', '{free} GB free on that drive': '{free} GB ledigt på den enheten',
+  'Save your key above first: the online voice needs it.': 'Spara först din nyckel ovan: onlinerösten behöver den.', 'Loading the voices': 'Läser in rösterna', 'No online voices came back for this key.': 'Inga onlineröster kom tillbaka för den här nyckeln.',
+  'Type what to say.': 'Skriv vad som ska sägas.', 'The text is longer than {max} characters.': 'Texten är längre än {max} tecken.', 'Give the address of the voice app first, then press Check.': 'Ange först adressen till röstappen och tryck sedan på Kontrollera.',
+  'Wait for the setup to finish.': 'Vänta tills installationen är klar.', 'Set up the built-in voice first.': 'Installera den inbyggda rösten först.', 'The built-in voice has no voices to choose. Remove it and set it up again.': 'Den inbyggda rösten har inga röster att välja. Ta bort den och installera den igen.', 'Checking the voices': 'Kontrollerar rösterna',
   '1 min': '1 min', '10 seconds': '10 sekunder', '20 seconds': '20 sekunder', '3 seconds': '3 sekunder', '5 min': '5 min', '5 seconds': '5 sekunder',
   'A flipbook keeps at least one track.': 'En flipbook behåller minst ett spår.',
   'A frame could not be saved.': 'En bildruta kunde inte sparas.',
