@@ -593,7 +593,12 @@ export class FrameGrid {
       return;
     }
     const ids = this.engine.selected.map((c) => c.id);
-    if (this.engine.run('Move in Time', (mv) => ops.moveContent(mv, ids, delta, 0), `frames-move-${d.id}`)) d.moved += delta;
+    const m = this.engine.movie;
+    if (!m) return;
+    // a block that would run into another stops there quietly, as picked keys do
+    let res: Movie;
+    try { res = ops.moveContent(m, ids, delta, 0); } catch (err) { if (err instanceof ops.OpError) return; throw err; }
+    if (this.engine.run('Move in Time', () => res, `frames-move-${d.id}`)) d.moved += delta;
   }
 
   /** A Library row dropped on a layer: the Frames interface puts it there (an action on the block under it). */
