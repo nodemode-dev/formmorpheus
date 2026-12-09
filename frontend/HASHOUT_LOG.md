@@ -7,6 +7,19 @@ Last updated: 2026-11-29 · free library names compared the way the engine store
 
 ---
 
+## unreleased · Dream and Frames: two interfaces over one movie (issue #44, part 1 of 5)
+
+- refers-to: engine/types.ts :: UiLayout, Movie.layout; engine/layout.ts; engine/normalize.ts :: normalizeMovie (layout); engine/model.ts :: newMovie, setNewMovieLayout, NewMovieOptions.layout; ui/interface-pref.ts; ui/settings-dialog.ts :: newLayoutRow; app/features/interfaces.ts; ui/frames-grid.ts :: FrameGrid, blockMarks; ui/frames-dock.ts :: FramesDock, libraryRows; styles/frames.css; ui/i18n.ts :: EXTRA, pack; ui/i18n/animation/*.ts
+- **One movie, two arrangements.** Frames is a grid change on `.fm-main` (class `is-frames`), not a second window: the Stage element, the engine and every command are shared, and the tools column, the dock and the frame grid only run commands or engine ops that already exist. formsculpt's rule for its layouts holds here: nothing in an interface is a feature of its own.
+- **Where the choice lives.** `Movie.layout` is view state: `engine.view` writes it (saved with the movie, never an undo step), absent means Dream so older files and older builds read nothing new. `normalizeMovie` keeps only `frames` and `board`; Board's interface arrives with part 4, and until then a `board` movie shows Dream. New movies take the window's choice through `setNewMovieLayout`, set by `ui/interface-pref.ts` at load (a window choice beside the prefs, like the Theater layout).
+- **The Dream Timeline stays alive while hidden.** It is `display: none` in Frames, so its observers see no size and it draws nothing; one `resize` event after a switch lets the Stage and it measure themselves again.
+- **The frame grid draws on two canvases** (the ruler and the cells) sized to the visible part of a scrolling spacer, so a long movie costs only what shows. Layer name rows are reused by track id and only changed text, icons and classes are written. A drag moves the picked blocks with one merged undo step (`frames-move-<id>`), ended on pointer up.
+- **Marks.** `blockMarks` gives the frames where a block's picture changes: its start, its keys (local frames plus the block's start) and, for a Flipbook, the start of each drawing of its first shown row, looped over the block (offset and speed are not drawn). An empty drawing is a hollow mark, as a blank keyframe.
+- **Insert Keyframe** reuses Add Key's rule (every lane that has no key there and has a value) but works in every mode, as the grid's F6 does in other frame-based apps; Insert and Remove Frame are `trimContent` with ripple.
+- **Typed values** go through `animate` to show and through `setKeys` on the Move and Scale lane when the block has one under the Playhead, so they behave like a drag in Keyframe mode.
+- **The Library** lists top-level groups only (a character's parts are counted, not listed) and reuses `binEntries` for drawings and media; its rows are rebuilt only when what they say changes.
+- **Strings.** The work of #44 keeps its strings in one pack per language (`ui/i18n/animation/<code>.ts`), loaded through the `EXTRA` seam beside the main table; the main table wins on a shared key, so a pack can never fight it. Regional variants fall back to their parent's pack.
+
 ## unreleased · AI Voice says why Speak waits, where the built-in voice is kept, and moves it (issue #45)
 
 - refers-to: ui/ai-voice-panel.ts :: AiVoicePanel (whereBox, wherePath, whereSize, revealBtn, moveBtn, defaultBtn, reason, checking, moveBuiltin, whyNot, patch); io/voice-api.ts :: VoiceJob (step verify, retry), BuiltinStatus (custom, free), voiceApi.moveBuiltin, voiceApi.revealBuiltin; styles/ai-voice.css :: .fm-aiv-where, .fm-aiv-links, .fm-aiv-reason; ui/i18n/*.ts (the 23 new strings in 27 tables; es-MX and fr-CA fall back)

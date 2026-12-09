@@ -1,0 +1,195 @@
+import type { Engine } from '../engine/engine';
+import * as ops from '../engine/ops';
+import * as keyOps from '../engine/key-ops';
+import { animate } from '../engine/keys';
+import { binEntries } from '../engine/bin-ops';
+import type { Content, Movie, Track } from '../engine/types';
+import { el, q, setHidden, setText } from './dom';
+import { t } from './i18n';
+import { icon } from './icons';
+
+const KIND_LABEL: Record<string, string> = {
+  drawing: 'Drawing', flipbook: 'Flipbook', image: 'Picture', video: 'Video', audio: 'Sound', text: 'Text', group: 'Group',
+  shape: 'Shape', solid: 'Solid', adjust: 'Adjustment',
+};
+
+type Field = 'x' | 'y' | 'scale' | 'rotation' | 'opacity';
+
+interface LibRow { key: string; kind: string; name: string; detail: string; target: string | null }
+
+function eachContent(tracks: Track[], fn: (c: Content) => void): void {
+  for (const tr of tracks) for (const c of tr.content) { fn(c); if (c.tracks.length) eachContent(c.tracks, fn); }
+}
+
+/** What the movie holds, by kind: its drawings and Flipbooks, its groups and characters, and its pictures, video, sound and fonts. */
+export function libraryRows(m: Movie): { title: string; rows: LibRow[] }[] {
+  // the groups the movie places itself; their inner parts belong to them and are counted, not listed
+  const groups: LibRow[] = [];
+  for (const tr of m.tracks) for (const c of tr.content) {
+    if (c.kind !== 'group') continue;
+    let parts = 0;
+    eachContent(c.tracks, () => { parts++; });
+    const what = c.character ? t('Character') : t('Group');
+    groups.push({ key: c.id, kind: c.character ? 'character' : 'group', name: c.name, detail: `${what} · ${t('{n} parts').replace('{n}', String(parts))}`, target: c.id });
+  }
+  const drawings: LibRow[] = [];
+  const media: LibRow[] = [];
+  for (const e of binEntries(m)) {
+    const row: LibRow = { key: e.key, kind: e.kind, name: e.name, detail: e.uses.length === 1 ? t('1 use') : t('{n} uses').replace('{n}', String(e.uses.length)), target: e.uses[0]?.id ?? null };
+    (e.kind === 'drawing' ? drawings : media).push(row);
+  }
+  return [
+    { title: t('Drawings and Flipbooks'), rows: drawings },
+    { title: t('Groups and Characters'), rows: groups },
+    { title: t('Media'), rows: media },
+  ].filter((s) => s.rows.length);
+}
+
+const ROW_ICON: Record<string, string> = { drawing: 'brush', group: 'folder', character: 'folderOpen', image: 'image', video: 'film', audio: 'play', font: 'charA' };
+
+/**
+ * The Frames interface's right column: Properties (the picked block's place, size, turn and opacity at the Playhead,
+ * or the movie's settings when nothing is picked) and Library (what the movie holds). A value typed on a block that
+ * has Move and Scale keys sets a key at the Playhead, as dragging it on the Stage does; otherwise it sets the block's
+ * resting place.
+ */
+export class FramesDock {
+  readonly root: HTMLElement;
+  private readonly props: HTMLElement;
+  private readonly lib: HTMLElement;
+  private readonly fields = new Map<Field, HTMLInputElement>();
+  private readonly nameInput: HTMLInputElement;
+  private queued = 0;
+  private libSig = '';
+
+  constructor(private readonly engine: Engine) {
+    this.root = el(`<aside class="fm-fr-dock">
+<div class="fm-fr-tabs" role="tablist">
+<button class="fm-fr-tab is-on" type="button" role="tab" data-tab="props">${t('Properties')}</button>
+<button class="fm-fr-tab" type="button" role="tab" data-tab="lib">${t('Library')}</button>
+</div>
+<div class="fm-fr-pane" data-pane="props">
+<div class="fm-fr-empty">
+<p class="fm-fr-k">${t('Movie')}</p>
+<dl class="fm-fr-dl"><dt>${t('Size')}</dt><dd data-v="size"></dd><dt>${t('Frame rate')}</dt><dd data-v="fps"></dd><dt>${t('Length')}</dt><dd data-v="len"></dd></dl>
+<button class="cv-btn fm-fr-wide" type="button" data-cmd="movie-settings">${t('Movie Settings...')}</button>
+<p class="fm-fr-note">${t('Pick a block on the Stage or in the frame grid to see its properties.')}</p>
+</div>
+<div class="fm-fr-block">
+<p class="fm-fr-k" data-v="kind"></p>
+<label class="fm-fr-field fm-fr-full"><span>${t('Name')}</span><input class="fm-fr-in" data-f="name" type="text" maxlength="80"></label>
+<div class="fm-fr-two">
+<label class="fm-fr-field"><span>X</span><input class="fm-fr-in" data-f="x" type="number" step="1"></label>
+<label class="fm-fr-field"><span>Y</span><input class="fm-fr-in" data-f="y" type="number" step="1"></label>
+<label class="fm-fr-field"><span>${t('Scale')} %</span><input class="fm-fr-in" data-f="scale" type="number" step="1"></label>
+<label class="fm-fr-field"><span>${t('Rotation')}</span><input class="fm-fr-in" data-f="rotation" type="number" step="0.5"></label>
+<label class="fm-fr-field"><span>${t('Opacity')} %</span><input class="fm-fr-in" data-f="opacity" type="number" step="1" min="0" max="100"></label>
+</div>
+<dl class="fm-fr-dl"><dt>${t('Starts at frame')}</dt><dd data-v="start"></dd><dt>${t('Length')}</dt><dd data-v="dur"></dd></dl>
+<p class="fm-fr-note" data-v="keyed"></p>
+</div>
+</div>
+<div class="fm-fr-pane" data-pane="lib" hidden><div class="fm-fr-lib"></div></div>
+</aside>`);
+    this.props = q(this.root, '[data-pane="props"]');
+    this.lib = q(this.root, '.fm-fr-lib');
+    this.nameInput = q<HTMLInputElement>(this.root, '[data-f="name"]');
+    for (const f of ['x', 'y', 'scale', 'rotation', 'opacity'] as Field[]) {
+      const input = q<HTMLInputElement>(this.root, `[data-f="${f}"]`);
+      this.fields.set(f, input);
+      input.addEventListener('change', () => this.write(f, Number(input.value)));
+    }
+    this.nameInput.addEventListener('change', () => {
+      const c = this.engine.selected[0];
+      if (c && this.nameInput.value.trim()) this.engine.run('Rename', (m) => ops.patchContent(m, [c.id], { name: this.nameInput.value }));
+    });
+    q(this.root, '.fm-fr-tabs').addEventListener('click', (e) => {
+      const tab = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]')?.dataset.tab;
+      if (tab) this.showTab(tab === 'lib' ? 'lib' : 'props');
+    });
+    this.lib.addEventListener('click', (e) => {
+      const id = (e.target as HTMLElement).closest<HTMLElement>('[data-target]')?.dataset.target;
+      if (id) this.engine.select([id]);
+    });
+    for (const ev of ['movie', 'selection', 'time', 'projects'] as const) engine.on(ev, () => this.schedule());
+  }
+
+  showTab(tab: 'props' | 'lib'): void {
+    for (const b of Array.from(this.root.querySelectorAll<HTMLElement>('.fm-fr-tab'))) b.classList.toggle('is-on', b.dataset.tab === tab);
+    setHidden(this.props, tab !== 'props');
+    setHidden(q(this.root, '[data-pane="lib"]'), tab !== 'lib');
+    this.schedule();
+  }
+
+  schedule(): void {
+    if (this.queued || this.root.offsetParent === null) return;
+    this.queued = requestAnimationFrame(() => { this.queued = 0; this.patch(); });
+  }
+
+  private write(f: Field, v: number): void {
+    const c = this.engine.selected[0];
+    if (!c || !Number.isFinite(v)) return;
+    if (f === 'opacity') { this.engine.run('Opacity', (m) => ops.patchContent(m, [c.id], { opacity: v / 100 })); return; }
+    const local = this.engine.frame - c.start;
+    this.engine.run(t('Move'), (m) => ops.updateContent(m, c.id, (cc) => {
+      const keyed = cc.keys.some((l) => l.kind === 'move') && local >= 0 && local < cc.duration;
+      if (keyed) {
+        const vals: Record<string, number> = f === 'scale' ? { scaleX: v / 100, scaleY: v / 100 } : { [f]: v };
+        return keyOps.setKeys(cc, 'move', local, vals);
+      }
+      return { ...cc, transform: { ...cc.transform, [f]: f === 'scale' ? v / 100 : v } };
+    }));
+  }
+
+  private put(input: HTMLInputElement, value: string): void {
+    if (document.activeElement !== input && input.value !== value) input.value = value;
+  }
+
+  private patch(): void {
+    const m = this.engine.movie;
+    if (!m) return;
+    const c = this.engine.selected[0] ?? null;
+    setHidden(q(this.root, '.fm-fr-empty'), !!c);
+    setHidden(q(this.root, '.fm-fr-block'), !c);
+    setText(q(this.root, '[data-v="size"]'), `${m.width} × ${m.height}`);
+    setText(q(this.root, '[data-v="fps"]'), `${m.fps} ${t('fps')}`);
+    setText(q(this.root, '[data-v="len"]'), t('{n} frames').replace('{n}', String(m.duration)));
+    if (c) {
+      const local = Math.max(0, Math.min(c.duration - 1, this.engine.frame - c.start));
+      const a = animate(c, local);
+      setText(q(this.root, '[data-v="kind"]'), t(c.character ? 'Character' : KIND_LABEL[c.kind] ?? c.kind));
+      this.put(this.nameInput, c.name);
+      this.put(this.fields.get('x') as HTMLInputElement, String(Math.round(a.x * 10) / 10));
+      this.put(this.fields.get('y') as HTMLInputElement, String(Math.round(a.y * 10) / 10));
+      this.put(this.fields.get('scale') as HTMLInputElement, String(Math.round(a.scaleX * 1000) / 10));
+      this.put(this.fields.get('rotation') as HTMLInputElement, String(Math.round(a.rotation * 10) / 10));
+      this.put(this.fields.get('opacity') as HTMLInputElement, String(Math.round(c.opacity * 100)));
+      setText(q(this.root, '[data-v="start"]'), String(c.start + 1));
+      setText(q(this.root, '[data-v="dur"]'), t('{n} frames').replace('{n}', String(c.duration)));
+      setText(q(this.root, '[data-v="keyed"]'), c.keys.some((l) => l.kind === 'move') ? t('This block has keyframes: a value you type sets a key at the Playhead.') : '');
+    }
+    if (!q(this.root, '[data-pane="lib"]').hidden) this.patchLib(m);
+  }
+
+  private patchLib(m: Movie): void {
+    const sections = libraryRows(m);
+    const sig = JSON.stringify(sections);
+    if (sig === this.libSig) return;
+    this.libSig = sig;
+    const frag = document.createDocumentFragment();
+    if (!sections.length) frag.appendChild(el(`<p class="fm-fr-note">${t('Nothing in this movie yet. Drawings, groups and media you add show here.')}</p>`));
+    for (const s of sections) {
+      const box = el(`<section class="fm-fr-libsec"><p class="fm-fr-k"></p></section>`);
+      setText(q(box, '.fm-fr-k'), s.title);
+      for (const r of s.rows) {
+        const row = el(`<button class="fm-fr-librow" type="button">${icon(ROW_ICON[r.kind] ?? 'image', 14)}<span class="fm-fr-libname"></span><span class="fm-fr-libdet"></span></button>`);
+        if (r.target) row.dataset.target = r.target;
+        setText(q(row, '.fm-fr-libname'), r.name);
+        setText(q(row, '.fm-fr-libdet'), r.detail);
+        box.appendChild(row);
+      }
+      frag.appendChild(box);
+    }
+    this.lib.replaceChildren(frag);
+  }
+}

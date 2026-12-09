@@ -251,5 +251,6 @@ export function normalizeMovie(raw: unknown): Movie {
   const scenes = tidyScenes(m.scenes, m.duration as number);
   if (scenes) m.scenes = scenes;
   else delete m.scenes;
+  if (m.layout !== 'frames' && m.layout !== 'board') delete m.layout;
   return m as unknown as Movie;
 }
