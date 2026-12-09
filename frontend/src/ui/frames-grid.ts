@@ -1,14 +1,14 @@
 import type { Engine } from '../engine/engine';
 import * as ops from '../engine/ops';
 import { setTrackLocked } from '../engine/lock-ops';
-import { kindSpec, laneFrames } from '../engine/keys';
-import { moveKey } from '../engine/key-ops';
+import { easeCurve, kindSpec, laneFrames } from '../engine/keys';
+import { keyEase, moveKeysBy, type KeyRef } from '../engine/key-select-ops';
 import type { Content, KeyKind, Mode, Movie, Track } from '../engine/types';
 import { timecode } from '../engine/time';
 import { isBlankFrame, vecStarts } from '../engine/vector';
 import { findContent } from '../engine/transform';
 import { groupCtx } from '../engine/group-ctx';
-import { moveInner, ownerGroup, updateAny } from '../engine/group-inner-ops';
+import { moveInner, ownerGroup } from '../engine/group-inner-ops';
 import { el, q, setClass, setHidden, setText, setTitle } from './dom';
 import { promptName } from './dialogs';
 import { formatKeys } from './commands';
@@ -71,9 +71,17 @@ export interface FrameGridHooks {
   keyMenu(key: { id: string; kind: KeyKind; frame: number }, x: number, y: number): void;
 }
 
+/** The easing buttons of the bar: the stored ease, its label, and the curve it draws (rising left to right). */
+const EASE_BUTTONS: Array<[string, string, string]> = [
+  ['linear', 'Linear', 'M2 12 L14 2'],
+  ['out', 'Ease in', 'M2 12 C10 12 12 8 14 2'],
+  ['in', 'Ease out', 'M2 12 C4 6 6 2 14 2'],
+  ['inout', 'Ease in & out', 'M2 12 C9 12 7 2 14 2'],
+  ['hold', 'Hold', 'M2 12 H12 V2 H14'],
+];
+
 /** Half the width of a key diamond, in CSS pixels. */
 const KEY_R = 4.5;
-
 /**
  * The Frames interface's timeline: one row per track (layer), one column per frame. A block shows as a span of filled
  * cells with a diamond at each key and a bar at its last frame; a Vector drawing or a Flipbook shows each drawing as
@@ -105,13 +113,16 @@ export class FrameGrid {
   /** Layers opened into their key channels. */
   private readonly open = new Set<string>();
   /** The key last pressed in a channel row (block id, lane, its frame in the block), drawn picked; Delete removes it. */
-  private keySel: { id: string; kind: KeyKind; frame: number } | null = null;
-  private keyDrag: { id: string; kind: KeyKind; from: number; cur: number; pointer: number; base: number } | null = null;
+  private keys: KeyRef[] = [];
+  /** A drag of the picked keys: where it started (a movie frame) and how far they have moved. */
+  private keyDrag: { from: number; moved: number; pointer: number } | null = null;
+  /** A lasso over the key channels: where it started and where the pointer is, in grid pixels. */
+  private lasso: { x0: number; y0: number; x1: number; y1: number; pointer: number; add: KeyRef[] } | null = null;
   /** The grid had the last press, so Delete means the picked key, not the picked block. */
   private armed = false;
   private readonly modes: HTMLElement;
 
-  constructor(private readonly engine: Engine, private readonly run: (id: string) => void, private readonly can: (id: string) => boolean = () => true) {
+  constructor(private readonly engine: Engine, private readonly run: (id: string) => void, private readonly can: (id: string) => boolean = () => true, private readonly isOn: (id: string) => boolean = () => false) {
     this.root = el(`<section class="fm-fr-grid" aria-label="${t('Frames')}">
 <div class="fm-fr-bar">
 <div class="fm-fr-transport">
@@ -124,6 +135,7 @@ export class FrameGrid {
 <button class="fm-fr-mode" type="button" role="tab" data-mode="perform" title="${t('Perform: what you drag on the Stage while playing is recorded as keys')} (${formatKeys('Mod+2')})">${icon('perform', 14)}<span>${t('Perform')}</span></button>
 <button class="fm-fr-mode" type="button" role="tab" data-mode="keyframe" title="${t('Keyframe: what you change on the Stage sets a key at the Playhead')} (${formatKeys('Mod+3')})">${icon('keyframe', 14)}<span>${t('Keyframe')}</span></button>
 </div>
+<div class="fm-fr-ease" role="group" aria-label="${t('Easing')}">${EASE_BUTTONS.map(([ease, label, d]) => `<button class="fm-fr-btn" type="button" data-run="frames-key-${ease}" title="${t(label)}: ${t('the easing of the picked keys')}"><svg viewBox="0 0 16 14" width="16" height="14" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`).join('')}</div>
 <span class="fm-fr-readout"></span>
 <span class="fm-fr-crumb" hidden><button class="fm-fr-txt" type="button" data-act="out">${icon('chevronLeft', 13)}${t('Movie')}</button><span class="fm-fr-scope"></span></span>
 <span class="fm-fr-gap"></span>
@@ -171,7 +183,7 @@ export class FrameGrid {
     // Delete after a press in the grid takes out the picked key; the window's own Delete would take the picked block
     window.addEventListener('pointerdown', (e) => { this.armed = this.root.contains(e.target as Node); }, true);
     window.addEventListener('keydown', (e) => {
-      if (!this.armed || !this.keySel || (e.key !== 'Delete' && e.key !== 'Backspace') || this.root.offsetParent === null) return;
+      if (!this.armed || !this.keys.length || (e.key !== 'Delete' && e.key !== 'Backspace') || this.root.offsetParent === null) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       e.preventDefault();
@@ -308,9 +320,40 @@ export class FrameGrid {
   }
 
   /** The key the grid has picked, or null. */
-  get pickedKey(): { id: string; kind: KeyKind; frame: number } | null { return this.keySel; }
+  get pickedKey(): KeyRef | null { return this.keys[0] ?? null; }
 
-  clearKey(): void { this.keySel = null; this.schedule(); }
+  /** Every key the grid has picked (a click, Shift-clicks, or a lasso over the key channels). */
+  get pickedKeys(): KeyRef[] { return this.keys; }
+
+  clearKey(): void { this.keys = []; this.schedule(); }
+
+  /** After an edit of the picked keys, the keys as they are now (their frames may have changed). */
+  setPickedKeys(refs: KeyRef[]): void { this.keys = refs; this.schedule(); }
+
+  private isPicked(id: string, kind: KeyKind, frame: number): boolean {
+    return this.keys.some((k) => k.id === id && k.kind === kind && k.frame === frame);
+  }
+
+  /** The keys whose diamonds sit inside a lasso, on the channel rows it crosses (grid pixels). */
+  private keysIn(x0: number, y0: number, x1: number, y1: number): KeyRef[] {
+    const out: KeyRef[] = [];
+    const lines = this.lines();
+    const r0 = Math.max(0, Math.floor(Math.min(y0, y1) / ROW)), r1 = Math.min(lines.length - 1, Math.floor(Math.max(y0, y1) / ROW));
+    const lo = Math.min(x0, x1), hi = Math.max(x0, x1);
+    for (let r = r0; r <= r1; r++) {
+      const line = lines[r];
+      if (line.kind !== 'lane') continue;
+      for (const c of line.track.content) {
+        const lane = c.keys.find((l) => l.kind === line.lane);
+        if (!lane) continue;
+        for (const f of laneFrames(lane)) {
+          const cx = (line.base + c.start + f) * CELL + CELL / 2;
+          if (cx >= lo - KEY_R && cx <= hi + KEY_R) out.push({ id: c.id, kind: line.lane, frame: f });
+        }
+      }
+    }
+    return out;
+  }
 
   isOpen(trackId: string): boolean { return this.open.has(trackId); }
 
@@ -348,11 +391,12 @@ export class FrameGrid {
     if (!line) return;
     const key = this.keyAt(line, e.clientX);
     if (key) {
-      this.keySel = { id: key.c.id, kind: key.kind, frame: key.frame };
+      // a right-click on a picked key keeps the whole pick, so the menu's easing goes on all of them
+      if (!this.isPicked(key.c.id, key.kind, key.frame)) this.keys = [{ id: key.c.id, kind: key.kind, frame: key.frame }];
       this.pickBlock(line, key.c);
       this.engine.seek(line.base + key.c.start + key.frame);
       this.schedule();
-      this.hooks.keyMenu(this.keySel, e.clientX, e.clientY);
+      this.hooks.keyMenu(this.keys[0], e.clientX, e.clientY);
       return;
     }
     const c = this.blockOn(line, this.frameAt(e.clientX));
@@ -400,17 +444,30 @@ export class FrameGrid {
     const line = this.lines()[this.rowAt(e.clientY)];
     const track = line?.track;
     this.engine.stop();
-    this.keySel = null;
     const key = this.scope ? null : this.keyAt(line, e.clientX);
     if (key && track && line) {
-      // a key in a channel row: pick it and its block, go to it, and drag it along its block in time
-      this.keySel = { id: key.c.id, kind: key.kind, frame: key.frame };
+      // a key in a channel row: Shift adds it to the pick or takes it out; a plain press picks it (or keeps the pick
+      // it belongs to), goes to it, and a drag moves every picked key together
+      const ref: KeyRef = { id: key.c.id, kind: key.kind, frame: key.frame };
+      if (e.shiftKey) this.keys = this.isPicked(ref.id, ref.kind, ref.frame) ? this.keys.filter((k) => !(k.id === ref.id && k.kind === ref.kind && k.frame === ref.frame)) : [...this.keys, ref];
+      else if (!this.isPicked(ref.id, ref.kind, ref.frame)) this.keys = [ref];
       this.pickBlock(line, key.c);
       this.engine.seek(line.base + key.c.start + key.frame);
-      if (!track.locked) this.keyDrag = { id: key.c.id, kind: key.kind, from: key.frame, cur: key.frame, pointer: e.pointerId, base: line.base };
+      if (!track.locked && !e.shiftKey) this.keyDrag = { from: f, moved: 0, pointer: e.pointerId };
       this.schedule();
       return;
     }
+    // a lasso: from an empty spot of a key channel, or anywhere with Ctrl (Cmd on a Mac) held
+    if (!this.scope && line && (line.kind === 'lane' || e.ctrlKey || e.metaKey)) {
+      const r = this.body.getBoundingClientRect();
+      const x = e.clientX - r.left + this.scroller.scrollLeft, y = e.clientY - r.top + this.scroller.scrollTop;
+      this.lasso = { x0: x, y0: y, x1: x, y1: y, pointer: e.pointerId, add: e.shiftKey ? this.keys : [] };
+      if (!e.shiftKey) this.keys = [];
+      this.engine.seek(f);
+      this.schedule();
+      return;
+    }
+    this.keys = [];
     this.engine.seek(f);
     if (this.scope) { this.engine.pick(this.blockAt(e.clientX, e.clientY)?.id ?? null); return; }
     if (!track || !line) { this.engine.select([]); return; }
@@ -429,20 +486,28 @@ export class FrameGrid {
 
   private move(e: PointerEvent): void {
     if (this.scrubbing) { this.scrubAt(e.clientX); return; }
+    const lz = this.lasso;
+    if (lz && e.pointerId === lz.pointer) {
+      const r = this.body.getBoundingClientRect();
+      lz.x1 = e.clientX - r.left + this.scroller.scrollLeft;
+      lz.y1 = e.clientY - r.top + this.scroller.scrollTop;
+      const inside = this.keysIn(lz.x0, lz.y0, lz.x1, lz.y1);
+      this.keys = [...lz.add, ...inside.filter((k) => !lz.add.some((a) => a.id === k.id && a.kind === k.kind && a.frame === k.frame))];
+      this.schedule();
+      return;
+    }
     const k = this.keyDrag;
     if (k && e.pointerId === k.pointer) {
       const m = this.engine.movie;
-      const c = m ? findContent(m, k.id) : null;
-      if (!c) return;
-      const to = Math.max(0, Math.min(c.duration - 1, this.frameAt(e.clientX) - k.base - c.start));
-      // a key does not pass over another key of its lane (it would replace it)
-      const lane = c.keys.find((l) => l.kind === k.kind);
-      if (to === k.cur || (lane && laneFrames(lane).includes(to))) return;
-      const from = k.cur;
-      if (this.engine.run('Move Key', (mv) => updateAny(mv, k.id, (cc) => moveKey(cc, k.kind, from, to)), `frames-key-${k.id}`)) {
-        k.cur = to;
-        this.keySel = { id: k.id, kind: k.kind, frame: to };
-        this.engine.seek(k.base + c.start + to);
+      const delta = this.frameAt(e.clientX) - k.from - k.moved;
+      if (!m || !delta) return;
+      // all picked keys move by the same amount; none leaves its block or lands on a key that is not picked
+      const res = moveKeysBy(m, this.keys, delta);
+      if (!res) return;
+      if (this.engine.run(this.keys.length > 1 ? 'Move Keys' : 'Move Key', () => res.movie, `frames-keys-${k.pointer}`)) {
+        k.moved += delta;
+        this.keys = res.refs;
+        this.engine.seek(k.from + k.moved);
       }
       return;
     }
@@ -460,8 +525,9 @@ export class FrameGrid {
 
   private up(): void {
     if (this.drag?.moved) this.engine.endGesture();
-    if (this.keyDrag && this.keyDrag.cur !== this.keyDrag.from) this.engine.endGesture();
+    if (this.keyDrag?.moved) this.engine.endGesture();
     this.keyDrag = null;
+    if (this.lasso) { this.lasso = null; this.schedule(); }
     this.drag = null;
     this.scrubbing = false;
     if (this.edgeLoop) cancelAnimationFrame(this.edgeLoop);
@@ -507,7 +573,20 @@ export class FrameGrid {
     const what = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
     if (line.kind === 'group') {
       if (what === 'fold') this.toggleTree(line.group.id);
-      else { this.keySel = null; this.pickBlock(line, line.group); }
+      else { this.keys = []; this.pickBlock(line, line.group); }
+      return;
+    }
+    if (line.kind === 'lane') {
+      // a channel's name picks all its keys (Shift adds them to the pick): that property, ready to move, ease or save
+      const all: KeyRef[] = [];
+      for (const c of track.content) {
+        const lane = c.keys.find((l) => l.kind === line.lane);
+        if (lane) for (const f of laneFrames(lane)) all.push({ id: c.id, kind: line.lane, frame: f });
+      }
+      this.keys = e.shiftKey ? [...this.keys, ...all.filter((k) => !this.isPicked(k.id, k.kind, k.frame))] : all;
+      const c = all[0] ? track.content.find((x) => x.id === all[0].id) : null;
+      if (c) this.pickBlock(line, c);
+      this.schedule();
       return;
     }
     if (what === 'fold') { this.toggleOpen(track.id); return; }
@@ -517,7 +596,7 @@ export class FrameGrid {
     else if (!what) {
       // the layer and what is on it are one choice: its block at the Playhead (else its first) is picked with it
       const c = this.blockOn({ ...line, kind: 'track', track } as Line, this.engine.frame) ?? track.content[0];
-      this.keySel = null;
+      this.keys = [];
       if (c) this.pickBlock(line, c);
       else if (!line.inner) this.engine.select([], track.id);
     }
@@ -617,6 +696,7 @@ export class FrameGrid {
     for (const b of Array.from(this.root.querySelectorAll<HTMLButtonElement>('.fm-fr-bar [data-run]'))) {
       const off = !this.can(b.dataset.run ?? '');
       if (b.disabled !== off) b.disabled = off;
+      setClass(b, 'is-on', !off && this.isOn(b.dataset.run ?? ''));
     }
   }
 
@@ -698,14 +778,38 @@ export class FrameGrid {
           const cy = y + ROW / 2;
           const at0 = row.base + c.start;
           const xs = frames.map((f) => (at0 + f) * CELL - x0 + CELL / 2);
+          // the channel is one continuous track: a band across the keyed stretch, and in each span between two keys
+          // the shape of its easing (rising from the left key to the right one), dashed and flat for a hold
+          const lo = xs[0], hiX = xs[xs.length - 1];
           b.fillStyle = picked.has(c.id) ? accent : muted;
-          b.globalAlpha = (track.hidden ? 0.45 : 1) * 0.6;
-          if (xs.length > 1) b.fillRect(xs[0], cy - 0.5, xs[xs.length - 1] - xs[0], 1);
+          b.globalAlpha = (track.hidden ? 0.45 : 1) * 0.12;
+          if (xs.length > 1) b.fillRect(lo, y + 4, hiX - lo, ROW - 9);
+          b.globalAlpha = (track.hidden ? 0.45 : 1) * 0.7;
+          b.strokeStyle = picked.has(c.id) ? accent : muted;
+          b.lineWidth = 1.2;
+          for (let i = 0; i + 1 < frames.length; i++) {
+            const xa = xs[i], xb = xs[i + 1];
+            if (xb < 0 || xa > vw) continue;
+            const ease = keyEase(c, row.lane, frames[i]) ?? 'linear';
+            const top = cy - 6, bot = cy + 6;
+            b.beginPath();
+            if (ease === 'hold') { b.setLineDash([3, 3]); b.moveTo(xa, bot); b.lineTo(xb, bot); b.lineTo(xb, top); }
+            else { const curve = easeCurve(ease); for (let s = 0; s <= 16; s++) { const u = s / 16; const px2 = xa + (xb - xa) * u, py2 = bot - (bot - top) * curve(u); if (s) b.lineTo(px2, py2); else b.moveTo(px2, py2); } }
+            b.stroke();
+            b.setLineDash([]);
+          }
           b.globalAlpha = track.hidden ? 0.45 : 1;
           frames.forEach((f, i) => {
             if (at0 + f < first - 1 || at0 + f > lastVis + 1) return;
-            const on = this.keySel?.id === c.id && this.keySel.kind === row.lane && this.keySel.frame === f;
-            diamond(xs[i], cy, on ? KEY_R + 1 : KEY_R, on ? accent : picked.has(c.id) ? ink : muted);
+            const on = this.isPicked(c.id, row.lane, f);
+            const fill = on ? accent : picked.has(c.id) ? ink : muted;
+            const r = on ? KEY_R + 1 : KEY_R;
+            // the key's mark says its easing: a diamond for linear, a square for hold, a circle for a smooth one
+            const ease = keyEase(c, row.lane, f) ?? 'linear';
+            if (ease === 'hold') { b.fillStyle = fill; b.fillRect(xs[i] - r + 1, cy - r + 1, 2 * r - 2, 2 * r - 2); }
+            else if (ease === 'linear') diamond(xs[i], cy, r, fill);
+            else { b.beginPath(); b.arc(xs[i], cy, r - 0.5, 0, Math.PI * 2); b.fillStyle = fill; b.fill(); }
+            if (on) { b.strokeStyle = ink; b.lineWidth = 1; b.beginPath(); b.arc(xs[i], cy, r + 2, 0, Math.PI * 2); b.stroke(); }
           });
         }
         continue;
@@ -764,6 +868,12 @@ export class FrameGrid {
       }
     }
     b.globalAlpha = 1;
+    const lz = this.lasso;
+    if (lz) {
+      const lx = Math.min(lz.x0, lz.x1) - x0, ly = Math.min(lz.y0, lz.y1) - y0, lw = Math.abs(lz.x1 - lz.x0), lh = Math.abs(lz.y1 - lz.y0);
+      b.fillStyle = accent; b.globalAlpha = 0.12; b.fillRect(lx, ly, lw, lh);
+      b.globalAlpha = 1; b.strokeStyle = accent; b.lineWidth = 1; b.setLineDash([4, 3]); b.strokeRect(lx + 0.5, ly + 0.5, lw, lh); b.setLineDash([]);
+    }
     b.fillStyle = red; b.fillRect(px + CELL / 2 - 0.5, 0, 1, vh);
     if (this.engine.playing && (px < 0 || px > vw - CELL)) this.scroller.scrollLeft = Math.max(0, this.engine.frame * CELL - vw / 3);
   }

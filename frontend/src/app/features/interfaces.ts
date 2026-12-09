@@ -12,6 +12,7 @@ import type { Content, Ease, LibItem, UiLayout } from '../../engine/types';
 import { tf } from '../../ui/i18n-fill';
 import { holdTo, insertFrames, pullBack, removeFrames, removeKeyAt } from '../../engine/frame-ops';
 import { innerBase, updateAny, withinOwner } from '../../engine/group-inner-ops';
+import { deleteKeys, easeKeys, keyEase } from '../../engine/key-select-ops';
 import { findContent } from '../../engine/transform';
 import { applyLibAction, deleteLibItem, DRAWING_KINDS, placeDrawing, renameLibItem, saveAction, saveDrawing } from '../../engine/library-ops';
 import { duplicateTrack } from '../../engine/track-ops';
@@ -70,7 +71,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   tools.appendChild(el('<span class="fm-fr-tools-gap"></span>'));
   tools.appendChild(el(`<button class="fm-fr-tool" type="button" data-cmd="stage-fit">${icon('fitView', 18)}</button>`));
   const can = (id: string): boolean => { const c = commands.get(id); return !!c && commands.enabled(c); };
-  const grid = new FrameGrid(engine, (id) => commands.run(id), can);
+  const grid = new FrameGrid(engine, (id) => commands.run(id), can, (id) => { const c = commands.get(id); return !!c?.checked?.(); });
   const dock = new FramesDock(engine, symbols);
   // the shape bar: over the top of the Stage while a drawing or a block of the current layer is active
   const shapeBar = el(`<div class="fm-fr-shapebar" role="toolbar" aria-label="${t('Shapes')}" hidden>
@@ -269,6 +270,19 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     return m && id && m.tracks.some((x) => x.id === id) ? id : null;
   };
 
+  /** The easing the picked keys share, or null when they differ or none is picked. */
+  const pickedEase = (): Ease | null => {
+    const m = engine.movie;
+    let out: Ease | null = null;
+    for (const k of grid.pickedKeys) {
+      const c = m ? findContent(m, k.id) : null;
+      const e = c ? keyEase(c, k.kind, k.frame) : null;
+      if (!e || (out && out !== e)) return null;
+      out = e;
+    }
+    return out;
+  };
+
   /** The Library item a Library command works on: the right-clicked one. */
   let menuItem: string | null = null;
   const libItem = (): LibItem | null => (menuItem ? engine.movie?.library?.find((x) => x.id === menuItem) ?? null : null);
@@ -410,25 +424,29 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => { const id = layerOf(); if (id) grid.toggleOpen(id); },
     },
     {
-      id: 'frames-delete-key', label: 'Delete Key', enabled: () => !!grid.pickedKey, mutates: true, group: 'Animate',
+      id: 'frames-delete-key', label: 'Delete Key', enabled: () => grid.pickedKeys.length > 0, mutates: true, group: 'Animate',
+      description: 'Takes out every key picked in the key channels (a click, Shift-clicks or a lasso).',
       run: () => {
-        const k = grid.pickedKey;
-        if (!k) return;
-        if (engine.run('Delete Key', (m) => updateAny(m, k.id, (cc) => keyOps.deleteKey(cc, k.kind, k.frame)))) grid.clearKey();
+        const keys = grid.pickedKeys;
+        if (keys.length && engine.run(keys.length > 1 ? 'Delete Keys' : 'Delete Key', (m) => deleteKeys(m, keys))) grid.clearKey();
       },
     },
     ...EASES_MENU.map(([ease, label]) => ({
-      id: `frames-key-${ease}`, label, enabled: () => !!grid.pickedKey, mutates: true, group: 'Animate',
-      run: () => { const k = grid.pickedKey; if (k) engine.run('Key Easing', (m) => updateAny(m, k.id, (cc) => keyOps.setEase(cc, k.kind, k.frame, ease))); },
+      id: `frames-key-${ease}`, label, enabled: () => grid.pickedKeys.length > 0, checked: () => pickedEase() === ease, mutates: true, group: 'Animate',
+      description: 'Sets the easing of every picked key: how the value travels from it to the next key.',
+      run: () => { const keys = grid.pickedKeys; if (keys.length) engine.run('Key Easing', (m) => easeKeys(m, keys, ease)); },
     })),
     {
-      id: 'lib-save-action', label: 'Save Action', enabled: () => !!engine.selected[0]?.keys.some((l) => l.kind !== 'time' && laneFrames(l).length), mutates: true, group: 'Animate',
-      description: 'Keeps the picked block\'s keys in the Library as an action, to put on any block again.',
+      id: 'lib-save-action', label: 'Save Action', enabled: () => grid.pickedKeys.length > 0 || !!target()?.keys.some((l) => l.kind !== 'time' && laneFrames(l).length), mutates: true, group: 'Animate',
+      description: 'Keeps keys in the Library as a named action, to put on any block again: the keys picked in the key channels (of one block), or with none picked all of the picked block\'s keys.',
       run: () => {
-        const c = engine.selected[0];
+        const m = engine.movie;
+        const keys = grid.pickedKeys;
+        const c = keys.length && m ? findContent(m, keys[0].id) : target() ?? engine.selected[0];
         if (!c) return;
+        const only = keys.length ? keys.filter((k) => k.id === c.id).map((k) => ({ kind: k.kind, frame: k.frame })) : undefined;
         void promptName(t('Save Action'), tf('{name} action', { name: c.name })).then((name) => {
-          if (name && engine.run('Save Action', (m) => saveAction(m, c.id, name).movie)) { dock.showTab('lib'); toast(t('Saved to the Library. Double-click it there to put it on the picked block at the Playhead.'), 'info', { ms: 2600 }); }
+          if (name && engine.run('Save Action', (mv) => saveAction(mv, c.id, name, only).movie)) { dock.showTab('lib'); toast(t('Saved to the Library. Double-click it there to put it on the picked block at the Playhead.'), 'info', { ms: 2600 }); }
         });
       },
     },

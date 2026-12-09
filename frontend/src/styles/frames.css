@@ -248,6 +248,10 @@
 }
 .fm-fr-mode:hover { color: var(--text-primary); }
 .fm-fr-mode.is-on { background: var(--accent-color); color: var(--text-on-accent); }
+/* the easing of the picked keys */
+.fm-fr-ease { display: inline-flex; gap: 1px; padding: 2px; border-radius: var(--radius-md); background: var(--surface-2); }
+.fm-fr-ease .fm-fr-btn.is-on { background: var(--accent-soft); color: var(--accent-color); }
+.fm-fr-ease .fm-fr-btn:disabled { opacity: 0.4; }
 
 /* a layer's key channels */
 .fm-fr-fold:disabled { cursor: default; }
