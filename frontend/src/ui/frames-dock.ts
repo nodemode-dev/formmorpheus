@@ -1,8 +1,10 @@
 import type { Engine } from '../engine/engine';
-import * as ops from '../engine/ops';
 import * as keyOps from '../engine/key-ops';
 import { animate } from '../engine/keys';
 import { binEntries } from '../engine/bin-ops';
+import { groupCtx } from '../engine/group-ctx';
+import { innerBase, updateAny } from '../engine/group-inner-ops';
+import { findContent } from '../engine/transform';
 import type { ButtonAction, Content, Movie, SymbolPlay, SymbolType, Track } from '../engine/types';
 import { setButtonAction, setInstancePlay, symbolById } from '../engine/symbols';
 import { markersOf } from '../engine/marker-ops';
@@ -179,8 +181,8 @@ export class FramesDock {
       input.addEventListener('change', () => this.write(f, Number(input.value)));
     }
     this.nameInput.addEventListener('change', () => {
-      const c = this.engine.selected[0];
-      if (c && this.nameInput.value.trim()) this.engine.run('Rename', (m) => ops.patchContent(m, [c.id], { name: this.nameInput.value }));
+      const c = this.current()?.c;
+      if (c && this.nameInput.value.trim()) this.engine.run('Rename', (m) => updateAny(m, c.id, (cc) => ({ ...cc, name: this.nameInput.value })));
     });
     q(this.root, '.fm-fr-tabs').addEventListener('click', (e) => {
       const tab = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]')?.dataset.tab;
@@ -274,12 +276,23 @@ export class FramesDock {
     this.queued = requestAnimationFrame(() => { this.queued = 0; this.patch(); });
   }
 
-  private write(f: Field, v: number): void {
+  /** What Properties shows: the part picked inside a group (from the layer tree or the Stage), else the picked block; with where its tracks start. */
+  private current(): { c: Content; base: number } | null {
+    const m = this.engine.movie;
+    if (!m) return null;
+    const inner = groupCtx.picked ? findContent(m, groupCtx.picked) : null;
+    if (inner) return { c: inner, base: innerBase(m.tracks, inner.id) };
     const c = this.engine.selected[0];
-    if (!c || !Number.isFinite(v)) return;
-    if (f === 'opacity') { this.engine.run('Opacity', (m) => ops.patchContent(m, [c.id], { opacity: v / 100 })); return; }
-    const local = this.engine.frame - c.start;
-    this.engine.run(t('Move'), (m) => ops.updateContent(m, c.id, (cc) => {
+    return c ? { c, base: 0 } : null;
+  }
+
+  private write(f: Field, v: number): void {
+    const cur = this.current();
+    if (!cur || !Number.isFinite(v)) return;
+    const c = cur.c;
+    if (f === 'opacity') { this.engine.run('Opacity', (m) => updateAny(m, c.id, (cc) => ({ ...cc, opacity: v / 100 }))); return; }
+    const local = this.engine.frame - cur.base - c.start;
+    this.engine.run(t('Move'), (m) => updateAny(m, c.id, (cc) => {
       const keyed = cc.keys.some((l) => l.kind === 'move') && local >= 0 && local < cc.duration;
       if (keyed && this.engine.mode === 'compose') {
         // Compose moves, scales or turns the whole motion, as a drag of the box there does
@@ -302,14 +315,15 @@ export class FramesDock {
   private patch(): void {
     const m = this.engine.movie;
     if (!m) return;
-    const c = this.engine.selected[0] ?? null;
+    const cur = this.current();
+    const c = cur?.c ?? null, base = cur?.base ?? 0;
     setHidden(q(this.root, '.fm-fr-empty'), !!c);
     setHidden(q(this.root, '.fm-fr-block'), !c);
     setText(q(this.root, '[data-v="size"]'), `${m.width} × ${m.height}`);
     setText(q(this.root, '[data-v="fps"]'), `${m.fps} ${t('fps')}`);
     setText(q(this.root, '[data-v="len"]'), t('{n} frames').replace('{n}', String(m.duration)));
     if (c) {
-      const local = Math.max(0, Math.min(c.duration - 1, this.engine.frame - c.start));
+      const local = Math.max(0, Math.min(c.duration - 1, this.engine.frame - base - c.start));
       const a = animate(c, local);
       setText(q(this.root, '[data-v="kind"]'), t(c.character ? 'Character' : KIND_LABEL[c.kind] ?? c.kind));
       this.put(this.nameInput, c.name);
@@ -318,7 +332,7 @@ export class FramesDock {
       this.put(this.fields.get('scale') as HTMLInputElement, String(Math.round(a.scaleX * 1000) / 10));
       this.put(this.fields.get('rotation') as HTMLInputElement, String(Math.round(a.rotation * 10) / 10));
       this.put(this.fields.get('opacity') as HTMLInputElement, String(Math.round(c.opacity * 100)));
-      setText(q(this.root, '[data-v="start"]'), String(c.start + 1));
+      setText(q(this.root, '[data-v="start"]'), String(base + c.start + 1));
       setText(q(this.root, '[data-v="dur"]'), t('{n} frames').replace('{n}', String(c.duration)));
       setText(q(this.root, '[data-v="keyed"]'), !c.keys.some((l) => l.kind === 'move') ? ''
         : this.engine.mode === 'compose' ? t('This block has keyframes: in Compose a value you type moves, scales or turns its whole motion.')

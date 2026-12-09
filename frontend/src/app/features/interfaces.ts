@@ -10,7 +10,9 @@ import { layoutOf, withLayout } from '../../engine/layout';
 import { groupCtx } from '../../engine/group-ctx';
 import type { Content, Ease, LibItem, UiLayout } from '../../engine/types';
 import { tf } from '../../ui/i18n-fill';
-import { holdTo, insertFrames, pullBack, removeFrames } from '../../engine/frame-ops';
+import { holdTo, insertFrames, pullBack, removeFrames, removeKeyAt } from '../../engine/frame-ops';
+import { innerBase, updateAny, withinOwner } from '../../engine/group-inner-ops';
+import { findContent } from '../../engine/transform';
 import { applyLibAction, deleteLibItem, DRAWING_KINDS, placeDrawing, renameLibItem, saveAction, saveDrawing } from '../../engine/library-ops';
 import { duplicateTrack } from '../../engine/track-ops';
 import { flipIndexAt, flipStartOf } from '../../engine/model';
@@ -21,7 +23,7 @@ import { FramesDock, type DockSymbols } from '../../ui/frames-dock';
 import type { BoardView } from '../../ui/board-view';
 import type { ShapeTool } from '../../ui/shape-stage';
 import type { ShapeOp } from '../../ui/vector-editor';
-import { PopupMenu } from '../../ui/menu';
+import { PopupMenu, type MenuItem } from '../../ui/menu';
 import { promptName } from '../../ui/dialogs';
 import { toast } from '../../ui/toast';
 import { el, q, setClass, setHidden, setText, setTitle } from '../../ui/dom';
@@ -233,10 +235,17 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   };
 
   /** The block the frame commands work on: the picked one under the Playhead, else the one under it on the current layer. */
+  /** Where the tracks holding `c` start in the movie (0 at the top, the groups' starts added up inside a group). */
+  const baseOf = (c: Content): number => { const m = engine.movie; return m ? innerBase(m.tracks, c.id) : 0; };
+  /** The Playhead in `c`'s own frames. */
+  const localOf = (c: Content): number => engine.frame - baseOf(c) - c.start;
   const target = (): Content | null => {
     const m = engine.movie;
     if (!m) return null;
     const f = engine.frame;
+    // a part picked inside a group (from the layer tree or the Stage) comes first
+    const inner = groupCtx.picked ? findContent(m, groupCtx.picked) : null;
+    if (inner && localOf(inner) >= 0 && localOf(inner) < inner.duration) return inner;
     const over = (c: Content): boolean => f >= c.start && f < c.start + c.duration;
     const picked = engine.selected.find(over);
     if (picked) return picked;
@@ -292,21 +301,46 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => {
         const c = target();
         if (!c) return;
-        if (!engine.selected.some((s) => s.id === c.id)) engine.select([c.id]);
+        if (!engine.selected.some((s) => s.id === c.id) && groupCtx.picked !== c.id) engine.select([c.id]);
         // in a Vector drawing a keyframe is a new drawing, starting as a copy of the one showing
-        if (c.kind === 'vector') { commands.run('vector-copy'); return; }
-        const local = engine.frame - c.start;
-        const done = engine.run('Insert Keyframe', (m) => ops.updateContent(m, c.id, (cc) => {
+        if (c.kind === 'vector' && !groupCtx.picked) { commands.run('vector-copy'); return; }
+        const local = localOf(c);
+        const done = engine.run('Insert Keyframe', (m) => updateAny(m, c.id, (cc) => {
           if (!cc.keys.length) return keyOps.addLane(cc, 'move', local, m.addKeyAtStart, 'linear');
           return cc.keys.reduce((out, lane) => (lane.kind === 'bones' || laneFrames(lane).includes(local) || !Object.keys(evalLane(cc, lane, local)).length ? out : keyOps.addLane(out, lane.kind, local, false, 'linear')), cc);
         }));
         if (!done) return;
         // a key is changed on the Stage only outside Compose; the layer opens so the key shows in its channel
         if (engine.mode === 'compose') engine.setMode('keyframe');
-        const tr = engine.selection.track;
+        const tr = groupCtx.picked ? null : engine.selection.track;
         if (tr && !grid.isOpen(tr)) grid.toggleOpen(tr);
         toast(t('Key set at frame {n}. Move, scale or turn the block on the Stage to change it there.').replace('{n}', String(engine.frame + 1)), 'info', { ms: 2600 });
       },
+    },
+    {
+      id: 'frames-unkey', label: 'Remove Keyframe', keys: ['Shift+F6'], enabled: () => !!grid.pickedKey || !!target(), mutates: true, group: 'Animate',
+      description: 'Takes out the key picked in a key channel; with none picked, every key of the block at the Playhead, and in a Vector drawing or Flipbook the drawing that starts there. The block keeps its span.',
+      run: () => {
+        const k = grid.pickedKey;
+        if (k) { commands.run('frames-delete-key'); return; }
+        const c = target();
+        if (!c) return;
+        const b0 = baseOf(c), f = engine.frame;
+        engine.run('Remove Keyframe', (m) => withinOwner(m, c.id, (mm) => removeKeyAt(mm, c.id, f - b0)));
+      },
+    },
+    {
+      id: 'frames-edit-flipbook', label: 'Edit Flipbook', enabled: () => engine.selected[0]?.kind === 'flipbook' && !groupCtx.picked, group: 'Animate',
+      run: () => commands.run('enter-content'),
+    },
+    {
+      id: 'frames-edit-drawing', label: 'Edit Drawing', enabled: () => engine.selected[0]?.kind === 'vector' && !groupCtx.picked, group: 'Animate',
+      run: () => { const c = engine.selected[0]; if (c) vector.editor.open(c.id, 'select'); },
+    },
+    {
+      id: 'frames-show-inside', label: 'Show Its Layers', enabled: () => engine.selected[0]?.kind === 'group', checked: () => { const g = engine.selected[0]; return !!g && grid.isTreeOpen(g.id); }, group: 'View',
+      description: 'Opens the picked group or character in the frame grid\'s layer tree, with its own layers under it.',
+      run: () => { const g = engine.selected[0]; if (g?.kind === 'group') grid.toggleTree(g.id); },
     },
     {
       id: 'frames-blank', label: 'Blank Keyframe', keys: ['F7'], enabled: () => { const c = target(); return !!c && (c.kind === 'vector' || c.kind === 'flipbook'); }, mutates: true, group: 'Animate',
@@ -314,18 +348,18 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => {
         const c = target();
         if (!c) return;
-        if (!engine.selected.some((s) => s.id === c.id)) engine.select([c.id]);
+        if (!engine.selected.some((s) => s.id === c.id) && groupCtx.picked !== c.id) engine.select([c.id]);
         if (c.kind === 'vector') { commands.run('vector-blank'); return; }
         if (c.kind !== 'flipbook') return;
         const ri = Math.max(0, c.flip.findIndex((r) => !r.hidden));
         const row = c.flip[ri];
-        const src = Math.floor(srcFrame(c, engine.frame - c.start));
+        const src = Math.floor(srcFrame(c, localOf(c)));
         const len = row ? row.frames.reduce((s, f) => s + Math.max(1, f.hold), 0) : 0;
         if (!row || src >= len) { toast(t('The Playhead is past the Flipbook\'s own frames (it is looping there). Insert Frame first to make room.'), 'info', { ms: 2800 }); return; }
         const i = flipIndexAt(row, src), k = src - flipStartOf(row, i);
         // where a drawing already starts, the empty one goes in before it and the drawings after move one frame later
-        if (k <= 0) { engine.run('Blank Keyframe', (m) => ops.updateContent(m, c.id, (cc) => insertFrame(cc, ri, i - 1))); return; }
-        engine.run('Blank Keyframe', (m) => ops.updateContent(m, c.id, (cc) => {
+        if (k <= 0) { engine.run('Blank Keyframe', (m) => updateAny(m, c.id, (cc) => insertFrame(cc, ri, i - 1))); return; }
+        engine.run('Blank Keyframe', (m) => updateAny(m, c.id, (cc) => {
           const split = splitFrame(cc, ri, i, k);
           return { ...split, flip: split.flip.map((r, n) => (n !== ri ? r : { ...r, frames: r.frames.map((f, j) => (j === i + 1 ? { ...f, layers: f.layers.map((l) => ({ ...l, pixels: null, mask: null })) } : f)) })) };
         }));
@@ -336,7 +370,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       description: 'Adds a frame at the Playhead: the drawing there holds one frame longer, and the keys and blocks after it on the layer move one frame later. On an empty frame the block before it holds until there.',
       run: () => {
         const c = target(), f = engine.frame;
-        if (c) engine.run('Insert Frame', (m) => insertFrames(m, c.id, f));
+        if (c) { const b0 = baseOf(c); engine.run('Insert Frame', (m) => withinOwner(m, c.id, (mm) => insertFrames(mm, c.id, f - b0))); }
         else { const tr = emptyLayer(); if (tr) engine.run('Insert Frame', (m) => holdTo(m, tr, f)); }
       },
     },
@@ -345,7 +379,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       description: 'Takes the frame at the Playhead out: the keys and blocks after it on the layer move one frame earlier. On an empty frame the blocks after it move back.',
       run: () => {
         const c = target(), f = engine.frame;
-        if (c) engine.run('Remove Frame', (m) => removeFrames(m, c.id, f));
+        if (c) { const b0 = baseOf(c); engine.run('Remove Frame', (m) => withinOwner(m, c.id, (mm) => removeFrames(mm, c.id, f - b0))); }
         else { const tr = emptyLayer(); if (tr) engine.run('Remove Frame', (m) => pullBack(m, tr, f)); }
       },
     },
@@ -380,12 +414,12 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => {
         const k = grid.pickedKey;
         if (!k) return;
-        if (engine.run('Delete Key', (m) => ops.updateContent(m, k.id, (cc) => keyOps.deleteKey(cc, k.kind, k.frame)))) grid.clearKey();
+        if (engine.run('Delete Key', (m) => updateAny(m, k.id, (cc) => keyOps.deleteKey(cc, k.kind, k.frame)))) grid.clearKey();
       },
     },
     ...EASES_MENU.map(([ease, label]) => ({
       id: `frames-key-${ease}`, label, enabled: () => !!grid.pickedKey, mutates: true, group: 'Animate',
-      run: () => { const k = grid.pickedKey; if (k) engine.run('Key Easing', (m) => ops.updateContent(m, k.id, (cc) => keyOps.setEase(cc, k.kind, k.frame, ease))); },
+      run: () => { const k = grid.pickedKey; if (k) engine.run('Key Easing', (m) => updateAny(m, k.id, (cc) => keyOps.setEase(cc, k.kind, k.frame, ease))); },
     })),
     {
       id: 'lib-save-action', label: 'Save Action', enabled: () => !!engine.selected[0]?.keys.some((l) => l.kind !== 'time' && laneFrames(l).length), mutates: true, group: 'Animate',
@@ -429,7 +463,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
 
   // the right-click menus of the frame grid (a layer, a key) and of a saved Library item
   const layerMenu = new PopupMenu(commands, null, true);
-  layerMenu.setItems(['frames-rename-layer', 'frames-duplicate-layer', 'frames-layer-channels', '-', 'frames-new-layer', 'frames-delete-layer']);
+  const LAYER_ITEMS: MenuItem[] = ['frames-rename-layer', 'frames-duplicate-layer', 'frames-layer-channels', '-', 'frames-new-layer', 'frames-delete-layer'];
+  layerMenu.setItems(LAYER_ITEMS);
   layerMenu.onClose = () => { setTimeout(() => { menuLayer = null; }, 0); };
   const keyMenu = new PopupMenu(commands, null, true);
   keyMenu.setItems([{ label: 'Easing', items: EASES_MENU.map(([e]) => `frames-key-${e}`) }, '-', 'frames-delete-key']);
@@ -437,7 +472,15 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   libMenu.setItems(['lib-use', 'lib-rename', '-', 'lib-delete']);
   libMenu.onClose = () => { setTimeout(() => { menuItem = null; }, 0); };
   grid.hooks = {
-    layerMenu: (id, x, y) => { menuLayer = id; layerMenu.openAt(x, y); },
+    layerMenu: (id, x, y, inner) => {
+      // what is picked decides the first items: a Flipbook or a Vector drawing opens for editing, a group shows its layers
+      const c = engine.selected[0];
+      const head: MenuItem[] = groupCtx.picked ? [] : c?.kind === 'flipbook' ? ['frames-edit-flipbook', '-'] : c?.kind === 'vector' ? ['frames-edit-drawing', '-'] : c?.kind === 'group' ? ['frames-show-inside', '-'] : [];
+      const tail: MenuItem[] = inner ? ['frames-key', 'frames-unkey'] : LAYER_ITEMS;
+      layerMenu.setItems([...head, ...tail]);
+      menuLayer = inner ? null : id;
+      layerMenu.openAt(x, y);
+    },
     keyMenu: (_k, x, y) => keyMenu.openAt(x, y),
   };
   dock.hooks = {
