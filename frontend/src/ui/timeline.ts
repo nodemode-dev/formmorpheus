@@ -1612,7 +1612,8 @@ export class TimelineView {
 
   private scrubTo(e: PointerEvent): void {
     const r = this.ruler.getBoundingClientRect();
-    this.engine.seek(Math.floor(this.xf(e.clientX - r.left)));
+    const lo = Math.ceil(this.start), hi = Math.max(lo, Math.ceil(this.xf(this.width - RIGHT)) - 1);
+    this.engine.seek(Math.max(lo, Math.min(hi, Math.floor(this.xf(e.clientX - r.left)))));
   }
 
   private tracksDown(e: PointerEvent): void {
@@ -1962,8 +1963,7 @@ export class TimelineView {
       this.schedule();
     } else if (d.kind === 'scrub') {
       if (this.flick) { this.flick.push([e.timeStamp, e.clientX]); if (this.flick.length > 12) this.flick.shift(); }
-      const r = this.ruler.getBoundingClientRect();
-      this.engine.seek(Math.floor(this.xf(e.clientX - r.left)));
+      this.scrubTo(e);
     } else if (d.kind === 'zoom') {
       if (Math.abs(e.clientX - d.x0) < 3 && !d.moved) return;
       d.moved = true;
