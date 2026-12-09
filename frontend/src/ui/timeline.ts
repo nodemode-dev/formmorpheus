@@ -65,6 +65,11 @@ const LEFT_BASE = 14;
 /** Frame zero's x: the base gutter plus the width of the track header column when it shows. */
 let LEFT = LEFT_BASE;
 const RIGHT = 24;
+/** Edge scroll during a Playhead drag past the view: pixels per animation frame, at the edge and at most, and how
+ *  much each pixel past the edge adds. */
+const EDGE_MIN = 4;
+const EDGE_MAX = 48;
+const EDGE_GAIN = 0.25;
 const TOP_PAD = 26;
 const EDGE = 7;
 const MIN_PPF = 0.05;
@@ -1612,7 +1617,7 @@ export class TimelineView {
 
   private scrubTo(e: PointerEvent): void {
     const r = this.ruler.getBoundingClientRect();
-    this.engine.seek(this.visibleFrame(e.clientX - r.left));
+    this.scrubAt(e.clientX - r.left);
   }
 
   /** The frame at x on the tracks canvas, held to the first and last frame in view. */
@@ -1620,6 +1625,38 @@ export class TimelineView {
     const lo = Math.ceil(this.start), hi = Math.max(lo, Math.ceil(this.xf(this.width - RIGHT)) - 1);
     return Math.max(lo, Math.min(hi, Math.floor(this.xf(x))));
   }
+
+  /** A Playhead drag at x on the tracks canvas: the Playhead stays on a visible frame, and while x is past either edge
+   *  the view scrolls that way, faster the further out, until it reaches the movie's first or last frame. */
+  scrubAt(x: number): void {
+    this.edgeX = x;
+    this.engine.seek(this.visibleFrame(x));
+    if (!this.edgeLoop && (x < LEFT || x > this.width - RIGHT)) this.edgeLoop = requestAnimationFrame(this.edgeStep);
+  }
+
+  /** The Playhead drag ended: the edge scroll stops. */
+  scrubEnd(): void {
+    if (this.edgeLoop) cancelAnimationFrame(this.edgeLoop);
+    this.edgeLoop = 0;
+  }
+
+  private edgeX = 0;
+  private edgeLoop = 0;
+  private readonly edgeStep = (): void => {
+    this.edgeLoop = 0;
+    const m = this.engine.movie;
+    const x = this.edgeX, over = x < LEFT ? x - LEFT : x > this.width - RIGHT ? x - (this.width - RIGHT) : 0;
+    if (!m || !over) return;
+    const span = (this.width - LEFT - RIGHT) / this.ppf;
+    const last = Math.max(0, m.duration - span);
+    const px = Math.sign(over) * Math.min(EDGE_MAX, EDGE_MIN + Math.abs(over) * EDGE_GAIN);
+    const next = Math.max(0, Math.min(last, this.start + px / this.ppf));
+    if (next === this.start) return;
+    this.start = next;
+    this.engine.seek(this.visibleFrame(x));
+    this.schedule();
+    this.edgeLoop = requestAnimationFrame(this.edgeStep);
+  };
 
   private tracksDown(e: PointerEvent): void {
     const m = this.engine.movie;
@@ -2161,6 +2198,7 @@ export class TimelineView {
   private pointerUp(e: PointerEvent): void {
     const d = this.drag;
     this.drag = null;
+    this.scrubEnd();
     this.cue = null;
     this.ed.clear();
     if (this.thumbStale) { this.thumbStale = false; this.thumbGen++; }

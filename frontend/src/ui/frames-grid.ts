@@ -14,6 +14,11 @@ import { icon } from './icons';
 
 /** Width of one frame cell and height of one layer row, in CSS pixels (the canvas draws at the device ratio). */
 const CELL = 12;
+/** Edge scroll during a Playhead drag past the grid: pixels per animation frame, at the edge and at most, and how much
+ *  each pixel past the edge adds (the Dream timeline uses the same). */
+const EDGE_MIN = 4;
+const EDGE_MAX = 48;
+const EDGE_GAIN = 0.25;
 const ROW = 26;
 const HEAD = 22;
 
@@ -194,7 +199,7 @@ export class FrameGrid {
   }
 
   private move(e: PointerEvent): void {
-    if (this.scrubbing) { this.engine.seek(this.scrubFrame(e.clientX)); return; }
+    if (this.scrubbing) { this.scrubAt(e.clientX); return; }
     const d = this.drag;
     if (!d || e.pointerId !== d.pointer) return;
     const delta = this.frameAt(e.clientX) - d.from - d.moved;
@@ -207,7 +212,33 @@ export class FrameGrid {
     if (this.drag?.moved) this.engine.endGesture();
     this.drag = null;
     this.scrubbing = false;
+    if (this.edgeLoop) cancelAnimationFrame(this.edgeLoop);
+    this.edgeLoop = 0;
   }
+
+  /** A Playhead drag on the frame numbers: held to the visible cells, and past either side of the grid it scrolls
+   *  that way, faster the further out, until the first or last frame shows. */
+  private scrubAt(clientX: number): void {
+    this.edgeX = clientX;
+    this.engine.seek(this.scrubFrame(clientX));
+    const r = this.scroller.getBoundingClientRect();
+    if (!this.edgeLoop && (clientX < r.left || clientX > r.left + this.scroller.clientWidth)) this.edgeLoop = requestAnimationFrame(this.edgeStep);
+  }
+
+  private edgeX = 0;
+  private edgeLoop = 0;
+  private readonly edgeStep = (): void => {
+    this.edgeLoop = 0;
+    if (!this.scrubbing) return;
+    const r = this.scroller.getBoundingClientRect(), right = r.left + this.scroller.clientWidth;
+    const over = this.edgeX < r.left ? this.edgeX - r.left : this.edgeX > right ? this.edgeX - right : 0;
+    if (!over) return;
+    const before = this.scroller.scrollLeft;
+    this.scroller.scrollLeft = before + Math.sign(over) * Math.min(EDGE_MAX, EDGE_MIN + Math.abs(over) * EDGE_GAIN);
+    if (this.scroller.scrollLeft === before) return;
+    this.engine.seek(this.scrubFrame(this.edgeX));
+    this.edgeLoop = requestAnimationFrame(this.edgeStep);
+  };
 
   private nameClick(e: MouseEvent): void {
     const row = (e.target as HTMLElement).closest<HTMLElement>('.fm-fr-row');
