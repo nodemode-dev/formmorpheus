@@ -5,6 +5,7 @@ import { content as makeContent, contentEnd, end, flipTrack, kindName, locate, n
 import * as ops from './ops';
 import * as groupInner from './group-inner-ops';
 import { findGroup } from './group-inner-ops';
+import { firstSpan } from './frame-ops';
 import { groupCtx } from './group-ctx';
 import type { Asset, Content, ContentKind, Mode, Movie, Selection } from './types';
 import { HIGHLIGHTS } from './types';
@@ -48,6 +49,8 @@ export class Engine extends Emitter<EngineEvents> {
   selection: Selection = { content: [], track: null };
   frame = 0;
   mode: Mode = 'compose';
+  /** New blocks start with a short span (10, 5 or 1 frames) instead of running to the movie's end: the Frames interface. */
+  finiteSpans = false;
   playing = false;
   libraryName: string | null = null;
   modified = false;
@@ -437,8 +440,12 @@ export class Engine extends Emitter<EngineEvents> {
     const m = this.movie;
     if (!m) return null;
     const start = Math.max(0, Math.min(at, m.duration - 1));
-    // a new Flipbook runs two seconds (less where the movie ends) and takes the next of the seven highlight colors, so lanes read at a glance
-    const length = kind === 'flipbook' ? Math.max(1, Math.min(m.duration - start, Math.round(m.fps) * 2)) : Math.max(1, m.duration - start);
+    const trackAt = this.selection.track ? Math.max(0, m.tracks.findIndex((t) => t.id === this.selection.track)) : 0;
+    // a new Flipbook runs two seconds (less where the movie ends) and takes the next of the seven highlight colors, so lanes read at a glance;
+    // with finite spans (the Frames interface) a new block runs 10, 5 or 1 frames, as the room on its layer allows
+    const finite = this.finiteSpans && kind !== 'audio' && kind !== 'video';
+    const length = finite ? firstSpan(m, m.tracks[trackAt], start)
+      : kind === 'flipbook' ? Math.max(1, Math.min(m.duration - start, Math.round(m.fps) * 2)) : Math.max(1, m.duration - start);
     const flip = kind === 'flipbook' && !extra.flip ? [flipTrack('Track 1', length)] : undefined;
     const palette = HIGHLIGHTS.filter((h) => h !== 'none');
     const tint = kind === 'flipbook' ? { highlight: palette[m.tracks.reduce((n, t) => n + t.content.filter((c) => c.kind === 'flipbook').length, 0) % palette.length] } : {};
@@ -453,9 +460,9 @@ export class Engine extends Emitter<EngineEvents> {
       if (ok2) groupCtx.picked = inGroup.id;
       return ok2 ? inGroup.id : null;
     }
-    const trackIndex = this.selection.track ? Math.max(0, m.tracks.findIndex((t) => t.id === this.selection.track)) : 0;
     const ok = this.run(`Add ${item.name}`, (mv) => {
-      const placed = ops.placeContent(mv, null, item, trackIndex);
+      // in the Frames interface a clip starts on the picked layer when it fits there
+      const placed = ops.placeContent(mv, finite ? this.selection.track ?? null : null, item, trackAt);
       return { movie: placed.movie, select: [item.id] };
     });
     return ok ? item.id : null;

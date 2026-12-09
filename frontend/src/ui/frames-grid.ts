@@ -8,7 +8,8 @@ import { timecode } from '../engine/time';
 import { isBlankFrame, vecStarts } from '../engine/vector';
 import { findContent } from '../engine/transform';
 import { groupCtx } from '../engine/group-ctx';
-import { moveInner, ownerGroup } from '../engine/group-inner-ops';
+import { moveInner, ownerGroup, trimInner } from '../engine/group-inner-ops';
+import { retimeBlock } from '../engine/frame-ops';
 import { el, q, setClass, setHidden, setText, setTitle } from './dom';
 import { promptName } from './dialogs';
 import { formatKeys } from './commands';
@@ -69,7 +70,14 @@ type Line =
 export interface FrameGridHooks {
   layerMenu(trackId: string, x: number, y: number, inner?: boolean): void;
   keyMenu(key: { id: string; kind: KeyKind; frame: number }, x: number, y: number): void;
+  /** A Library item dropped on a layer at movie frame `frame`, with the block under it (and its own frame) if any. */
+  dropItem(drop: { item: string; track: string; frame: number; block: string | null; local: number; inner: boolean }): void;
+  /** A block dragged out of the grid onto the Library: saved there as a clip. */
+  toLibrary(id: string): void;
 }
+
+/** The drag type of a Library row (its item id), dropped on the frame grid. */
+export const LIB_DRAG = 'application/x-formmorpheus-lib';
 
 /** The easing buttons of the bar: the stored ease, its label, and the curve it draws (rising left to right). */
 const EASE_BUTTONS: Array<[string, string, string]> = [
@@ -82,6 +90,8 @@ const EASE_BUTTONS: Array<[string, string, string]> = [
 
 /** Half the width of a key diamond, in CSS pixels. */
 const KEY_R = 4.5;
+/** How far inside a block's right edge a press takes the edge (to trim or retime) rather than the block, in CSS pixels. */
+const EDGE_GRIP = 5;
 /**
  * The Frames interface's timeline: one row per track (layer), one column per frame. A block shows as a span of filled
  * cells with a diamond at each key and a bar at its last frame; a Vector drawing or a Flipbook shows each drawing as
@@ -116,6 +126,8 @@ export class FrameGrid {
   private keys: KeyRef[] = [];
   /** A drag of the picked keys: where it started (a movie frame) and how far they have moved. */
   private keyDrag: { from: number; moved: number; pointer: number } | null = null;
+  /** A drag of a block's right edge: its span (trim) or, with Alt, its timing (retime), from the block as it was. */
+  private span: { id: string; from: number; orig: Content; retime: boolean; inner: boolean; pointer: number; done: boolean } | null = null;
   /** A lasso over the key channels: where it started and where the pointer is, in grid pixels. */
   private lasso: { x0: number; y0: number; x1: number; y1: number; pointer: number; add: KeyRef[] } | null = null;
   /** The grid had the last press, so Delete means the picked key, not the picked block. */
@@ -201,7 +213,13 @@ export class FrameGrid {
       if (this.engine.selected.length) this.run('enter-content');
     });
     window.addEventListener('pointermove', (e) => this.move(e));
-    window.addEventListener('pointerup', () => this.up());
+    window.addEventListener('pointerup', (e) => this.up(e));
+    this.body.addEventListener('dragover', (e) => {
+      if (!e.dataTransfer?.types.includes(LIB_DRAG) || this.scope) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    });
+    this.body.addEventListener('drop', (e) => this.dropLib(e));
     this.names.addEventListener('click', (e) => this.nameClick(e));
     this.names.addEventListener('dblclick', (e) => this.rename(e));
   }
@@ -384,6 +402,18 @@ export class FrameGrid {
     return best;
   }
 
+  /** The block of a layer row whose right edge is under the pointer (within a few pixels of it). */
+  private edgeAt(line: Line, clientX: number): Content | null {
+    if (line.kind !== 'track') return null;
+    const r = this.body.getBoundingClientRect();
+    const x = clientX - r.left + this.scroller.scrollLeft;
+    for (const c of line.track.content) {
+      const ex = (line.base + c.start + c.duration) * CELL;
+      if (x >= ex - EDGE_GRIP && x <= ex + 2) return c;
+    }
+    return null;
+  }
+
   private cellMenu(e: MouseEvent): void {
     if (this.scope || !this.hooks) return;
     e.preventDefault();
@@ -468,6 +498,13 @@ export class FrameGrid {
       return;
     }
     this.keys = [];
+    // the right edge of a block: drag to lengthen or shorten its span; with Alt, to retime it (keys and drawings in proportion)
+    const edge = !this.scope && line && line.kind === 'track' ? this.edgeAt(line, e.clientX) : null;
+    if (edge && line && !line.track.locked) {
+      this.pickBlock(line, edge);
+      this.span = { id: edge.id, from: f, orig: edge, retime: e.altKey, inner: line.inner, pointer: e.pointerId, done: false };
+      return;
+    }
     this.engine.seek(f);
     if (this.scope) { this.engine.pick(this.blockAt(e.clientX, e.clientY)?.id ?? null); return; }
     if (!track || !line) { this.engine.select([]); return; }
@@ -486,6 +523,40 @@ export class FrameGrid {
 
   private move(e: PointerEvent): void {
     if (this.scrubbing) { this.scrubAt(e.clientX); return; }
+    const sp = this.span;
+    if (sp && e.pointerId === sp.pointer) {
+      const m = this.engine.movie;
+      if (!m) return;
+      const r = this.body.getBoundingClientRect();
+      // past the movie's end too: a span may grow the movie
+      const at = Math.max(0, Math.floor((e.clientX - r.left + this.scroller.scrollLeft) / CELL));
+      const dur = Math.max(1, sp.orig.duration + at - sp.from);
+      const fit = (mv: Movie): Movie => {
+        const c = findContent(mv, sp.id);
+        const endAt = c && !sp.inner ? c.start + c.duration : 0;
+        return endAt > mv.duration ? { ...mv, duration: endAt } : mv;
+      };
+      if (sp.retime) {
+        // keys and drawings keep their places in proportion; the drag stops where two would meet or at the next block
+        // a fast drag past a limit settles on the nearest length that still fits
+        const now = findContent(m, sp.id)?.duration ?? sp.orig.duration;
+        let res: Movie | null = null;
+        for (let d = dur; !sp.inner && !res && d !== now; d += dur > now ? -1 : 1) res = retimeBlock(m, sp.orig, d);
+        if (res && this.engine.run('Retime', () => res, `frames-span-${sp.pointer}`)) sp.done = true;
+        return;
+      }
+      const cur = findContent(m, sp.id);
+      const delta = cur ? dur - cur.duration : 0;
+      if (!delta) return;
+      if (this.engine.run('Trim', (mv) => fit(sp.inner ? trimInner(mv, sp.id, 'end', delta) : ops.trimContent(mv, sp.id, 'end', delta, false)), `frames-span-${sp.pointer}`)) sp.done = true;
+      return;
+    }
+    if (!this.drag && !this.keyDrag && !this.lasso && !this.scrubbing && e.target === this.body) {
+      // the right edge of a block shows it can be dragged (Alt: retime)
+      const line = this.lines()[this.rowAt(e.clientY)];
+      const want = line && !this.scope && this.edgeAt(line, e.clientX) ? 'ew-resize' : '';
+      if (this.body.style.cursor !== want) this.body.style.cursor = want;
+    }
     const lz = this.lasso;
     if (lz && e.pointerId === lz.pointer) {
       const r = this.body.getBoundingClientRect();
@@ -513,6 +584,8 @@ export class FrameGrid {
     }
     const d = this.drag;
     if (!d || e.pointerId !== d.pointer) return;
+    // out of the grid toward the Library, the block stays put (let go there, it is saved as a clip)
+    if (!this.root.contains(document.elementFromPoint(e.clientX, e.clientY))) return;
     const delta = this.frameAt(e.clientX) - d.from - d.moved;
     if (!delta) return;
     if (d.inner) {
@@ -520,13 +593,44 @@ export class FrameGrid {
       return;
     }
     const ids = this.engine.selected.map((c) => c.id);
-    if (this.engine.run('Move in Time', (mv) => ops.moveContent(mv, ids, delta, 0), `frames-move-${d.id}`)) d.moved += delta;
+    const m = this.engine.movie;
+    if (!m) return;
+    // a block that would run into another stops there quietly, as picked keys do
+    let res: Movie;
+    try { res = ops.moveContent(m, ids, delta, 0); } catch (err) { if (err instanceof ops.OpError) return; throw err; }
+    if (this.engine.run('Move in Time', () => res, `frames-move-${d.id}`)) d.moved += delta;
   }
 
-  private up(): void {
+  /** A Library row dropped on a layer: the Frames interface puts it there (an action on the block under it). */
+  private dropLib(e: DragEvent): void {
+    const item = e.dataTransfer?.getData(LIB_DRAG);
+    if (!item || this.scope || !this.hooks) return;
+    e.preventDefault();
+    const line = this.lines()[this.rowAt(e.clientY)];
+    if (!line) return;
+    const r = this.body.getBoundingClientRect();
+    const frame = Math.max(0, Math.floor((e.clientX - r.left + this.scroller.scrollLeft) / CELL));
+    const c = this.blockOn(line, frame);
+    this.hooks.dropItem({ item, track: line.track.id, frame: frame - line.base, block: c?.id ?? null, local: c ? frame - line.base - c.start : 0, inner: line.inner });
+  }
+
+  private up(e?: PointerEvent): void {
+    const d0 = this.drag;
+    // a block let go over the Library (its pane or its tab) goes back where it was and is saved there as a clip
+    const over = e && d0 && !d0.inner && this.hooks ? document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-pane="lib"], .fm-fr-tab[data-tab="lib"]') : null;
+    if (over && d0 && this.hooks) {
+      const ids = this.engine.selected.map((c) => c.id);
+      if (d0.moved) this.engine.run('Move in Time', (mv) => ops.moveContent(mv, ids, -d0.moved, 0), `frames-move-${d0.id}`);
+      if (d0.moved) this.engine.endGesture();
+      this.drag = null;
+      this.hooks.toLibrary(d0.id);
+      return;
+    }
     if (this.drag?.moved) this.engine.endGesture();
     if (this.keyDrag?.moved) this.engine.endGesture();
     this.keyDrag = null;
+    if (this.span?.done) this.engine.endGesture();
+    this.span = null;
     if (this.lasso) { this.lasso = null; this.schedule(); }
     this.drag = null;
     this.scrubbing = false;

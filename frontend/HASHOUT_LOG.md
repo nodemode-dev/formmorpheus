@@ -2,10 +2,19 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.48.0
-Last updated: 2026-12-09 · picked keys in the Frames channels
+Current build version: v0.49.0
+Last updated: 2026-12-09 · clip spans and Library clips in Frames
 
 ---
+
+## 0.49.0 · Clip spans: finite first spans, edge handles, Alt retime, Library clips, ripple drops
+
+- refers-to: engine/frame-ops.ts :: firstSpan, retimeContent, retimeBlock, placeRipple; engine/engine.ts :: finiteSpans, insert; engine/library-ops.ts :: saveClip, dropLibItem; engine/types.ts :: LibItem 'clip'; engine/normalize.ts :: library; engine/asset-gc.ts :: usedAssetIds; ui/frames-grid.ts :: EDGE_GRIP, edgeAt, span, LIB_DRAG, dropLib, up (to the Library), FrameGridHooks.dropItem/toLibrary; ui/frames-dock.ts :: libraryRows (Clips), lib rows draggable; app/features/interfaces.ts :: startClip, saveClipOf, lib-save-clip, useItem (clip), grid hooks
+- **Finite first spans.** `engine.finiteSpans` is on only while the Frames interface shows, so Dream keeps blocks that run to the movie's end. `firstSpan` gives 10, 5 or 1 frames by the room before the next block on the layer; the block goes on the picked layer (`placeContent` falls back to a new layer when it does not fit). Audio and video keep their own length.
+- **Edge handles.** `edgeAt` takes the last `EDGE_GRIP` pixels of a block on a layer row (top level and inside groups). A plain drag trims the end (`trimContent` or `trimInner`) and grows the movie when the end passes it; the gesture key is per pointer so one drag is one undo.
+- **Alt retime.** `retimeContent` scales key frames, vector drawing starts and Flipbook holds by the new length over the old; it returns null when two keys of a lane or two drawings would land on one frame, or a hold would drop below 1. `retimeBlock` also refuses to pass the next block's start. The grid always retimes from the block as it was at press (`orig`), never from the last step, so rounding does not drift. A fast drag past a limit walks back one frame at a time to the nearest length that fits, so the edge lands right at the limit. Top-level blocks only for now.
+- **Library clips.** A 'clip' item holds a whole block (keys kept, unlike a saved drawing); normalize keeps it and asset GC counts its media. `dropLibItem` clones it with fresh ids and places it through `placeRipple`: at the frame, or after the block covering that frame, pushing every later block on the layer by just the overlap.
+- **Drag and drop.** Library rows carry their id as `LIB_DRAG` (HTML5 drag), which the grid body accepts; the interface decides by item kind (an action needs a block under the drop; clips and drawings go on top-level layers only). A block drag let go over the Library's pane or tab moves back by what it moved, in the same gesture, and is saved as a clip; while the pointer is outside the grid the block does not follow it. A block drag in the grid tries `moveContent` first and simply stops where it would run into another block, without a notice, so a drag across a neighbour toward the Library stays quiet.
 
 ## 0.48.0 · Keys picked together: lasso, group drag, easing, saving picked keys
 

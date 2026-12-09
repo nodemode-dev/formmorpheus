@@ -11,7 +11,7 @@ import { markersOf } from '../engine/marker-ops';
 import { stateFrames } from '../io/html-export';
 import { tf } from './i18n-fill';
 import { el, q, setClass, setHidden, setText } from './dom';
-import { exposures } from './frames-grid';
+import { exposures, LIB_DRAG } from './frames-grid';
 import { t } from './i18n';
 import { icon } from './icons';
 
@@ -88,8 +88,13 @@ export function libraryRows(m: Movie): { title: string; rows: LibRow[] }[] {
     key: x.id, kind: 'saved', lib: x.id, target: null, name: x.name,
     detail: x.kind === 'drawing' ? t(KIND_LABEL[x.content.kind] ?? x.content.kind) : '',
   }));
+  const clips: LibRow[] = saved.filter((x) => x.kind === 'clip').map((x) => ({
+    key: x.id, kind: 'clip', lib: x.id, target: null, name: x.name,
+    detail: x.kind === 'clip' ? `${t(KIND_LABEL[x.content.kind] ?? x.content.kind)} · ${t('{n} frames').replace('{n}', String(x.content.duration))}` : '',
+  }));
   return [
     { title: t('Actions'), rows: actions },
+    { title: t('Clips'), rows: clips },
     { title: t('Saved Drawings'), rows: keptDrawings },
     { title: t('Symbols'), rows: symbols },
     { title: t('Drawings and Flipbooks'), rows: drawings },
@@ -98,7 +103,7 @@ export function libraryRows(m: Movie): { title: string; rows: LibRow[] }[] {
   ].filter((s) => s.rows.length);
 }
 
-const ROW_ICON: Record<string, string> = { action: 'keyframe', saved: 'save', symbol: 'smartObject', vector: 'penTool', drawing: 'brush', group: 'folder', character: 'folderOpen', image: 'image', video: 'film', audio: 'play', font: 'charA' };
+const ROW_ICON: Record<string, string> = { action: 'keyframe', saved: 'save', clip: 'film', symbol: 'smartObject', vector: 'penTool', drawing: 'brush', group: 'folder', character: 'folderOpen', image: 'image', video: 'film', audio: 'play', font: 'charA' };
 
 /**
  * The Frames interface's right column: Properties (the picked block's place, size, turn and opacity at the Playhead,
@@ -168,6 +173,7 @@ export class FramesDock {
 <div class="fm-fr-libbar">
 <button class="cv-btn" type="button" data-cmd="lib-save-action">${t('Save Action')}</button>
 <button class="cv-btn" type="button" data-cmd="lib-save-drawing">${t('Save Drawing')}</button>
+<button class="cv-btn" type="button" data-cmd="lib-save-clip">${t('Save Clip')}</button>
 </div>
 <div class="fm-fr-lib"></div>
 </div>
@@ -219,6 +225,12 @@ export class FramesDock {
       this.symbols.menu(r.dataset.sid, e.clientX, e.clientY);
     });
     this.lib.addEventListener('dragstart', (e) => {
+      const l = libRow(e);
+      if (l?.dataset.lib && e.dataTransfer) {
+        e.dataTransfer.setData(LIB_DRAG, l.dataset.lib);
+        e.dataTransfer.effectAllowed = 'copy';
+        return;
+      }
       const r = symRow(e);
       if (!r?.dataset.sid || !e.dataTransfer) return;
       e.dataTransfer.setData(SYMBOL_DRAG, r.dataset.sid);
@@ -440,7 +452,13 @@ export class FramesDock {
       for (const r of s.rows) {
         const row = el(`<button class="fm-fr-librow" type="button">${icon(ROW_ICON[r.kind] ?? 'image', 14)}<span class="fm-fr-libname"></span><span class="fm-fr-libdet"></span></button>`);
         if (r.target) row.dataset.target = r.target;
-        if (r.lib) { row.dataset.lib = r.lib; row.title = r.kind === 'action' ? t('Double-click: put this action on the picked block at the Playhead. Right-click for more.') : t('Double-click: place this drawing at the Playhead. Right-click for more.'); }
+        if (r.lib) {
+          row.dataset.lib = r.lib;
+          row.draggable = true;
+          row.title = r.kind === 'action' ? t('Double-click: put this action on the picked block at the Playhead. Drag it onto a block in the frame grid. Right-click for more.')
+            : r.kind === 'clip' ? t('Double-click: put this clip on the current layer at the Playhead. Drag it onto a layer in the frame grid; the blocks after it move later. Right-click for more.')
+            : t('Double-click: place this drawing at the Playhead. Drag it onto a layer in the frame grid. Right-click for more.');
+        }
         if (r.kind === 'symbol') {
           row.dataset.sid = r.key;
           row.draggable = true;

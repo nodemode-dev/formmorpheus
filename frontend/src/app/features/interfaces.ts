@@ -14,7 +14,7 @@ import { holdTo, insertFrames, pullBack, removeFrames, removeKeyAt } from '../..
 import { innerBase, updateAny, withinOwner } from '../../engine/group-inner-ops';
 import { deleteKeys, easeKeys, keyEase } from '../../engine/key-select-ops';
 import { findContent } from '../../engine/transform';
-import { applyLibAction, deleteLibItem, DRAWING_KINDS, placeDrawing, renameLibItem, saveAction, saveDrawing } from '../../engine/library-ops';
+import { applyLibAction, deleteLibItem, DRAWING_KINDS, dropLibItem, placeDrawing, renameLibItem, saveAction, saveClip, saveDrawing } from '../../engine/library-ops';
 import { duplicateTrack } from '../../engine/track-ops';
 import { flipIndexAt, flipStartOf } from '../../engine/model';
 import { insertFrame, splitFrame } from '../../engine/flip-ops';
@@ -210,6 +210,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     setClass(switcher, 'is-idle', !has());
     patchTools();
     patchShapes();
+    engine.finiteSpans = l === 'frames';
     if (l === applied) return;
     // Frames is for animating: coming in from Compose it starts in Keyframe, so what is changed on the Stage is keyed
     // (the mode tabs in its bar switch back at any time)
@@ -262,6 +263,12 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     return tr.id;
   };
 
+  /** A new Vector drawing at the Playhead on the current layer, open for drawing; its span is the short first span of Frames. */
+  const startClip = (): void => {
+    const id = engine.insert('vector');
+    if (id) vector.editor.open(id, 'brush');
+  };
+
   /** The layer a layer command works on: the right-clicked one while its menu is open, else the current one. */
   let menuLayer: string | null = null;
   const layerOf = (): string | null => {
@@ -287,6 +294,12 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   let menuItem: string | null = null;
   const libItem = (): LibItem | null => (menuItem ? engine.movie?.library?.find((x) => x.id === menuItem) ?? null : null);
 
+  const saveClipOf = (id: string, fallback: string): void => {
+    void promptName(t('Save Clip'), fallback).then((name) => {
+      if (name && engine.run('Save Clip', (m) => saveClip(m, id, name).movie)) dock.showTab('lib');
+    });
+  };
+
   /** An action goes on the picked block at the Playhead; a drawing is placed at the Playhead on the current layer. */
   const useItem = (id: string): void => {
     const m = engine.movie;
@@ -301,6 +314,11 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     }
     let placed: string | null = null;
     const tid = engine.selection.track;
+    if (it.kind === 'clip') {
+      if (!tid) { toast(t('Pick a layer to put the clip on, then use it again.'), 'info', { ms: 2400 }); return; }
+      if (engine.run('Place Clip', (mv) => { const r = dropLibItem(mv, it.id, tid, engine.frame); placed = r.id; return r.movie; }) && placed) engine.select([placed], tid);
+      return;
+    }
     const ti = Math.max(0, m.tracks.findIndex((x) => x.id === tid));
     if (engine.run('Place Drawing', (mv) => { const r = placeDrawing(mv, it.id, tid, engine.frame, ti); placed = r.id; return r.movie; }) && placed) engine.select([placed]);
   };
@@ -310,11 +328,11 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     { id: 'interface-frames', label: 'Frames', keys: ['Alt+Mod+2'], enabled: () => has() && desktop, checked: () => shown() === 'frames', group: 'View', description: 'Shows the frame grid, the tools column, Properties and the Library.', run: () => use('frames') },
     { id: 'interface-board', label: 'Board', keys: ['Alt+Mod+3'], enabled: () => has() && !!board, checked: () => shown() === 'board', group: 'View', description: 'Shows the story board: panels with a sketch, a note, dialogue and a length.', run: () => use('board') },
     {
-      id: 'frames-key', label: 'Insert Keyframe', keys: ['F6'], enabled: () => !!target(), mutates: true, group: 'Animate',
-      description: 'Sets a key at the Playhead for the block there: its place, size and turn (a Move and Scale lane when it has none) and every other lane it has. A Vector drawing gets a new drawing, copied from the one showing.',
+      id: 'frames-key', label: 'Insert Keyframe', keys: ['F6'], enabled: () => !!target() || !!emptyLayer(), mutates: true, group: 'Animate',
+      description: 'Sets a key at the Playhead for the block there: its place, size and turn (a Move and Scale lane when it has none) and every other lane it has. A Vector drawing gets a new drawing, copied from the one showing. On an empty frame of a layer, a new Vector drawing starts there with a short span.',
       run: () => {
         const c = target();
-        if (!c) return;
+        if (!c) { if (emptyLayer()) startClip(); return; }
         if (!engine.selected.some((s) => s.id === c.id) && groupCtx.picked !== c.id) engine.select([c.id]);
         // in a Vector drawing a keyframe is a new drawing, starting as a copy of the one showing
         if (c.kind === 'vector' && !groupCtx.picked) { commands.run('vector-copy'); return; }
@@ -381,11 +399,15 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     },
     {
       id: 'frames-insert', label: 'Insert Frame', keys: ['F5'], enabled: () => !!target() || !!emptyLayer(), mutates: true, group: 'Animate',
-      description: 'Adds a frame at the Playhead: the drawing there holds one frame longer, and the keys and blocks after it on the layer move one frame later. On an empty frame the block before it holds until there.',
+      description: 'Adds a frame at the Playhead: the drawing there holds one frame longer, and the keys and blocks after it on the layer move one frame later. On an empty frame just after a block, that block holds one frame longer; on any other empty frame a new Vector drawing starts there with a short span.',
       run: () => {
         const c = target(), f = engine.frame;
-        if (c) { const b0 = baseOf(c); engine.run('Insert Frame', (m) => withinOwner(m, c.id, (mm) => insertFrames(mm, c.id, f - b0))); }
-        else { const tr = emptyLayer(); if (tr) engine.run('Insert Frame', (m) => holdTo(m, tr, f)); }
+        if (c) { const b0 = baseOf(c); engine.run('Insert Frame', (m) => withinOwner(m, c.id, (mm) => insertFrames(mm, c.id, f - b0))); return; }
+        const tr = emptyLayer();
+        if (!tr) return;
+        const before = engine.movie?.tracks.find((x) => x.id === tr)?.content.some((x) => x.start + x.duration === f);
+        if (before) engine.run('Insert Frame', (m) => holdTo(m, tr, f));
+        else startClip();
       },
     },
     {
@@ -462,6 +484,14 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       },
     },
     {
+      id: 'lib-save-clip', label: 'Save Clip', enabled: () => !!engine.selected[0] && !groupCtx.picked, mutates: true, group: 'Animate',
+      description: 'Keeps a copy of the picked block in the Library as a clip (its span, drawings and keys), to drop on a layer again. Dragging a block from the frame grid onto the Library does the same.',
+      run: () => {
+        const c = engine.selected[0];
+        if (c) saveClipOf(c.id, c.name);
+      },
+    },
+    {
       id: 'lib-use', label: 'Use', enabled: () => !!libItem(), mutates: true, group: 'Animate',
       run: () => useItem(libItem()?.id ?? ''),
     },
@@ -481,7 +511,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
 
   // the right-click menus of the frame grid (a layer, a key) and of a saved Library item
   const layerMenu = new PopupMenu(commands, null, true);
-  const LAYER_ITEMS: MenuItem[] = ['frames-rename-layer', 'frames-duplicate-layer', 'frames-layer-channels', '-', 'frames-new-layer', 'frames-delete-layer'];
+  const LAYER_ITEMS: MenuItem[] = ['frames-rename-layer', 'frames-duplicate-layer', 'frames-layer-channels', 'lib-save-clip', '-', 'frames-new-layer', 'frames-delete-layer'];
   layerMenu.setItems(LAYER_ITEMS);
   layerMenu.onClose = () => { setTimeout(() => { menuLayer = null; }, 0); };
   const keyMenu = new PopupMenu(commands, null, true);
@@ -500,6 +530,26 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       layerMenu.openAt(x, y);
     },
     keyMenu: (_k, x, y) => keyMenu.openAt(x, y),
+    dropItem: (d) => {
+      const it = engine.movie?.library?.find((x) => x.id === d.item);
+      if (!it) return;
+      if (it.kind === 'action') {
+        if (!d.block) { toast(t('Drop an action on a block: its keys start at the frame you drop it on.'), 'info', { ms: 2400 }); return; }
+        const id = d.block;
+        if (engine.run('Apply Action', (mv) => applyLibAction(mv, it.id, id, d.local))) {
+          if (d.inner) engine.select([id]); else engine.select([id], d.track);
+          if (engine.mode === 'compose') engine.setMode('keyframe');
+        }
+        return;
+      }
+      if (d.inner) { toast(t('Drop a clip or a drawing on a layer of the movie, not on a layer inside a group.'), 'info', { ms: 2400 }); return; }
+      let placed: string | null = null;
+      if (engine.run(it.kind === 'clip' ? 'Place Clip' : 'Place Drawing', (mv) => { const r = dropLibItem(mv, it.id, d.track, d.frame); placed = r.id; return r.movie; }) && placed) engine.select([placed], d.track);
+    },
+    toLibrary: (id) => {
+      const c = engine.movie ? findContent(engine.movie, id) : null;
+      if (c) saveClipOf(c.id, c.name);
+    },
   };
   dock.hooks = {
     libMenu: (id, x, y) => { menuItem = id; libMenu.openAt(x, y); },

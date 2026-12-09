@@ -317,8 +317,8 @@ export function normalizeMovie(raw: unknown): Movie {
       const lanes = arr(it.lanes).map(lane).filter((l): l is Obj => l !== null && hasKind(l.kind)).map((l) => actionLane(l, length));
       return lanes.length ? { id: it.id, kind: 'action', name, length, lanes } : null;
     }
-    const c = it.kind === 'drawing' ? content(it.content) : null;
-    return c ? { id: it.id, kind: 'drawing', name, content: c } : null;
+    const c = it.kind === 'drawing' || it.kind === 'clip' ? content(it.content) : null;
+    return c ? { id: it.id, kind: it.kind, name, content: c } : null;
   }).filter((it): it is Obj => it !== null);
   if (library.length) m.library = library;
   else delete m.library;

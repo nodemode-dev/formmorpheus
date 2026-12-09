@@ -2,7 +2,20 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
-## 0.48.0 · 2026-12-09
+## 0.49.0 · 2026-12-09
+
+The last of three releases for the Frames timeline: blocks as clips with finite spans, span handles, and clips in the Library.
+
+### New
+- In Frames, a new drawing starts as a short clip on the picked layer: 10 frames, or 5 or 1 when the layer has less room. Insert Keyframe or Insert Frame on an empty cell starts one there too (Insert Frame just after a block holds that block instead).
+- Drag a block's right edge in the frame grid to lengthen or shorten it. Hold Alt to retime it instead: its keys and drawings stretch or squeeze in proportion, stopping before two of them would meet and at the next block on the layer.
+- Save Clip keeps the picked block in the Library with its span, drawings and keys. Dragging a block from the frame grid onto the Library (its tab or its pane) does the same, and the block stays where it was.
+- Library rows drag onto the frame grid: a clip or a drawing dropped on a layer goes in at that frame (or right after the block there) and pushes the later blocks on the layer along; an action dropped on a block puts its keys there from that frame.
+- Translations of every new Frames string from 0.47.0 to 0.49.0 in all 27 languages.
+
+### Changed
+- In Frames, a new drawing no longer runs to the end of the movie.
+
 
 The second of three releases for the Frames timeline: keys as continuous channel tracks, picked and eased together.
 
