@@ -2,7 +2,19 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
-## 0.41.0 · 2026-12-09
+## 0.42.0 · 2026-12-08
+
+Vector drawings: lines and shapes that stay sharp and stay editable after you draw them. Part 2 of the work for issue #44.
+
+### New
+- Vector Drawing, a new kind of block (Content > Vector Drawing, or the Brush in the Frames tools column). Your painted Drawings are unchanged; the two sit side by side.
+- Its editor opens on the Stage with Vector Brush (B) whose width follows pen pressure, Stroke Eraser (E), Select Strokes (V) to pick, move, recolor and delete, and Edit Points (A) to bend a stroke by its points.
+- Fill (K) fills the closed area under the click. Fill gaps lets lines that nearly meet still close an area, and a notice says when nothing closed is under the click.
+- Add, Subtract, Intersect and Exclude join the picked strokes and fills into one fill.
+- A vector block holds drawings in time: New Drawing (F7) and Copy Drawing (F6) start one at the Playhead, the arrows step between them, and Onion skin shows the ones before and after. In Frames, F5 makes a drawing last a frame longer and the frame grid marks where each starts.
+- File > SVG as Vector Drawing brings an SVG in as editable strokes and fills, holes kept; File > Drawing as SVG saves the drawing at the Playhead.
+
+## 0.41.0 · 2026-12-08
 
 A second way to lay out the window, for frame-by-frame work: Frames. The window you know is now called Dream, and stays as it was. Part 1 of the work for issue #44.
 
