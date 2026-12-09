@@ -2,6 +2,16 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.44.0 · 2026-12-08
+
+Board: plan the movie as story panels, then turn them into scenes. Part 4 of the work for issue #44.
+
+### New
+- Board, a third interface (title bar, View > Interface, Ctrl+Alt+3), on the desktop and the iPad.
+- Panels with a sketch pad (pen pressure, color, pen size, Undo Stroke, Clear Sketch), a note, dialogue and a length in seconds. Add Panel puts a new one after the picked one; the arrows move a panel earlier or later.
+- Make Scenes turns the board into scenes named after each note, with every sketch on a Board track for the panel's length. Play it or export it as your animatic; making scenes again replaces the last Board track.
+- Contact Sheet saves every panel as one picture with its number, length, starting frame, note and dialogue.
+
 ## 0.43.0 · 2026-12-08
 
 Symbols: make a piece of animation once, place it as often as you like, and change every copy at once. Part 3 of the work for issue #44.
