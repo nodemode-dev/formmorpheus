@@ -2,11 +2,12 @@
 // layer at one frame, so a block's keys and drawings after that frame and the blocks after it on the layer move with
 // it. Pure; no DOM.
 import type { Content, Movie, Track } from './types';
-import { end, flipIndexAt, flipLength, sortContent } from './model';
-import { mapFrames } from './key-ops';
+import { end, flipIndexAt, flipLength, flipStartOf, sortContent } from './model';
+import { deleteKey, mapFrames } from './key-ops';
+import { laneFrames } from './keys';
 import { OpError, trimContent } from './ops';
 import { isRetimed, srcFrame } from './retime';
-import { vecIndexAt } from './vector';
+import { vecIndexAt, vecStarts } from './vector';
 
 function trackOf(movie: Movie, trackId: string): Track {
   const t = movie.tracks.find((x) => x.id === trackId);
@@ -87,6 +88,48 @@ export function removeFrames(movie: Movie, id: string, frame: number, n = 1): Mo
   // a key on the removed frame gives way to the one after it, which lands there
   const shrunk = stretchDrawings(mapFrames({ ...c, duration: c.duration - n }, (f) => (f > local ? Math.max(local, f - n) : f)), local, -n);
   return withTrack(movie, t, t.content.map((x) => (x.id === id ? shrunk : x.start > c.start ? { ...x, start: x.start - n } : x)));
+}
+
+/**
+ * Remove Keyframe: the keys of block `id` at movie frame `frame` go, in every lane; in a Vector drawing or a Flipbook
+ * the drawing that starts there goes too and the one before it holds over its frames. Throws when nothing starts there.
+ */
+export function removeKeyAt(movie: Movie, id: string, frame: number): Movie {
+  const t = movie.tracks.find((x) => x.content.some((c) => c.id === id));
+  if (!t) throw new OpError('That content no longer exists.');
+  trackOf(movie, t.id);
+  const c = t.content.find((x) => x.id === id) as Content;
+  const local = frame - c.start;
+  let next: Content = c;
+  for (const lane of c.keys) if (laneFrames(lane).includes(local)) next = deleteKey(next, lane.kind, local);
+  if (!isRetimed(c)) {
+    const at = Math.floor(srcFrame(c, local));
+    if (next.kind === 'vector' && next.vec) {
+      const i = vecIndexAt(next.vec, at);
+      const starts = vecStarts(next.vec);
+      if (i > 0 && starts[i] === at) {
+        const frames = next.vec.frames.slice();
+        frames[i - 1] = { ...frames[i - 1], hold: frames[i - 1].hold + frames[i].hold };
+        frames.splice(i, 1);
+        next = { ...next, vec: { ...next.vec, frames } };
+      }
+    } else if (next.kind === 'flipbook') {
+      next = {
+        ...next,
+        flip: next.flip.map((row) => {
+          if (at <= 0 || at >= flipLength(row)) return row;
+          const i = flipIndexAt(row, at);
+          if (i <= 0 || flipStartOf(row, i) !== at) return row;
+          const frames = row.frames.slice();
+          frames[i - 1] = { ...frames[i - 1], hold: Math.max(1, frames[i - 1].hold) + Math.max(1, frames[i].hold) };
+          frames.splice(i, 1);
+          return { ...row, frames };
+        }),
+      };
+    }
+  }
+  if (next === c) throw new OpError('No key or drawing starts at the Playhead on this block.');
+  return { ...movie, tracks: movie.tracks.map((x) => (x.id === t.id ? { ...x, content: x.content.map((y) => (y.id === id ? next : y)) } : x)) };
 }
 
 /** Insert Frame on an empty cell: the block before it on the layer holds until that frame (as far as the next block allows). */
