@@ -156,7 +156,7 @@ export class CameraLane {
       this.drag = { kind: 'key', from: key, cur: key, base: m, tag: `camkey-${Date.now()}`, x0: e.clientX };
     } else {
       this.drag = { kind: 'scrub' };
-      this.engine.seek(this.timeline.visibleFrame(x));
+      this.timeline.scrubAt(x);
     }
   }
 
@@ -164,7 +164,7 @@ export class CameraLane {
     const d = this.drag, m = this.engine.movie;
     if (!d || !m) return;
     if (d.kind === 'scrub') {
-      this.engine.seek(this.timeline.visibleFrame(this.xOf(e)));
+      this.timeline.scrubAt(this.xOf(e));
       return;
     }
     const ax = this.timeline.axis();
@@ -181,6 +181,7 @@ export class CameraLane {
   private up(e: PointerEvent): void {
     const d = this.drag;
     this.drag = null;
+    this.timeline.scrubEnd();
     try { this.canvas.releasePointerCapture(e.pointerId); } catch { /* released */ }
     if (d?.kind === 'key') this.engine.endGesture();
   }
