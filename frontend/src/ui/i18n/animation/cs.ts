@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "Vyberte obsah, ze kterého má vzniknout symbol.", 'That symbol is no longer in this movie.': "Tento symbol už v tomto filmu není.",
   'This file could not be read as symbols.': "Tento soubor nešlo načíst jako symboly.", 'This file holds no symbols.': "Tento soubor neobsahuje žádné symboly.",
   'This is already an instance of a symbol.': "Toto už je instance symbolu.", 'This is not an instance of a symbol.': "Toto není instance symbolu.",
+  'Add Panel': "Přidat panel", 'Make Scenes': "Vytvořit scény", 'Contact Sheet': "Náhledový arch", 'Panel {n}': "Panel {n}", 'Note': "Poznámka", 'Dialogue': "Dialog",
+  'Length (seconds)': "Délka (sekundy)", 'Undo Stroke': "Vrátit tah", 'Clear Sketch': "Vymazat skicu", 'Move Earlier': "Posunout dříve", 'Move Later': "Posunout později",
+  'Delete Panel': "Smazat panel", 'Pen size': "Velikost pera", '1 panel': "1 panel", '{n} panels': "Panely: {n}",
+  'No panels yet. Add a panel to start the board.': "Zatím žádné panely. Přidejte panel a začněte storyboard.",
+  'Pick a panel to sketch on it.': "Vyberte panel, na který chcete skicovat.",
+  '1 panel became a scene on the Board track.': "1 panel se stal scénou na stopě Board.", '{n} panels became scenes on the Board track.': "Panely se staly scénami na stopě Board: {n}.",
+  'Add panels to the board first.': "Nejprve přidejte panely do storyboardu.", 'That panel is no longer on the board.': "Tento panel už ve storyboardu není.",
 };

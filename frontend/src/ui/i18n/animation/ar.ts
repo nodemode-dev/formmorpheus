@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "حدّد محتوى لتصنع منه رمزًا.", 'That symbol is no longer in this movie.': "لم يعد هذا الرمز في هذا الفيلم.",
   'This file could not be read as symbols.': "تعذّرت قراءة هذا الملف كرموز.", 'This file holds no symbols.': "لا يحتوي هذا الملف على رموز.",
   'This is already an instance of a symbol.': "هذه نسخة من رمز بالفعل.", 'This is not an instance of a symbol.': "هذه ليست نسخة من رمز.",
+  'Add Panel': "إضافة لوحة", 'Make Scenes': "إنشاء مشاهد", 'Contact Sheet': "ورقة المعاينة", 'Panel {n}': "اللوحة {n}", 'Note': "ملاحظة", 'Dialogue': "حوار",
+  'Length (seconds)': "المدة (ثوانٍ)", 'Undo Stroke': "تراجع عن الخط", 'Clear Sketch': "مسح الرسم", 'Move Earlier': "نقل للأمام", 'Move Later': "نقل للخلف",
+  'Delete Panel': "حذف اللوحة", 'Pen size': "حجم القلم", '1 panel': "لوحة واحدة", '{n} panels': "{n} لوحات",
+  'No panels yet. Add a panel to start the board.': "لا توجد لوحات بعد. أضف لوحة لتبدأ اللوحة القصصية.",
+  'Pick a panel to sketch on it.': "اختر لوحة لترسم عليها.",
+  '1 panel became a scene on the Board track.': "أصبحت لوحة واحدة مشهدًا على مسار Board.", '{n} panels became scenes on the Board track.': "أصبحت {n} لوحات مشاهد على مسار Board.",
+  'Add panels to the board first.': "أضف لوحات إلى اللوحة القصصية أولًا.", 'That panel is no longer on the board.': "لم تعد هذه اللوحة على اللوحة القصصية.",
 };

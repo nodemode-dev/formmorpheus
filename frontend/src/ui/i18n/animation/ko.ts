@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "심볼로 만들 콘텐츠를 선택하세요.", 'That symbol is no longer in this movie.': "그 심볼은 더 이상 이 무비에 없습니다.",
   'This file could not be read as symbols.': "이 파일을 심볼로 읽을 수 없습니다.", 'This file holds no symbols.': "이 파일에는 심볼이 없습니다.",
   'This is already an instance of a symbol.': "이미 심볼의 인스턴스입니다.", 'This is not an instance of a symbol.': "심볼의 인스턴스가 아닙니다.",
+  'Add Panel': "패널 추가", 'Make Scenes': "장면 만들기", 'Contact Sheet': "콘택트 시트", 'Panel {n}': "패널 {n}", 'Note': "메모", 'Dialogue': "대사",
+  'Length (seconds)': "길이(초)", 'Undo Stroke': "선 실행 취소", 'Clear Sketch': "스케치 지우기", 'Move Earlier': "앞으로 이동", 'Move Later': "뒤로 이동",
+  'Delete Panel': "패널 삭제", 'Pen size': "펜 크기", '1 panel': "패널 1개", '{n} panels': "패널 {n}개",
+  'No panels yet. Add a panel to start the board.': "아직 패널이 없습니다. 패널을 추가해 보드를 시작하세요.",
+  'Pick a panel to sketch on it.': "스케치할 패널을 고르세요.",
+  '1 panel became a scene on the Board track.': "패널 1개가 Board 트랙의 장면이 되었습니다.", '{n} panels became scenes on the Board track.': "패널 {n}개가 Board 트랙의 장면이 되었습니다.",
+  'Add panels to the board first.': "먼저 보드에 패널을 추가하세요.", 'That panel is no longer on the board.': "그 패널은 더 이상 보드에 없습니다.",
 };

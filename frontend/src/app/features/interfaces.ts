@@ -11,6 +11,7 @@ import { groupCtx } from '../../engine/group-ctx';
 import type { Content, UiLayout } from '../../engine/types';
 import { FrameGrid } from '../../ui/frames-grid';
 import { FramesDock, type DockSymbols } from '../../ui/frames-dock';
+import type { BoardView } from '../../ui/board-view';
 import type { ShapeTool } from '../../ui/shape-stage';
 import { el, q, setClass } from '../../ui/dom';
 import { t } from '../../ui/i18n';
@@ -31,12 +32,17 @@ const TOOLS: Array<[string, string, string]> = [
   ['text', 'tType', 'Text'],
 ];
 
-export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: DockSymbols | null = null): void {
+export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: DockSymbols | null = null, board: BoardView | null = null): void {
   const { root, engine, commands, stage } = kit;
   const main = q(root, '.fm-main');
   const has = (): boolean => !!engine.movie;
   const desktop = platform.kind !== 'ipad';
-  const shown = (): UiLayout => (desktop && layoutOf(engine.movie) === 'frames' ? 'frames' : 'dream');
+  // Frames is for the desktop; Dream and Board are everywhere
+  const shown = (): UiLayout => {
+    const l = layoutOf(engine.movie);
+    if (l === 'board' && board) return 'board';
+    return desktop && l === 'frames' ? 'frames' : 'dream';
+  };
 
   const tools = el(`<nav class="fm-fr-tools" aria-label="${t('Tools')}"></nav>`);
   for (const [id, ic, label] of TOOLS) {
@@ -58,9 +64,13 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   const switcher = el(`<div class="fm-ui-switch" role="group" aria-label="${t('Interface')}">
 <button class="fm-ui-seg" type="button" data-ui="dream">${t('Dream')}</button>
 <button class="fm-ui-seg" type="button" data-ui="frames">${t('Frames')}</button>
+<button class="fm-ui-seg" type="button" data-ui="board">${t('Board')}</button>
 </div>`);
+  if (!desktop) q(switcher, '[data-ui="frames"]').remove();
+  if (!board) q(switcher, '[data-ui="board"]').remove();
+  if (board) main.appendChild(board.root);
   // first in the title bar's trailing group, so the bar's four columns stay as they are
-  if (desktop) q(root, '.cv-zoom').prepend(switcher);
+  q(root, '.cv-zoom').prepend(switcher);
   switcher.addEventListener('click', (e) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-ui]')?.dataset.ui;
     if (id) commands.run(`interface-${id}`);
@@ -114,7 +124,9 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     if (l === applied) return;
     applied = l;
     setClass(main, 'is-frames', l === 'frames');
+    setClass(main, 'is-board', l === 'board');
     root.dataset.ui = l;
+    board?.schedule();
     // the Stage and the Timeline measure themselves on resize; one event refits both to the new arrangement
     window.dispatchEvent(new Event('resize'));
     grid.schedule();
@@ -146,6 +158,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   commands.add(
     { id: 'interface-dream', label: 'Dream', keys: ['Alt+Mod+1'], enabled: has, checked: () => shown() === 'dream', group: 'View', description: 'Shows the Stage over the Timeline of blocks.', run: () => use('dream') },
     { id: 'interface-frames', label: 'Frames', keys: ['Alt+Mod+2'], enabled: () => has() && desktop, checked: () => shown() === 'frames', group: 'View', description: 'Shows the frame grid, the tools column, Properties and the Library.', run: () => use('frames') },
+    { id: 'interface-board', label: 'Board', keys: ['Alt+Mod+3'], enabled: () => has() && !!board, checked: () => shown() === 'board', group: 'View', description: 'Shows the story board: panels with a sketch, a note, dialogue and a length.', run: () => use('board') },
     {
       id: 'frames-key', label: 'Insert Keyframe', keys: ['F6'], enabled: () => !!target(), mutates: true, group: 'Animate',
       description: 'Adds a key at the Playhead to every lane of the block there (a Move and Scale lane when it has none).',
@@ -176,6 +189,6 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => { const c = target(); if (c && c.duration > 1) engine.run('Remove Frame', (m) => ops.trimContent(m, c.id, 'end', -1, true)); },
     },
   );
-  kit.menu('View', ['-', { label: 'Interface', items: ['interface-dream', 'interface-frames'] }]);
+  kit.menu('View', ['-', { label: 'Interface', items: ['interface-dream', 'interface-frames', 'interface-board'] }]);
   apply();
 }

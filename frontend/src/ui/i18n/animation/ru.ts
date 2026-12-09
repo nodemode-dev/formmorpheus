@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "Выберите содержимое, из которого сделать символ.", 'That symbol is no longer in this movie.': "Этого символа больше нет в фильме.",
   'This file could not be read as symbols.': "Не удалось прочитать этот файл как символы.", 'This file holds no symbols.': "В этом файле нет символов.",
   'This is already an instance of a symbol.': "Это уже экземпляр символа.", 'This is not an instance of a symbol.': "Это не экземпляр символа.",
+  'Add Panel': "Добавить кадр", 'Make Scenes': "Создать сцены", 'Contact Sheet': "Контактный лист", 'Panel {n}': "Кадр {n}", 'Note': "Заметка", 'Dialogue': "Реплика",
+  'Length (seconds)': "Длительность (секунды)", 'Undo Stroke': "Отменить штрих", 'Clear Sketch': "Очистить набросок", 'Move Earlier': "Сдвинуть раньше", 'Move Later': "Сдвинуть позже",
+  'Delete Panel': "Удалить кадр", 'Pen size': "Размер пера", '1 panel': "1 кадр", '{n} panels': "Кадров: {n}",
+  'No panels yet. Add a panel to start the board.': "Кадров пока нет. Добавьте кадр, чтобы начать раскадровку.",
+  'Pick a panel to sketch on it.': "Выберите кадр, чтобы рисовать на нём.",
+  '1 panel became a scene on the Board track.': "1 кадр стал сценой на дорожке Board.", '{n} panels became scenes on the Board track.': "Кадры стали сценами на дорожке Board: {n}.",
+  'Add panels to the board first.': "Сначала добавьте кадры в раскадровку.", 'That panel is no longer on the board.': "Этого кадра больше нет в раскадровке.",
 };

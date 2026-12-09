@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "Izaberi sadržaj od kog praviš simbol.", 'That symbol is no longer in this movie.': "Taj simbol više nije u ovom filmu.",
   'This file could not be read as symbols.': "Ova datoteka nije mogla da se pročita kao simboli.", 'This file holds no symbols.': "Ova datoteka ne sadrži simbole.",
   'This is already an instance of a symbol.': "Ovo je već instanca simbola.", 'This is not an instance of a symbol.': "Ovo nije instanca simbola.",
+  'Add Panel': "Dodaj panel", 'Make Scenes': "Napravi scene", 'Contact Sheet': "Kontakt list", 'Panel {n}': "Panel {n}", 'Note': "Beleška", 'Dialogue': "Dijalog",
+  'Length (seconds)': "Trajanje (sekunde)", 'Undo Stroke': "Opozovi potez", 'Clear Sketch': "Obriši skicu", 'Move Earlier': "Pomeri ranije", 'Move Later': "Pomeri kasnije",
+  'Delete Panel': "Izbriši panel", 'Pen size': "Veličina olovke", '1 panel': "1 panel", '{n} panels': "Panela: {n}",
+  'No panels yet. Add a panel to start the board.': "Još nema panela. Dodaj panel da započneš storibord.",
+  'Pick a panel to sketch on it.': "Izaberi panel na kom ćeš skicirati.",
+  '1 panel became a scene on the Board track.': "1 panel je postao scena na stazi Board.", '{n} panels became scenes on the Board track.': "Paneli su postali scene na stazi Board: {n}.",
+  'Add panels to the board first.': "Prvo dodaj panele u storibord.", 'That panel is no longer on the board.': "Taj panel više nije u storibordu.",
 };

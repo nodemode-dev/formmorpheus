@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "सिंबल बनाने के लिए सामग्री चुनें।", 'That symbol is no longer in this movie.': "वह सिंबल अब इस मूवी में नहीं है।",
   'This file could not be read as symbols.': "यह फ़ाइल सिंबल के रूप में पढ़ी नहीं जा सकी।", 'This file holds no symbols.': "इस फ़ाइल में कोई सिंबल नहीं है।",
   'This is already an instance of a symbol.': "यह पहले से एक सिंबल का इंस्टेंस है।", 'This is not an instance of a symbol.': "यह किसी सिंबल का इंस्टेंस नहीं है।",
+  'Add Panel': "पैनल जोड़ें", 'Make Scenes': "सीन बनाएँ", 'Contact Sheet': "कॉन्टैक्ट शीट", 'Panel {n}': "पैनल {n}", 'Note': "नोट", 'Dialogue': "संवाद",
+  'Length (seconds)': "अवधि (सेकंड)", 'Undo Stroke': "स्ट्रोक पूर्ववत करें", 'Clear Sketch': "स्केच साफ़ करें", 'Move Earlier': "पहले ले जाएँ", 'Move Later': "बाद में ले जाएँ",
+  'Delete Panel': "पैनल हटाएँ", 'Pen size': "पेन का आकार", '1 panel': "1 पैनल", '{n} panels': "{n} पैनल",
+  'No panels yet. Add a panel to start the board.': "अभी कोई पैनल नहीं। बोर्ड शुरू करने के लिए एक पैनल जोड़ें।",
+  'Pick a panel to sketch on it.': "स्केच करने के लिए एक पैनल चुनें।",
+  '1 panel became a scene on the Board track.': "1 पैनल Board ट्रैक पर सीन बन गया।", '{n} panels became scenes on the Board track.': "{n} पैनल Board ट्रैक पर सीन बन गए।",
+  'Add panels to the board first.': "पहले बोर्ड में पैनल जोड़ें।", 'That panel is no longer on the board.': "वह पैनल अब बोर्ड पर नहीं है।",
 };

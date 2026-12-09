@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "Vælg indhold, der skal blive til et symbol.", 'That symbol is no longer in this movie.': "Det symbol er ikke længere i denne film.",
   'This file could not be read as symbols.': "Denne fil kunne ikke læses som symboler.", 'This file holds no symbols.': "Denne fil indeholder ingen symboler.",
   'This is already an instance of a symbol.': "Dette er allerede en forekomst af et symbol.", 'This is not an instance of a symbol.': "Dette er ikke en forekomst af et symbol.",
+  'Add Panel': "Tilføj panel", 'Make Scenes': "Lav scener", 'Contact Sheet': "Kontaktark", 'Panel {n}': "Panel {n}", 'Note': "Note", 'Dialogue': "Dialog",
+  'Length (seconds)': "Længde (sekunder)", 'Undo Stroke': "Fortryd streg", 'Clear Sketch': "Ryd skitse", 'Move Earlier': "Flyt tidligere", 'Move Later': "Flyt senere",
+  'Delete Panel': "Slet panel", 'Pen size': "Penstørrelse", '1 panel': "1 panel", '{n} panels': "{n} paneler",
+  'No panels yet. Add a panel to start the board.': "Ingen paneler endnu. Tilføj et panel for at starte boardet.",
+  'Pick a panel to sketch on it.': "Vælg et panel for at skitsere på det.",
+  '1 panel became a scene on the Board track.': "1 panel blev til en scene på Board-sporet.", '{n} panels became scenes on the Board track.': "{n} paneler blev til scener på Board-sporet.",
+  'Add panels to the board first.': "Føj først paneler til boardet.", 'That panel is no longer on the board.': "Det panel er ikke længere på boardet.",
 };

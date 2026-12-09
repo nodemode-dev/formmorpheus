@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "Chọn nội dung để tạo biểu tượng.", 'That symbol is no longer in this movie.': "Biểu tượng đó không còn trong phim này.",
   'This file could not be read as symbols.': "Không đọc được tệp này dưới dạng biểu tượng.", 'This file holds no symbols.': "Tệp này không có biểu tượng nào.",
   'This is already an instance of a symbol.': "Đây đã là bản thể của một biểu tượng.", 'This is not an instance of a symbol.': "Đây không phải bản thể của biểu tượng.",
+  'Add Panel': "Thêm khung", 'Make Scenes': "Tạo cảnh", 'Contact Sheet': "Bảng xem trước", 'Panel {n}': "Khung {n}", 'Note': "Ghi chú", 'Dialogue': "Lời thoại",
+  'Length (seconds)': "Độ dài (giây)", 'Undo Stroke': "Hoàn tác nét", 'Clear Sketch': "Xóa phác thảo", 'Move Earlier': "Dời lên trước", 'Move Later': "Dời ra sau",
+  'Delete Panel': "Xóa khung", 'Pen size': "Cỡ bút", '1 panel': "1 khung", '{n} panels': "{n} khung",
+  'No panels yet. Add a panel to start the board.': "Chưa có khung nào. Thêm một khung để bắt đầu bảng phân cảnh.",
+  'Pick a panel to sketch on it.': "Chọn một khung để phác thảo.",
+  '1 panel became a scene on the Board track.': "1 khung đã thành cảnh trên rãnh Board.", '{n} panels became scenes on the Board track.': "{n} khung đã thành cảnh trên rãnh Board.",
+  'Add panels to the board first.': "Hãy thêm khung vào bảng phân cảnh trước.", 'That panel is no longer on the board.': "Khung đó không còn trong bảng phân cảnh.",
 };

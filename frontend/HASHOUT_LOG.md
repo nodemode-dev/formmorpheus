@@ -7,6 +7,16 @@ Last updated: 2026-11-29 · free library names compared the way the engine store
 
 ---
 
+## unreleased · Board: story panels that become scenes (issue #44, part 4 of 5)
+
+- refers-to: engine/types.ts :: Board, BoardPanel, Movie.board; engine/board.ts :: addPanel, movePanel, patchPanel, addSketchStroke, panelStarts, panelTitle, makeScenes; engine/normalize.ts :: normalizeMovie (board); ui/board-view.ts :: BoardView, drawPanel; app/features/board.ts :: installBoard, contactSheet; app/features/interfaces.ts :: shown, apply, interface-board; styles/board.css
+- **The board lives in the movie** (owner decision D), as `Movie.board`. Each panel is a sketch in movie pixels, a note, the dialogue and a length in frames; panel edits are ordinary undo steps.
+- **A sketch is a Vector drawing's frame** (`VecFrame`), drawn with `drawVectorFrame`. Make Scenes can therefore hand each sketch to a Vector block as it is. The pad samples the pointer in movie pixels, with the pen's pressure (a mouse draws at full width), and draws the stroke in progress as a plain line until it is committed.
+- **Make Scenes** replaces `Movie.scenes` with one scene per panel, and the Board track it made last time (`Board.track`) with a new one. The movie only ever grows to fit. The Board track is a normal track, so playback and every export already make the animatic; nothing new is needed for it.
+- **Board is the third interface,** one grid change on `.fm-main` (`is-board`) that hides everything else there; the Stage and the Timeline wait unchanged. On the iPad the switch shows Dream and Board (decision F); Frames stays desktop only.
+- **Cards** are kept by panel id and moved, not rebuilt. A thumbnail redraws only when its panel object changed (a `WeakMap` from canvas to the panel it shows).
+- **The contact sheet** is one PNG drawn on an OffscreenCanvas: three panels across, numbers, lengths, starting frames, the note (two lines) and the dialogue in quotes (two lines). A PNG rather than a PDF keeps the export free of a PDF dependency; any system prints it to PDF.
+
 ## unreleased · Symbols: one piece of animation, many instances (issue #44, part 3 of 5)
 
 - refers-to: engine/types.ts :: SymbolDef, SymbolRef, FrameLabel, Content.symbol, Movie.symbols; engine/symbols.ts :: syncSymbols, editedInstances, sameTracks, toTemplate, fromTemplate, convertToSymbol, placeSymbol, breakApart, setInstancePlay, setSymbolType, addSymbols, symbolClosure; engine/retime.ts :: symbolFrame, srcFrame; engine/engine.ts :: addCommitHook, run; engine/normalize.ts :: normalizeMovie (symbols), content (symbol); engine/asset-gc.ts :: usedAssetIds; engine/group-ctx.ts :: open; engine/vector.ts :: editFrame, withDoc; app/features/symbols.ts; ui/symbol-dialog.ts; ui/symbol-pref.ts; ui/frames-dock.ts :: libraryRows, DockSymbols; ui/frames-grid.ts :: setScope, editInner; ui/vector-editor.ts :: localOf, matrix; ui/timeline.ts :: groupCtx.open; ui/settings-dialog.ts :: buttonsRow

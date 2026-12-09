@@ -1,0 +1,84 @@
+/* The Board interface (app/features/board.ts, ui/board-view.ts): the story panels as cards, and the picked panel's
+   sketch pad and text in a column at the inline end. It takes the whole main area; the Stage and the Timeline wait. */
+.cv-main.fm-main > .fm-bd { display: none; }
+.cv-main.fm-main.is-board,
+.cv-main.fm-main.is-board.has-build { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.cv-main.fm-main.is-board > :not(.fm-bd):not(.cv-drop) { display: none; }
+.cv-main.fm-main.is-board > .fm-bd { display: flex; grid-row: 1; grid-column: 1; }
+
+.fm-bd {
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg-primary);
+}
+.fm-bd-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(var(--ctl-sm) + var(--space-3));
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border-color);
+}
+.fm-bd-title { font-size: var(--fs-14); font-weight: 600; color: var(--text-primary); }
+.fm-bd-sum { font-size: var(--fs-12); color: var(--text-muted); white-space: nowrap; }
+.fm-bd-bar .fm-fr-txt { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+.fm-bd-go { height: var(--ctl-sm); }
+
+.fm-bd-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(calc(var(--space-8) * 11), 40vw);
+  flex: 1;
+  min-height: 0;
+}
+.fm-bd-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-8) * 5), 1fr));
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  overflow: auto;
+}
+.fm-bd-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+  box-shadow: inset 0 0 0 1px var(--border-color);
+  cursor: pointer;
+}
+.fm-bd-card:hover { box-shadow: inset 0 0 0 1px var(--text-muted); }
+.fm-bd-card.is-on { box-shadow: inset 0 0 0 2px var(--accent-color); }
+.fm-bd-thumb { display: block; width: 100%; height: auto; border-radius: var(--radius-sm); }
+.fm-bd-meta { display: flex; align-items: center; gap: var(--space-2); min-height: var(--ctl-sm); }
+.fm-bd-n { font-weight: 600; color: var(--text-primary); font-size: var(--fs-12); }
+.fm-bd-len { color: var(--text-muted); font-size: var(--fs-11); }
+.fm-bd-acts { display: inline-flex; gap: 2px; margin-inline-start: auto; }
+.fm-bd-cap { margin: 0; min-height: 1.4em; color: var(--text-secondary); font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-bd-empty { grid-column: 1 / -1; }
+
+.fm-bd-edit {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-3);
+  border-inline-start: 1px solid var(--border-color);
+  overflow: auto;
+}
+.fm-bd-form { display: flex; flex-direction: column; gap: var(--space-2); }
+.fm-bd-form[hidden], .fm-bd-pick[hidden] { display: none; }
+.fm-bd-pad {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 1px var(--border-color);
+  touch-action: none;
+  cursor: crosshair;
+}
+.fm-bd-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.fm-bd-swatch input { width: var(--ctl-sm); height: var(--ctl-sm); padding: 0; border: 0; background: none; cursor: pointer; }
+.fm-bd-size { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-11); color: var(--text-muted); }
+.fm-bd-size input { width: calc(var(--space-8) * 2); }
+.fm-bd-text { resize: vertical; min-height: calc(var(--ctl-sm) * 2); font: inherit; font-size: var(--fs-12); }

@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "Selecteer inhoud om er een symbool van te maken.", 'That symbol is no longer in this movie.': "Dat symbool staat niet meer in deze film.",
   'This file could not be read as symbols.': "Dit bestand kon niet als symbolen worden gelezen.", 'This file holds no symbols.': "Dit bestand bevat geen symbolen.",
   'This is already an instance of a symbol.': "Dit is al een instantie van een symbool.", 'This is not an instance of a symbol.': "Dit is geen instantie van een symbool.",
+  'Add Panel': "Paneel toevoegen", 'Make Scenes': "Scènes maken", 'Contact Sheet': "Contactafdruk", 'Panel {n}': "Paneel {n}", 'Note': "Notitie", 'Dialogue': "Dialoog",
+  'Length (seconds)': "Lengte (seconden)", 'Undo Stroke': "Lijn ongedaan maken", 'Clear Sketch': "Schets wissen", 'Move Earlier': "Eerder zetten", 'Move Later': "Later zetten",
+  'Delete Panel': "Paneel verwijderen", 'Pen size': "Pengrootte", '1 panel': "1 paneel", '{n} panels': "{n} panelen",
+  'No panels yet. Add a panel to start the board.': "Nog geen panelen. Voeg een paneel toe om het board te beginnen.",
+  'Pick a panel to sketch on it.': "Kies een paneel om erop te schetsen.",
+  '1 panel became a scene on the Board track.': "1 paneel werd een scène op het Board-spoor.", '{n} panels became scenes on the Board track.': "{n} panelen werden scènes op het Board-spoor.",
+  'Add panels to the board first.': "Voeg eerst panelen aan het board toe.", 'That panel is no longer on the board.': "Dat paneel staat niet meer op het board.",
 };

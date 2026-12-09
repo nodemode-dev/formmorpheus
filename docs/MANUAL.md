@@ -113,6 +113,20 @@ A symbol is a piece of animation you make once and place as often as you like. E
   - File > Symbol as File saves a symbol as a .fmsym file, with the symbols it places and the pictures they use.
   - File > Symbols from File adds the symbols of a .fmsym file to another movie's Library.
 
+## Board
+
+Board is the third interface (the switch in the title bar, View > Interface, or Ctrl+Alt+3), on the desktop and on the iPad. It is for planning a movie before animating it: a row of story panels, each with a sketch, a note, the dialogue and a length.
+
+- **Add Panel** adds a two-second panel after the picked one. Click a panel to pick it; its sketch pad, Length (seconds), Note and Dialogue open on the right.
+- **Sketching.** Draw on the pad with the pen; pen pressure sets the line's width. Choose the color and Pen size; Undo Stroke takes back the last line and Clear Sketch empties the pad.
+- **Order.** The arrows on a panel move it earlier or later; the bin deletes it. The bar shows how many panels there are and how long they run.
+- **Make Scenes** lays the board out on the timeline:
+  - each panel becomes a scene, named after the first line of its note;
+  - its sketch becomes a Vector drawing on a Board track, as long as the panel;
+  - the movie grows to hold them all.
+  Played or exported, that is the animatic. Making scenes again replaces the Board track and the scenes it made last time.
+- **Contact Sheet** saves every panel as one picture, three across, with its number, length, starting frame, note and dialogue.
+
 ## Movies and .fmo files
 
 A movie is saved as a single `.fmo` file. It holds every track, drawing, picture and sound, and the full undo history, so you can undo after reopening.

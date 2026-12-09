@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "シンボルにするコンテンツを選択してください。", 'That symbol is no longer in this movie.': "そのシンボルはもうこのムービーにありません。",
   'This file could not be read as symbols.': "このファイルをシンボルとして読み込めませんでした。", 'This file holds no symbols.': "このファイルにはシンボルがありません。",
   'This is already an instance of a symbol.': "これはすでにシンボルのインスタンスです。", 'This is not an instance of a symbol.': "これはシンボルのインスタンスではありません。",
+  'Add Panel': "パネルを追加", 'Make Scenes': "シーンを作成", 'Contact Sheet': "コンタクトシート", 'Panel {n}': "パネル {n}", 'Note': "メモ", 'Dialogue': "セリフ",
+  'Length (seconds)': "長さ (秒)", 'Undo Stroke': "線を取り消す", 'Clear Sketch': "スケッチを消去", 'Move Earlier': "前へ移動", 'Move Later': "後ろへ移動",
+  'Delete Panel': "パネルを削除", 'Pen size': "ペンのサイズ", '1 panel': "パネル 1 枚", '{n} panels': "パネル {n} 枚",
+  'No panels yet. Add a panel to start the board.': "まだパネルがありません。パネルを追加してボードを始めましょう。",
+  'Pick a panel to sketch on it.': "スケッチするパネルを選んでください。",
+  '1 panel became a scene on the Board track.': "パネル 1 枚が Board トラックのシーンになりました。", '{n} panels became scenes on the Board track.': "パネル {n} 枚が Board トラックのシーンになりました。",
+  'Add panels to the board first.': "先にボードにパネルを追加してください。", 'That panel is no longer on the board.': "そのパネルはもうボードにありません。",
 };

@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "Zaznacz zawartość, z której ma powstać symbol.", 'That symbol is no longer in this movie.': "Tego symbolu nie ma już w tym filmie.",
   'This file could not be read as symbols.': "Nie udało się odczytać tego pliku jako symboli.", 'This file holds no symbols.': "Ten plik nie zawiera symboli.",
   'This is already an instance of a symbol.': "To już jest wystąpienie symbolu.", 'This is not an instance of a symbol.': "To nie jest wystąpienie symbolu.",
+  'Add Panel': "Dodaj kadr", 'Make Scenes': "Utwórz sceny", 'Contact Sheet': "Arkusz stykowy", 'Panel {n}': "Kadr {n}", 'Note': "Notatka", 'Dialogue': "Dialog",
+  'Length (seconds)': "Długość (sekundy)", 'Undo Stroke': "Cofnij pociągnięcie", 'Clear Sketch': "Wyczyść szkic", 'Move Earlier': "Przesuń wcześniej", 'Move Later': "Przesuń później",
+  'Delete Panel': "Usuń kadr", 'Pen size': "Rozmiar pióra", '1 panel': "1 kadr", '{n} panels': "Kadry: {n}",
+  'No panels yet. Add a panel to start the board.': "Nie ma jeszcze kadrów. Dodaj kadr, aby zacząć scenorys.",
+  'Pick a panel to sketch on it.': "Wybierz kadr, aby na nim szkicować.",
+  '1 panel became a scene on the Board track.': "1 kadr stał się sceną na ścieżce Board.", '{n} panels became scenes on the Board track.': "Kadry stały się scenami na ścieżce Board: {n}.",
+  'Add panels to the board first.': "Najpierw dodaj kadry do scenorysu.", 'That panel is no longer on the board.': "Tego kadru nie ma już w scenorysie.",
 };

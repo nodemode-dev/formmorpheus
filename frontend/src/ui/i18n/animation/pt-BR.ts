@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "Selecione o conteúdo para transformar em símbolo.", 'That symbol is no longer in this movie.': "Esse símbolo não está mais neste filme.",
   'This file could not be read as symbols.': "Não foi possível ler este arquivo como símbolos.", 'This file holds no symbols.': "Este arquivo não contém símbolos.",
   'This is already an instance of a symbol.': "Isto já é uma instância de um símbolo.", 'This is not an instance of a symbol.': "Isto não é uma instância de um símbolo.",
+  'Add Panel': "Adicionar quadro", 'Make Scenes': "Criar cenas", 'Contact Sheet': "Folha de contato", 'Panel {n}': "Quadro {n}", 'Note': "Nota", 'Dialogue': "Diálogo",
+  'Length (seconds)': "Duração (segundos)", 'Undo Stroke': "Desfazer traço", 'Clear Sketch': "Limpar esboço", 'Move Earlier': "Mover para antes", 'Move Later': "Mover para depois",
+  'Delete Panel': "Excluir quadro", 'Pen size': "Tamanho da caneta", '1 panel': "1 quadro", '{n} panels': "{n} quadros",
+  'No panels yet. Add a panel to start the board.': "Ainda não há quadros. Adicione um quadro para começar o storyboard.",
+  'Pick a panel to sketch on it.': "Escolha um quadro para esboçar nele.",
+  '1 panel became a scene on the Board track.': "1 quadro virou uma cena na faixa Board.", '{n} panels became scenes on the Board track.': "{n} quadros viraram cenas na faixa Board.",
+  'Add panels to the board first.': "Adicione quadros ao storyboard primeiro.", 'That panel is no longer on the board.': "Esse quadro não está mais no storyboard.",
 };

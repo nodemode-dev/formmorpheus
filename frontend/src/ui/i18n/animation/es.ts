@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "Selecciona contenido para convertirlo en símbolo.", 'That symbol is no longer in this movie.': "Ese símbolo ya no está en esta película.",
   'This file could not be read as symbols.': "No se pudo leer este archivo como símbolos.", 'This file holds no symbols.': "Este archivo no contiene símbolos.",
   'This is already an instance of a symbol.': "Esto ya es una instancia de un símbolo.", 'This is not an instance of a symbol.': "Esto no es una instancia de un símbolo.",
+  'Add Panel': "Añadir viñeta", 'Make Scenes': "Crear escenas", 'Contact Sheet': "Hoja de contactos", 'Panel {n}': "Viñeta {n}", 'Note': "Nota", 'Dialogue': "Diálogo",
+  'Length (seconds)': "Duración (segundos)", 'Undo Stroke': "Deshacer trazo", 'Clear Sketch': "Borrar boceto", 'Move Earlier': "Mover antes", 'Move Later': "Mover después",
+  'Delete Panel': "Eliminar viñeta", 'Pen size': "Tamaño del lápiz", '1 panel': "1 viñeta", '{n} panels': "{n} viñetas",
+  'No panels yet. Add a panel to start the board.': "Aún no hay viñetas. Añade una para empezar el guion gráfico.",
+  'Pick a panel to sketch on it.': "Elige una viñeta para bocetar en ella.",
+  '1 panel became a scene on the Board track.': "1 viñeta se convirtió en una escena en la pista Board.", '{n} panels became scenes on the Board track.': "{n} viñetas se convirtieron en escenas en la pista Board.",
+  'Add panels to the board first.': "Primero añade viñetas al guion gráfico.", 'That panel is no longer on the board.': "Esa viñeta ya no está en el guion gráfico.",
 };
