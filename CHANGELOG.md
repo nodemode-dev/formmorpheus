@@ -2,6 +2,11 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.45.2 · 2026-12-09
+
+### Fixed
+- Dragging the Playhead in the Camera lane, the strip just under the Ruler, now also stops at the first and last frame you can see. In 0.45.1 only the Ruler and the Frames grid did, so a drag that began on the Playhead line under the Ruler could still run past the left edge.
+
 ## 0.45.1 · 2026-12-08
 
 ### Fixed
