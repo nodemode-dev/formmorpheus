@@ -2,6 +2,11 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.45.1 · 2026-12-08
+
+### Fixed
+- Dragging the Playhead on the Ruler or the Frames grid now stops at the first and last frame you can see, at both ends, instead of running past the left edge into frames scrolled out of view.
+
 ## 0.45.0 · 2026-12-08
 
 An HTML page with buttons, and the release of everything from issue #44: the Dream, Frames and Board interfaces, vector drawings, symbols and the Board. The notes for 0.41.0 to 0.44.0 below are part of this release.
