@@ -2,6 +2,19 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.48.0 · 2026-12-09
+
+The second of three releases for the Frames timeline: keys as continuous channel tracks, picked and eased together.
+
+### New
+- Lasso keys: drag on an empty part of a key channel, or with Ctrl (Cmd) anywhere in the grid, to pick every key inside, across channels and layers. Shift-click adds or removes one key; a channel's name picks all its keys.
+- Drag any picked key and all of them move together, never past their block's ends or onto a key that is not picked.
+- Easing buttons in the frame grid's bar set the easing of all picked keys, and light up when they share one. The key menu's easings and Delete Key also act on all picked keys.
+- Save Action keeps only the picked keys when some are picked, so one property or a few keys become a named action.
+
+### Changed
+- A key channel draws as one continuous track: a band over the keyed stretch and the easing's shape between each two keys (dashed and flat for Hold). Each key's mark shows its easing: diamond for Linear, circle for a smooth ease, square for Hold.
+
 ## 0.47.0 · 2026-12-09
 
 The first of three releases that bring the Frames timeline closer to a channel and layer-tree timeline, from the same tester's suggestions.
