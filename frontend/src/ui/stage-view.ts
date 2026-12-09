@@ -462,13 +462,18 @@ export class StageView {
 
   private keyed(): boolean { return this.engine.mode !== 'compose'; }
 
-  /** Whether `c` is posed by its keys: Keyframe and Perform only. Compose edits the base transform and never writes a key, even on a block with a Move lane. */
-  private keyedFor(_c?: Content): boolean {
-    return this.keyed();
+  /**
+   * Whether `c` is posed by its keys: always in Keyframe and Perform, and in Compose when it has a Move lane, so its box
+   * stays on the picture it draws. Compose never sets a key: an edit there moves, scales or turns the whole motion.
+   */
+  private keyedFor(c?: Content): boolean {
+    return this.keyed() || (!!c && !!laneOf(c, 'move'));
   }
 
-  private keyedIds(_ids: string[]): boolean {
-    return this.keyed();
+  private keyedIds(ids: string[]): boolean {
+    if (this.keyed()) return true;
+    const m = this.engine.movie;
+    return !!m && ids.length > 0 && ids.every((id) => { const c = this.find(m, id)?.content; return !!c && !!laneOf(c, 'move'); });
   }
 
   private pose(c: Content): Pose {
@@ -510,6 +515,16 @@ export class StageView {
         if (!at) continue;
         const local = f - at.content.start;
         if (local < 0 || local >= at.content.duration) continue;
+        if (this.engine.mode === 'compose' && laneOf(at.content, 'move')) {
+          // Compose: the whole motion follows the edit (each key moves, scales and turns by the same amount)
+          const want = vals(id), now = animate(at.content, local);
+          const ratio = (a: number | undefined, b: number): number => (a === undefined || !b ? 1 : a / b);
+          out = updateAny(out, id, (c) => keyOps.offsetKeys(c, 'move', {
+            x: { add: (want.x ?? now.x) - now.x }, y: { add: (want.y ?? now.y) - now.y }, rotation: { add: (want.rotation ?? now.rotation) - now.rotation },
+            scaleX: { mul: ratio(want.scaleX, now.scaleX) }, scaleY: { mul: ratio(want.scaleY, now.scaleY) },
+          }));
+          continue;
+        }
         out = updateAny(out, id, (c) => keyOps.setKeys(laneOf(c, 'move') ? c : ensureLane(c, 'move', local, mv.addKeyAtStart, ease), 'move', local, vals(id)));
       }
       return out;
