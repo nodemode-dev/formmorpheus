@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "Επιλέξτε περιεχόμενο για να γίνει σύμβολο.", 'That symbol is no longer in this movie.': "Αυτό το σύμβολο δεν υπάρχει πια σε αυτή την ταινία.",
   'This file could not be read as symbols.': "Αυτό το αρχείο δεν διαβάστηκε ως σύμβολα.", 'This file holds no symbols.': "Αυτό το αρχείο δεν περιέχει σύμβολα.",
   'This is already an instance of a symbol.': "Αυτό είναι ήδη στιγμιότυπο συμβόλου.", 'This is not an instance of a symbol.': "Αυτό δεν είναι στιγμιότυπο συμβόλου.",
+  'Add Panel': "Προσθήκη πάνελ", 'Make Scenes': "Δημιουργία σκηνών", 'Contact Sheet': "Φύλλο επαφής", 'Panel {n}': "Πάνελ {n}", 'Note': "Σημείωση", 'Dialogue': "Διάλογος",
+  'Length (seconds)': "Διάρκεια (δευτερόλεπτα)", 'Undo Stroke': "Αναίρεση πινελιάς", 'Clear Sketch': "Καθαρισμός σκίτσου", 'Move Earlier': "Μετακίνηση νωρίτερα", 'Move Later': "Μετακίνηση αργότερα",
+  'Delete Panel': "Διαγραφή πάνελ", 'Pen size': "Μέγεθος πένας", '1 panel': "1 πάνελ", '{n} panels': "{n} πάνελ",
+  'No panels yet. Add a panel to start the board.': "Δεν υπάρχουν ακόμη πάνελ. Προσθέστε ένα πάνελ για να ξεκινήσει το board.",
+  'Pick a panel to sketch on it.': "Επιλέξτε ένα πάνελ για να σχεδιάσετε σε αυτό.",
+  '1 panel became a scene on the Board track.': "1 πάνελ έγινε σκηνή στο κανάλι Board.", '{n} panels became scenes on the Board track.': "{n} πάνελ έγιναν σκηνές στο κανάλι Board.",
+  'Add panels to the board first.': "Προσθέστε πρώτα πάνελ στο board.", 'That panel is no longer on the board.': "Αυτό το πάνελ δεν είναι πια στο board.",
 };

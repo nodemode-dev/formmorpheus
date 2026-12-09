@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "Pilih konten untuk dijadikan simbol.", 'That symbol is no longer in this movie.': "Simbol itu sudah tidak ada di film ini.",
   'This file could not be read as symbols.': "File ini tidak bisa dibaca sebagai simbol.", 'This file holds no symbols.': "File ini tidak berisi simbol.",
   'This is already an instance of a symbol.': "Ini sudah merupakan instans sebuah simbol.", 'This is not an instance of a symbol.': "Ini bukan instans sebuah simbol.",
+  'Add Panel': "Tambah Panel", 'Make Scenes': "Buat Adegan", 'Contact Sheet': "Lembar Kontak", 'Panel {n}': "Panel {n}", 'Note': "Catatan", 'Dialogue': "Dialog",
+  'Length (seconds)': "Durasi (detik)", 'Undo Stroke': "Urungkan Goresan", 'Clear Sketch': "Hapus Sketsa", 'Move Earlier': "Pindah Lebih Awal", 'Move Later': "Pindah Lebih Akhir",
+  'Delete Panel': "Hapus Panel", 'Pen size': "Ukuran pena", '1 panel': "1 panel", '{n} panels': "{n} panel",
+  'No panels yet. Add a panel to start the board.': "Belum ada panel. Tambahkan panel untuk memulai storyboard.",
+  'Pick a panel to sketch on it.': "Pilih panel untuk membuat sketsa di atasnya.",
+  '1 panel became a scene on the Board track.': "1 panel menjadi adegan di trek Board.", '{n} panels became scenes on the Board track.': "{n} panel menjadi adegan di trek Board.",
+  'Add panels to the board first.': "Tambahkan panel ke storyboard terlebih dahulu.", 'That panel is no longer on the board.': "Panel itu sudah tidak ada di storyboard.",
 };

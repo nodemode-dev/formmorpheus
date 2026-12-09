@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "เลือกเนื้อหาที่จะทำเป็นซิมโบล", 'That symbol is no longer in this movie.': "ซิมโบลนั้นไม่อยู่ในภาพยนตร์นี้แล้ว",
   'This file could not be read as symbols.': "อ่านไฟล์นี้เป็นซิมโบลไม่ได้", 'This file holds no symbols.': "ไฟล์นี้ไม่มีซิมโบล",
   'This is already an instance of a symbol.': "นี่เป็นอินสแตนซ์ของซิมโบลอยู่แล้ว", 'This is not an instance of a symbol.': "นี่ไม่ใช่อินสแตนซ์ของซิมโบล",
+  'Add Panel': "เพิ่มช่อง", 'Make Scenes': "สร้างฉาก", 'Contact Sheet': "แผ่นภาพรวม", 'Panel {n}': "ช่อง {n}", 'Note': "บันทึก", 'Dialogue': "บทพูด",
+  'Length (seconds)': "ความยาว (วินาที)", 'Undo Stroke': "เลิกทำเส้น", 'Clear Sketch': "ล้างภาพร่าง", 'Move Earlier': "ย้ายไปก่อน", 'Move Later': "ย้ายไปหลัง",
+  'Delete Panel': "ลบช่อง", 'Pen size': "ขนาดปากกา", '1 panel': "1 ช่อง", '{n} panels': "{n} ช่อง",
+  'No panels yet. Add a panel to start the board.': "ยังไม่มีช่อง เพิ่มช่องเพื่อเริ่มสตอรี่บอร์ด",
+  'Pick a panel to sketch on it.': "เลือกช่องเพื่อร่างภาพ",
+  '1 panel became a scene on the Board track.': "1 ช่องกลายเป็นฉากบนแทร็ก Board", '{n} panels became scenes on the Board track.': "{n} ช่องกลายเป็นฉากบนแทร็ก Board",
+  'Add panels to the board first.': "เพิ่มช่องลงในสตอรี่บอร์ดก่อน", 'That panel is no longer on the board.': "ช่องนั้นไม่อยู่ในสตอรี่บอร์ดแล้ว",
 };

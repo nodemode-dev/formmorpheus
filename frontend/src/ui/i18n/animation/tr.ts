@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "Sembol yapılacak içeriği seçin.", 'That symbol is no longer in this movie.': "Bu sembol artık bu filmde değil.",
   'This file could not be read as symbols.': "Bu dosya sembol olarak okunamadı.", 'This file holds no symbols.': "Bu dosyada sembol yok.",
   'This is already an instance of a symbol.': "Bu zaten bir sembolün örneği.", 'This is not an instance of a symbol.': "Bu bir sembolün örneği değil.",
+  'Add Panel': "Pano Ekle", 'Make Scenes': "Sahne Oluştur", 'Contact Sheet': "Kontak Sayfası", 'Panel {n}': "Pano {n}", 'Note': "Not", 'Dialogue': "Diyalog",
+  'Length (seconds)': "Uzunluk (saniye)", 'Undo Stroke': "Çizgiyi Geri Al", 'Clear Sketch': "Taslağı Temizle", 'Move Earlier': "Öne Taşı", 'Move Later': "Arkaya Taşı",
+  'Delete Panel': "Panoyu Sil", 'Pen size': "Kalem boyutu", '1 panel': "1 pano", '{n} panels': "{n} pano",
+  'No panels yet. Add a panel to start the board.': "Henüz pano yok. Taslağa başlamak için bir pano ekleyin.",
+  'Pick a panel to sketch on it.': "Üzerine çizmek için bir pano seçin.",
+  '1 panel became a scene on the Board track.': "1 pano Board kanalında sahne oldu.", '{n} panels became scenes on the Board track.': "{n} pano Board kanalında sahne oldu.",
+  'Add panels to the board first.': "Önce taslağa pano ekleyin.", 'That panel is no longer on the board.': "Bu pano artık taslakta değil.",
 };

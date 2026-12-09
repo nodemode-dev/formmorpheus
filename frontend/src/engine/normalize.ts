@@ -296,5 +296,15 @@ export function normalizeMovie(raw: unknown): Movie {
   });
   if (symbols.length) m.symbols = symbols;
   else delete m.symbols;
+  const board = isObj(m.board) ? m.board : null;
+  const panels = board ? arr(board.panels).filter(isObj).filter((p) => typeof p.id === 'string' && p.id).map((p) => {
+    const sk = isObj(p.sketch) ? p.sketch : {};
+    const strokes = arr(sk.strokes).filter(isObj).filter((s) => Array.isArray(s.pts) && (s.pts as unknown[]).length >= 3 && (s.pts as unknown[]).length % 3 === 0 && (s.pts as unknown[]).every((v) => typeof v === 'number' && Number.isFinite(v)))
+      .map((s) => ({ ...s, id: str(s.id, fresh('vs')), color: str(s.color, '#111111'), size: Math.max(0.5, num(s.size, 6)) }));
+    const fills = arr(sk.fills).filter(isObj).filter((f) => typeof f.d === 'string').map((f) => ({ ...f, id: str(f.id, fresh('vp')), color: str(f.color, '#111111') }));
+    return { id: p.id, sketch: { id: str(sk.id, fresh('vf')), hold: 1, fills, strokes }, note: str(p.note, ''), dialogue: str(p.dialogue, ''), frames: Math.max(1, Math.round(num(p.frames, 48))) };
+  }) : [];
+  if (panels.length || (board && typeof board.track === 'string')) m.board = { panels, ...(board && typeof board.track === 'string' ? { track: board.track } : {}) };
+  else delete m.board;
   return m as unknown as Movie;
 }

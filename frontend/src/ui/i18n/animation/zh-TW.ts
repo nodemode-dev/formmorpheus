@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "請選取要做成元件的內容。", 'That symbol is no longer in this movie.': "該元件已不在此影片中。",
   'This file could not be read as symbols.': "無法將此檔案讀取為元件。", 'This file holds no symbols.': "此檔案中沒有元件。",
   'This is already an instance of a symbol.': "這已經是元件的實體。", 'This is not an instance of a symbol.': "這不是元件的實體。",
+  'Add Panel': "新增分鏡", 'Make Scenes': "產生場景", 'Contact Sheet': "分鏡總覽圖", 'Panel {n}': "分鏡 {n}", 'Note': "備註", 'Dialogue': "對白",
+  'Length (seconds)': "長度（秒）", 'Undo Stroke': "復原筆畫", 'Clear Sketch': "清除草圖", 'Move Earlier': "往前移", 'Move Later': "往後移",
+  'Delete Panel': "刪除分鏡", 'Pen size': "筆刷大小", '1 panel': "1 個分鏡", '{n} panels': "{n} 個分鏡",
+  'No panels yet. Add a panel to start the board.': "尚無分鏡。新增一個分鏡來開始故事板。",
+  'Pick a panel to sketch on it.': "選擇一個分鏡來繪製草圖。",
+  '1 panel became a scene on the Board track.': "1 個分鏡已成為 Board 軌道上的場景。", '{n} panels became scenes on the Board track.': "{n} 個分鏡已成為 Board 軌道上的場景。",
+  'Add panels to the board first.': "請先在故事板加入分鏡。", 'That panel is no longer on the board.': "該分鏡已不在故事板上。",
 };

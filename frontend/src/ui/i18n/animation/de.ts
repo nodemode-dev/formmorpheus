@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "Wähle Inhalt aus, aus dem ein Symbol werden soll.", 'That symbol is no longer in this movie.': "Dieses Symbol ist nicht mehr in diesem Film.",
   'This file could not be read as symbols.': "Diese Datei konnte nicht als Symbole gelesen werden.", 'This file holds no symbols.': "Diese Datei enthält keine Symbole.",
   'This is already an instance of a symbol.': "Das ist bereits eine Instanz eines Symbols.", 'This is not an instance of a symbol.': "Das ist keine Instanz eines Symbols.",
+  'Add Panel': "Panel hinzufügen", 'Make Scenes': "Szenen erstellen", 'Contact Sheet': "Kontaktbogen", 'Panel {n}': "Panel {n}", 'Note': "Notiz", 'Dialogue': "Dialog",
+  'Length (seconds)': "Länge (Sekunden)", 'Undo Stroke': "Strich rückgängig", 'Clear Sketch': "Skizze leeren", 'Move Earlier': "Nach vorn", 'Move Later': "Nach hinten",
+  'Delete Panel': "Panel löschen", 'Pen size': "Stiftgröße", '1 panel': "1 Panel", '{n} panels': "{n} Panels",
+  'No panels yet. Add a panel to start the board.': "Noch keine Panels. Füge ein Panel hinzu, um das Board zu beginnen.",
+  'Pick a panel to sketch on it.': "Wähle ein Panel, um darauf zu skizzieren.",
+  '1 panel became a scene on the Board track.': "1 Panel wurde zu einer Szene auf der Board-Spur.", '{n} panels became scenes on the Board track.': "{n} Panels wurden zu Szenen auf der Board-Spur.",
+  'Add panels to the board first.': "Füge zuerst Panels zum Board hinzu.", 'That panel is no longer on the board.': "Dieses Panel ist nicht mehr auf dem Board.",
 };

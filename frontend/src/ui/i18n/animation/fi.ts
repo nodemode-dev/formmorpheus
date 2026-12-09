@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "Valitse sisältö, josta tehdään symboli.", 'That symbol is no longer in this movie.': "Symboli ei ole enää tässä elokuvassa.",
   'This file could not be read as symbols.': "Tätä tiedostoa ei voitu lukea symboleina.", 'This file holds no symbols.': "Tässä tiedostossa ei ole symboleja.",
   'This is already an instance of a symbol.': "Tämä on jo symbolin ilmentymä.", 'This is not an instance of a symbol.': "Tämä ei ole symbolin ilmentymä.",
+  'Add Panel': "Lisää ruutu", 'Make Scenes': "Tee kohtaukset", 'Contact Sheet': "Vedosarkki", 'Panel {n}': "Ruutu {n}", 'Note': "Muistiinpano", 'Dialogue': "Repliikki",
+  'Length (seconds)': "Kesto (sekuntia)", 'Undo Stroke': "Kumoa veto", 'Clear Sketch': "Tyhjennä luonnos", 'Move Earlier': "Siirrä aiemmaksi", 'Move Later': "Siirrä myöhemmäksi",
+  'Delete Panel': "Poista ruutu", 'Pen size': "Kynän koko", '1 panel': "1 ruutu", '{n} panels': "{n} ruutua",
+  'No panels yet. Add a panel to start the board.': "Ei vielä ruutuja. Lisää ruutu aloittaaksesi kuvakäsikirjoituksen.",
+  'Pick a panel to sketch on it.': "Valitse ruutu, johon luonnostelet.",
+  '1 panel became a scene on the Board track.': "1 ruudusta tuli kohtaus Board-raidalle.", '{n} panels became scenes on the Board track.': "{n} ruudusta tuli kohtauksia Board-raidalle.",
+  'Add panels to the board first.': "Lisää ensin ruutuja kuvakäsikirjoitukseen.", 'That panel is no longer on the board.': "Ruutu ei ole enää kuvakäsikirjoituksessa.",
 };

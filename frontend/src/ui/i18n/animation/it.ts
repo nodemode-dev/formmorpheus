@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "Seleziona il contenuto da trasformare in simbolo.", 'That symbol is no longer in this movie.': "Quel simbolo non è più in questo filmato.",
   'This file could not be read as symbols.': "Questo file non può essere letto come simboli.", 'This file holds no symbols.': "Questo file non contiene simboli.",
   'This is already an instance of a symbol.': "Questa è già un’istanza di un simbolo.", 'This is not an instance of a symbol.': "Questa non è un’istanza di un simbolo.",
+  'Add Panel': "Aggiungi vignetta", 'Make Scenes': "Crea scene", 'Contact Sheet': "Provino a contatto", 'Panel {n}': "Vignetta {n}", 'Note': "Nota", 'Dialogue': "Dialogo",
+  'Length (seconds)': "Durata (secondi)", 'Undo Stroke': "Annulla tratto", 'Clear Sketch': "Cancella schizzo", 'Move Earlier': "Sposta prima", 'Move Later': "Sposta dopo",
+  'Delete Panel': "Elimina vignetta", 'Pen size': "Dimensione penna", '1 panel': "1 vignetta", '{n} panels': "{n} vignette",
+  'No panels yet. Add a panel to start the board.': "Ancora nessuna vignetta. Aggiungine una per iniziare lo storyboard.",
+  'Pick a panel to sketch on it.': "Scegli una vignetta su cui disegnare.",
+  '1 panel became a scene on the Board track.': "1 vignetta è diventata una scena sulla traccia Board.", '{n} panels became scenes on the Board track.': "{n} vignette sono diventate scene sulla traccia Board.",
+  'Add panels to the board first.': "Aggiungi prima delle vignette allo storyboard.", 'That panel is no longer on the board.': "Quella vignetta non è più nello storyboard.",
 };

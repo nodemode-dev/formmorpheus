@@ -299,6 +299,18 @@ export interface Content {
   symbol?: SymbolRef;
 }
 
+/** One story panel: a sketch in movie pixels, what happens, what is said, and how long it lasts in frames. */
+export interface BoardPanel {
+  id: string;
+  sketch: import('./vector-types').VecFrame;
+  note: string;
+  dialogue: string;
+  frames: number;
+}
+
+/** The panels in order; `track` is the Board track Make Scenes last wrote, which it replaces when run again. */
+export interface Board { panels: BoardPanel[]; track?: string }
+
 export type SymbolType = 'graphic' | 'clip' | 'button';
 /** How a Graphic instance runs through its symbol's frames: over and over, once then holding the last, or one frame (its offset). */
 export type SymbolPlay = 'loop' | 'once' | 'single';
@@ -533,6 +545,8 @@ export interface Movie {
   layout?: Exclude<UiLayout, 'dream'>;
   /** The movie's symbols (engine/symbols.ts). Absent: none. */
   symbols?: SymbolDef[];
+  /** The story board (engine/board.ts). Absent: none. */
+  board?: Board;
   onion: OnionSettings;
   tracks: Track[];
   assets: Record<string, Asset>;

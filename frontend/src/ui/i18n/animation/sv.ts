@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "Markera innehåll att göra en symbol av.", 'That symbol is no longer in this movie.': "Den symbolen finns inte längre i filmen.",
   'This file could not be read as symbols.': "Filen kunde inte läsas som symboler.", 'This file holds no symbols.': "Filen innehåller inga symboler.",
   'This is already an instance of a symbol.': "Det här är redan en instans av en symbol.", 'This is not an instance of a symbol.': "Det här är inte en instans av en symbol.",
+  'Add Panel': "Lägg till ruta", 'Make Scenes': "Skapa scener", 'Contact Sheet': "Kontaktark", 'Panel {n}': "Ruta {n}", 'Note': "Anteckning", 'Dialogue': "Replik",
+  'Length (seconds)': "Längd (sekunder)", 'Undo Stroke': "Ångra linje", 'Clear Sketch': "Rensa skiss", 'Move Earlier': "Flytta tidigare", 'Move Later': "Flytta senare",
+  'Delete Panel': "Radera ruta", 'Pen size': "Pennstorlek", '1 panel': "1 ruta", '{n} panels': "{n} rutor",
+  'No panels yet. Add a panel to start the board.': "Inga rutor än. Lägg till en ruta för att börja på boarden.",
+  'Pick a panel to sketch on it.': "Välj en ruta att skissa på.",
+  '1 panel became a scene on the Board track.': "1 ruta blev en scen på Board-spåret.", '{n} panels became scenes on the Board track.': "{n} rutor blev scener på Board-spåret.",
+  'Add panels to the board first.': "Lägg först till rutor på boarden.", 'That panel is no longer on the board.': "Den rutan finns inte längre på boarden.",
 };

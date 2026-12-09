@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "Jelölj ki tartalmat, amelyből szimbólum lesz.", 'That symbol is no longer in this movie.': "Ez a szimbólum már nincs ebben a filmben.",
   'This file could not be read as symbols.': "Ez a fájl nem olvasható be szimbólumokként.", 'This file holds no symbols.': "Ez a fájl nem tartalmaz szimbólumokat.",
   'This is already an instance of a symbol.': "Ez már egy szimbólum példánya.", 'This is not an instance of a symbol.': "Ez nem egy szimbólum példánya.",
+  'Add Panel': "Panel hozzáadása", 'Make Scenes': "Jelenetek készítése", 'Contact Sheet': "Kontaktlap", 'Panel {n}': "{n}. panel", 'Note': "Jegyzet", 'Dialogue': "Párbeszéd",
+  'Length (seconds)': "Hossz (másodperc)", 'Undo Stroke': "Vonal visszavonása", 'Clear Sketch': "Vázlat törlése", 'Move Earlier': "Előrébb", 'Move Later': "Hátrébb",
+  'Delete Panel': "Panel törlése", 'Pen size': "Tollméret", '1 panel': "1 panel", '{n} panels': "{n} panel",
+  'No panels yet. Add a panel to start the board.': "Még nincs panel. Adj hozzá egyet a forgatókönyv elkezdéséhez.",
+  'Pick a panel to sketch on it.': "Válassz egy panelt, hogy vázlatot rajzolj rá.",
+  '1 panel became a scene on the Board track.': "1 panel jelenet lett a Board sávon.", '{n} panels became scenes on the Board track.': "{n} panel jelenet lett a Board sávon.",
+  'Add panels to the board first.': "Előbb adj paneleket a forgatókönyvhöz.", 'That panel is no longer on the board.': "Ez a panel már nincs a forgatókönyvben.",
 };

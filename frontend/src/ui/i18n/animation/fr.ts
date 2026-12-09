@@ -40,4 +40,11 @@ export const table: Record<string, string> = {
   'Select content to make a symbol of.': "Sélectionnez le contenu dont faire un symbole.", 'That symbol is no longer in this movie.': "Ce symbole n’est plus dans ce film.",
   'This file could not be read as symbols.': "Ce fichier n’a pas pu être lu comme des symboles.", 'This file holds no symbols.': "Ce fichier ne contient aucun symbole.",
   'This is already an instance of a symbol.': "C’est déjà une occurrence d’un symbole.", 'This is not an instance of a symbol.': "Ce n’est pas une occurrence d’un symbole.",
+  'Add Panel': "Ajouter une case", 'Make Scenes': "Créer les scènes", 'Contact Sheet': "Planche contact", 'Panel {n}': "Case {n}", 'Note': "Note", 'Dialogue': "Dialogue",
+  'Length (seconds)': "Durée (secondes)", 'Undo Stroke': "Annuler le trait", 'Clear Sketch': "Effacer l’esquisse", 'Move Earlier': "Déplacer avant", 'Move Later': "Déplacer après",
+  'Delete Panel': "Supprimer la case", 'Pen size': "Taille du crayon", '1 panel': "1 case", '{n} panels': "{n} cases",
+  'No panels yet. Add a panel to start the board.': "Aucune case pour l’instant. Ajoutez une case pour commencer le storyboard.",
+  'Pick a panel to sketch on it.': "Choisissez une case pour y esquisser.",
+  '1 panel became a scene on the Board track.': "1 case est devenue une scène sur la piste Board.", '{n} panels became scenes on the Board track.': "{n} cases sont devenues des scènes sur la piste Board.",
+  'Add panels to the board first.': "Ajoutez d’abord des cases au storyboard.", 'That panel is no longer on the board.': "Cette case n’est plus dans le storyboard.",
 };
