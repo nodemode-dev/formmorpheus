@@ -12,6 +12,7 @@ FormMorpheus is licensed under the Apache License 2.0 (`LICENSE`). It includes o
 | fflate | `.fmo` movie files (zip), exported frame archives | MIT |
 | mediabunny 1.61.5 (Vanilagy), used unmodified from npm; source: https://github.com/Vanilagy/mediabunny | reading video and sound files, writing MP4, WebM and MOV exports | MPL-2.0 (file-level copyleft: its files are shipped unedited) |
 | xterm.js: `@xterm/xterm` 6.0.0 and `@xterm/addon-fit` 0.11.0, used unmodified from npm | the terminal panel's screen and its fit to the panel | MIT |
+| polygon-clipping 0.15.7 (Mike Fogel), with splaytree 3.2.4 and robust-predicates 3.0.3, used unmodified from npm | Add, Subtract, Intersect and Exclude on Vector drawings | MIT (polygon-clipping, splaytree); Unlicense (robust-predicates) |
 | Inter and JetBrains Mono (`@fontsource` 5.3.0) | interface fonts | SIL Open Font License 1.1 |
 | Built-in text fonts through `@fontsource` 5.3.0 (5.3.1 for Noto Sans JP, SC, KR): Lora, Nunito, Bebas Neue, Caveat, Press Start 2P, VT323, Noto Sans, Noto Sans Arabic, Thai and Devanagari, Noto Sans JP, SC and KR (SIL Open Font License 1.1); Roboto Slab and Permanent Marker (Apache-2.0); loaded on demand | Text card Fonts list, Stage and export | OFL-1.1, Apache-2.0 |
 | Anton, Sora, Space Grotesk and Poppins through `@fontsource` 5.3.0 (npm `license` field OFL-1.1, each package ships its OFL text); loaded on demand | Text card Fonts list, Stage and export | SIL Open Font License 1.1 |

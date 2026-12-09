@@ -32,4 +32,6 @@ export interface FeatureKit {
   addCharacter(key: string): Promise<void>;
   /** Brings files in as the import does, at the Playhead on a new track. */
   importFiles(files: File[]): Promise<void>;
+  /** Sets who edits a kind of content when it is opened (Edit Content, a double-click, the Edit pill). */
+  editKind(kind: string, open: (c: import('../engine/types').Content) => void): void;
 }

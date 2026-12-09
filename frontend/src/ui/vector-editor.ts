@@ -1,0 +1,559 @@
+import type { Engine } from '../engine/engine';
+import type { View } from '../engine/render';
+import { animate } from '../engine/keys';
+import { srcFrame } from '../engine/retime';
+import { apply, invert, topMatrix, type Mat } from '../engine/transform';
+import { uid } from '../engine/model';
+import {
+  addFill, addStroke, bendStroke, colorItems, combine, editFrame, fillBounds, insertDrawing, moveItems, removeItems, strokeBounds,
+  strokeNodes, strokeRing, vecIndexAt, vecStarts, withDoc, type AreaOp,
+} from '../engine/vector';
+import type { VecFrame, VecRef, VecStroke } from '../engine/vector-types';
+import { drawVectorFrame, pathOf } from '../engine/vector-draw';
+import type { Content } from '../engine/types';
+import { fillAt } from './vector-fill';
+import { el, q, setClass, setHidden, setText } from './dom';
+import { t } from './i18n';
+import { icon } from './icons';
+import { toast } from './toast';
+
+export type VecTool = 'brush' | 'eraser' | 'select' | 'points' | 'fill';
+
+export interface VectorEditorHooks {
+  view(): View | null;
+  /** The pointer in Stage pixels. */
+  point(e: { clientX: number; clientY: number }): [number, number];
+}
+
+const TOOLS: Array<[VecTool, string, string, string]> = [
+  ['brush', 'tBrush', 'Vector Brush', 'B'],
+  ['eraser', 'tEraser', 'Stroke Eraser', 'E'],
+  ['select', 'cursor', 'Select Strokes', 'V'],
+  ['points', 'tDirectSelect', 'Edit Points', 'A'],
+  ['fill', 'tBucket', 'Fill', 'K'],
+];
+const OPS: Array<[AreaOp, string]> = [['union', 'Add'], ['subtract', 'Subtract'], ['intersect', 'Intersect'], ['exclude', 'Exclude']];
+const GAPS: Array<[number, string]> = [[0, 'No gap'], [3, 'Small gaps'], [8, 'Medium gaps'], [16, 'Large gaps']];
+
+type Drag =
+  | { kind: 'stroke'; pts: number[]; sx: number; sy: number; pointer: number }
+  | { kind: 'erase'; hits: Set<string>; pointer: number; at: [number, number] }
+  | { kind: 'move'; from: [number, number]; moved: [number, number]; pointer: number }
+  | { kind: 'marquee'; from: [number, number]; to: [number, number]; pointer: number; add: boolean }
+  | { kind: 'bend'; stroke: VecStroke; at: number; reach: number; from: [number, number]; pointer: number };
+
+/**
+ * Edits a Vector block on the Stage: brush strokes with pressure, a stroke eraser, picking and moving strokes and
+ * fills, bending a stroke by its points, filling a closed area, and the area operations. An overlay canvas over the
+ * Stage shows the stroke being drawn, the onion skins and the picked items; every change is one engine step, and
+ * the Stage draws the result.
+ */
+export class VectorEditor {
+  private readonly overlay: HTMLCanvasElement;
+  private readonly bar: HTMLElement;
+  private readonly colorIn: HTMLInputElement;
+  private readonly sizeIn: HTMLInputElement;
+  private readonly smoothIn: HTMLInputElement;
+  private readonly gapIn: HTMLSelectElement;
+  private readonly readout: HTMLElement;
+  private id: string | null = null;
+  private tool: VecTool = 'brush';
+  private picked: VecRef[] = [];
+  private pointsOf: string | null = null;
+  private drag: Drag | null = null;
+  private onion = true;
+  private queued = 0;
+  private viewKey = '';
+  private loop = 0;
+  private sizeSet = false;
+
+  constructor(private readonly host: HTMLElement, private readonly engine: Engine, private readonly hooks: VectorEditorHooks) {
+    this.overlay = el<HTMLCanvasElement>('<canvas class="fm-vec-overlay" hidden></canvas>');
+    this.bar = el(`<div class="fm-vec-bar" role="toolbar" aria-label="${t('Vector Drawing')}" hidden>
+<div class="fm-vec-group" data-g="tools"></div>
+<label class="fm-vec-color" title="${t('Color')}"><input type="color" value="#1b1b1f"></label>
+<label class="fm-vec-num" title="${t('Brush size')}"><span>${t('Size')}</span><input type="range" min="1" max="120" value="8" data-v="size"></label>
+<label class="fm-vec-num" title="${t('Smoothing')}"><span>${t('Smooth')}</span><input type="range" min="0" max="100" value="45" data-v="smooth"></label>
+<select class="fm-vec-gap" title="${t('Fill gaps')}"></select>
+<span class="fm-vec-sep"></span>
+<div class="fm-vec-group" data-g="ops"></div>
+<button class="fm-vec-btn" type="button" data-act="delete" title="${t('Delete')}">${icon('delete', 16)}</button>
+<span class="fm-vec-sep"></span>
+<button class="fm-vec-btn" type="button" data-act="prev" title="${t('Previous drawing')}">${icon('chevronLeft', 16)}</button>
+<span class="fm-vec-readout"></span>
+<button class="fm-vec-btn" type="button" data-act="next" title="${t('Next drawing')}">${icon('chevronRight', 16)}</button>
+<button class="fm-vec-txt" type="button" data-act="blank" title="F7">${t('New Drawing')}</button>
+<button class="fm-vec-txt" type="button" data-act="copy" title="F6">${t('Copy Drawing')}</button>
+<button class="fm-vec-btn" type="button" data-act="onion" title="${t('Onion skin')}">${icon('layers', 16)}</button>
+<button class="fm-vec-done" type="button" data-act="done">${t('Done')}</button>
+</div>`);
+    const tools = q(this.bar, '[data-g="tools"]');
+    for (const [id, ic, label, key] of TOOLS) {
+      const b = el<HTMLButtonElement>(`<button class="fm-vec-btn" type="button" data-tool="${id}">${icon(ic, 16)}</button>`);
+      b.title = `${t(label)} (${key})`;
+      b.setAttribute('aria-label', t(label));
+      tools.appendChild(b);
+    }
+    const opsBox = q(this.bar, '[data-g="ops"]');
+    for (const [op, label] of OPS) opsBox.appendChild(el(`<button class="fm-vec-txt" type="button" data-op="${op}">${t(label)}</button>`));
+    this.colorIn = q<HTMLInputElement>(this.bar, 'input[type="color"]');
+    this.sizeIn = q<HTMLInputElement>(this.bar, '[data-v="size"]');
+    this.smoothIn = q<HTMLInputElement>(this.bar, '[data-v="smooth"]');
+    this.gapIn = q<HTMLSelectElement>(this.bar, '.fm-vec-gap');
+    for (const [v, label] of GAPS) { const o = document.createElement('option'); o.value = String(v); o.textContent = t(label); this.gapIn.appendChild(o); }
+    this.gapIn.value = '3';
+    this.readout = q(this.bar, '.fm-vec-readout');
+    host.append(this.overlay, this.bar);
+
+    this.bar.addEventListener('click', (e) => this.barClick(e));
+    this.colorIn.addEventListener('change', () => this.recolor());
+    this.sizeIn.addEventListener('input', () => { this.sizeSet = true; });
+    this.overlay.addEventListener('pointerdown', (e) => this.down(e));
+    window.addEventListener('pointermove', (e) => this.moveEv(e));
+    window.addEventListener('pointerup', (e) => this.up(e));
+    window.addEventListener('pointercancel', (e) => this.up(e));
+    window.addEventListener('keydown', (e) => this.key(e), true);
+    for (const ev of ['movie', 'time', 'selection', 'projects'] as const) engine.on(ev, () => this.sync());
+  }
+
+  get isOpen(): boolean { return this.id !== null; }
+  get editing(): string | null { return this.id; }
+
+  open(id: string, tool?: VecTool): void {
+    const c = this.content(id);
+    if (!c) return;
+    this.id = id;
+    if (tool) this.tool = tool;
+    // a brush width that reads at the movie's size, until the person sets one
+    const m = this.engine.movie;
+    if (m && !this.sizeSet) this.sizeIn.value = String(Math.max(2, Math.min(40, Math.round(Math.max(m.width, m.height) / 320))));
+    this.picked = [];
+    this.pointsOf = null;
+    setHidden(this.overlay, false);
+    setHidden(this.bar, false);
+    setClass(this.host, 'fm-vec-editing', true);
+    this.patchBar();
+    this.startLoop();
+    this.schedule();
+  }
+
+  close(): void {
+    if (!this.id) return;
+    this.id = null;
+    this.drag = null;
+    setHidden(this.overlay, true);
+    setHidden(this.bar, true);
+    setClass(this.host, 'fm-vec-editing', false);
+    cancelAnimationFrame(this.loop);
+    this.loop = 0;
+  }
+
+  setTool(tool: VecTool): void {
+    this.tool = tool;
+    if (tool !== 'points') this.pointsOf = null;
+    this.patchBar();
+    this.schedule();
+  }
+
+  private content(id = this.id): Content | null {
+    const m = this.engine.movie;
+    if (!m || !id) return null;
+    const find = (tracks: typeof m.tracks): Content | null => {
+      for (const tr of tracks) for (const c of tr.content) { if (c.id === id) return c; const inner = find(c.tracks); if (inner) return inner; }
+      return null;
+    };
+    const c = find(m.tracks);
+    return c && c.kind === 'vector' ? c : null;
+  }
+
+  /** Index of the drawing under the Playhead, or -1 when the Playhead is outside the block. */
+  private index(c: Content): number {
+    const local = this.engine.frame - c.start;
+    if (local < 0 || local >= c.duration) return -1;
+    return vecIndexAt(c.vec, srcFrame(c, local));
+  }
+
+  private frame(c: Content): VecFrame | null {
+    const i = this.index(c);
+    return i >= 0 && c.vec ? c.vec.frames[i] : null;
+  }
+
+  /** Movie pixels to Stage pixels for the block at the Playhead. */
+  private matrix(c: Content): Mat | null {
+    const v = this.hooks.view(), m = this.engine.movie;
+    if (!v || !m) return null;
+    return topMatrix(m, c, this.engine.frame, animate(c, Math.max(0, this.engine.frame - c.start)), v);
+  }
+
+  private local(c: Content, e: { clientX: number; clientY: number }): [number, number] | null {
+    const mat = this.matrix(c);
+    const inv = mat ? invert(mat) : null;
+    if (!inv) return null;
+    const [x, y] = this.hooks.point(e);
+    return apply(inv, x, y);
+  }
+
+  private pixel(c: Content): number {
+    const mat = this.matrix(c);
+    return mat ? 1 / Math.max(1e-6, Math.hypot(mat[0], mat[1])) : 1;
+  }
+
+  private sync(): void {
+    if (!this.id) return;
+    const c = this.content();
+    if (!c) { this.close(); return; }
+    const f = this.frame(c);
+    if (f) {
+      const keep = (r: VecRef): boolean => (r.kind === 'stroke' ? f.strokes.some((x) => x.id === r.id) : f.fills.some((x) => x.id === r.id));
+      if (!this.picked.every(keep)) this.picked = this.picked.filter(keep);
+      if (this.pointsOf && !f.strokes.some((x) => x.id === this.pointsOf)) this.pointsOf = null;
+    }
+    this.patchBar();
+    this.schedule();
+  }
+
+  private patchBar(): void {
+    const c = this.content();
+    for (const b of Array.from(this.bar.querySelectorAll<HTMLButtonElement>('[data-tool]'))) {
+      setClass(b, 'is-on', b.dataset.tool === this.tool);
+      const want = String(b.dataset.tool === this.tool);
+      if (b.getAttribute('aria-pressed') !== want) b.setAttribute('aria-pressed', want);
+    }
+    const two = this.picked.length >= 2;
+    for (const b of Array.from(this.bar.querySelectorAll<HTMLButtonElement>('[data-op]'))) if (b.disabled === two) b.disabled = !two;
+    const del = q<HTMLButtonElement>(this.bar, '[data-act="delete"]');
+    if (del.disabled === this.picked.length > 0) del.disabled = this.picked.length === 0;
+    setClass(q(this.bar, '[data-act="onion"]'), 'is-on', this.onion);
+    if (!c || !c.vec) return;
+    const i = this.index(c);
+    setText(this.readout, i < 0 ? t('Outside the block') : t('Drawing {n} of {count}').replace('{n}', String(i + 1)).replace('{count}', String(c.vec.frames.length)));
+  }
+
+  private startLoop(): void {
+    // the Stage can zoom or scroll at any time; the overlay follows it
+    const tick = (): void => {
+      if (!this.id) return;
+      const v = this.hooks.view();
+      const key = v ? `${v.scale}|${v.ox}|${v.oy}|${v.width}|${v.height}|${this.host.clientWidth}|${this.host.clientHeight}` : '';
+      if (key !== this.viewKey) { this.viewKey = key; this.draw(); }
+      this.loop = requestAnimationFrame(tick);
+    };
+    cancelAnimationFrame(this.loop);
+    this.loop = requestAnimationFrame(tick);
+  }
+
+  private schedule(): void {
+    if (this.queued || !this.id) return;
+    this.queued = requestAnimationFrame(() => { this.queued = 0; this.draw(); });
+  }
+
+  private draw(): void {
+    const c = this.content();
+    const w = this.host.clientWidth, h = this.host.clientHeight;
+    const dpr = window.devicePixelRatio || 1;
+    const pw = Math.max(1, Math.round(w * dpr)), ph = Math.max(1, Math.round(h * dpr));
+    if (this.overlay.width !== pw || this.overlay.height !== ph) { this.overlay.width = pw; this.overlay.height = ph; }
+    const ctx = this.overlay.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, pw, ph);
+    if (!c || !c.vec) return;
+    const mat = this.matrix(c);
+    if (!mat) return;
+    ctx.setTransform(mat[0] * dpr, mat[1] * dpr, mat[2] * dpr, mat[3] * dpr, mat[4] * dpr, mat[5] * dpr);
+    const px = this.pixel(c);
+    const cs = getComputedStyle(this.host);
+    const accent = cs.getPropertyValue('--accent-color').trim() || '#7c6cff';
+    const i = this.index(c);
+    if (this.onion && i >= 0) {
+      ctx.globalAlpha = 0.28;
+      if (i > 0) drawVectorFrame(ctx, c.vec.frames[i - 1], cs.getPropertyValue('--danger').trim() || '#ef4444');
+      if (i < c.vec.frames.length - 1) drawVectorFrame(ctx, c.vec.frames[i + 1], accent);
+      ctx.globalAlpha = 1;
+    }
+    const f = i >= 0 ? c.vec.frames[i] : null;
+    const d = this.drag;
+    if (d?.kind === 'stroke' && d.pts.length) {
+      const live: VecStroke = { id: 'live', pts: d.pts, color: this.colorIn.value, size: Number(this.sizeIn.value) };
+      ctx.fillStyle = live.color;
+      ctx.fill(new Path2D(ringToPath(strokeRing(live))), 'nonzero');
+    }
+    if (!f) return;
+    ctx.lineWidth = 1.25 * px;
+    ctx.strokeStyle = accent;
+    ctx.setLineDash([4 * px, 3 * px]);
+    for (const r of this.picked) {
+      const b = r.kind === 'stroke' ? strokeBounds(f.strokes.find((x) => x.id === r.id) as VecStroke) : fillBounds(f.fills.find((x) => x.id === r.id) as never);
+      if (b) ctx.strokeRect(b.x - 2 * px, b.y - 2 * px, b.w + 4 * px, b.h + 4 * px);
+    }
+    ctx.setLineDash([]);
+    if (d?.kind === 'erase') {
+      ctx.fillStyle = accent;
+      ctx.globalAlpha = 0.45;
+      for (const s of f.strokes) if (d.hits.has(s.id)) ctx.fill(pathOf(s), 'nonzero');
+      for (const x of f.fills) if (d.hits.has(x.id)) ctx.fill(pathOf(x), x.rule ?? 'evenodd');
+      ctx.globalAlpha = 1;
+    }
+    if (d?.kind === 'marquee') {
+      ctx.strokeStyle = accent;
+      ctx.setLineDash([3 * px, 3 * px]);
+      ctx.strokeRect(Math.min(d.from[0], d.to[0]), Math.min(d.from[1], d.to[1]), Math.abs(d.to[0] - d.from[0]), Math.abs(d.to[1] - d.from[1]));
+      ctx.setLineDash([]);
+    }
+    if (this.tool === 'points' && this.pointsOf) {
+      const s = f.strokes.find((x) => x.id === this.pointsOf);
+      if (s) {
+        ctx.beginPath();
+        for (let k = 0; k < s.pts.length; k += 3) { if (k) ctx.lineTo(s.pts[k], s.pts[k + 1]); else ctx.moveTo(s.pts[k], s.pts[k + 1]); }
+        ctx.strokeStyle = accent;
+        ctx.stroke();
+        for (const n of strokeNodes(s, 6 * px)) {
+          ctx.fillStyle = cs.getPropertyValue('--bg-secondary').trim() || '#fff';
+          ctx.fillRect(s.pts[n * 3] - 4 * px, s.pts[n * 3 + 1] - 4 * px, 8 * px, 8 * px);
+          ctx.strokeRect(s.pts[n * 3] - 4 * px, s.pts[n * 3 + 1] - 4 * px, 8 * px, 8 * px);
+        }
+      }
+    }
+  }
+
+  /** The topmost stroke or fill under a point, strokes first as they are drawn over the fills. */
+  private hit(f: VecFrame, x: number, y: number, slop: number): VecRef | null {
+    const ctx = probe();
+    if (!ctx) return null;
+    ctx.lineWidth = slop * 2;
+    for (let k = f.strokes.length - 1; k >= 0; k--) {
+      const p = pathOf(f.strokes[k]);
+      if (ctx.isPointInPath(p, x, y, 'nonzero') || ctx.isPointInStroke(p, x, y)) return { kind: 'stroke', id: f.strokes[k].id };
+    }
+    for (let k = f.fills.length - 1; k >= 0; k--) {
+      const fl = f.fills[k];
+      if (ctx.isPointInPath(pathOf(fl), x, y, fl.rule ?? 'evenodd')) return { kind: 'fill', id: fl.id };
+    }
+    return null;
+  }
+
+  private down(e: PointerEvent): void {
+    const c = this.content();
+    if (!c || !c.vec || (e.button !== 0 && e.pointerType === 'mouse')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const at = this.local(c, e);
+    if (!at) return;
+    const i = this.index(c);
+    if (i < 0) { toast(t('Move the Playhead into the block to draw on it.'), 'info', { ms: 1600 }); return; }
+    const f = c.vec.frames[i];
+    const px = this.pixel(c);
+    try { this.overlay.setPointerCapture(e.pointerId); } catch { /* a pointer the browser no longer tracks: the window listeners still see it */ }
+    switch (this.tool) {
+      case 'brush': {
+        const p = e.pointerType === 'mouse' ? 1 : e.pressure || 0.5;
+        this.drag = { kind: 'stroke', pts: [at[0], at[1], p], sx: at[0], sy: at[1], pointer: e.pointerId };
+        break;
+      }
+      case 'eraser': {
+        const hits = new Set<string>();
+        const r = this.hit(f, at[0], at[1], Number(this.sizeIn.value) / 2 + 2 * px);
+        if (r) hits.add(r.id);
+        this.drag = { kind: 'erase', hits, pointer: e.pointerId, at };
+        break;
+      }
+      case 'select': {
+        const r = this.hit(f, at[0], at[1], 4 * px);
+        if (!r) { this.drag = { kind: 'marquee', from: at, to: at, pointer: e.pointerId, add: e.shiftKey }; if (!e.shiftKey) this.picked = []; break; }
+        const has = this.picked.some((x) => x.id === r.id);
+        if (e.shiftKey) this.picked = has ? this.picked.filter((x) => x.id !== r.id) : [...this.picked, r];
+        else if (!has) this.picked = [r];
+        this.drag = { kind: 'move', from: at, moved: [0, 0], pointer: e.pointerId };
+        break;
+      }
+      case 'points': {
+        const s = this.pointsOf ? f.strokes.find((x) => x.id === this.pointsOf) : null;
+        if (s) {
+          const nodes = strokeNodes(s, 6 * px);
+          let best = -1, bestD = 10 * px;
+          for (const n of nodes) { const dd = Math.hypot(s.pts[n * 3] - at[0], s.pts[n * 3 + 1] - at[1]); if (dd < bestD) { bestD = dd; best = n; } }
+          if (best >= 0) {
+            const pos = nodes.indexOf(best);
+            const gapTo = (o: number): number => (o >= 0 && o < nodes.length ? Math.hypot(s.pts[nodes[o] * 3] - s.pts[best * 3], s.pts[nodes[o] * 3 + 1] - s.pts[best * 3 + 1]) : 0);
+            const reach = Math.max(gapTo(pos - 1), gapTo(pos + 1), 12 * px);
+            this.drag = { kind: 'bend', stroke: s, at: best, reach, from: at, pointer: e.pointerId };
+            break;
+          }
+        }
+        const r = this.hit(f, at[0], at[1], 4 * px);
+        this.pointsOf = r?.kind === 'stroke' ? r.id : null;
+        break;
+      }
+      case 'fill': {
+        const m = this.engine.movie;
+        if (!m) break;
+        const r = fillAt(f, m.width, m.height, at[0], at[1], Number(this.gapIn.value));
+        if ('d' in r) {
+          const color = this.colorIn.value;
+          this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => addFill(fr, { id: uid('vp'), d: r.d, color })));
+        } else if (r.error === 'line') {
+          const hitLine = this.hit(f, at[0], at[1], 2 * px);
+          if (hitLine) this.engine.run('Color', (mv) => editFrame(mv, c.id, i, (fr) => colorItems(fr, [hitLine], this.colorIn.value)));
+        } else toast(t('No closed area under the click. Close the lines, or choose a larger gap.'), 'info', { ms: 2400 });
+        break;
+      }
+      default: break;
+    }
+    this.patchBar();
+    this.schedule();
+  }
+
+  private moveEv(e: PointerEvent): void {
+    const d = this.drag;
+    if (!d || e.pointerId !== d.pointer) return;
+    const c = this.content();
+    if (!c || !c.vec) return;
+    const i = this.index(c);
+    const f = i >= 0 ? c.vec.frames[i] : null;
+    const px = this.pixel(c);
+    const events = d.kind === 'stroke' && typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
+    for (const ev of events.length ? events : [e]) {
+      const at = this.local(c, ev);
+      if (!at) continue;
+      if (d.kind === 'stroke') {
+        // a pull of the drawn point toward the pen: a higher Smooth trails further behind, taking out the shake
+        const k = 1 - (Number(this.smoothIn.value) / 100) * 0.85;
+        d.sx += (at[0] - d.sx) * k;
+        d.sy += (at[1] - d.sy) * k;
+        const n = d.pts.length;
+        if (Math.hypot(d.sx - d.pts[n - 3], d.sy - d.pts[n - 2]) < 0.75 * px) continue;
+        d.pts.push(d.sx, d.sy, ev.pointerType === 'mouse' ? 1 : ev.pressure || 0.5);
+      } else if (d.kind === 'erase' && f) {
+        const r = this.hit(f, at[0], at[1], Number(this.sizeIn.value) / 2 + 2 * px);
+        if (r) d.hits.add(r.id);
+      } else if (d.kind === 'marquee') d.to = at;
+      else if (d.kind === 'move' && i >= 0) {
+        const dx = at[0] - d.from[0] - d.moved[0], dy = at[1] - d.from[1] - d.moved[1];
+        if (Math.abs(dx) + Math.abs(dy) < 0.5 * px) continue;
+        const refs = this.picked;
+        if (this.engine.run('Move Strokes', (mv) => editFrame(mv, c.id, i, (fr) => moveItems(fr, refs, dx, dy)), `vec-move-${c.id}`)) { d.moved[0] += dx; d.moved[1] += dy; }
+      } else if (d.kind === 'bend' && i >= 0) {
+        const dx = at[0] - d.from[0], dy = at[1] - d.from[1];
+        const bent = bendStroke(d.stroke, d.at, dx, dy, d.reach);
+        this.engine.run('Edit Points', (mv) => editFrame(mv, c.id, i, (fr) => ({ ...fr, strokes: fr.strokes.map((s) => (s.id === d.stroke.id ? bent : s)) })), `vec-bend-${d.stroke.id}`);
+      }
+    }
+    this.schedule();
+  }
+
+  private up(e: PointerEvent): void {
+    const d = this.drag;
+    if (!d || e.pointerId !== d.pointer) return;
+    this.drag = null;
+    const c = this.content();
+    const i = c ? this.index(c) : -1;
+    if (!c || !c.vec || i < 0) { this.schedule(); return; }
+    if (d.kind === 'stroke' && d.pts.length >= 3) {
+      const stroke: VecStroke = { id: uid('vs'), pts: d.pts.map((v) => Math.round(v * 100) / 100), color: this.colorIn.value, size: Number(this.sizeIn.value) };
+      this.engine.run('Draw Stroke', (mv) => editFrame(mv, c.id, i, (fr) => addStroke(fr, stroke)));
+    } else if (d.kind === 'erase' && d.hits.size) {
+      const f = c.vec.frames[i];
+      const refs: VecRef[] = [...d.hits].map((id) => ({ kind: f.strokes.some((s) => s.id === id) ? 'stroke' : 'fill', id }));
+      this.engine.run('Erase Strokes', (mv) => editFrame(mv, c.id, i, (fr) => removeItems(fr, refs)));
+    } else if (d.kind === 'marquee') {
+      const f = c.vec.frames[i];
+      const x0 = Math.min(d.from[0], d.to[0]), y0 = Math.min(d.from[1], d.to[1]), x1 = Math.max(d.from[0], d.to[0]), y1 = Math.max(d.from[1], d.to[1]);
+      const inside = (b: { x: number; y: number; w: number; h: number } | null): boolean => !!b && b.x >= x0 && b.y >= y0 && b.x + b.w <= x1 && b.y + b.h <= y1;
+      const found: VecRef[] = [...f.fills.filter((x) => inside(fillBounds(x))).map((x): VecRef => ({ kind: 'fill', id: x.id })), ...f.strokes.filter((s) => inside(strokeBounds(s))).map((s): VecRef => ({ kind: 'stroke', id: s.id }))];
+      this.picked = d.add ? [...this.picked, ...found.filter((r) => !this.picked.some((p) => p.id === r.id))] : found;
+    } else if (d.kind === 'move' || d.kind === 'bend') this.engine.endGesture();
+    this.patchBar();
+    this.schedule();
+  }
+
+  private recolor(): void {
+    const c = this.content();
+    if (!c || !this.picked.length) return;
+    const i = this.index(c);
+    if (i < 0) return;
+    const refs = this.picked, color = this.colorIn.value;
+    this.engine.run('Color', (mv) => editFrame(mv, c.id, i, (fr) => colorItems(fr, refs, color)));
+  }
+
+  private barClick(e: MouseEvent): void {
+    const tgt = e.target as HTMLElement;
+    const tool = tgt.closest<HTMLElement>('[data-tool]')?.dataset.tool as VecTool | undefined;
+    if (tool) { this.setTool(tool); return; }
+    const op = tgt.closest<HTMLElement>('[data-op]')?.dataset.op as AreaOp | undefined;
+    if (op) { this.areaOp(op); return; }
+    const act = tgt.closest<HTMLElement>('[data-act]')?.dataset.act;
+    if (act === 'done') this.close();
+    else if (act === 'delete') this.deletePicked();
+    else if (act === 'onion') { this.onion = !this.onion; this.patchBar(); this.schedule(); }
+    else if (act === 'prev' || act === 'next') this.step(act === 'prev' ? -1 : 1);
+    else if (act === 'blank' || act === 'copy') this.newDrawing(act === 'copy');
+  }
+
+  areaOp(op: AreaOp): void {
+    const c = this.content();
+    if (!c || this.picked.length < 2) return;
+    const i = this.index(c);
+    if (i < 0 || !c.vec) return;
+    const res = combine(c.vec.frames[i], this.picked, op);
+    if (!res) return;
+    const label = OPS.find(([o]) => o === op)?.[1] ?? 'Combine';
+    if (this.engine.run(label, (mv) => editFrame(mv, c.id, i, () => res.frame))) this.picked = res.id ? [{ kind: 'fill', id: res.id }] : [];
+    this.patchBar();
+  }
+
+  private deletePicked(): void {
+    const c = this.content();
+    if (!c || !this.picked.length) return;
+    const i = this.index(c);
+    if (i < 0) return;
+    const refs = this.picked;
+    this.picked = [];
+    this.engine.run('Delete Strokes', (mv) => editFrame(mv, c.id, i, (fr) => removeItems(fr, refs)));
+  }
+
+  /** Goes to the start of the drawing before or after the one under the Playhead. */
+  step(dir: -1 | 1): void {
+    const c = this.content();
+    if (!c || !c.vec) return;
+    const i = this.index(c);
+    const to = Math.max(0, Math.min(c.vec.frames.length - 1, (i < 0 ? 0 : i) + dir));
+    const start = vecStarts(c.vec)[to];
+    this.engine.stop();
+    this.engine.seek(Math.max(c.start, Math.min(c.start + c.duration - 1, c.start + start - c.offset)));
+  }
+
+  /** A new drawing at the Playhead: empty (F7), or a copy of the one showing (F6). */
+  newDrawing(copy: boolean): void {
+    const c = this.content();
+    if (!c || !c.vec) return;
+    const local = this.engine.frame - c.start;
+    if (local < 0 || local >= c.duration) { toast(t('Move the Playhead into the block first.'), 'info', { ms: 1600 }); return; }
+    const res = insertDrawing(c.vec, srcFrame(c, local), copy);
+    if (!res) { toast(t('A drawing already starts here. Move the Playhead to where the new one should begin.'), 'info', { ms: 2400 }); return; }
+    this.engine.run(copy ? 'Copy Drawing' : 'New Drawing', (mv) => withDoc(mv, c.id, () => res.doc));
+  }
+
+  private key(e: KeyboardEvent): void {
+    if (!this.id || e.defaultPrevented) return;
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const hit = TOOLS.find(([, , , k]) => k.toLowerCase() === e.key.toLowerCase());
+    if (hit) { this.setTool(hit[0]); e.preventDefault(); e.stopPropagation(); return; }
+    if (e.key === 'Escape' || e.key === 'Enter') { this.close(); e.preventDefault(); e.stopPropagation(); return; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && this.picked.length) { this.deletePicked(); e.preventDefault(); e.stopPropagation(); return; }
+    if (e.key === 'F7') { this.newDrawing(false); e.preventDefault(); e.stopPropagation(); return; }
+    if (e.key === 'F6') { this.newDrawing(true); e.preventDefault(); e.stopPropagation(); return; }
+    if (e.key === ',' || e.key === '.') { this.step(e.key === ',' ? -1 : 1); e.preventDefault(); e.stopPropagation(); }
+  }
+}
+
+let probeCtx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null;
+function probe(): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null {
+  if (!probeCtx) probeCtx = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1).getContext('2d') : document.createElement('canvas').getContext('2d');
+  return probeCtx;
+}
+
+function ringToPath(r: Array<[number, number]>): string {
+  return r.length ? `M${r.map(([x, y]) => `${x} ${y}`).join('L')}Z` : '';
+}

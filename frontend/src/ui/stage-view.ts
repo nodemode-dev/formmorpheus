@@ -178,6 +178,8 @@ export class StageView {
   readonly shapeStage: ShapeStage;
   /** Set by the app: opens the Shape panel near a screen point. */
   onEditShape: ((id: string, x: number, y: number) => void) | null = null;
+  /** A double-click on a Vector drawing opens it for drawing (app/features/vector.ts). */
+  onEditVector: ((id: string) => void) | null = null;
   /** Set by the app: opens the Text style card for an id near a screen point. */
   onEditTextStyle: ((id: string, x: number, y: number) => void) | null = null;
 
@@ -246,6 +248,7 @@ export class StageView {
       if (part) this.engine.select([part]);
       else if (id && c && c.kind === 'text' && c.text) { this.engine.select([id]); this.textStage.start(id); this.textStage.showMenu(e.clientX, e.clientY); }
       else if (id && c && (c.kind === 'shape' || c.kind === 'solid')) { this.engine.select([id]); this.onEditShape?.(id, e.clientX, e.clientY); }
+      else if (id && c && c.kind === 'vector') { this.engine.select([id]); this.onEditVector?.(id); }
     };
     this.root.addEventListener('dblclick', dbl);
     this.bones = new BonesOverlay(this.space, engine);
@@ -329,6 +332,9 @@ export class StageView {
 
   /** Teardown: the fringe's window listeners and timers go. */
   dispose(): void { this.fringe.dispose(); }
+
+  /** The Stage's current zoom and scroll, for tools drawn over it (the Vector editor). */
+  get currentView(): View | null { return this.view; }
 
   schedule(): void {
     this.stale = true;

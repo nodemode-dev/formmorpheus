@@ -21,7 +21,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const IDENT: Mat = [1, 0, 0, 1, 0, 0];
 
 /** One path of a part in the SVG's own pixels (viewBox applied): anchors absolute, handles relative. */
-export interface SvgShape { name: string; nodes: BezNode[]; closed: boolean; fill: ShapePaint | null; stroke: ShapeStroke | null; hidden?: boolean }
+export interface SvgShape { name: string; nodes: BezNode[]; closed: boolean; fill: ShapePaint | null; stroke: ShapeStroke | null; hidden?: boolean; group?: number; evenodd?: boolean }
 
 export interface SvgPart {
   name: string;
@@ -372,6 +372,9 @@ interface Ctx {
   xmlns: string;
   width: number;
   height: number;
+  /** Keep shapes with holes as shapes: each run carries its element's number and fill rule. */
+  holes?: boolean;
+  seq: number;
 }
 
 interface PartWork { part: SvgPart; el: Element; outer: Mat; outerStyle: Style; cut: Element[]; first?: Element }
@@ -504,7 +507,7 @@ function drawElement(cx: Ctx, el: Element, m: Mat, st: Style): { shapes: SvgShap
   const strokeP = paintOf(cx, st.stroke, opacity(st['stroke-opacity']) * op, st, all, m);
   if (fill === 'pattern' || strokeP === 'pattern') return { why: 'a pattern' };
   // more than one run with a fill: a run inside another that cuts a hole needs the picture path
-  if (fill && runs.length > 1) {
+  if (fill && runs.length > 1 && !cx.holes) {
     const evenodd = st['fill-rule'] === 'evenodd';
     const boxes = runs.map((r) => boxOf(r.nodes)), signs = runs.map((r) => Math.sign(area(r.nodes)));
     for (let i = 0; i < runs.length; i++) for (let j = 0; j < runs.length; j++) {
@@ -531,7 +534,8 @@ function drawElement(cx: Ctx, el: Element, m: Mat, st: Style): { shapes: SvgShap
   }
   if (!fill && !stroke) return { shapes: [] };
   const name = labelOf(el) ?? el.localName;
-  return { shapes: runs.map((r) => ({ name, nodes: r.nodes, closed: r.closed || (!!fill && !stroke), fill, stroke })) };
+  const tag = cx.holes ? { group: cx.seq++, evenodd: st['fill-rule'] === 'evenodd' } : {};
+  return { shapes: runs.map((r) => ({ name, nodes: r.nodes, closed: r.closed || (!!fill && !stroke), fill, stroke, ...tag })) };
 }
 
 function geometryCentre(cx: Ctx, el: Element, m: Mat): [number, number] | null {
@@ -681,7 +685,7 @@ function markupOf(cx: Ctx, w: PartWork, xml: XMLSerializer): string {
 }
 
 /** Reads an SVG into parts without touching a movie: names, nesting, shapes in the SVG's pixels, pivots and the picture markup. `name` names the one part made of loose shapes, when there is one. */
-export function parseSvgParts(text: string, name?: string): SvgDoc {
+export function parseSvgParts(text: string, name?: string, opts?: { holes?: boolean }): SvgDoc {
   const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
   const root = doc.documentElement;
   if (!root || root.localName !== 'svg' || doc.getElementsByTagName('parsererror').length) throw new Error(t('This SVG file could not be read.'));
@@ -714,7 +718,7 @@ export function parseSvgParts(text: string, name?: string): SvgDoc {
   const defs = Array.from(root.querySelectorAll('*')).filter((el) => isSvg(el) && DEFS.has(el.localName) && el.localName !== 'script' && !inDefs(el));
   const cx: Ctx = {
     rules, ids, styled, parts: [], names: new Set(), ref: { w: hasVb ? vb[2] : width, h: hasVb ? vb[3] : height },
-    defs: defs.map((d) => xml.serializeToString(d)).join(''), width, height,
+    defs: defs.map((d) => xml.serializeToString(d)).join(''), width, height, holes: opts?.holes, seq: 0,
     xmlns: Array.from(root.attributes).filter((a) => a.name.startsWith('xmlns:') && a.name !== 'xmlns:xlink').map((a) => ` ${a.name}="${escAttr(a.value)}"`).join(''),
   };
   const rootStyle = styleOf(cx, root, {});

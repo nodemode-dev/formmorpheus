@@ -38,7 +38,7 @@ export const BLEND_MODES: { id: BlendMode; label: string; short: string }[] = [
 
 export type MaskMode = 'none' | 'clipping' | 'alpha' | 'luminance';
 
-export type ContentKind = 'drawing' | 'flipbook' | 'image' | 'video' | 'audio' | 'text' | 'group' | 'shape' | 'solid' | 'adjust';
+export type ContentKind = 'drawing' | 'flipbook' | 'image' | 'video' | 'audio' | 'text' | 'group' | 'shape' | 'solid' | 'adjust' | 'vector';
 
 export type Mode = 'compose' | 'perform' | 'keyframe';
 
@@ -293,6 +293,8 @@ export interface Content {
   shape?: import('./shape-types').ShapeDef;
   /** Group only: this group is a character (engine/character-ops.ts). Absent: a plain group. */
   character?: CharacterInfo;
+  /** Vector only: its drawings of strokes and fills (engine/vector.ts). */
+  vec?: import('./vector-types').VectorDoc;
 }
 
 /** A character: a Group whose inner contents are named parts. `parts` maps a part name to its inner content id. */

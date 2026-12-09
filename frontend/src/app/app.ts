@@ -104,6 +104,7 @@ import { installSceneStrip } from './features/scene-strip';
 import { installDepth } from './features/depth';
 import { installWalkTo } from './features/walk-to';
 import { installInterfaces } from './features/interfaces';
+import { installVector } from './features/vector';
 import { pushCommands } from './push-commands';
 import { loopCommands } from './loop-commands';
 import { ACTION_MENU_ITEMS, actionCommands, importActionFile } from './action-commands';
@@ -146,7 +147,7 @@ const FLIP_RATES = [6, 8, 12, 15, 24, 30];
 const FLIP_FPS_MENU = { label: 'Flipbook at frame rate', items: FLIP_RATES.map((n) => `add-flipbook-${n}`) };
 /** The Create menu: what to make, then what to bring in. */
 /** Under the card's More row: what the four tiles and three rows leave out. */
-const CREATE_MORE: CreateItem[] = [FLIP_FPS_MENU, ...SHAPE_CREATE_ITEMS, '-', 'import-audio', 'record-audio', 'ai-voice', 'subtitles', ...(platform.kind === 'ipad' ? [] : ['-', 'comfy-generate']), '-', 'create-opens-paint'];
+const CREATE_MORE: CreateItem[] = [FLIP_FPS_MENU, 'add-vector', ...SHAPE_CREATE_ITEMS, '-', 'import-audio', 'record-audio', 'ai-voice', 'subtitles', ...(platform.kind === 'ipad' ? [] : ['-', 'comfy-generate']), '-', 'create-opens-paint'];
 const CUSTOM_TITLE_KEY ='formmorpheus.customTitleBar';
 const stored = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
 const store = (k: string, v: string): void => { try { localStorage.setItem(k, v); } catch { /* this session only */ } };
@@ -694,6 +695,8 @@ export function startApp(): void {
   });
 
   async function editContent(c: Content): Promise<void> {
+    const own = kindEditors.get(c.kind);
+    if (own) { own(c); return; }
     if (c.kind === 'text' && c.text) {
       const pill = root.querySelector<HTMLElement>('.fm-edit-pill');
       textCard.open(pill && !pill.hidden ? pill : { x: window.innerWidth / 2, y: window.innerHeight / 3 }, c.id);
@@ -703,6 +706,7 @@ export function startApp(): void {
     if (c.kind === 'shape' || c.kind === 'solid' || c.kind === 'adjust') shapePanel.open(mid(), c.id);
   }
 
+  const kindEditors = new Map<string, (c: Content) => void>();
   const aboutDialog = new AboutDialog();
   const penLink = new PenLink(paint);
   const has = (): boolean => !!engine.movie;
@@ -954,6 +958,7 @@ export function startApp(): void {
     lastContext: () => lastContext,
     addCharacter: (key) => charactersPanel.addToMovie(key),
     importFiles: (files) => importFiles(files),
+    editKind: (kind, open) => { kindEditors.set(kind, open); },
   };
   installCharacterViews(kit);
   installPropsLibrary(kit);
@@ -963,7 +968,7 @@ export function startApp(): void {
   installSceneStrip(kit);
   installDepth(kit);
   installWalkTo(kit);
-  installInterfaces(kit);
+  installInterfaces(kit, installVector(kit));
 
   setMenuStyle(prefs.menuHidden, prefs.menuColors);
   const menubar = new MenuBar(q(root, '.cv-menubar'), commands, menus);

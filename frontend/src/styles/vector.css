@@ -1,0 +1,73 @@
+/* The Vector editor on the Stage (ui/vector-editor.ts): an overlay canvas over the picture that takes the pointer
+   while a Vector drawing is open, and a tool bar floating at the top of the Stage. The Stage's own transform box
+   steps aside while drawing. */
+.fm-vec-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: var(--z-raised);
+  touch-action: none;
+  cursor: crosshair;
+}
+.fm-vec-overlay[hidden], .fm-vec-bar[hidden] { display: none; }
+.fm-stage.fm-vec-editing .fm-stage-box,
+.fm-stage.fm-vec-editing .fm-shtool { display: none; }
+
+.fm-vec-bar {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  z-index: var(--z-raised);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: calc(100% - var(--space-4));
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--glass-solid-bg, var(--surface-1));
+  box-shadow: inset 0 0 0 1px var(--border-color), 0 6px 20px var(--shadow-color);
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.fm-vec-group { display: flex; gap: 2px; }
+.fm-vec-sep { width: 1px; align-self: stretch; margin: var(--space-1) var(--space-1); background: var(--border-color); flex: none; }
+.fm-vec-btn, .fm-vec-txt, .fm-vec-done {
+  display: inline-grid;
+  place-items: center;
+  height: var(--ctl-sm);
+  min-width: var(--ctl-sm);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-12);
+  cursor: pointer;
+  flex: none;
+}
+.fm-vec-btn { padding: 0; }
+.fm-vec-txt { box-shadow: inset 0 0 0 1px var(--border-color); }
+.fm-vec-btn:hover:not(:disabled), .fm-vec-txt:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
+.fm-vec-btn.is-on { background: var(--accent-soft); color: var(--accent-color); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.fm-vec-btn:disabled, .fm-vec-txt:disabled { opacity: 0.4; cursor: default; }
+.fm-vec-done { background: var(--accent-color); color: var(--text-on-accent); }
+.fm-vec-color { display: inline-grid; place-items: center; width: var(--ctl-sm); height: var(--ctl-sm); flex: none; }
+.fm-vec-color input { width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; cursor: pointer; }
+.fm-vec-num { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-muted); font-size: var(--fs-11); flex: none; }
+.fm-vec-num input { width: calc(var(--space-8) * 1.75); }
+.fm-vec-gap {
+  height: var(--ctl-sm);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-field);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-12);
+  box-shadow: inset 0 0 0 1px var(--border-color);
+  flex: none;
+}
+.fm-vec-readout { min-width: calc(var(--space-8) * 2.5); color: var(--text-secondary); font-size: var(--fs-11); text-align: center; font-variant-numeric: tabular-nums; flex: none; }

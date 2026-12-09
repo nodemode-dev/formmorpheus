@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.41.0" src="https://img.shields.io/badge/version-v0.41.0-eef0f4?style=flat-square">
+  <img alt="version 0.42.0" src="https://img.shields.io/badge/version-v0.42.0-eef0f4?style=flat-square">
   <img alt="TypeScript and Vite" src="https://img.shields.io/badge/TypeScript-Vite-3178c6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Python and FastAPI" src="https://img.shields.io/badge/Python-FastAPI-3776ab?style=flat-square">
   <img alt="macOS, Linux and Windows" src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-native-2f7bf5?style=flat-square">
@@ -125,6 +125,7 @@
 - **AI Voice, where it is kept:** the card shows the folder the built-in voice lives in, the room it takes and the room free on that drive, and can open it, move it to a folder of your own (another drive included) or remove it. Its download carries on after a dropped connection, and the line under Speak says what is still missing. See `docs/MANUAL.md`.
 - **Generate with Comfy:** on the desktop, send the selected blocks to your own Comfy server with the Comfy-FormBridge-Suite pack: a fluid shot from flipbook keyframes, an animated drawing, or erase, add, relight, matte or upscale on a video block from a drawing over its first frame. Results come back as new tracks in one undo step, and the card says which models the server still lacks. See `docs/MANUAL.md`.
 - **Dream and Frames:** two arrangements of the same movie, switched from the title bar. Dream is the Stage over the Timeline of blocks; Frames adds a frame grid with layer rows and keyframe dots, a tools column, Properties and the Library, for frame-by-frame work. Each movie remembers which one it was last open in. See `docs/MANUAL.md`.
+- **Vector drawings:** strokes and fills that stay editable. A pressure brush, a stroke eraser, picking and Edit Points to bend a stroke, a bucket that closes small gaps, Add, Subtract, Intersect and Exclude, drawings in time with onion skin, and SVG files in and out. See `docs/MANUAL.md`.
 - **In your language:** the interface ships in 30 languages, right to left included, with a manual on F1.
 - **iPad:** the iPad app in `ios/` wraps the same interface in a Swift shell with Apple Pencil, Files and AVFoundation export. It is built and runs on an iPad Pro 13-inch (M5) with Apple Pencil Pro on iPadOS 26.3, where drawing, squeeze, barrel roll and hover were checked. Version 0.38.0 adds AI Voice, listening for subtitles and My scenes to the iPad app; these are new there and wait for their check on the device (the list is in the build guide). The iPad app has no built-in voice, no Save to a chosen folder in Export, no outside agents or terminal panel and no Pen Link. It is a beta that you build yourself on a Mac with Xcode: see [`docs/ios/BUILD.md`](docs/ios/BUILD.md). An App Store version is planned only if the iPad app gets real adoption.
 

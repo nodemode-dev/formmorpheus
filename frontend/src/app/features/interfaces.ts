@@ -15,6 +15,7 @@ import { el, q, setClass } from '../../ui/dom';
 import { t } from '../../ui/i18n';
 import { icon } from '../../ui/icons';
 import { platform } from '../../platform';
+import { vectorHoldLonger, type VectorKit } from './vector';
 import '../../styles/frames.css';
 
 const TOOLS: Array<[string, string, string]> = [
@@ -29,7 +30,7 @@ const TOOLS: Array<[string, string, string]> = [
   ['text', 'tType', 'Text'],
 ];
 
-export function installInterfaces(kit: FeatureKit): void {
+export function installInterfaces(kit: FeatureKit, vector: VectorKit): void {
   const { root, engine, commands, stage } = kit;
   const main = q(root, '.fm-main');
   const has = (): boolean => !!engine.movie;
@@ -76,8 +77,10 @@ export function installInterfaces(kit: FeatureKit): void {
     if (id === 'select') setShape(null);
     else if (id === 'brush') {
       setShape(null);
+      // the frame-based brush draws vectors: the picked Vector drawing, a picked raster drawing in Draw & Paint, else a new Vector drawing
       const c = engine.selected[0];
-      commands.run(c && (c.kind === 'drawing' || c.kind === 'flipbook') ? 'enter-content' : 'add-drawing');
+      if (c?.kind === 'vector') vector.editor.open(c.id, 'brush');
+      else commands.run(c && (c.kind === 'drawing' || c.kind === 'flipbook') ? 'enter-content' : 'add-vector');
     } else if (id === 'text') { setShape(null); commands.run('add-text'); }
     else setShape(id as ShapeTool);
     patchTools();
@@ -144,6 +147,8 @@ export function installInterfaces(kit: FeatureKit): void {
       run: () => {
         const c = target();
         if (!c) return;
+        // in a Vector drawing a keyframe is a new drawing, starting as a copy of the one showing
+        if (c.kind === 'vector') { if (!engine.selected.some((s) => s.id === c.id)) engine.select([c.id]); commands.run('vector-copy'); return; }
         const local = engine.frame - c.start;
         engine.run('Insert Keyframe', (m) => ops.updateContent(m, c.id, (cc) => {
           if (!cc.keys.length) return keyOps.addLane(cc, 'move', local, m.addKeyAtStart, 'linear');
@@ -154,7 +159,11 @@ export function installInterfaces(kit: FeatureKit): void {
     {
       id: 'frames-insert', label: 'Insert Frame', keys: ['F5'], enabled: () => !!target(), mutates: true, group: 'Animate',
       description: 'Makes the block at the Playhead one frame longer; what follows on its layer moves along.',
-      run: () => { const c = target(); if (c) engine.run('Insert Frame', (m) => ops.trimContent(m, c.id, 'end', 1, true)); },
+      run: () => {
+        const c = target();
+        if (c?.kind === 'vector') vectorHoldLonger(kit, c);
+        else if (c) engine.run('Insert Frame', (m) => ops.trimContent(m, c.id, 'end', 1, true));
+      },
     },
     {
       id: 'frames-remove', label: 'Remove Frame', keys: ['Shift+F5'], enabled: () => (target()?.duration ?? 0) > 1, mutates: true, group: 'Animate',

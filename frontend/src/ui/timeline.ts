@@ -134,7 +134,7 @@ interface Palette {
   hl: Record<Highlight, string>;
 }
 
-const KIND_ICON: Record<Content['kind'], string> = { drawing: 'drawing', flipbook: 'flipbook', image: 'image', video: 'video', audio: 'audio', text: 'text', group: 'group', shape: 'shape', solid: 'solid', adjust: 'adjust' };
+const KIND_ICON: Record<Content['kind'], string> = { drawing: 'drawing', flipbook: 'flipbook', image: 'image', video: 'video', audio: 'audio', text: 'text', group: 'group', shape: 'shape', solid: 'solid', adjust: 'adjust', vector: 'penTool' };
 
 export class TimelineView {
   readonly root = el(`<section class="fm-timeline" aria-label="Timeline">

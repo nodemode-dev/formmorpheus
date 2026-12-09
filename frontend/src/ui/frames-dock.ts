@@ -10,7 +10,7 @@ import { icon } from './icons';
 
 const KIND_LABEL: Record<string, string> = {
   drawing: 'Drawing', flipbook: 'Flipbook', image: 'Picture', video: 'Video', audio: 'Sound', text: 'Text', group: 'Group',
-  shape: 'Shape', solid: 'Solid', adjust: 'Adjustment',
+  shape: 'Shape', solid: 'Solid', adjust: 'Adjustment', vector: 'Vector Drawing',
 };
 
 type Field = 'x' | 'y' | 'scale' | 'rotation' | 'opacity';
@@ -34,6 +34,11 @@ export function libraryRows(m: Movie): { title: string; rows: LibRow[] }[] {
   }
   const drawings: LibRow[] = [];
   const media: LibRow[] = [];
+  eachContent(m.tracks, (c) => {
+    if (c.kind !== 'vector' || !c.vec) return;
+    const n = c.vec.frames.length;
+    drawings.push({ key: c.id, kind: 'vector', name: c.name, detail: n === 1 ? t('1 drawing') : t('{n} drawings').replace('{n}', String(n)), target: c.id });
+  });
   for (const e of binEntries(m)) {
     const row: LibRow = { key: e.key, kind: e.kind, name: e.name, detail: e.uses.length === 1 ? t('1 use') : t('{n} uses').replace('{n}', String(e.uses.length)), target: e.uses[0]?.id ?? null };
     (e.kind === 'drawing' ? drawings : media).push(row);
@@ -45,7 +50,7 @@ export function libraryRows(m: Movie): { title: string; rows: LibRow[] }[] {
   ].filter((s) => s.rows.length);
 }
 
-const ROW_ICON: Record<string, string> = { drawing: 'brush', group: 'folder', character: 'folderOpen', image: 'image', video: 'film', audio: 'play', font: 'charA' };
+const ROW_ICON: Record<string, string> = { vector: 'penTool', drawing: 'brush', group: 'folder', character: 'folderOpen', image: 'image', video: 'film', audio: 'play', font: 'charA' };
 
 /**
  * The Frames interface's right column: Properties (the picked block's place, size, turn and opacity at the Playhead,

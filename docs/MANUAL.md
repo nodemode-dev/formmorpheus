@@ -76,6 +76,23 @@ Properties shows the picked block's name, place, scale, turn and opacity at the 
 
 The Library lists what the movie holds: its drawings and Flipbooks, its groups and characters with their number of parts, and its pictures, video, sound and fonts with how many times each is used. Click a row to pick the block that uses it.
 
+## Vector drawings
+
+A Vector Drawing (Content > Vector Drawing, or the Brush in the Frames tools column) holds strokes and fills rather than pixels, so they stay sharp at any size and stay editable: you can pick a stroke again, recolor it, move it or bend it. A Drawing you paint with brushes stays as it was; the two sit side by side.
+
+Double-click a vector block, or use Content > Draw on Vector Drawing, to open it. A bar along the top of the Stage holds its tools; Done (or Escape) closes it.
+
+- **Vector Brush** (B) draws a stroke whose width follows pen pressure. Size sets its width and Smooth evens the line out when you lift the pen.
+- **Stroke Eraser** (E) removes each whole stroke or fill you drag across.
+- **Select Strokes** (V) picks strokes and fills (Shift adds to the pick); drag to move them, Delete to remove them. The color well recolors what is picked.
+- **Edit Points** (A) shows the points of the stroke you click; drag one to bend the stroke.
+- **Fill** (K) fills the closed area under the click with the color. Fill gaps lets lines that do not quite meet still close an area; when no closed area is found, a notice says so.
+- **Add, Subtract, Intersect and Exclude** join the picked items into one fill: their outlines merged, the ones above cut out of the lowest one, only where they overlap, or everywhere but where they overlap.
+
+A vector block can hold a sequence of drawings, one after another in time. **New Drawing** (F7) starts an empty drawing at the Playhead and **Copy Drawing** (F6) starts one with a copy of the drawing before it; each drawing lasts until the next one begins, and the last lasts to the end of the block. The arrows step between drawings, and **Onion skin** shows the drawings before and after, faintly, while you draw. In Frames, F5 on a vector block makes the drawing at the Playhead last one frame longer, and the frame grid marks where each drawing starts.
+
+File > SVG as Vector Drawing brings in an SVG file as a new vector block: its filled shapes become fills (holes included) and its outlined shapes become strokes, fitted to the movie. Pictures and text in the file are left out. File > Drawing as SVG (also on the block's right-click menu) saves the drawing at the Playhead as an SVG file.
+
 ## Movies and .fmo files
 
 A movie is saved as a single `.fmo` file. It holds every track, drawing, picture and sound, and the full undo history, so you can undo after reopening.

@@ -1,0 +1,276 @@
+// Vector drawings (Content.kind 'vector'): which drawing shows when, the outline of a pressure stroke, edits of a
+// drawing's strokes and fills, and the area operations (add, subtract, intersect, exclude). Pure; no DOM.
+import * as pcModule from 'polygon-clipping';
+import type { MultiPolygon } from 'polygon-clipping';
+import { uid } from './model';
+import * as ops from './ops';
+import type { Content, Movie } from './types';
+import type { VecFill, VecFrame, VecRef, VecStroke, VectorDoc } from './vector-types';
+import { boundsOfRings, flatten, mapSegs, parsePath, ringsToD, segsToD, simplify, type Ring } from './vector-path';
+
+// the package's ES build exports one default object while its types declare named functions; this reads either
+const polygonClipping = (pcModule as unknown as { default?: typeof pcModule }).default ?? pcModule;
+
+export const VEC_THIN = 0.85;
+
+export function emptyFrame(hold = 1): VecFrame {
+  return { id: uid('vf'), hold: Math.max(1, Math.round(hold)), fills: [], strokes: [] };
+}
+
+export function newVectorDoc(): VectorDoc {
+  return { frames: [emptyFrame(1)] };
+}
+
+/** Content-local frame where each drawing starts. */
+export function vecStarts(doc: VectorDoc): number[] {
+  const out: number[] = [];
+  let at = 0;
+  for (const f of doc.frames) { out.push(at); at += Math.max(1, f.hold); }
+  return out;
+}
+
+/** The drawing shown at a content-local frame: each holds for its frames, the last until the block ends. */
+export function vecIndexAt(doc: VectorDoc | undefined, local: number): number {
+  if (!doc || !doc.frames.length) return -1;
+  let at = 0;
+  for (let i = 0; i < doc.frames.length - 1; i++) {
+    at += Math.max(1, doc.frames[i].hold);
+    if (local < at) return i;
+  }
+  return doc.frames.length - 1;
+}
+
+export function isBlankFrame(f: VecFrame): boolean {
+  return !f.strokes.length && !f.fills.length;
+}
+
+/** Radius of a stroke at one pen sample. */
+function radius(s: VecStroke, p: number): number {
+  const thin = s.thin ?? VEC_THIN;
+  return Math.max(0.25, (s.size / 2) * (1 - thin + thin * Math.max(0, Math.min(1, p))));
+}
+
+/**
+ * The outline of a stroke as one closed ring: its two sides at the pressure's width, joined by round caps. The ring
+ * may cross itself where the line turns sharply; it is filled with the nonzero rule, which fills such a crossing.
+ */
+export function strokeRing(s: VecStroke): Ring {
+  const n = Math.floor(s.pts.length / 3);
+  if (!n) return [];
+  const P = (i: number): [number, number, number] => [s.pts[i * 3], s.pts[i * 3 + 1], s.pts[i * 3 + 2]];
+  const circle = (cx: number, cy: number, r: number): Ring => Array.from({ length: 20 }, (_, k): [number, number] => [cx + r * Math.cos((k / 20) * Math.PI * 2), cy + r * Math.sin((k / 20) * Math.PI * 2)]);
+  if (n === 1) { const [x, y, p] = P(0); return circle(x, y, radius(s, p)); }
+  const left: Ring = [], right: Ring = [];
+  const dirs: Array<[number, number]> = [];
+  for (let i = 0; i < n; i++) {
+    const [ax, ay] = P(Math.max(0, i - 1)), [bx, by] = P(Math.min(n - 1, i + 1));
+    let dx = bx - ax, dy = by - ay;
+    const l = Math.hypot(dx, dy) || 1;
+    dx /= l; dy /= l;
+    dirs.push([dx, dy]);
+    const [x, y, p] = P(i), r = radius(s, p);
+    left.push([x - dy * r, y + dx * r]);
+    right.push([x + dy * r, y - dx * r]);
+  }
+  const cap = (i: number, from: number): Ring => {
+    const [x, y, p] = P(i), r = radius(s, p);
+    const out: Ring = [];
+    for (let k = 1; k < 8; k++) { const a = from - (k * Math.PI) / 8; out.push([x + r * Math.cos(a), y + r * Math.sin(a)]); }
+    return out;
+  };
+  const [edx, edy] = dirs[n - 1], [sdx, sdy] = dirs[0];
+  const endCap = cap(n - 1, Math.atan2(edx, -edy));
+  const startCap = cap(0, Math.atan2(-sdx, sdy));
+  return [...left, ...endCap, ...right.reverse(), ...startCap];
+}
+
+export function strokeD(s: VecStroke): string {
+  return ringsToD([strokeRing(s)]);
+}
+
+export function strokeBounds(s: VecStroke): { x: number; y: number; w: number; h: number } | null {
+  return boundsOfRings([strokeRing(s)]);
+}
+
+export function fillBounds(f: VecFill): { x: number; y: number; w: number; h: number } | null {
+  return boundsOfRings(flatten(parsePath(f.d), 4));
+}
+
+/** The drawing's frame `index` changed by `fn`, inside the block with id `id`. */
+export function editFrame(movie: Movie, id: string, index: number, fn: (f: VecFrame) => VecFrame): Movie {
+  return ops.updateContent(movie, id, (c) => {
+    const doc = c.vec;
+    if (!doc || !doc.frames[index]) return c;
+    const next = fn(doc.frames[index]);
+    if (next === doc.frames[index]) return c;
+    const frames = doc.frames.slice();
+    frames[index] = next;
+    return { ...c, vec: { ...doc, frames } };
+  });
+}
+
+export function withDoc(movie: Movie, id: string, fn: (doc: VectorDoc) => VectorDoc): Movie {
+  return ops.updateContent(movie, id, (c) => (c.vec ? { ...c, vec: fn(c.vec) } : c));
+}
+
+export function addStroke(f: VecFrame, s: VecStroke): VecFrame {
+  return { ...f, strokes: [...f.strokes, s] };
+}
+
+export function addFill(f: VecFrame, fill: VecFill): VecFrame {
+  // a new fill goes on top of the other fills, still behind every stroke
+  return { ...f, fills: [...f.fills, fill] };
+}
+
+export function removeItems(f: VecFrame, refs: VecRef[]): VecFrame {
+  const s = new Set(refs.filter((r) => r.kind === 'stroke').map((r) => r.id));
+  const fl = new Set(refs.filter((r) => r.kind === 'fill').map((r) => r.id));
+  if (!s.size && !fl.size) return f;
+  return { ...f, strokes: f.strokes.filter((x) => !s.has(x.id)), fills: f.fills.filter((x) => !fl.has(x.id)) };
+}
+
+/** Moves the picked strokes and fills by dx, dy pixels. */
+export function moveItems(f: VecFrame, refs: VecRef[], dx: number, dy: number): VecFrame {
+  if (!dx && !dy) return f;
+  const s = new Set(refs.filter((r) => r.kind === 'stroke').map((r) => r.id));
+  const fl = new Set(refs.filter((r) => r.kind === 'fill').map((r) => r.id));
+  return {
+    ...f,
+    strokes: f.strokes.map((x) => (s.has(x.id) ? { ...x, pts: x.pts.map((v, i) => (i % 3 === 0 ? v + dx : i % 3 === 1 ? v + dy : v)) } : x)),
+    fills: f.fills.map((x) => (fl.has(x.id) ? { ...x, d: segsToD(mapSegs(parsePath(x.d), (px, py) => [px + dx, py + dy])) } : x)),
+  };
+}
+
+/** Recolours the picked strokes and fills. */
+export function colorItems(f: VecFrame, refs: VecRef[], color: string): VecFrame {
+  const s = new Set(refs.filter((r) => r.kind === 'stroke').map((r) => r.id));
+  const fl = new Set(refs.filter((r) => r.kind === 'fill').map((r) => r.id));
+  return { ...f, strokes: f.strokes.map((x) => (s.has(x.id) ? { ...x, color } : x)), fills: f.fills.map((x) => (fl.has(x.id) ? { ...x, color } : x)) };
+}
+
+/**
+ * Moves the pen samples of a stroke near sample `at` by dx, dy: the sample itself all the way, its neighbours less
+ * the further they are along the line, out to `reach` pixels; so a drawn line bends like a soft curve.
+ */
+export function bendStroke(s: VecStroke, at: number, dx: number, dy: number, reach: number): VecStroke {
+  const n = Math.floor(s.pts.length / 3);
+  if (at < 0 || at >= n) return s;
+  const pts = s.pts.slice();
+  const dist = new Float64Array(n);
+  for (let i = at + 1; i < n; i++) dist[i] = dist[i - 1] + Math.hypot(s.pts[i * 3] - s.pts[(i - 1) * 3], s.pts[i * 3 + 1] - s.pts[(i - 1) * 3 + 1]);
+  for (let i = at - 1; i >= 0; i--) dist[i] = dist[i + 1] + Math.hypot(s.pts[i * 3] - s.pts[(i + 1) * 3], s.pts[i * 3 + 1] - s.pts[(i + 1) * 3 + 1]);
+  for (let i = 0; i < n; i++) {
+    const w = reach > 0 ? Math.max(0, 1 - dist[i] / reach) : i === at ? 1 : 0;
+    if (!w) continue;
+    const k = w * w * (3 - 2 * w);
+    pts[i * 3] += dx * k;
+    pts[i * 3 + 1] += dy * k;
+  }
+  return { ...s, pts };
+}
+
+/** The samples a stroke's points sit on: the ones its simplified line keeps, so a long line shows a handful. */
+export function strokeNodes(s: VecStroke, tol = 6): number[] {
+  const n = Math.floor(s.pts.length / 3);
+  if (n <= 2) return Array.from({ length: n }, (_, i) => i);
+  const ring: Ring = Array.from({ length: n }, (_, i): [number, number] => [s.pts[i * 3], s.pts[i * 3 + 1]]);
+  const kept = simplify(ring, tol);
+  const out: number[] = [];
+  let j = 0;
+  for (const [x, y] of kept) {
+    while (j < n && (ring[j][0] !== x || ring[j][1] !== y)) j++;
+    if (j < n) out.push(j);
+  }
+  return out;
+}
+
+export type AreaOp = 'union' | 'subtract' | 'intersect' | 'exclude';
+
+function itemArea(f: VecFrame, r: VecRef): MultiPolygon | null {
+  if (r.kind === 'stroke') {
+    const s = f.strokes.find((x) => x.id === r.id);
+    const ring = s ? strokeRing(s) : [];
+    return ring.length >= 3 ? polygonClipping.union([[ring]]) : null;
+  }
+  const fill = f.fills.find((x) => x.id === r.id);
+  if (!fill) return null;
+  const rings = flatten(parsePath(fill.d), 1.5);
+  if (!rings.length) return null;
+  const polys: MultiPolygon = rings.map((ring) => [ring]);
+  return fill.rule === 'nonzero' ? polygonClipping.union(polys[0], ...polys.slice(1)) : polygonClipping.xor(polys[0], ...polys.slice(1));
+}
+
+/**
+ * The picked strokes and fills combined into one fill, in drawing order: Add joins them, Subtract takes the upper
+ * ones out of the lowest, Intersect keeps where all overlap, Exclude keeps where an odd number overlap. The fill takes
+ * the lowest one's colour and its place among the fills; the picked items go. Null when there is nothing left.
+ */
+export function combine(f: VecFrame, refs: VecRef[], op: AreaOp): { frame: VecFrame; id: string } | null {
+  const order = (r: VecRef): number => (r.kind === 'fill' ? f.fills.findIndex((x) => x.id === r.id) : f.fills.length + f.strokes.findIndex((x) => x.id === r.id));
+  const picked = refs.filter((r) => order(r) >= 0 && (r.kind === 'fill' ? f.fills.some((x) => x.id === r.id) : f.strokes.some((x) => x.id === r.id))).sort((a, b) => order(a) - order(b));
+  if (picked.length < 2) return null;
+  const areas = picked.map((r) => itemArea(f, r)).filter((a): a is MultiPolygon => !!a && a.length > 0);
+  if (areas.length < 2) return null;
+  const [first, ...rest] = areas;
+  const out = op === 'union' ? polygonClipping.union(first, ...rest)
+    : op === 'subtract' ? polygonClipping.difference(first, ...rest)
+      : op === 'intersect' ? polygonClipping.intersection(first, ...rest)
+        : polygonClipping.xor(first, ...rest);
+  const low = picked[0];
+  const src = low.kind === 'fill' ? f.fills.find((x) => x.id === low.id) : f.strokes.find((x) => x.id === low.id);
+  const rings: Ring[] = out.flatMap((poly) => poly.map((ring) => simplify(ring as Ring, 0.25, true)));
+  const fill: VecFill = { id: uid('vp'), d: ringsToD(rings), color: src?.color ?? '#000000', ...(src?.alpha !== undefined && src.alpha < 1 ? { alpha: src.alpha } : {}) };
+  const without = removeItems(f, picked);
+  if (!rings.length) return { frame: without, id: '' };
+  const at = low.kind === 'fill' ? Math.min(f.fills.findIndex((x) => x.id === low.id), without.fills.length) : without.fills.length;
+  const fills = without.fills.slice();
+  fills.splice(at, 0, fill);
+  return { frame: { ...without, fills }, id: fill.id };
+}
+
+/** A new drawing at content-local frame `local`: the one showing there ends just before, and the new one is empty, or a copy of it. */
+export function insertDrawing(doc: VectorDoc, local: number, copy: boolean): { doc: VectorDoc; index: number } | null {
+  const i = vecIndexAt(doc, local);
+  if (i < 0) return null;
+  const starts = vecStarts(doc);
+  const k = local - starts[i];
+  if (k <= 0) return null;
+  const src = doc.frames[i];
+  const last = i === doc.frames.length - 1;
+  const fresh: VecFrame = copy
+    ? { ...src, id: uid('vf'), hold: last ? 1 : Math.max(1, src.hold - k), strokes: src.strokes.map((s) => ({ ...s, id: uid('vs') })), fills: src.fills.map((x) => ({ ...x, id: uid('vp') })) }
+    : { ...emptyFrame(last ? 1 : Math.max(1, src.hold - k)) };
+  const frames = doc.frames.slice();
+  frames[i] = { ...src, hold: k };
+  frames.splice(i + 1, 0, fresh);
+  return { doc: { ...doc, frames }, index: i + 1 };
+}
+
+/** The drawing at `local` holds one frame longer (what follows it in the block moves along). */
+export function holdLonger(doc: VectorDoc, local: number, by: number): VectorDoc {
+  const i = vecIndexAt(doc, local);
+  if (i < 0) return doc;
+  const frames = doc.frames.slice();
+  frames[i] = { ...frames[i], hold: Math.max(1, frames[i].hold + by) };
+  return { ...doc, frames };
+}
+
+/** Every drawing with its strokes and fills renumbered (a pasted or duplicated block must not share ids). */
+export function freshIds(doc: VectorDoc): VectorDoc {
+  return { frames: doc.frames.map((f) => ({ ...f, id: uid('vf'), strokes: f.strokes.map((s) => ({ ...s, id: uid('vs') })), fills: f.fills.map((x) => ({ ...x, id: uid('vp') })) })) };
+}
+
+const esc = (s: string): string => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch] as string);
+
+/** One drawing of the block as an SVG file of the movie's size: its fills, then its strokes as filled outlines. */
+export function frameSvg(f: VecFrame, movie: Movie): string {
+  const body: string[] = [];
+  for (const x of f.fills) body.push(`<path d="${esc(x.d)}" fill="${esc(x.color)}"${x.alpha !== undefined && x.alpha < 1 ? ` fill-opacity="${x.alpha}"` : ''} fill-rule="${x.rule ?? 'evenodd'}"/>`);
+  for (const s of f.strokes) body.push(`<path d="${esc(strokeD(s))}" fill="${esc(s.color)}"${s.alpha !== undefined && s.alpha < 1 ? ` fill-opacity="${s.alpha}"` : ''}/>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${movie.width}" height="${movie.height}" viewBox="0 0 ${movie.width} ${movie.height}">\n${body.join('\n')}\n</svg>\n`;
+}
+
+/** The vector document of a block, or an empty one when a file lost it. */
+export function docOf(c: Content): VectorDoc {
+  return c.vec ?? newVectorDoc();
+}
