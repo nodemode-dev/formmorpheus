@@ -310,5 +310,17 @@ export function normalizeMovie(raw: unknown): Movie {
   }) : [];
   if (panels.length || (board && typeof board.track === 'string')) m.board = { panels, ...(board && typeof board.track === 'string' ? { track: board.track } : {}) };
   else delete m.board;
+  const library = arr(m.library).filter(isObj).filter((it) => typeof it.id === 'string' && it.id && !BAD_IDS.has(it.id as string)).map((it): Obj | null => {
+    const name = str(it.name, 'Untitled');
+    if (it.kind === 'action') {
+      const length = Math.max(1, Math.min(ACTION_MAX_FRAMES, Math.round(num(it.length, 1))));
+      const lanes = arr(it.lanes).map(lane).filter((l): l is Obj => l !== null && hasKind(l.kind)).map((l) => actionLane(l, length));
+      return lanes.length ? { id: it.id, kind: 'action', name, length, lanes } : null;
+    }
+    const c = it.kind === 'drawing' ? content(it.content) : null;
+    return c ? { id: it.id, kind: 'drawing', name, content: c } : null;
+  }).filter((it): it is Obj => it !== null);
+  if (library.length) m.library = library;
+  else delete m.library;
   return m as unknown as Movie;
 }

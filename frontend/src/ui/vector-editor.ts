@@ -10,6 +10,7 @@ import {
 } from '../engine/vector';
 import type { VecFrame, VecRef, VecStroke } from '../engine/vector-types';
 import { drawVectorFrame, pathOf } from '../engine/vector-draw';
+import { blendShapes, clipShapes, mergeShapes, restack, splitStroke, weldStrokes } from '../engine/vector-shape-ops';
 import type { Content, Track } from '../engine/types';
 import { fillAt } from './vector-fill';
 import { el, q, setClass, setHidden, setText } from './dom';
@@ -18,6 +19,7 @@ import { icon } from './icons';
 import { toast } from './toast';
 
 export type VecTool = 'brush' | 'eraser' | 'select' | 'points' | 'fill';
+export type ShapeOp = AreaOp | 'clip' | 'merge' | 'blend' | 'weld' | 'split' | 'raise' | 'lower';
 
 export interface VectorEditorHooks {
   view(): View | null;
@@ -146,6 +148,51 @@ export class VectorEditor {
     setClass(this.host, 'fm-vec-editing', false);
     cancelAnimationFrame(this.loop);
     this.loop = 0;
+    for (const fn of this.watchers) fn();
+  }
+
+  private readonly watchers: Array<() => void> = [];
+  /** The point of the stroke in Edit Points that was last pressed (a pen sample index), for Split. */
+  private node: number | null = null;
+
+  /** Runs `fn` whenever the editor opens, closes, or its picked shapes or tool change. */
+  onChange(fn: () => void): void { this.watchers.push(fn); }
+
+  /** What the shape bar can do now: the picked shapes and strokes, and whether a point of a stroke is pressed. */
+  state(): { shapes: number; strokes: number; point: boolean } {
+    return { shapes: this.picked.length, strokes: this.picked.filter((r) => r.kind === 'stroke').length, point: this.tool === 'points' && !!this.pointsOf && this.node !== null };
+  }
+
+  /** The shape bar's operations on the drawing under the Playhead; each is one step. */
+  shapeOp(op: ShapeOp): void {
+    const c = this.content();
+    const i = c ? this.index(c) : -1;
+    if (!c || !c.vec || i < 0) return;
+    const f = c.vec.frames[i];
+    if (op === 'union' || op === 'subtract' || op === 'intersect' || op === 'exclude') { this.areaOp(op); return; }
+    if (op === 'raise' || op === 'lower') {
+      if (!this.picked.length) return;
+      const refs = this.picked;
+      this.engine.run(op === 'raise' ? 'Raise' : 'Lower', (mv) => editFrame(mv, c.id, i, (fr) => restack(fr, refs, op === 'raise' ? 1 : -1)));
+      this.patchBar();
+      return;
+    }
+    const res = op === 'clip' ? clipShapes(f, this.picked)
+      : op === 'merge' ? mergeShapes(f, this.picked)
+        : op === 'blend' ? blendShapes(f, this.picked)
+          : op === 'weld' ? weldStrokes(f, this.picked)
+            : this.pointsOf !== null && this.node !== null ? splitStroke(f, this.pointsOf, this.node) : null;
+    if (!res) {
+      toast(t(op === 'weld' ? 'Pick two strokes to weld.' : op === 'split' ? 'In Edit Points, press a point inside a stroke to split it there.' : 'Pick two or more shapes first.'), 'info', { ms: 2200 });
+      return;
+    }
+    const label = { clip: 'Clip', merge: 'Merge', blend: 'Blend', weld: 'Weld', split: 'Split' }[op];
+    if (this.engine.run(label, (mv) => editFrame(mv, c.id, i, () => res.frame))) {
+      this.picked = res.ids;
+      if (op === 'split') { this.pointsOf = null; this.node = null; this.tool = 'select'; }
+    }
+    this.patchBar();
+    this.schedule();
   }
 
   setTool(tool: VecTool): void {
@@ -235,6 +282,7 @@ export class VectorEditor {
   }
 
   private patchBar(): void {
+    for (const fn of this.watchers) fn();
     const c = this.content();
     for (const b of Array.from(this.bar.querySelectorAll<HTMLButtonElement>('[data-tool]'))) {
       setClass(b, 'is-on', b.dataset.tool === this.tool);
@@ -395,6 +443,7 @@ export class VectorEditor {
           let best = -1, bestD = 10 * px;
           for (const n of nodes) { const dd = Math.hypot(s.pts[n * 3] - at[0], s.pts[n * 3 + 1] - at[1]); if (dd < bestD) { bestD = dd; best = n; } }
           if (best >= 0) {
+            this.node = best;
             const pos = nodes.indexOf(best);
             const gapTo = (o: number): number => (o >= 0 && o < nodes.length ? Math.hypot(s.pts[nodes[o] * 3] - s.pts[best * 3], s.pts[nodes[o] * 3 + 1] - s.pts[best * 3 + 1]) : 0);
             const reach = Math.max(gapTo(pos - 1), gapTo(pos + 1), 12 * px);
@@ -404,6 +453,9 @@ export class VectorEditor {
         }
         const r = this.hit(f, at[0], at[1], 4 * px);
         this.pointsOf = r?.kind === 'stroke' ? r.id : null;
+        this.node = null;
+        // the stroke whose points show is also the picked one, so Raise, Lower and Weld reach it
+        if (r?.kind === 'stroke') this.picked = e.shiftKey && !this.picked.some((p) => p.id === r.id) ? [...this.picked, r] : [r];
         break;
       }
       case 'fill': {

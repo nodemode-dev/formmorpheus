@@ -8,7 +8,8 @@ import { setButtonAction, setInstancePlay, symbolById } from '../engine/symbols'
 import { markersOf } from '../engine/marker-ops';
 import { stateFrames } from '../io/html-export';
 import { tf } from './i18n-fill';
-import { el, q, setHidden, setText } from './dom';
+import { el, q, setClass, setHidden, setText } from './dom';
+import { exposures } from './frames-grid';
 import { t } from './i18n';
 import { icon } from './icons';
 
@@ -19,7 +20,13 @@ const KIND_LABEL: Record<string, string> = {
 
 type Field = 'x' | 'y' | 'scale' | 'rotation' | 'opacity';
 
-interface LibRow { key: string; kind: string; name: string; detail: string; target: string | null; img?: string | null }
+interface LibRow { key: string; kind: string; name: string; detail: string; target: string | null; img?: string | null; lib?: string }
+
+/** What the Library and Objects tabs ask of the Frames interface: a saved item's menu, and using one. */
+export interface DockHooks {
+  libMenu(itemId: string, x: number, y: number): void;
+  useItem(itemId: string): void;
+}
 
 /** What the Library asks of symbols (app/features/symbols.ts): placing one, its row menu and its picture. */
 export interface DockSymbols {
@@ -70,7 +77,18 @@ export function libraryRows(m: Movie): { title: string; rows: LibRow[] }[] {
     const row: LibRow = { key: e.key, kind: e.kind, name: e.name, detail: e.uses.length === 1 ? t('1 use') : t('{n} uses').replace('{n}', String(e.uses.length)), target: e.uses[0]?.id ?? null };
     (e.kind === 'drawing' ? drawings : media).push(row);
   }
+  const saved = m.library ?? [];
+  const actions: LibRow[] = saved.filter((x) => x.kind === 'action').map((x) => ({
+    key: x.id, kind: 'action', lib: x.id, target: null, name: x.name,
+    detail: x.kind === 'action' ? `${t('Action')} · ${t('{n} frames').replace('{n}', String(x.length + 1))}` : '',
+  }));
+  const keptDrawings: LibRow[] = saved.filter((x) => x.kind === 'drawing').map((x) => ({
+    key: x.id, kind: 'saved', lib: x.id, target: null, name: x.name,
+    detail: x.kind === 'drawing' ? t(KIND_LABEL[x.content.kind] ?? x.content.kind) : '',
+  }));
   return [
+    { title: t('Actions'), rows: actions },
+    { title: t('Saved Drawings'), rows: keptDrawings },
     { title: t('Symbols'), rows: symbols },
     { title: t('Drawings and Flipbooks'), rows: drawings },
     { title: t('Groups and Characters'), rows: groups },
@@ -78,7 +96,7 @@ export function libraryRows(m: Movie): { title: string; rows: LibRow[] }[] {
   ].filter((s) => s.rows.length);
 }
 
-const ROW_ICON: Record<string, string> = { symbol: 'smartObject', vector: 'penTool', drawing: 'brush', group: 'folder', character: 'folderOpen', image: 'image', video: 'film', audio: 'play', font: 'charA' };
+const ROW_ICON: Record<string, string> = { action: 'keyframe', saved: 'save', symbol: 'smartObject', vector: 'penTool', drawing: 'brush', group: 'folder', character: 'folderOpen', image: 'image', video: 'film', audio: 'play', font: 'charA' };
 
 /**
  * The Frames interface's right column: Properties (the picked block's place, size, turn and opacity at the Playhead,
@@ -94,12 +112,20 @@ export class FramesDock {
   private readonly nameInput: HTMLInputElement;
   private queued = 0;
   private libSig = '';
+  private objSig = '';
+  private readonly objs: HTMLElement;
+  hooks: DockHooks | null = null;
 
   constructor(private readonly engine: Engine, private readonly symbols: DockSymbols | null = null) {
     this.root = el(`<aside class="fm-fr-dock">
 <div class="fm-fr-tabs" role="tablist">
 <button class="fm-fr-tab is-on" type="button" role="tab" data-tab="props">${t('Properties')}</button>
+<button class="fm-fr-tab" type="button" role="tab" data-tab="objs">${t('Objects')}</button>
 <button class="fm-fr-tab" type="button" role="tab" data-tab="lib">${t('Library')}</button>
+</div>
+<div class="fm-fr-pane" data-pane="objs" hidden>
+<p class="fm-fr-k" data-v="objtrack"></p>
+<div class="fm-fr-objs"></div>
 </div>
 <div class="fm-fr-pane" data-pane="props">
 <div class="fm-fr-empty">
@@ -136,7 +162,13 @@ export class FramesDock {
 </div>
 </div>
 </div>
-<div class="fm-fr-pane" data-pane="lib" hidden><div class="fm-fr-lib"></div></div>
+<div class="fm-fr-pane" data-pane="lib" hidden>
+<div class="fm-fr-libbar">
+<button class="cv-btn" type="button" data-cmd="lib-save-action">${t('Save Action')}</button>
+<button class="cv-btn" type="button" data-cmd="lib-save-drawing">${t('Save Drawing')}</button>
+</div>
+<div class="fm-fr-lib"></div>
+</div>
 </aside>`);
     this.props = q(this.root, '[data-pane="props"]');
     this.lib = q(this.root, '.fm-fr-lib');
@@ -152,11 +184,29 @@ export class FramesDock {
     });
     q(this.root, '.fm-fr-tabs').addEventListener('click', (e) => {
       const tab = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]')?.dataset.tab;
-      if (tab) this.showTab(tab === 'lib' ? 'lib' : 'props');
+      if (tab) this.showTab(tab === 'lib' || tab === 'objs' ? tab : 'props');
+    });
+    this.objs = q(this.root, '.fm-fr-objs');
+    this.objs.addEventListener('click', (e) => {
+      const r = (e.target as HTMLElement).closest<HTMLElement>('[data-obj]');
+      if (!r?.dataset.obj) return;
+      const track = this.engine.selection.track;
+      // a part inside a group is picked through its group; a drawing row goes to where that drawing starts
+      if (r.dataset.part) this.engine.select([r.dataset.part]);
+      else this.engine.select([r.dataset.obj], track);
+      if (r.dataset.at) { this.engine.stop(); this.engine.seek(Number(r.dataset.at)); }
     });
     this.lib.addEventListener('click', (e) => {
       const id = (e.target as HTMLElement).closest<HTMLElement>('[data-target]')?.dataset.target;
       if (id) this.engine.select([id]);
+    });
+    const libRow = (e: Event): HTMLElement | null => (e.target as HTMLElement).closest<HTMLElement>('[data-lib]');
+    this.lib.addEventListener('dblclick', (e) => { const r = libRow(e); if (r?.dataset.lib) this.hooks?.useItem(r.dataset.lib); });
+    this.lib.addEventListener('contextmenu', (e) => {
+      const r = libRow(e);
+      if (!r?.dataset.lib || !this.hooks) return;
+      e.preventDefault();
+      this.hooks.libMenu(r.dataset.lib, e.clientX, e.clientY);
     });
     const symRow = (e: Event): HTMLElement | null => (e.target as HTMLElement).closest<HTMLElement>('[data-sid]');
     this.lib.addEventListener('dblclick', (e) => { const r = symRow(e); if (r?.dataset.sid) this.symbols?.place(r.dataset.sid); });
@@ -208,12 +258,13 @@ export class FramesDock {
       const v = Number(firstIn.value);
       if (c?.symbol && Number.isFinite(v)) this.engine.run('Symbol First Frame', (m) => setInstancePlay(m, c.id, c.symbol?.play ?? 'loop', v - 1));
     });
-    for (const ev of ['movie', 'selection', 'time', 'projects'] as const) engine.on(ev, () => this.schedule());
+    for (const ev of ['movie', 'selection', 'time', 'projects', 'mode'] as const) engine.on(ev, () => this.schedule());
   }
 
-  showTab(tab: 'props' | 'lib'): void {
+  showTab(tab: 'props' | 'objs' | 'lib'): void {
     for (const b of Array.from(this.root.querySelectorAll<HTMLElement>('.fm-fr-tab'))) b.classList.toggle('is-on', b.dataset.tab === tab);
     setHidden(this.props, tab !== 'props');
+    setHidden(q(this.root, '[data-pane="objs"]'), tab !== 'objs');
     setHidden(q(this.root, '[data-pane="lib"]'), tab !== 'lib');
     this.schedule();
   }
@@ -230,6 +281,12 @@ export class FramesDock {
     const local = this.engine.frame - c.start;
     this.engine.run(t('Move'), (m) => ops.updateContent(m, c.id, (cc) => {
       const keyed = cc.keys.some((l) => l.kind === 'move') && local >= 0 && local < cc.duration;
+      if (keyed && this.engine.mode === 'compose') {
+        // Compose moves, scales or turns the whole motion, as a drag of the box there does
+        const now = animate(cc, local);
+        const by = f === 'scale' ? { scaleX: { mul: now.scaleX ? v / 100 / now.scaleX : 1 }, scaleY: { mul: now.scaleY ? v / 100 / now.scaleY : 1 } } : { [f]: { add: v - (f === 'x' ? now.x : f === 'y' ? now.y : now.rotation) } };
+        return keyOps.offsetKeys(cc, 'move', by);
+      }
       if (keyed) {
         const vals: Record<string, number> = f === 'scale' ? { scaleX: v / 100, scaleY: v / 100 } : { [f]: v };
         return keyOps.setKeys(cc, 'move', local, vals);
@@ -263,7 +320,9 @@ export class FramesDock {
       this.put(this.fields.get('opacity') as HTMLInputElement, String(Math.round(c.opacity * 100)));
       setText(q(this.root, '[data-v="start"]'), String(c.start + 1));
       setText(q(this.root, '[data-v="dur"]'), t('{n} frames').replace('{n}', String(c.duration)));
-      setText(q(this.root, '[data-v="keyed"]'), c.keys.some((l) => l.kind === 'move') ? t('This block has keyframes: a value you type sets a key at the Playhead.') : '');
+      setText(q(this.root, '[data-v="keyed"]'), !c.keys.some((l) => l.kind === 'move') ? ''
+        : this.engine.mode === 'compose' ? t('This block has keyframes: in Compose a value you type moves, scales or turns its whole motion.')
+          : t('This block has keyframes: a value you type sets a key at the Playhead.'));
       const def = c.symbol ? symbolById(m, c.symbol.id) : null;
       setHidden(q(this.root, '.fm-fr-sym'), !def);
       if (def && c.symbol) {
@@ -280,6 +339,53 @@ export class FramesDock {
       }
     }
     if (!q(this.root, '[data-pane="lib"]').hidden) this.patchLib(m);
+    if (!q(this.root, '[data-pane="objs"]').hidden) this.patchObjs(m);
+  }
+
+  /**
+   * The Objects tab: what is on the current layer, in time order; under a Vector drawing or a Flipbook each of its
+   * drawings, under a group its parts. The rows are made again only when that list changes; what is picked and the
+   * drawing under the Playhead are marked in place.
+   */
+  private patchObjs(m: Movie): void {
+    const track = m.tracks.find((x) => x.id === this.engine.selection.track) ?? null;
+    setText(q(this.root, '[data-v="objtrack"]'), track ? track.name : t('Layer'));
+    type ObjRow = { id: string; depth: number; name: string; detail: string; icon: string; at?: number; to?: number; part?: string };
+    const rows: ObjRow[] = [];
+    for (const c of track ? [...track.content].sort((a, b) => a.start - b.start) : []) {
+      rows.push({ id: c.id, depth: 0, name: c.name, detail: `${t(c.character ? 'Character' : KIND_LABEL[c.kind] ?? c.kind)} · ${c.start + 1}-${c.start + c.duration}`, icon: ROW_ICON[c.kind] ?? (c.kind === 'flipbook' ? 'brush' : 'image') });
+      for (const xp of exposures(c, c.start + c.duration - 1)) {
+        if (rows.length > 600) break;
+        rows.push({ id: c.id, depth: 1, name: tf('Drawing {n}', { n: String(xp.n) }), detail: xp.blank ? t('Empty') : xp.from === xp.to ? String(xp.from + 1) : `${xp.from + 1}-${xp.to + 1}`, icon: 'penTool', at: xp.from, to: xp.to });
+      }
+      if (c.kind === 'group') for (const tr of c.tracks) for (const p of tr.content) rows.push({ id: c.id, depth: 1, name: p.name, detail: t(KIND_LABEL[p.kind] ?? p.kind), icon: ROW_ICON[p.kind] ?? 'image', part: p.id });
+    }
+    const sig = JSON.stringify(rows);
+    if (sig !== this.objSig) {
+      this.objSig = sig;
+      const frag = document.createDocumentFragment();
+      if (!track) frag.appendChild(el(`<p class="fm-fr-note">${t('Pick a layer in the frame grid to see what is on it.')}</p>`));
+      else if (!rows.length) frag.appendChild(el(`<p class="fm-fr-note">${t('Nothing on this layer yet.')}</p>`));
+      for (const r of rows) {
+        const row = el(`<button class="fm-fr-librow fm-fr-obj" type="button">${icon(r.icon, 14)}<span class="fm-fr-libname"></span><span class="fm-fr-libdet"></span></button>`);
+        row.dataset.obj = r.id;
+        if (r.depth) row.classList.add('is-sub');
+        if (r.at !== undefined) { row.dataset.at = String(r.at); row.dataset.to = String(r.to); }
+        if (r.part) row.dataset.part = r.part;
+        setText(q(row, '.fm-fr-libname'), r.name);
+        setText(q(row, '.fm-fr-libdet'), r.detail);
+        frag.appendChild(row);
+      }
+      this.objs.replaceChildren(frag);
+    }
+    const sel = new Set(this.engine.selection.content);
+    const f = this.engine.frame;
+    for (const row of Array.from(this.objs.querySelectorAll<HTMLElement>('[data-obj]'))) {
+      const on = row.dataset.at !== undefined
+        ? sel.has(row.dataset.obj ?? '') && f >= Number(row.dataset.at) && f <= Number(row.dataset.to)
+        : !row.dataset.part && sel.has(row.dataset.obj ?? '');
+      setClass(row, 'is-on', on);
+    }
   }
 
   private clickSig = '';
@@ -320,6 +426,7 @@ export class FramesDock {
       for (const r of s.rows) {
         const row = el(`<button class="fm-fr-librow" type="button">${icon(ROW_ICON[r.kind] ?? 'image', 14)}<span class="fm-fr-libname"></span><span class="fm-fr-libdet"></span></button>`);
         if (r.target) row.dataset.target = r.target;
+        if (r.lib) { row.dataset.lib = r.lib; row.title = r.kind === 'action' ? t('Double-click: put this action on the picked block at the Playhead. Right-click for more.') : t('Double-click: place this drawing at the Playhead. Right-click for more.'); }
         if (r.kind === 'symbol') {
           row.dataset.sid = r.key;
           row.draggable = true;
