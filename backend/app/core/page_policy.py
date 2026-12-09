@@ -26,6 +26,9 @@ EXTRA = (
     (b"x-content-type-options", b"nosniff"),
     (b"referrer-policy", b"no-referrer"),
 )
+HASHED = "/assets/"
+CACHE_HASHED = b"public, max-age=31536000, immutable"
+CACHE_PAGE = b"no-cache"
 _made: dict[tuple[str, int, int], bytes] = {}
 
 
@@ -59,11 +62,15 @@ class PagePolicy:
             await self.app(scope, receive, send)
             return
 
+        cache = CACHE_HASHED if str(scope.get("path", "")).startswith(HASHED) else CACHE_PAGE
+
         async def with_policy(message) -> None:
             if message["type"] == "http.response.start":
                 headers = [(k, v) for k, v in message.get("headers", []) if k.lower() != b"content-security-policy"]
                 headers.append((b"content-security-policy", policy()))
                 headers.extend(EXTRA)
+                if not any(k.lower() == b"cache-control" for k, _ in headers):
+                    headers.append((b"cache-control", cache))
                 message = {**message, "headers": headers}
             await send(message)
 

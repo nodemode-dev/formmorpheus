@@ -605,3 +605,17 @@ Brush libraries live as `Brushes/<Library>/<Set>/<Brush>.brush` (the export form
 - Renaming a movie dropped its tags (they are keyed by movie name in `.tags.json`, and `set_tags` prunes names with no file). `library.rename_project` now moves the tag entry to the new name inside the same lock.
 - Checked: `/api/audio-encode/mp3` and `/api/proxy/make` sit behind `GuardMiddleware` (a foreign Origin or Host gets 403), take no path (input and output are fixed names in a fresh job folder that is removed after the response), allow only listed rates and sizes, and never pass user text to ffmpeg. Pen Link per-address tries and the 25-try ceiling read correctly.
 - Hardened (was "known and left"): the proxy and MP3 routes pass `-protocol_whitelist file`, and the proxy refuses an upload that starts as a text playlist (`#EXTM3U`, `ffconcat`, `<`, `file `); the MP3 route already requires a RIFF/WAVE header. Input stays the fixed `in.media` / `in.wav` in the job folder. curl: a real mp4 still makes a 640x360 proxy (200), a playlist gets 400.
+
+## v0.45.3 · the window always loads the interface it was installed with {#page-cache}
+
+- refers-to: app/core/page_policy.py :: `HASHED`, `CACHE_HASHED`, `CACHE_PAGE`, `PagePolicy.__call__`
+- kind: fix
+- logged: v0.45.3 · 2026-12-09 EST
+
+A Windows 11 tester on 0.45.1 recorded the Playhead bug that 0.45.1 fixed. Their About box read "Version 0.39.0, Engine 0.45.1 · win32 · desktop": the engine was new, the interface was 0.39.0, so none of #44 (Dream, Frames, Board, vectors, symbols, the HTML page) showed either. The 0.45.1 Windows release itself is right: its portable zip's `engine/_internal/frontend_dist` holds the 0.45.1 interface (the bundle names 0.45.1 and has the Dream, Frames and Board switch and File > HTML Page) and nothing from 0.39.0.
+
+The page comes from the engine at `http://127.0.0.1:9496` (the shell's preferred port, so the same address every launch), and WebView2 keeps an HTTP cache in the app's profile. Starlette's `StaticFiles` sends `index.html` with `etag` and `last-modified` and no `cache-control`, so Chromium may reuse it without asking, for a tenth of the time since `last-modified` (heuristic freshness). A cached 0.39.0 `index.html` names 0.39.0's hashed scripts, which are cached too, so the whole old interface comes back over a new engine. Shown with a Chromium profile kept across two launches and Starlette serving a page with a `last-modified` three days old: after the page was replaced and the browser started again, it still showed the old page; with `cache-control: no-cache` it showed the new one.
+
+`PagePolicy` (already on every non-API response) now adds `cache-control` when a response has none: `public, max-age=31536000, immutable` under `/assets/`, whose names carry a content hash, and `no-cache` for everything else, so `index.html` and the unhashed files are asked for each launch and answered 304 when unchanged (curl: `/` 200 with `no-cache`, then 304 with its etag; an asset `immutable`; `/api/` untouched). A machine that already holds an old page in its cache can keep using it until that copy's heuristic freshness runs out, because the cache does not ask the engine before then; once the page is fetched again it carries `no-cache` and the problem does not come back. A hard reload in the window (Ctrl+Shift+R) or clearing the WebView2 cache fetches it at once. Not run in WebView2 itself.
+
+Checked: the engine suite, 857 passed.
