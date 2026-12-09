@@ -13,6 +13,7 @@ import { SCRUB_SPEEDS, UI_FONT_SIZES, UI_SCALES, UNDO_CHOICES, loadPrefs, savePr
 import { LibraryFolderDialog } from './library-folder';
 import { THEATER_LAYOUTS, setTheaterLayout, theaterLayout } from './shell-opts';
 import { NEW_MOVIE_LAYOUTS, chooseNewMovieLayout, newMovieLayout } from './interface-pref';
+import { buttonSymbols, setButtonSymbols } from './symbol-pref';
 import { PenSettingsPage } from './pen-settings';
 import { THEMES, readChoice, setAccent, setIntensity, setTheme, themeSwatchesHtml } from './themes';
 import { VIDEO_TOOLS, VideoToolsPage } from './video-tools';
@@ -51,6 +52,7 @@ export class SettingsDialog extends Dialog {
   private readonly whatsNewRow = checkRow('Show What\'s New after an update', (v) => this.change({ whatsNewAuto: v }));
   private readonly layoutRow = selectRow('Theater layout', THEATER_LAYOUTS, (v) => setTheaterLayout(v === 'library' ? 'library' : 'gallery'));
   private readonly newLayoutRow = selectRow('New movies open in', NEW_MOVIE_LAYOUTS, (v) => chooseNewMovieLayout(v === 'frames' ? 'frames' : 'dream'));
+  private readonly buttonsRow = checkRow('Button symbols', (v) => setButtonSymbols(v));
   private readonly autosaveRow = selectRow('Autosave every', AUTOSAVE_CHOICES, (v) => this.change({ autosaveSeconds: Number(v) }));
   private readonly accentRow = colorRow('Accent', (v) => { setAccent(v); this.sync(); });
   private readonly intensityRow = sliderRow('Accent intensity (%)', 0, 150, 5, (v) => setIntensity(v / 100));
@@ -147,6 +149,7 @@ export class SettingsDialog extends Dialog {
       grp('Startup', this.homeRow.el, this.homeCloseRow.el, this.whatsNewRow.el, nt('The Theater, your wall of movies, covers the stage while no movie is open. What\'s New lists the recent additions and opens once after an update when the third choice is on.')),
       grp('Theater', this.layoutRow.el, nt('Gallery shows your movies as a wall of posters with their names. Library adds a standing sidebar, filter and sort, and each movie\'s kind and age.')),
       grp('New movies', this.newLayoutRow.el, nt('Dream puts the Stage over the Timeline of blocks. Frames adds a frame grid, a tools column, Properties and the Library. Each movie remembers the interface it was last open in.')),
+      grp('Symbols', this.buttonsRow.el, nt('Adds Button to the symbol types. A button has Up, Over, Down and Hit frames; the HTML export makes it answer the pointer, and elsewhere it shows its Up frame.')),
       grp('Saving', this.autosaveRow.el, nt('A movie is in the Theater from the moment you make it, and every step you take is written to it within a moment. There is nothing to save. This interval is a safety net: it writes the open movie again if a write was ever missed.')),
       grp('Settings Storage', pathRow('Settings folder', this.dataPath), pathRow('Library folder', this.libraryPath), this.libraryBtn, nt('The library is where your movies are kept: on this computer, in iCloud Drive or in a folder of your own. Window preferences such as this page, the theme and the interface scale stay in this window\'s own storage.')),
       grp('Reset', reset));
@@ -258,6 +261,7 @@ export class SettingsDialog extends Dialog {
     this.autosaveRow.set(String(p.autosaveSeconds));
     this.layoutRow.set(theaterLayout());
     this.newLayoutRow.set(newMovieLayout());
+    this.buttonsRow.set(buttonSymbols());
     this.themeAutoRow.set(p.themeAuto);
     this.themeLightRow.set(p.themeLight);
     this.themeDarkRow.set(p.themeDark);

@@ -295,6 +295,30 @@ export interface Content {
   character?: CharacterInfo;
   /** Vector only: its drawings of strokes and fills (engine/vector.ts). */
   vec?: import('./vector-types').VectorDoc;
+  /** Group only: this group is an instance of a symbol of the movie (engine/symbols.ts). Absent: a plain group. */
+  symbol?: SymbolRef;
+}
+
+export type SymbolType = 'graphic' | 'clip' | 'button';
+/** How a Graphic instance runs through its symbol's frames: over and over, once then holding the last, or one frame (its offset). */
+export type SymbolPlay = 'loop' | 'once' | 'single';
+
+/** The link from an instance to its symbol; `len` is the symbol's length in frames, kept in step with it. */
+export interface SymbolRef { id: string; play: SymbolPlay; len: number }
+
+/** A named frame of a symbol's own timeline. */
+export interface FrameLabel { frame: number; name: string }
+
+/** A reusable piece of animation: its own tracks, kept once; every instance shows the same tracks and an edit in one reaches all. */
+export interface SymbolDef {
+  id: string;
+  name: string;
+  type: SymbolType;
+  tracks: Track[];
+  /** Frames of its timeline: the end of its last block. */
+  duration: number;
+  /** Absent: none. */
+  labels?: FrameLabel[];
 }
 
 /** A character: a Group whose inner contents are named parts. `parts` maps a part name to its inner content id. */
@@ -507,6 +531,8 @@ export interface Movie {
   scenes?: SceneMark[];
   /** The interface the movie was last open in. Absent: Dream. */
   layout?: Exclude<UiLayout, 'dream'>;
+  /** The movie's symbols (engine/symbols.ts). Absent: none. */
+  symbols?: SymbolDef[];
   onion: OnionSettings;
   tracks: Track[];
   assets: Record<string, Asset>;

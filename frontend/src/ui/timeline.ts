@@ -269,6 +269,12 @@ export class TimelineView {
       const g = engine.selected.length === 1 && engine.selected[0].kind === 'group' ? engine.selected[0] : null;
       return g && this.opened.has(g.id) ? g.id : null;
     };
+    groupCtx.open = (id) => {
+      if (this.opened.has(id)) return;
+      this.opened.add(id);
+      this.layoutFor = null;
+      this.schedule();
+    };
     this.heads = new TrackHeads(this.lanes, engine, {
       laneTop: (i) => this.laneTop(i), blockH: () => BLOCK_H, laneAt: (y) => this.laneAt(y),
       menu: (x, y, id) => { this.engine.select([], id); this.hooks.trackMenu(x, y, id); },
