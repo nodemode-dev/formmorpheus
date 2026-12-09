@@ -1,6 +1,7 @@
 // The Library's saved items (Movie.library): actions, a block's keys to put on any block again, and drawings, a copy
 // of a Vector drawing, Drawing or Flipbook block with all its drawings to place again. Pure; no DOM.
-import type { Content, KeyLane, LibItem, Movie } from './types';
+import type { Content, KeyKind, KeyLane, LibItem, Movie } from './types';
+import { findContent } from './transform';
 import { ACTION_MAX_FRAMES } from './types';
 import { cloneContent, OpError, placeContent, updateContent } from './ops';
 import { locate, uid } from './model';
@@ -16,15 +17,27 @@ function withLibrary(movie: Movie, library: LibItem[]): Movie {
 }
 
 function top(movie: Movie, id: string): Content {
-  const c = locate(movie, id)?.content;
+  const c = locate(movie, id)?.content ?? findContent(movie, id);
   if (!c) throw new OpError('That content no longer exists.');
   return c;
 }
 
-/** The block's keys as a new action (Time Remap stays with its block); its first key becomes the action's frame 0. */
-export function saveAction(movie: Movie, id: string, name: string): { movie: Movie; item: LibItem } {
+/**
+ * The block's keys as a new action (Time Remap stays with its block); its first key becomes the action's frame 0.
+ * With `only`, just those keys (each a lane and a frame of the block), so a few picked properties make the action.
+ */
+export function saveAction(movie: Movie, id: string, name: string, only?: { kind: KeyKind; frame: number }[]): { movie: Movie; item: LibItem } {
   const c = top(movie, id);
-  const lanes = c.keys.filter((l) => l.kind !== 'time' && laneFrames(l).length);
+  const keep = (kind: KeyKind, frame: number): boolean => !only || only.some((o) => o.kind === kind && o.frame === frame);
+  const lanes = c.keys
+    .filter((l) => l.kind !== 'time')
+    .map((l) => {
+      if (!only) return l;
+      const channels: KeyLane['channels'] = {};
+      for (const ch in l.channels) channels[ch] = l.channels[ch].filter((k) => keep(l.kind, k.frame));
+      return { ...l, channels };
+    })
+    .filter((l) => laneFrames(l).length);
   if (!lanes.length) throw new OpError('This block has no keys to save as an action. Insert a keyframe first.');
   const frames = lanes.flatMap((l) => laneFrames(l));
   const first = Math.min(...frames), last = Math.max(...frames);
