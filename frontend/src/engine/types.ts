@@ -297,7 +297,12 @@ export interface Content {
   vec?: import('./vector-types').VectorDoc;
   /** Group only: this group is an instance of a symbol of the movie (engine/symbols.ts). Absent: a plain group. */
   symbol?: SymbolRef;
+  /** A Button instance: what a click does in the HTML export. Absent: play or pause. */
+  onClick?: ButtonAction;
 }
+
+/** Play or pause the movie, go to a marker and play from there, or open a web address in a new tab. */
+export type ButtonAction = { kind: 'play' } | { kind: 'goto'; marker: string } | { kind: 'url'; href: string };
 
 /** One story panel: a sketch in movie pixels, what happens, what is said, and how long it lasts in frames. */
 export interface BoardPanel {

@@ -47,4 +47,8 @@ export const table: Record<string, string> = {
   'Pick a panel to sketch on it.': "Izaberi panel na kom ćeš skicirati.",
   '1 panel became a scene on the Board track.': "1 panel je postao scena na stazi Board.", '{n} panels became scenes on the Board track.': "Paneli su postali scene na stazi Board: {n}.",
   'Add panels to the board first.': "Prvo dodaj panele u storibord.", 'That panel is no longer on the board.': "Taj panel više nije u storibordu.",
+  'HTML Page': "HTML stranica", 'Making the HTML page': "Pravi se HTML stranica", 'Making the HTML page... {n}%': "Pravi se HTML stranica... {n}%",
+  '{file} saved, with 1 button.': "{file} je sačuvan, sa 1 dugmetom.", '{file} saved, with {n} buttons.': "{file} je sačuvan, dugmadi: {n}.",
+  'The HTML page could not be made.': "HTML stranica nije mogla da se napravi.", 'On click': "Na klik", 'Web address': "Veb adresa",
+  'Play or pause': "Pusti ili pauziraj", 'Open a link': "Otvori link", 'Shows': "Prikazuje",
 };

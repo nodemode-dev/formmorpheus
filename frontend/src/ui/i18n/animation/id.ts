@@ -47,4 +47,8 @@ export const table: Record<string, string> = {
   'Pick a panel to sketch on it.': "Pilih panel untuk membuat sketsa di atasnya.",
   '1 panel became a scene on the Board track.': "1 panel menjadi adegan di trek Board.", '{n} panels became scenes on the Board track.': "{n} panel menjadi adegan di trek Board.",
   'Add panels to the board first.': "Tambahkan panel ke storyboard terlebih dahulu.", 'That panel is no longer on the board.': "Panel itu sudah tidak ada di storyboard.",
+  'HTML Page': "Halaman HTML", 'Making the HTML page': "Membuat halaman HTML", 'Making the HTML page... {n}%': "Membuat halaman HTML... {n}%",
+  '{file} saved, with 1 button.': "{file} disimpan, dengan 1 tombol.", '{file} saved, with {n} buttons.': "{file} disimpan, dengan {n} tombol.",
+  'The HTML page could not be made.': "Halaman HTML tidak bisa dibuat.", 'On click': "Saat diklik", 'Web address': "Alamat web",
+  'Play or pause': "Putar atau jeda", 'Open a link': "Buka tautan", 'Shows': "Menampilkan",
 };

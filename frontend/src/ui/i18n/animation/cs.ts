@@ -47,4 +47,8 @@ export const table: Record<string, string> = {
   'Pick a panel to sketch on it.': "Vyberte panel, na který chcete skicovat.",
   '1 panel became a scene on the Board track.': "1 panel se stal scénou na stopě Board.", '{n} panels became scenes on the Board track.': "Panely se staly scénami na stopě Board: {n}.",
   'Add panels to the board first.': "Nejprve přidejte panely do storyboardu.", 'That panel is no longer on the board.': "Tento panel už ve storyboardu není.",
+  'HTML Page': "Stránka HTML", 'Making the HTML page': "Vytváří se stránka HTML", 'Making the HTML page... {n}%': "Vytváří se stránka HTML... {n} %",
+  '{file} saved, with 1 button.': "{file} uloženo, s 1 tlačítkem.", '{file} saved, with {n} buttons.': "{file} uloženo, tlačítka: {n}.",
+  'The HTML page could not be made.': "Stránku HTML nešlo vytvořit.", 'On click': "Po kliknutí", 'Web address': "Webová adresa",
+  'Play or pause': "Přehrát nebo pozastavit", 'Open a link': "Otevřít odkaz", 'Shows': "Zobrazuje",
 };

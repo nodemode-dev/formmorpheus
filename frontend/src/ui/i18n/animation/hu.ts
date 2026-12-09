@@ -47,4 +47,8 @@ export const table: Record<string, string> = {
   'Pick a panel to sketch on it.': "Válassz egy panelt, hogy vázlatot rajzolj rá.",
   '1 panel became a scene on the Board track.': "1 panel jelenet lett a Board sávon.", '{n} panels became scenes on the Board track.': "{n} panel jelenet lett a Board sávon.",
   'Add panels to the board first.': "Előbb adj paneleket a forgatókönyvhöz.", 'That panel is no longer on the board.': "Ez a panel már nincs a forgatókönyvben.",
+  'HTML Page': "HTML-oldal", 'Making the HTML page': "HTML-oldal készül", 'Making the HTML page... {n}%': "HTML-oldal készül... {n}%",
+  '{file} saved, with 1 button.': "{file} mentve, 1 gombbal.", '{file} saved, with {n} buttons.': "{file} mentve, {n} gombbal.",
+  'The HTML page could not be made.': "A HTML-oldal nem készíthető el.", 'On click': "Kattintáskor", 'Web address': "Webcím",
+  'Play or pause': "Lejátszás vagy szünet", 'Open a link': "Hivatkozás megnyitása", 'Shows': "Mutatja",
 };
