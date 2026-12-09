@@ -2,6 +2,14 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.45.3 · 2026-12-09
+
+### Changed
+- Dragging the Playhead past the left edge of the Timeline now scrolls the Timeline back, faster the further you go, until it reaches the first frame; past the right edge it scrolls on to the last frame. The Playhead stays in view the whole time and never goes under the track headers. This works on the Ruler, the Camera lane and the Frames grid, and your zoom is kept.
+
+### Fixed
+- On Windows, the app could keep showing an older interface after an update (the About box shows the interface version beside the engine version). The interface is now checked for changes each time the app opens. If yours still shows an older version after updating, press Ctrl+Shift+R in the window once.
+
 ## 0.45.2 · 2026-12-09
 
 ### Fixed
