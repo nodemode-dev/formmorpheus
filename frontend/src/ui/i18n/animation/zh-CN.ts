@@ -47,4 +47,8 @@ export const table: Record<string, string> = {
   'Pick a panel to sketch on it.': "选择一个分镜来绘制草图。",
   '1 panel became a scene on the Board track.': "1 个分镜已成为 Board 轨道上的场景。", '{n} panels became scenes on the Board track.': "{n} 个分镜已成为 Board 轨道上的场景。",
   'Add panels to the board first.': "请先向故事板添加分镜。", 'That panel is no longer on the board.': "该分镜已不在故事板上。",
+  'HTML Page': "HTML 页面", 'Making the HTML page': "正在生成 HTML 页面", 'Making the HTML page... {n}%': "正在生成 HTML 页面... {n}%",
+  '{file} saved, with 1 button.': "已保存 {file}，含 1 个按钮。", '{file} saved, with {n} buttons.': "已保存 {file}，含 {n} 个按钮。",
+  'The HTML page could not be made.': "无法生成 HTML 页面。", 'On click': "点击时", 'Web address': "网址",
+  'Play or pause': "播放或暂停", 'Open a link': "打开链接", 'Shows': "显示",
 };

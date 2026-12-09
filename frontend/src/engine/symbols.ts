@@ -4,7 +4,7 @@
 // other instance. Ids inside an instance are the symbol's ids behind the instance's own id and a tilde.
 import { content as makeContent, end, identity, uid } from './model';
 import { OpError, groupContent, placeContent } from './ops';
-import type { Content, FrameLabel, Movie, SymbolDef, SymbolPlay, SymbolType, Track } from './types';
+import type { ButtonAction, Content, FrameLabel, Movie, SymbolDef, SymbolPlay, SymbolType, Track } from './types';
 
 const SEP = '~';
 
@@ -258,6 +258,14 @@ export function setInstancePlay(m: Movie, id: string, play: SymbolPlay, first?: 
     if (!c.symbol) return c;
     const offset = first === undefined ? c.offset : Math.max(0, Math.min(c.symbol.len - 1, Math.round(first)));
     return { ...c, offset, symbol: { ...c.symbol, play } };
+  });
+}
+
+/** What a click on a Button instance does in the HTML export; null goes back to play or pause. */
+export function setButtonAction(m: Movie, id: string, action: ButtonAction | null): Movie {
+  return updateDeep(m, id, (c) => {
+    const { onClick: _o, ...rest } = c;
+    return action && action.kind !== 'play' ? { ...rest, onClick: action } : rest;
   });
 }
 

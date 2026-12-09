@@ -47,4 +47,8 @@ export const table: Record<string, string> = {
   'Pick a panel to sketch on it.': "เลือกช่องเพื่อร่างภาพ",
   '1 panel became a scene on the Board track.': "1 ช่องกลายเป็นฉากบนแทร็ก Board", '{n} panels became scenes on the Board track.': "{n} ช่องกลายเป็นฉากบนแทร็ก Board",
   'Add panels to the board first.': "เพิ่มช่องลงในสตอรี่บอร์ดก่อน", 'That panel is no longer on the board.': "ช่องนั้นไม่อยู่ในสตอรี่บอร์ดแล้ว",
+  'HTML Page': "หน้า HTML", 'Making the HTML page': "กำลังสร้างหน้า HTML", 'Making the HTML page... {n}%': "กำลังสร้างหน้า HTML... {n}%",
+  '{file} saved, with 1 button.': "บันทึก {file} แล้ว พร้อมปุ่ม 1 ปุ่ม", '{file} saved, with {n} buttons.': "บันทึก {file} แล้ว พร้อมปุ่ม {n} ปุ่ม",
+  'The HTML page could not be made.': "สร้างหน้า HTML ไม่ได้", 'On click': "เมื่อคลิก", 'Web address': "ที่อยู่เว็บ",
+  'Play or pause': "เล่นหรือหยุดชั่วคราว", 'Open a link': "เปิดลิงก์", 'Shows': "แสดง",
 };

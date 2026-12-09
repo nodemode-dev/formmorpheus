@@ -7,6 +7,16 @@ Last updated: 2026-11-29 · free library names compared the way the engine store
 
 ---
 
+## 0.45.0 · The HTML page, with Button symbols that answer the pointer (issue #44, part 5 of 5, the release)
+
+- refers-to: io/html-export.ts :: exportHtml, pageButtons, stateFrames; app/features/html-export.ts :: installHtmlExport; engine/types.ts :: ButtonAction, Content.onClick; engine/symbols.ts :: setButtonAction; engine/normalize.ts :: content (onClick); ui/frames-dock.ts :: patchClick, urlPending, state select; styles/frames.css (hidden rows in the dock)
+- **Pictures, not a player.** The page carries every frame as a picture and a small script that shows them in turn; no copy of the renderer goes into it. What the page shows is exactly what the video export shows, with no second implementation to keep in step. The cost is size: JPEG frames (PNG for a transparent movie) at up to 1280 px wide.
+- **Buttons are layers.** The frames are drawn with the top-level Button instances hidden. Each button's four states are drawn once on transparent pictures at the first frame of its block (state frames from its Up, Over, Down and Hit labels, else 0 to 3) and laid over the frame while the block is on. The pointer is tested against the alpha of the Hit picture, else Up, read once into a mask when the page loads.
+- **Limits that follow from that.** A button that moves or turns during its block is drawn where it starts. The camera is left out of the button pictures. Buttons nested inside other symbols stay part of the frames.
+- **Click actions** live on the instance (`Content.onClick`): play or pause (also the default, so it is not stored), go to a named marker and play, or open an http(s) address in a new tab with `noopener`. A link chosen without an address waits (`urlPending`) instead of falling back.
+- **Shows** sets a Button instance's offset to a state's frame, so the Stage and the vector editor (through `localOf`) show and draw that state. This is how the Over, Down and Hit frames get drawn in place.
+- **Dock rows** hide through `[hidden]` again: `.fm-fr-two` set `display: grid`, which had kept the Graphic play row visible on a Button.
+
 ## unreleased · Board: story panels that become scenes (issue #44, part 4 of 5)
 
 - refers-to: engine/types.ts :: Board, BoardPanel, Movie.board; engine/board.ts :: addPanel, movePanel, patchPanel, addSketchStroke, panelStarts, panelTitle, makeScenes; engine/normalize.ts :: normalizeMovie (board); ui/board-view.ts :: BoardView, drawPanel; app/features/board.ts :: installBoard, contactSheet; app/features/interfaces.ts :: shown, apply, interface-board; styles/board.css

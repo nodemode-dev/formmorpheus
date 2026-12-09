@@ -47,4 +47,8 @@ export const table: Record<string, string> = {
   'Pick a panel to sketch on it.': "스케치할 패널을 고르세요.",
   '1 panel became a scene on the Board track.': "패널 1개가 Board 트랙의 장면이 되었습니다.", '{n} panels became scenes on the Board track.': "패널 {n}개가 Board 트랙의 장면이 되었습니다.",
   'Add panels to the board first.': "먼저 보드에 패널을 추가하세요.", 'That panel is no longer on the board.': "그 패널은 더 이상 보드에 없습니다.",
+  'HTML Page': "HTML 페이지", 'Making the HTML page': "HTML 페이지를 만드는 중", 'Making the HTML page... {n}%': "HTML 페이지를 만드는 중... {n}%",
+  '{file} saved, with 1 button.': "{file}을(를) 버튼 1개와 함께 저장했습니다.", '{file} saved, with {n} buttons.': "{file}을(를) 버튼 {n}개와 함께 저장했습니다.",
+  'The HTML page could not be made.': "HTML 페이지를 만들 수 없습니다.", 'On click': "클릭 시", 'Web address': "웹 주소",
+  'Play or pause': "재생 또는 일시 정지", 'Open a link': "링크 열기", 'Shows': "표시",
 };

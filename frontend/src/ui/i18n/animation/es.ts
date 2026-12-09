@@ -47,4 +47,8 @@ export const table: Record<string, string> = {
   'Pick a panel to sketch on it.': "Elige una viñeta para bocetar en ella.",
   '1 panel became a scene on the Board track.': "1 viñeta se convirtió en una escena en la pista Board.", '{n} panels became scenes on the Board track.': "{n} viñetas se convirtieron en escenas en la pista Board.",
   'Add panels to the board first.': "Primero añade viñetas al guion gráfico.", 'That panel is no longer on the board.': "Esa viñeta ya no está en el guion gráfico.",
+  'HTML Page': "Página HTML", 'Making the HTML page': "Creando la página HTML", 'Making the HTML page... {n}%': "Creando la página HTML... {n} %",
+  '{file} saved, with 1 button.': "{file} guardado, con 1 botón.", '{file} saved, with {n} buttons.': "{file} guardado, con {n} botones.",
+  'The HTML page could not be made.': "No se pudo crear la página HTML.", 'On click': "Al hacer clic", 'Web address': "Dirección web",
+  'Play or pause': "Reproducir o pausar", 'Open a link': "Abrir un enlace", 'Shows': "Muestra",
 };

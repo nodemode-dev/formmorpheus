@@ -47,4 +47,8 @@ export const table: Record<string, string> = {
   'Pick a panel to sketch on it.': "Chọn một khung để phác thảo.",
   '1 panel became a scene on the Board track.': "1 khung đã thành cảnh trên rãnh Board.", '{n} panels became scenes on the Board track.': "{n} khung đã thành cảnh trên rãnh Board.",
   'Add panels to the board first.': "Hãy thêm khung vào bảng phân cảnh trước.", 'That panel is no longer on the board.': "Khung đó không còn trong bảng phân cảnh.",
+  'HTML Page': "Trang HTML", 'Making the HTML page': "Đang tạo trang HTML", 'Making the HTML page... {n}%': "Đang tạo trang HTML... {n}%",
+  '{file} saved, with 1 button.': "Đã lưu {file}, có 1 nút.", '{file} saved, with {n} buttons.': "Đã lưu {file}, có {n} nút.",
+  'The HTML page could not be made.': "Không tạo được trang HTML.", 'On click': "Khi nhấp", 'Web address': "Địa chỉ web",
+  'Play or pause': "Phát hoặc tạm dừng", 'Open a link': "Mở liên kết", 'Shows': "Hiển thị",
 };

@@ -107,6 +107,7 @@ import { installInterfaces } from './features/interfaces';
 import { installVector } from './features/vector';
 import { installSymbols } from './features/symbols';
 import { installBoard } from './features/board';
+import { installHtmlExport } from './features/html-export';
 import { pushCommands } from './push-commands';
 import { loopCommands } from './loop-commands';
 import { ACTION_MENU_ITEMS, actionCommands, importActionFile } from './action-commands';
@@ -971,6 +972,7 @@ export function startApp(): void {
   installDepth(kit);
   installWalkTo(kit);
   installInterfaces(kit, installVector(kit), installSymbols(kit), installBoard(kit));
+  installHtmlExport(kit);
 
   setMenuStyle(prefs.menuHidden, prefs.menuColors);
   const menubar = new MenuBar(q(root, '.cv-menubar'), commands, menus);

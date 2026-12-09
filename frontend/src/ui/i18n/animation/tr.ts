@@ -47,4 +47,8 @@ export const table: Record<string, string> = {
   'Pick a panel to sketch on it.': "Üzerine çizmek için bir pano seçin.",
   '1 panel became a scene on the Board track.': "1 pano Board kanalında sahne oldu.", '{n} panels became scenes on the Board track.': "{n} pano Board kanalında sahne oldu.",
   'Add panels to the board first.': "Önce taslağa pano ekleyin.", 'That panel is no longer on the board.': "Bu pano artık taslakta değil.",
+  'HTML Page': "HTML Sayfası", 'Making the HTML page': "HTML sayfası oluşturuluyor", 'Making the HTML page... {n}%': "HTML sayfası oluşturuluyor... %{n}",
+  '{file} saved, with 1 button.': "{file} 1 düğmeyle kaydedildi.", '{file} saved, with {n} buttons.': "{file} {n} düğmeyle kaydedildi.",
+  'The HTML page could not be made.': "HTML sayfası oluşturulamadı.", 'On click': "Tıklayınca", 'Web address': "Web adresi",
+  'Play or pause': "Oynat veya duraklat", 'Open a link': "Bağlantı aç", 'Shows': "Gösterir",
 };

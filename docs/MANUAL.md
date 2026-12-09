@@ -100,7 +100,10 @@ A symbol is a piece of animation you make once and place as often as you like. E
 - **Convert to Symbol** (F8, in the Content menu or a block's right-click menu) makes the picked blocks a symbol, and they become its first instance. Give it a name and a type.
   - A **Graphic** follows the time of the movie it is placed in. Its Play can be Loop, Play Once (it holds its last frame) or Single Frame; First frame sets where it starts.
   - A **Movie Clip** runs its own frames over and over, whatever the movie around it does.
-  - A **Button** has Up, Over, Down and Hit frames. It is offered when Preferences > General > Symbols > Button symbols is on. The HTML export makes it answer the pointer; elsewhere it shows its Up frame.
+  - A **Button** has Up, Over, Down and Hit frames. It is offered when Preferences > General > Symbols > Button symbols is on. The HTML page makes it answer the pointer; elsewhere it shows its Up frame.
+    - In Properties, **Shows** picks the frame an instance shows while you work. To draw the Over frame, choose Over, then Edit Symbol in Place and draw (F6 first starts a drawing of its own for that frame).
+    - **On click** sets what a click does in the HTML page: play or pause, go to a marker and play from there, or open a web address in a new tab.
+    - **Hit** is the area that answers the pointer; when it is empty, the Up frame is used.
 - **Placing it again.** The Library in Frames lists the movie's symbols with a picture of each. Drag a symbol onto the Stage to place an instance where you drop it, or double-click it to place one at the Playhead.
 - **Edit Symbol in Place** (Properties, or the Content menu) opens an instance to work inside it.
   - In Frames, the frame grid shows the symbol's own layers and a Movie button to come back out.
@@ -126,6 +129,18 @@ Board is the third interface (the switch in the title bar, View > Interface, or 
   - the movie grows to hold them all.
   Played or exported, that is the animatic. Making scenes again replaces the Board track and the scenes it made last time.
 - **Contact Sheet** saves every panel as one picture, three across, with its number, length, starting frame, note and dialogue.
+
+## HTML page
+
+File > HTML Page saves the movie as one web page that plays by itself in any browser, with nothing else to upload: every frame is inside the file, up to 1280 pixels wide.
+
+- The page plays at the movie's frame rate and loops unless the movie plays once. A button in the corner plays and pauses it.
+- **Button symbols** placed on the movie's own tracks answer the pointer:
+  - Over shows while the pointer is on the button's Hit area, and Down while it is pressed.
+  - A click runs the button's On click.
+  - A button is drawn as at the first frame of its block, without the camera.
+  - A button inside another symbol stays a picture.
+- The bigger and longer the movie, the bigger the file: a ten-second movie at 24 fps is a few megabytes.
 
 ## Movies and .fmo files
 

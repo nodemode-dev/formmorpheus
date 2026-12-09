@@ -47,4 +47,8 @@ export const table: Record<string, string> = {
   'Pick a panel to sketch on it.': "Valitse ruutu, johon luonnostelet.",
   '1 panel became a scene on the Board track.': "1 ruudusta tuli kohtaus Board-raidalle.", '{n} panels became scenes on the Board track.': "{n} ruudusta tuli kohtauksia Board-raidalle.",
   'Add panels to the board first.': "Lisää ensin ruutuja kuvakäsikirjoitukseen.", 'That panel is no longer on the board.': "Ruutu ei ole enää kuvakäsikirjoituksessa.",
+  'HTML Page': "HTML-sivu", 'Making the HTML page': "Tehdään HTML-sivua", 'Making the HTML page... {n}%': "Tehdään HTML-sivua... {n} %",
+  '{file} saved, with 1 button.': "{file} tallennettu, 1 painike.", '{file} saved, with {n} buttons.': "{file} tallennettu, {n} painiketta.",
+  'The HTML page could not be made.': "HTML-sivua ei voitu tehdä.", 'On click': "Napsautettaessa", 'Web address': "Verkko-osoite",
+  'Play or pause': "Toista tai keskeytä", 'Open a link': "Avaa linkki", 'Shows': "Näyttää",
 };
