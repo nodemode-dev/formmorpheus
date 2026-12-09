@@ -3,8 +3,11 @@ import * as ops from '../engine/ops';
 import * as keyOps from '../engine/key-ops';
 import { animate } from '../engine/keys';
 import { binEntries } from '../engine/bin-ops';
-import type { Content, Movie, SymbolPlay, SymbolType, Track } from '../engine/types';
-import { setInstancePlay, symbolById } from '../engine/symbols';
+import type { ButtonAction, Content, Movie, SymbolPlay, SymbolType, Track } from '../engine/types';
+import { setButtonAction, setInstancePlay, symbolById } from '../engine/symbols';
+import { markersOf } from '../engine/marker-ops';
+import { stateFrames } from '../io/html-export';
+import { tf } from './i18n-fill';
 import { el, q, setHidden, setText } from './dom';
 import { t } from './i18n';
 import { icon } from './icons';
@@ -124,6 +127,11 @@ export class FramesDock {
 <label class="fm-fr-field"><span>${t('Play')}</span><select class="fm-fr-in" data-f="play">${PLAY_LABEL.map(([v, l]) => `<option value="${v}">${t(l)}</option>`).join('')}</select></label>
 <label class="fm-fr-field"><span>${t('First frame')}</span><input class="fm-fr-in" data-f="first" type="number" step="1" min="1"></label>
 </div>
+<div class="fm-fr-symclick">
+<label class="fm-fr-field fm-fr-full"><span>${t('Shows')}</span><select class="fm-fr-in" data-f="state">${['Up', 'Over', 'Down', 'Hit'].map((s, i) => `<option value="${i}">${s}</option>`).join('')}</select></label>
+<label class="fm-fr-field fm-fr-full"><span>${t('On click')}</span><select class="fm-fr-in" data-f="click"></select></label>
+<label class="fm-fr-field fm-fr-full" data-v="urlrow"><span>${t('Web address')}</span><input class="fm-fr-in" data-f="url" type="url" placeholder="https://" spellcheck="false"></label>
+</div>
 <button class="cv-btn fm-fr-wide" type="button" data-cmd="symbol-edit">${t('Edit Symbol in Place')}</button>
 </div>
 </div>
@@ -171,6 +179,30 @@ export class FramesDock {
       const c = this.engine.selected[0];
       if (c?.symbol) this.engine.run('Symbol Play', (m) => setInstancePlay(m, c.id, playSel.value as SymbolPlay));
     });
+    const clickSel = q<HTMLSelectElement>(this.root, '[data-f="click"]');
+    const urlIn = q<HTMLInputElement>(this.root, '[data-f="url"]');
+    const action = (): ButtonAction | null => {
+      const v = clickSel.value;
+      if (v === 'url') return /^https?:\/\//i.test(urlIn.value.trim()) ? { kind: 'url', href: urlIn.value.trim() } : null;
+      if (v.startsWith('goto:')) return { kind: 'goto', marker: v.slice(5) };
+      return null;
+    };
+    const writeAction = (): void => {
+      const c = this.engine.selected[0];
+      if (!c?.symbol) return;
+      // a link waits for its address before it is kept
+      if (clickSel.value === 'url' && !action()) { this.urlPending = c.id; setHidden(q(this.root, '[data-v="urlrow"]'), false); urlIn.focus(); return; }
+      this.urlPending = null;
+      this.engine.run('Button Action', (m) => setButtonAction(m, c.id, action()));
+    };
+    clickSel.addEventListener('change', writeAction);
+    const stateSel = q<HTMLSelectElement>(this.root, '[data-f="state"]');
+    stateSel.addEventListener('change', () => {
+      const c = this.engine.selected[0], m = this.engine.movie;
+      const def = c?.symbol && m ? symbolById(m, c.symbol.id) : null;
+      if (c && def) this.engine.run('Button State', (mm) => setInstancePlay(mm, c.id, 'single', stateFrames(def)[Number(stateSel.value)] ?? 0));
+    });
+    urlIn.addEventListener('change', writeAction);
     firstIn.addEventListener('change', () => {
       const c = this.engine.selected[0];
       const v = Number(firstIn.value);
@@ -243,9 +275,35 @@ export class FramesDock {
         const sel = q<HTMLSelectElement>(this.root, '[data-f="play"]');
         if (document.activeElement !== sel && sel.value !== c.symbol.play) sel.value = c.symbol.play;
         this.put(q<HTMLInputElement>(this.root, '[data-f="first"]'), String(c.offset + 1));
+        setHidden(q(this.root, '.fm-fr-symclick'), def.type !== 'button');
+        if (def.type === 'button') this.patchClick(m, c);
       }
     }
     if (!q(this.root, '[data-pane="lib"]').hidden) this.patchLib(m);
+  }
+
+  private clickSig = '';
+  private urlPending: string | null = null;
+
+  /** The On click choices (play or pause, a link, each named marker) and the button's own. */
+  private patchClick(m: Movie, c: Content): void {
+    const sel = q<HTMLSelectElement>(this.root, '[data-f="click"]');
+    const names = markersOf(m).map((mk) => mk.name).filter(Boolean);
+    const sig = JSON.stringify(names);
+    if (sig !== this.clickSig) {
+      this.clickSig = sig;
+      const opt = (v: string, label: string): HTMLOptionElement => { const o = document.createElement('option'); o.value = v; o.textContent = label; return o; };
+      sel.replaceChildren(opt('play', t('Play or pause')), ...names.map((n) => opt(`goto:${n}`, tf('Go to {name}', { name: n }))), opt('url', t('Open a link')));
+    }
+    const def = c.symbol ? symbolById(m, c.symbol.id) : null;
+    const st = q<HTMLSelectElement>(this.root, '[data-f="state"]');
+    const shown = def ? Math.max(0, stateFrames(def).indexOf(c.offset)) : 0;
+    if (document.activeElement !== st && st.value !== String(shown)) st.value = String(shown);
+    const a = c.onClick;
+    const want = this.urlPending === c.id ? 'url' : !a || a.kind === 'play' ? 'play' : a.kind === 'url' ? 'url' : `goto:${a.marker}`;
+    if (document.activeElement !== sel && sel.value !== want) sel.value = want;
+    setHidden(q(this.root, '[data-v="urlrow"]'), sel.value !== 'url');
+    this.put(q<HTMLInputElement>(this.root, '[data-f="url"]'), a?.kind === 'url' ? a.href : '');
   }
 
   private patchLib(m: Movie): void {

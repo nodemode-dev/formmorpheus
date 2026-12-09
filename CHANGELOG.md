@@ -2,6 +2,23 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.45.1 · 2026-12-08
+
+### Fixed
+- Dragging the Playhead on the Ruler or the Frames grid now stops at the first and last frame you can see, at both ends, instead of running past the left edge into frames scrolled out of view.
+
+## 0.45.0 · 2026-12-08
+
+An HTML page with buttons, and the release of everything from issue #44: the Dream, Frames and Board interfaces, vector drawings, symbols and the Board. The notes for 0.41.0 to 0.44.0 below are part of this release.
+
+### New
+- File > HTML Page saves the movie as one web page that plays by itself in any browser. Nothing else needs uploading with it, and it has its own play and pause button.
+- Button symbols come alive in that page: Over while the pointer is on them, Down while pressed, and a click that plays or pauses, goes to a marker, or opens a link.
+- For a Button instance, Properties adds Shows, to see and draw its Up, Over, Down or Hit frame in place, and On click.
+
+### Fixed
+- Properties no longer shows a Graphic's Play row on a Button.
+
 ## 0.44.0 · 2026-12-08
 
 Board: plan the movie as story panels, then turn them into scenes. Part 4 of the work for issue #44.

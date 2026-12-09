@@ -115,6 +115,10 @@ function content(c: unknown): Obj | null {
   if (kind === 'group' && isObj(sym) && typeof sym.id === 'string' && sym.id) {
     c.symbol = { id: sym.id, play: sym.play === 'once' || sym.play === 'single' ? sym.play : 'loop', len: Math.max(1, Math.round(num(sym.len, c.duration as number))) };
   } else delete c.symbol;
+  const click = c.onClick;
+  if (isObj(click) && c.symbol && (click.kind === 'play' || (click.kind === 'goto' && typeof click.marker === 'string') || (click.kind === 'url' && typeof click.href === 'string' && /^https?:\/\//i.test(click.href)))) {
+    c.onClick = click.kind === 'goto' ? { kind: 'goto', marker: click.marker } : click.kind === 'url' ? { kind: 'url', href: click.href } : { kind: 'play' };
+  } else delete c.onClick;
   return c;
 }
 

@@ -47,4 +47,8 @@ export const table: Record<string, string> = {
   'Pick a panel to sketch on it.': "スケッチするパネルを選んでください。",
   '1 panel became a scene on the Board track.': "パネル 1 枚が Board トラックのシーンになりました。", '{n} panels became scenes on the Board track.': "パネル {n} 枚が Board トラックのシーンになりました。",
   'Add panels to the board first.': "先にボードにパネルを追加してください。", 'That panel is no longer on the board.': "そのパネルはもうボードにありません。",
+  'HTML Page': "HTML ページ", 'Making the HTML page': "HTML ページを作成中", 'Making the HTML page... {n}%': "HTML ページを作成中... {n}%",
+  '{file} saved, with 1 button.': "{file} を保存しました（ボタン 1 個）。", '{file} saved, with {n} buttons.': "{file} を保存しました（ボタン {n} 個）。",
+  'The HTML page could not be made.': "HTML ページを作成できませんでした。", 'On click': "クリック時", 'Web address': "Web アドレス",
+  'Play or pause': "再生または一時停止", 'Open a link': "リンクを開く", 'Shows': "表示",
 };

@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.44.0" src="https://img.shields.io/badge/version-v0.44.0-eef0f4?style=flat-square">
+  <img alt="version 0.45.1" src="https://img.shields.io/badge/version-v0.45.1-eef0f4?style=flat-square">
   <img alt="TypeScript and Vite" src="https://img.shields.io/badge/TypeScript-Vite-3178c6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Python and FastAPI" src="https://img.shields.io/badge/Python-FastAPI-3776ab?style=flat-square">
   <img alt="macOS, Linux and Windows" src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-native-2f7bf5?style=flat-square">
@@ -128,6 +128,7 @@
 - **Vector drawings:** strokes and fills that stay editable. A pressure brush, a stroke eraser, picking and Edit Points to bend a stroke, a bucket that closes small gaps, Add, Subtract, Intersect and Exclude, drawings in time with onion skin, and SVG files in and out. See `docs/MANUAL.md`.
 - **Symbols:** make a piece of animation once and place it as often as you like; change it inside any instance and every instance follows. Graphic, Movie Clip and, as an option, Button types, edit in place, Break Apart, frame labels, a Library with previews you drag onto the Stage, and .fmsym files to share symbols between movies. See `docs/MANUAL.md`.
 - **Board:** plan a movie as story panels, each with a pressure sketch, a note, dialogue and a length, on the desktop and the iPad. Make Scenes turns the board into scenes with the sketches on a Board track, ready to play or export as an animatic, and Contact Sheet saves every panel as one picture. See `docs/MANUAL.md`.
+- **HTML page:** File > HTML Page saves the movie as one self-contained web page that plays in any browser, with Button symbols that light up under the pointer and play, jump to a marker or open a link when clicked. See `docs/MANUAL.md`.
 - **In your language:** the interface ships in 30 languages, right to left included, with a manual on F1.
 - **iPad:** the iPad app in `ios/` wraps the same interface in a Swift shell with Apple Pencil, Files and AVFoundation export. It is built and runs on an iPad Pro 13-inch (M5) with Apple Pencil Pro on iPadOS 26.3, where drawing, squeeze, barrel roll and hover were checked. Version 0.38.0 adds AI Voice, listening for subtitles and My scenes to the iPad app; these are new there and wait for their check on the device (the list is in the build guide). The iPad app has no built-in voice, no Save to a chosen folder in Export, no outside agents or terminal panel and no Pen Link. It is a beta that you build yourself on a Mac with Xcode: see [`docs/ios/BUILD.md`](docs/ios/BUILD.md). An App Store version is planned only if the iPad app gets real adoption.
 

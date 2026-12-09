@@ -47,4 +47,8 @@ export const table: Record<string, string> = {
   'Pick a panel to sketch on it.': "Επιλέξτε ένα πάνελ για να σχεδιάσετε σε αυτό.",
   '1 panel became a scene on the Board track.': "1 πάνελ έγινε σκηνή στο κανάλι Board.", '{n} panels became scenes on the Board track.': "{n} πάνελ έγιναν σκηνές στο κανάλι Board.",
   'Add panels to the board first.': "Προσθέστε πρώτα πάνελ στο board.", 'That panel is no longer on the board.': "Αυτό το πάνελ δεν είναι πια στο board.",
+  'HTML Page': "Σελίδα HTML", 'Making the HTML page': "Δημιουργία σελίδας HTML", 'Making the HTML page... {n}%': "Δημιουργία σελίδας HTML... {n}%",
+  '{file} saved, with 1 button.': "Το {file} αποθηκεύτηκε, με 1 κουμπί.", '{file} saved, with {n} buttons.': "Το {file} αποθηκεύτηκε, με {n} κουμπιά.",
+  'The HTML page could not be made.': "Η σελίδα HTML δεν δημιουργήθηκε.", 'On click': "Με κλικ", 'Web address': "Διεύθυνση web",
+  'Play or pause': "Αναπαραγωγή ή παύση", 'Open a link': "Άνοιγμα συνδέσμου", 'Shows': "Δείχνει",
 };

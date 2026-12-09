@@ -47,4 +47,8 @@ export const table: Record<string, string> = {
   'Pick a panel to sketch on it.': "Vælg et panel for at skitsere på det.",
   '1 panel became a scene on the Board track.': "1 panel blev til en scene på Board-sporet.", '{n} panels became scenes on the Board track.': "{n} paneler blev til scener på Board-sporet.",
   'Add panels to the board first.': "Føj først paneler til boardet.", 'That panel is no longer on the board.': "Det panel er ikke længere på boardet.",
+  'HTML Page': "HTML-side", 'Making the HTML page': "Laver HTML-siden", 'Making the HTML page... {n}%': "Laver HTML-siden... {n} %",
+  '{file} saved, with 1 button.': "{file} er gemt med 1 knap.", '{file} saved, with {n} buttons.': "{file} er gemt med {n} knapper.",
+  'The HTML page could not be made.': "HTML-siden kunne ikke laves.", 'On click': "Ved klik", 'Web address': "Webadresse",
+  'Play or pause': "Afspil eller pause", 'Open a link': "Åbn et link", 'Shows': "Viser",
 };

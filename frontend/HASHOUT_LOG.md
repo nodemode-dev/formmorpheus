@@ -7,6 +7,16 @@ Last updated: 2026-11-29 · free library names compared the way the engine store
 
 ---
 
+## 0.45.0 · The HTML page, with Button symbols that answer the pointer (issue #44, part 5 of 5, the release)
+
+- refers-to: io/html-export.ts :: exportHtml, pageButtons, stateFrames; app/features/html-export.ts :: installHtmlExport; engine/types.ts :: ButtonAction, Content.onClick; engine/symbols.ts :: setButtonAction; engine/normalize.ts :: content (onClick); ui/frames-dock.ts :: patchClick, urlPending, state select; styles/frames.css (hidden rows in the dock)
+- **Pictures, not a player.** The page carries every frame as a picture and a small script that shows them in turn; no copy of the renderer goes into it. What the page shows is exactly what the video export shows, with no second implementation to keep in step. The cost is size: JPEG frames (PNG for a transparent movie) at up to 1280 px wide.
+- **Buttons are layers.** The frames are drawn with the top-level Button instances hidden. Each button's four states are drawn once on transparent pictures at the first frame of its block (state frames from its Up, Over, Down and Hit labels, else 0 to 3) and laid over the frame while the block is on. The pointer is tested against the alpha of the Hit picture, else Up, read once into a mask when the page loads.
+- **Limits that follow from that.** A button that moves or turns during its block is drawn where it starts. The camera is left out of the button pictures. Buttons nested inside other symbols stay part of the frames.
+- **Click actions** live on the instance (`Content.onClick`): play or pause (also the default, so it is not stored), go to a named marker and play, or open an http(s) address in a new tab with `noopener`. A link chosen without an address waits (`urlPending`) instead of falling back.
+- **Shows** sets a Button instance's offset to a state's frame, so the Stage and the vector editor (through `localOf`) show and draw that state. This is how the Over, Down and Hit frames get drawn in place.
+- **Dock rows** hide through `[hidden]` again: `.fm-fr-two` set `display: grid`, which had kept the Graphic play row visible on a Button.
+
 ## unreleased · Board: story panels that become scenes (issue #44, part 4 of 5)
 
 - refers-to: engine/types.ts :: Board, BoardPanel, Movie.board; engine/board.ts :: addPanel, movePanel, patchPanel, addSketchStroke, panelStarts, panelTitle, makeScenes; engine/normalize.ts :: normalizeMovie (board); ui/board-view.ts :: BoardView, drawPanel; app/features/board.ts :: installBoard, contactSheet; app/features/interfaces.ts :: shown, apply, interface-board; styles/board.css
@@ -2463,3 +2473,11 @@ Port of the FormVis 2.8.3 and 2.8.4 menu fix (FORM-MENU-OVERLAP-FIX 1.2.0). The 
 - Behaviour kept: Popover cards clamp into the window instead of flipping at the pointer (as before); the menu-bar grow origin (`--fm-ox`, `--fm-oy`) is set in `openUnder`. No colours, glass, spacing or z-index changed; the system menu code (native-menu.ts) is untouched.
 - Seen, not changed: the Generate with Comfy card (Create menu > More) opens with its top at -212 px in a 1280 x 800 window, over the bar, in the unchanged build as well; it is a fixed card, not a menu.
 - Verified: `npx tsc --noEmit`; `npm run build`; `npx vitest run` (3419 passed, includes tests/unit/ui/menu.test.ts); headless Chrome over the production build served by the engine as setup/window_check does (uvicorn with FORMMORPHEUS_DIST), CPU 4x: every bar menu and Content > Add at 1871x1080, 1280x720, 1000x480, 800x320 (top 38 under a bar bottom of 33.5 in every frame, height at most 75 percent, last row by scroll and End); right-click Stage menu and content menu at 1280x800, 1871x1080, 1000x480 against a build of HEAD; hint timings at 1871x1080 unthrottled.
+
+## v0.45.1 · playhead held to the visible frames
+
+Bug report (Discord, bug-report): dragging the Playhead left ran past the first visible frame. Both rulers seeked the frame under the pointer with no limit but the movie's own ends, so a scrolled or zoomed view let the drag leave the view on the left (and on the right, when the movie's end was off screen).
+- timeline.ts `scrubTo`: the frame is clamped to `ceil(start)` .. `ceil(xf(width - RIGHT)) - 1`, the frames whose cells are on screen; the scrub branch of `pointerMove` now calls `scrubTo` instead of repeating the seek. Removed from `pointerMove`: `const r = this.ruler.getBoundingClientRect(); this.engine.seek(Math.floor(this.xf(e.clientX - r.left)));`.
+- frames-grid.ts: `scrubFrame` clamps `frameAt` to `ceil(scrollLeft / CELL)` .. `floor((scrollLeft + clientWidth) / CELL) - 1`; `scrubStart` and the scrubbing branch of `move` use it. Clicks in the cells and block drags keep `frameAt`, so a block can still be moved past the view.
+- Not changed: the drag does not scroll the view along; it stops at the edge, as it already did at the right.
+- Verified in Chromium (Park starter, 240 frames): Dream zoomed to frames 106 to 146, ruler dragged 300 px past each edge: 107 and 146. Frames grid scrolled to 600 px: 51 and 149.

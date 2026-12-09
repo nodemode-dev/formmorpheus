@@ -168,7 +168,13 @@ export class FrameGrid {
     if (!this.engine.movie) return;
     this.scrubbing = true;
     this.engine.stop();
-    this.engine.seek(this.frameAt(e.clientX));
+    this.engine.seek(this.scrubFrame(e.clientX));
+  }
+
+  private scrubFrame(clientX: number): number {
+    const lo = Math.ceil(this.scroller.scrollLeft / CELL);
+    const hi = Math.max(lo, Math.floor((this.scroller.scrollLeft + this.scroller.clientWidth) / CELL) - 1);
+    return Math.max(lo, Math.min(hi, this.frameAt(clientX)));
   }
 
   private cellDown(e: PointerEvent): void {
@@ -188,7 +194,7 @@ export class FrameGrid {
   }
 
   private move(e: PointerEvent): void {
-    if (this.scrubbing) { this.engine.seek(this.frameAt(e.clientX)); return; }
+    if (this.scrubbing) { this.engine.seek(this.scrubFrame(e.clientX)); return; }
     const d = this.drag;
     if (!d || e.pointerId !== d.pointer) return;
     const delta = this.frameAt(e.clientX) - d.from - d.moved;
