@@ -2,10 +2,20 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.47.0
-Last updated: 2026-12-09 · the Frames layer tree
+Current build version: v0.48.0
+Last updated: 2026-12-09 · picked keys in the Frames channels
 
 ---
+
+## 0.48.0 · Keys picked together: lasso, group drag, easing, saving picked keys
+
+- refers-to: engine/key-select-ops.ts :: KeyRef, keyEase, moveKeysBy, easeKeys, deleteKeys; engine/library-ops.ts :: saveAction (only); ui/frames-grid.ts :: keys, keyDrag, lasso, keysIn, isPicked, pickedKeys, setPickedKeys, EASE_BUTTONS, patchBar (isOn), draw (channel band, ease curves, key marks); app/features/interfaces.ts :: pickedEase, frames-delete-key, frames-key-<ease>, lib-save-action
+- **One pick of keys.** `keys` (KeyRef: block id, lane, frame in the block) replaces the single picked key; `pickedKey` stays as its first for the commands that take one. A plain press on a picked key keeps the pick so the drag moves all of them; on another key it picks that one; Shift toggles.
+- **Lasso.** It starts on an empty spot of a channel row, or anywhere with Ctrl or Cmd, and is kept in grid pixels (scroll added), so it stays right while the grid scrolls. `keysIn` takes the channel rows it crosses and the diamonds whose centres fall inside, widened by the diamond's half width. Shift starts from the current pick (`add`).
+- **Moving together.** `moveKeysBy` checks every picked key first: a key that would leave its block or land on a key of its lane that is not picked rejects the whole step (null), so a drag stops instead of losing a key (`putKey` would replace it). Keys move from the far end first, so one picked key never lands on another that has not moved. The run takes the finished movie, under one gesture key per drag.
+- **Easing.** `keyEase` reads a key's first channel; the bar's buttons are `data-run` commands checked by `pickedEase` through the grid's new `isOn` callback. The ids are the stored ones ('out' is labelled Ease in), as in EASES.
+- **The channel picture** uses `easeCurve` from keys.ts, the playback curve, drawn from the bottom at the left key to the top at the right key over 16 steps; Hold is a dashed flat line. Marks: diamond linear, circle any smooth or spring ease, square hold; a picked key is drawn in the accent with a ring.
+- **Save Action with `only`** filters each lane's channels to the picked frames of that lane before rebasing; keys of other blocks in the pick are left out (an action is one block's motion). `top()` now finds a block inside a group too.
 
 ## 0.47.0 · The layer tree, cels with squares, Remove Keyframe, Edit from the layer menu
 
