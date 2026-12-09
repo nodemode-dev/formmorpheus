@@ -132,6 +132,79 @@ export function removeKeyAt(movie: Movie, id: string, frame: number): Movie {
   return { ...movie, tracks: movie.tracks.map((x) => (x.id === t.id ? { ...x, content: x.content.map((y) => (y.id === id ? next : y)) } : x)) };
 }
 
+/** How long a new block starting at `start` on track `t` runs at first: 10 frames, or 5, or 1, as the room before the next block allows. */
+export function firstSpan(movie: Movie, t: Track | undefined, start: number): number {
+  const next = (t?.content ?? []).filter((c) => c.start > start).reduce((m, c) => Math.min(m, c.start), Infinity);
+  const busy = (t?.content ?? []).some((c) => start >= c.start && start <= end(c) - 1);
+  // a busy frame sends the block to a new layer, where only the movie's end limits it
+  const room = busy ? movie.duration - start : Math.min(next, movie.duration) - start;
+  return room >= 10 ? 10 : room >= 5 ? 5 : 1;
+}
+
+/**
+ * Block `c` retimed to `duration` frames: its keys, and the drawings of a Vector drawing or a Flipbook, keep their
+ * places in proportion. Null when two keys of a lane, or two drawings, would land on the same frame (the span cannot
+ * shrink further) or the duration is under 1.
+ */
+export function retimeContent(c: Content, duration: number): Content | null {
+  if (duration < 1) return null;
+  if (duration === c.duration) return c;
+  const k = duration / c.duration;
+  const at = (f: number): number => Math.round(f * k);
+  for (const lane of c.keys) {
+    const fs = laneFrames(lane).map(at);
+    for (let i = 1; i < fs.length; i++) if (fs[i] <= fs[i - 1]) return null;
+  }
+  let out = mapFrames({ ...c, duration }, at);
+  if (!isRetimed(c) && out.kind === 'vector' && out.vec && out.vec.frames.length > 1) {
+    const starts = vecStarts(out.vec).map((s) => Math.max(0, at(s - c.offset)) + c.offset);
+    for (let i = 1; i < starts.length; i++) if (starts[i] <= starts[i - 1]) return null;
+    const frames = out.vec.frames.map((f, i) => (i < starts.length - 1 ? { ...f, hold: starts[i + 1] - starts[i] } : f));
+    out = { ...out, vec: { ...out.vec, frames } };
+  } else if (!isRetimed(c) && out.kind === 'flipbook') {
+    const flip = [];
+    for (const row of out.flip) {
+      const holds = row.frames.map((f) => Math.max(1, f.hold));
+      const starts = holds.map((_, i) => at(holds.slice(0, i).reduce((s, h) => s + h, 0)));
+      const total = at(holds.reduce((s, h) => s + h, 0));
+      const next = row.frames.map((f, i) => ({ ...f, hold: (i + 1 < starts.length ? starts[i + 1] : total) - starts[i] }));
+      if (next.some((f) => f.hold < 1)) return null;
+      flip.push({ ...row, frames: next });
+    }
+    out = { ...out, flip };
+  }
+  return out;
+}
+
+/**
+ * Retimes block `id` (from `from`, the block as it was when the drag began) to `duration` frames, in place on its
+ * layer. Null when it would reach the next block on its layer or the retime is not possible (see retimeContent).
+ */
+export function retimeBlock(movie: Movie, from: Content, duration: number): Movie | null {
+  const t = movie.tracks.find((x) => x.content.some((c) => c.id === from.id));
+  if (!t || t.locked) return null;
+  const next = t.content.filter((c) => c.id !== from.id && c.start > from.start).reduce((m, c) => Math.min(m, c.start), Infinity);
+  if (from.start + duration > next) return null;
+  const c = retimeContent(from, duration);
+  if (!c) return null;
+  return withTrack(movie, t, t.content.map((x) => (x.id === from.id ? c : x)));
+}
+
+/**
+ * A copy of `item` placed on track `trackId` at `frame` (at the end of the block there when the frame is taken):
+ * the blocks after it on the layer move later just as far as it needs, and the movie grows to fit.
+ */
+export function placeRipple(movie: Movie, trackId: string, item: Content, frame: number): Movie {
+  const t = trackOf(movie, trackId);
+  const items = sortContent(t.content);
+  const under = items.find((c) => frame >= c.start && frame < end(c));
+  const start = under ? end(under) : frame;
+  const after = items.filter((c) => c.start >= start);
+  const push = after.length ? Math.max(0, start + item.duration - after[0].start) : 0;
+  const placed = { ...item, start };
+  return withTrack(movie, t, [...items.map((c) => (c.start >= start ? { ...c, start: c.start + push } : c)), placed]);
+}
+
 /** Insert Frame on an empty cell: the block before it on the layer holds until that frame (as far as the next block allows). */
 export function holdTo(movie: Movie, trackId: string, frame: number): Movie {
   const t = trackOf(movie, trackId);

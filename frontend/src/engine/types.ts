@@ -395,7 +395,9 @@ export interface ActionDef {
  */
 export type LibItem =
   | { id: string; kind: 'action'; name: string; length: number; lanes: KeyLane[] }
-  | { id: string; kind: 'drawing'; name: string; content: Content };
+  | { id: string; kind: 'drawing'; name: string; content: Content }
+  /** A whole block as it was on its layer (any kind, with its keys), to drop on a layer as one self-contained clip. */
+  | { id: string; kind: 'clip'; name: string; content: Content };
 
 /** The longest action a file or a movie may carry, in frames (ten minutes at 24 fps). */
 export const ACTION_MAX_FRAMES = 24 * 60 * 10;

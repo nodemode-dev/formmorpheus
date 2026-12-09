@@ -8,6 +8,7 @@ import { locate, uid } from './model';
 import { pasteKeys } from './key-ops';
 import { animate, laneFrames } from './keys';
 import { freshIds } from './vector';
+import { placeRipple } from './frame-ops';
 
 export const DRAWING_KINDS = new Set(['vector', 'drawing', 'flipbook']);
 
@@ -59,6 +60,29 @@ export function saveDrawing(movie: Movie, id: string, name: string): { movie: Mo
   delete copy.transition;
   const item: LibItem = { id: uid('lib'), kind: 'drawing', name: name.trim().slice(0, 80) || c.name, content: copy };
   return { movie: withLibrary(movie, [...(movie.library ?? []), item]), item };
+}
+
+/** A copy of any block as a clip: its span, drawings and keys, to drop on a layer again as one piece. */
+export function saveClip(movie: Movie, id: string, name: string): { movie: Movie; item: LibItem } {
+  const c = top(movie, id);
+  const copy = cloneContent(c, 0);
+  delete copy.parent;
+  delete copy.transition;
+  const item: LibItem = { id: uid('lib'), kind: 'clip', name: name.trim().slice(0, 80) || c.name, content: copy };
+  return { movie: withLibrary(movie, [...(movie.library ?? []), item]), item };
+}
+
+/**
+ * A saved clip or drawing dropped on layer `trackId` at movie frame `frame`: it goes in there (or right after the
+ * block under that frame) and the blocks after it on the layer move later to make room.
+ */
+export function dropLibItem(movie: Movie, itemId: string, trackId: string, frame: number): { movie: Movie; id: string } {
+  const item = (movie.library ?? []).find((x) => x.id === itemId);
+  if (!item || item.kind === 'action') throw new OpError('That clip is no longer in the Library.');
+  const copy = cloneContent(item.content, Math.max(0, frame));
+  if (copy.vec) copy.vec = freshIds(copy.vec);
+  copy.name = item.name;
+  return { movie: placeRipple(movie, trackId, copy, Math.max(0, frame)), id: copy.id };
 }
 
 /**
