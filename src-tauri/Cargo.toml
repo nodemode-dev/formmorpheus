@@ -1,6 +1,6 @@
 [package]
 name = "formmorpheus"
-version = "0.48.0"
+version = "0.49.0"
 description = "FormMorpheus desktop shell"
 authors = ["NodeAgentc, Inc."]
 license = "Apache-2.0"
