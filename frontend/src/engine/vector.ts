@@ -186,7 +186,7 @@ export function strokeNodes(s: VecStroke, tol = 6): number[] {
 
 export type AreaOp = 'union' | 'subtract' | 'intersect' | 'exclude';
 
-function itemArea(f: VecFrame, r: VecRef): MultiPolygon | null {
+export function itemArea(f: VecFrame, r: VecRef): MultiPolygon | null {
   if (r.kind === 'stroke') {
     const s = f.strokes.find((x) => x.id === r.id);
     const ring = s ? strokeRing(s) : [];
@@ -244,15 +244,6 @@ export function insertDrawing(doc: VectorDoc, local: number, copy: boolean): { d
   frames[i] = { ...src, hold: k };
   frames.splice(i + 1, 0, fresh);
   return { doc: { ...doc, frames }, index: i + 1 };
-}
-
-/** The drawing at `local` holds one frame longer (what follows it in the block moves along). */
-export function holdLonger(doc: VectorDoc, local: number, by: number): VectorDoc {
-  const i = vecIndexAt(doc, local);
-  if (i < 0) return doc;
-  const frames = doc.frames.slice();
-  frames[i] = { ...frames[i], hold: Math.max(1, frames[i].hold + by) };
-  return { ...doc, frames };
 }
 
 /** Every drawing with its strokes and fills renumbered (a pasted or duplicated block must not share ids). */

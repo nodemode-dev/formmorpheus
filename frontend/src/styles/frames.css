@@ -225,3 +225,64 @@
 .fm-fr-spacer { position: absolute; inset-block-start: 0; inset-inline-start: 0; pointer-events: none; }
 .fm-fr-head { position: sticky; inset-block-start: 0; inset-inline-start: 0; display: block; z-index: var(--z-raised); cursor: ew-resize; }
 .fm-fr-cells { position: sticky; inset-block-start: 22px; inset-inline-start: 0; display: block; cursor: default; }
+
+/* the mode tabs in the frame grid's bar (Compose, Perform, Keyframe), the same modes as the Dream Timeline's */
+.fm-fr-bar { overflow-x: auto; scrollbar-width: none; }
+.fm-fr-bar > * { flex: none; }
+.fm-fr-modes { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-md); background: var(--surface-2); }
+.fm-fr-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: calc(var(--ctl-sm) - 4px);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-12);
+  cursor: pointer;
+}
+.fm-fr-mode:hover { color: var(--text-primary); }
+.fm-fr-mode.is-on { background: var(--accent-color); color: var(--text-on-accent); }
+
+/* a layer's key channels */
+.fm-fr-fold:disabled { cursor: default; }
+.fm-fr-fold:disabled:hover { background: transparent; }
+.fm-fr-row.is-lane { padding-inline-start: calc(var(--space-1) + 22px); background: var(--bg-secondary); color: var(--text-muted); font-size: var(--fs-11); }
+.fm-fr-row.is-lane.is-current { background: var(--accent-soft); }
+.fm-fr-diamond { width: 7px; height: 7px; flex: none; margin-inline: 7px; rotate: 45deg; background: currentColor; }
+
+/* the Library's save buttons and the Objects tab */
+.fm-fr-libbar { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin-block-end: var(--space-3); }
+.fm-fr-obj.is-sub { padding-inline-start: calc(var(--space-2) + var(--space-4)); }
+.fm-fr-obj.is-on { background: var(--accent-soft); color: var(--text-primary); }
+
+/* the shape bar over the top of the Stage in Frames */
+.fm-fr-shapebar { display: none; }
+.cv-main.fm-main.is-frames > .fm-fr-shapebar:not([hidden]) {
+  display: flex;
+  grid-row: 1;
+  grid-column: 2;
+  align-self: start;
+  justify-self: center;
+  z-index: var(--z-raised);
+  align-items: center;
+  gap: var(--space-2);
+  max-width: calc(100% - var(--space-4));
+  margin-block-start: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--border-color), var(--shadow-sm);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.fm-fr-shapebar > * { flex: none; }
+.fm-fr-shapewhat { max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-11); }
+.fm-fr-shapegrp { display: inline-flex; gap: 2px; padding-inline-start: var(--space-2); border-inline-start: 1px solid var(--border-color); }
+.fm-fr-shapebar .fm-fr-txt { height: calc(var(--ctl-sm) - 2px); }
+.fm-fr-shapebar .fm-fr-txt[hidden] { display: none; }
+/* the vector editor's own bar sits under the shape bar in Frames */
+.cv-main.fm-main.is-frames .fm-vec-bar { inset-block-start: calc(var(--space-2) * 3 + var(--ctl-sm)); }

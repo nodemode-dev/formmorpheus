@@ -1,9 +1,8 @@
 // Vector drawings (#44 part 2): Create > Vector Drawing, drawing on the Stage with the Vector editor, a new blank or
 // copied drawing at the Playhead (F7 and F6 while it is open, or the commands), and SVG in and out.
 import type { FeatureKit } from '../feature-kit';
-import { frameSvg, holdLonger, insertDrawing, vecIndexAt, withDoc } from '../../engine/vector';
+import { frameSvg, insertDrawing, vecIndexAt, withDoc } from '../../engine/vector';
 import { srcFrame } from '../../engine/retime';
-import * as ops from '../../engine/ops';
 import type { Content } from '../../engine/types';
 import { svgToVectorFrame } from '../../io/vector-svg';
 import { VectorEditor } from '../../ui/vector-editor';
@@ -68,7 +67,7 @@ export function installVector(kit: FeatureKit): VectorKit {
       run: () => { const c = engine.selected.find((x) => x.kind === 'vector'); if (c) editor.open(c.id); },
     },
     {
-      id: 'vector-blank', label: 'New Blank Drawing', keys: ['F7'], enabled: () => !!target(), mutates: true, group: 'Animate',
+      id: 'vector-blank', label: 'New Blank Drawing', enabled: () => !!target(), mutates: true, group: 'Animate',
       description: 'Starts an empty drawing at the Playhead in the picked Vector drawing; the one before ends there.',
       run: () => drawing(false),
     },
@@ -105,14 +104,4 @@ export function installVector(kit: FeatureKit): VectorKit {
     editor,
     target,
   };
-}
-
-/** F5 on a Vector drawing: the drawing at the Playhead holds a frame longer and the block grows with it. */
-export function vectorHoldLonger(kit: FeatureKit, c: Content): void {
-  if (!c.vec) return;
-  const local = srcFrame(c, kit.engine.frame - c.start);
-  kit.engine.run('Insert Frame', (m) => {
-    const grown = ops.trimContent(m, c.id, 'end', 1, true);
-    return withDoc(grown, c.id, (doc) => holdLonger(doc, local, 1));
-  });
 }
