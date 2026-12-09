@@ -1,6 +1,6 @@
 import {
   FORMAT_VERSION, MAX_SIDE,
-  type Content, type ContentKind, type DrawingLayer, type FlipTrack, type FlipbookFrame, type Movie, type OnionSettings, type TextStyle, type Track, type Transform,
+  type Content, type ContentKind, type DrawingLayer, type FlipTrack, type FlipbookFrame, type Movie, type OnionSettings, type TextStyle, type Track, type Transform, type UiLayout,
 } from './types';
 import { clampFps, framesFor } from './time';
 
@@ -126,6 +126,8 @@ export interface NewMovieOptions {
   fps?: number;
   seconds?: number;
   flipbook?: boolean;
+  /** Absent: the window's choice for new movies. */
+  layout?: UiLayout;
 }
 
 export function clampSide(n: number): number {
@@ -156,7 +158,16 @@ export function newMovie(opts: NewMovieOptions = {}): Movie {
     const fb = content('flipbook', 0, Math.min(duration, Math.round(fps)), { name: 'Flipbook', flip: [flipTrack('Track 1', Math.round(fps))] });
     movie.tracks = [track('Track 1', [fb])];
   }
+  const layout = opts.layout ?? newMovieLayout;
+  if (layout !== 'dream') movie.layout = layout;
   return movie;
+}
+
+let newMovieLayout: UiLayout = 'dream';
+
+/** The interface new movies open in (Preferences > General > New movies); the window sets it at start and on change. */
+export function setNewMovieLayout(layout: UiLayout): void {
+  newMovieLayout = layout;
 }
 
 export function trackName(movie: Movie): string {

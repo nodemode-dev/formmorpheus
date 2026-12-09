@@ -23,7 +23,12 @@ const LOADERS: Partial<Record<Exclude<Lang, 'en'>, () => Promise<Table>>> = {
   ko: () => import('./i18n/ko').then((m) => m.ko),
 };
 const MORE: Partial<Record<Exclude<Lang, 'en'>, () => Promise<Table>>> = {};
-const EXTRA: Partial<Record<Exclude<Lang, 'en'>, () => Promise<Table>>> = {};
+// The strings of the Frames, vector, symbol, Board and HTML work (#44), one chunk per language beside the main one
+const pack = (code: string): Promise<Table> => import(`./i18n/animation/${code}.ts`).then((m: { table: Table }) => m.table);
+const EXTRA: Partial<Record<Exclude<Lang, 'en'>, () => Promise<Table>>> = Object.fromEntries(
+  ['ar', 'cs', 'da', 'de', 'el', 'es', 'fi', 'fr', 'hi', 'hu', 'id', 'it', 'ja', 'ko', 'nb', 'nl', 'pl', 'pt-BR', 'ru', 'sr-Latn', 'sv', 'th', 'tr', 'uk', 'vi', 'zh-CN', 'zh-TW']
+    .map((code) => [code, () => pack(code)]),
+);
 const tables = new Map<Lang, Table>([['en', {}]]);
 
 const saved = loadPrefs().language;

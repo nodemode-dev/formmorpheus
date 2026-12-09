@@ -2,6 +2,17 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.41.0 · 2026-12-09
+
+A second way to lay out the window, for frame-by-frame work: Frames. The window you know is now called Dream, and stays as it was. Part 1 of the work for issue #44.
+
+### New
+- Dream and Frames, switched at the right of the title bar or from View > Interface (Ctrl+Alt+1 and Ctrl+Alt+2). Both show the same movie; each movie remembers the one it was last open in, and Preferences > General > New movies sets the one new movies start in. The iPad stays in Dream.
+- Frames puts a tools column beside the Stage (Selection, Rectangle, Ellipse, Polygon, Star, Line, Pen, Brush and Text), Properties and the Library in a column on the right, and a frame grid under the Stage.
+- The frame grid has a row per layer with its eye and lock and a column per frame. Dots mark where a block's picture changes: its first frame, each key, each new drawing of a Flipbook, and a hollow dot for an empty drawing. Click a cell to go there and pick the block; drag a block to move it in time; double-click to open it.
+- Insert Keyframe (F6), Insert Frame (F5) and Remove Frame (Shift+F5) work on the block at the Playhead.
+- Properties shows and sets the picked block's name, place, scale, turn and opacity at the Playhead, and sets a key when the block has keys. The Library lists the movie's drawings, groups and characters, and media, with how often each is used.
+
 ## 0.40.0 · 2026-12-08
 
 AI Voice no longer leaves you guessing, and you decide where its 500 MB go.

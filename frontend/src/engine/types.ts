@@ -42,6 +42,9 @@ export type ContentKind = 'drawing' | 'flipbook' | 'image' | 'video' | 'audio' |
 
 export type Mode = 'compose' | 'perform' | 'keyframe';
 
+/** The window's arrangement for a movie: Dream (Stage over the block Timeline), Frames (a frame grid, tools and inspector), Board (the storyboard). */
+export type UiLayout = 'dream' | 'frames' | 'board';
+
 export type PlaybackMode = 'loop' | 'pingpong' | 'oneshot';
 
 export const HIGHLIGHTS = ['none', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'] as const;
@@ -500,6 +503,8 @@ export interface Movie {
   sceneFx?: SceneFx[];
   /** Scenes, in order of their start. Absent: the movie is one stretch. */
   scenes?: SceneMark[];
+  /** The interface the movie was last open in. Absent: Dream. */
+  layout?: Exclude<UiLayout, 'dream'>;
   onion: OnionSettings;
   tracks: Track[];
   assets: Record<string, Asset>;

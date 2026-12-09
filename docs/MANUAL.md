@@ -55,6 +55,27 @@ The three modes change what dragging on the Stage does. They are a compact switc
 | Perform | Ctrl+2 | plays the movie and records your gesture as keys |
 | Keyframe | Ctrl+3 | writes keys at the Playhead for the change you make |
 
+## Interfaces: Dream and Frames
+
+The switch at the right of the title bar, or View > Interface, changes how the window is arranged for the open movie. Both arrange the same movie: what you make in one shows and plays in the other, and you can switch at any time (Ctrl+Alt+1 and Ctrl+Alt+2). Each movie remembers the interface it was last open in; Preferences > General > New movies sets the one new movies start in. On the iPad the window stays in Dream.
+
+- **Dream** is the window as it has always been: the Stage over the Timeline of blocks, with the Build panel beside the Stage.
+- **Frames** is for frame-by-frame work. A tools column runs down the left of the Stage (Selection, the shape tools, Pen, Brush and Text), Properties and the Library sit in a column on the right, and a frame grid takes the Timeline's place.
+
+### The frame grid
+
+Each track is a layer row, with its eye and lock at the start; each column is one frame. A block shows as a span of cells with a dot where its picture changes: its first frame, each key, and in a Flipbook each new drawing (a hollow dot is an empty drawing). A small bar marks its last frame.
+
+- Click a cell to move the Playhead there and pick the block under it; drag a picked block to move it in time. Click or drag in the numbers to scrub. Double-click a block to open it.
+- Double-click a layer's name to rename it. The plus button adds a layer.
+- **Insert Keyframe** (F6) adds a key at the Playhead to every lane of the block there, or a Move and Scale lane when it has none. **Insert Frame** (F5) makes the block one frame longer and moves what follows on its layer along; **Remove Frame** (Shift+F5) makes it one frame shorter.
+
+### Properties and the Library
+
+Properties shows the picked block's name, place, scale, turn and opacity at the Playhead, where it starts and how long it is. A value you type on a block with Move and Scale keys sets a key at the Playhead, as dragging it on the Stage does in Keyframe mode; on a block without keys it moves the block itself. With nothing picked, Properties shows the movie's size, frame rate and length.
+
+The Library lists what the movie holds: its drawings and Flipbooks, its groups and characters with their number of parts, and its pictures, video, sound and fonts with how many times each is used. Click a row to pick the block that uses it.
+
 ## Movies and .fmo files
 
 A movie is saved as a single `.fmo` file. It holds every track, drawing, picture and sound, and the full undo history, so you can undo after reopening.
