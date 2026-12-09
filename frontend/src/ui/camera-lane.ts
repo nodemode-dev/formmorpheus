@@ -156,18 +156,18 @@ export class CameraLane {
       this.drag = { kind: 'key', from: key, cur: key, base: m, tag: `camkey-${Date.now()}`, x0: e.clientX };
     } else {
       this.drag = { kind: 'scrub' };
-      this.engine.seek(Math.max(0, Math.min(m.duration - 1, Math.floor(this.timeline.axis().frame(x)))));
+      this.engine.seek(this.timeline.visibleFrame(x));
     }
   }
 
   private move(e: PointerEvent): void {
     const d = this.drag, m = this.engine.movie;
     if (!d || !m) return;
-    const ax = this.timeline.axis();
     if (d.kind === 'scrub') {
-      this.engine.seek(Math.max(0, Math.min(m.duration - 1, Math.floor(ax.frame(this.xOf(e))))));
+      this.engine.seek(this.timeline.visibleFrame(this.xOf(e)));
       return;
     }
+    const ax = this.timeline.axis();
     const ppf = ax.x(1) - ax.x(0) || 1;
     const to = Math.max(0, Math.min(m.duration - 1, Math.round(d.from + (e.clientX - d.x0) / ppf)));
     if (to === d.cur) return;

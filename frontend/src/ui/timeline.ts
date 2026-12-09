@@ -1612,8 +1612,13 @@ export class TimelineView {
 
   private scrubTo(e: PointerEvent): void {
     const r = this.ruler.getBoundingClientRect();
+    this.engine.seek(this.visibleFrame(e.clientX - r.left));
+  }
+
+  /** The frame at x on the tracks canvas, held to the first and last frame in view. */
+  visibleFrame(x: number): number {
     const lo = Math.ceil(this.start), hi = Math.max(lo, Math.ceil(this.xf(this.width - RIGHT)) - 1);
-    this.engine.seek(Math.max(lo, Math.min(hi, Math.floor(this.xf(e.clientX - r.left)))));
+    return Math.max(lo, Math.min(hi, Math.floor(this.xf(x))));
   }
 
   private tracksDown(e: PointerEvent): void {
@@ -1790,7 +1795,7 @@ export class TimelineView {
     }
     const sd: Drag = { kind: 'scrub' };
     this.drag = sd;
-    this.engine.seek(Math.floor(this.xf(x)));
+    this.engine.seek(this.visibleFrame(x));
     this.holdFor(sd, px, py, () => lift(px, py));
   }
 
