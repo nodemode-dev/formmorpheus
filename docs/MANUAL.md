@@ -51,7 +51,7 @@ The three modes change what dragging on the Stage does. They are a compact switc
 
 | Mode | Keys | Dragging a block on the Stage |
 |---|---|---|
-| Compose | Ctrl+1 | moves, scales and rotates it as a plain edit |
+| Compose | Ctrl+1 | moves, scales and rotates it as a plain edit; on a block with keys, its whole motion |
 | Perform | Ctrl+2 | plays the movie and records your gesture as keys |
 | Keyframe | Ctrl+3 | writes keys at the Playhead for the change you make |
 
@@ -64,17 +64,41 @@ The switch at the right of the title bar, or View > Interface, changes how the w
 
 ### The frame grid
 
-Each track is a layer row, with its eye and lock at the start; each column is one frame. A block shows as a span of cells with a dot where its picture changes: its first frame, each key, and in a Flipbook each new drawing (a hollow dot is an empty drawing). A small bar marks its last frame.
+Each track is a layer row, with its eye and lock at the start; each column is one frame. A block shows as a span of cells with a diamond at each key and a small bar at its last frame. A Vector drawing or a Flipbook shows each of its drawings as its own exposure, frame by frame: an edged stretch of cells, numbered when there is room, with a dot where it starts (hollow when the drawing is empty).
 
+- The bar holds the same three modes as the Dream Timeline: **Compose**, **Perform** and **Keyframe** (Ctrl+1, Ctrl+2, Ctrl+3). Switching to Frames from Compose starts you in Keyframe, so what you change on the Stage is keyed; click Compose to go back to arranging.
 - Click a cell to move the Playhead there and pick the block under it; drag a picked block to move it in time. Click or drag in the numbers to scrub. Double-click a block to open it.
-- Double-click a layer's name to rename it. The plus button adds a layer.
-- **Insert Keyframe** (F6) adds a key at the Playhead to every lane of the block there, or a Move and Scale lane when it has none. **Insert Frame** (F5) makes the block one frame longer and moves what follows on its layer along; **Remove Frame** (Shift+F5) makes it one frame shorter.
+- Click a layer's name to make it the current layer and pick its block at the Playhead (or its first block), so the layer, the block and Properties always agree. Double-click the name to rename it.
+- A layer with keys has an arrow before its eye: click it (or right-click the layer, Show Key Channels) to open one row per animated lane, such as Move and Scale or Opacity. Each key shows as a diamond there. Click a diamond to go to it; drag it along the row to move the key in time; right-click it for its easing or Delete Key. Delete removes the key you last clicked.
+- The plus button adds a layer and the bin button deletes the current one with everything on it (Undo brings it back). Right-click a layer for Rename, Duplicate, Show Key Channels, New Layer and Delete Layer.
+- **Insert Keyframe** (F6) sets a key at the Playhead for the block there: its place, size and turn (a Move and Scale lane when it has none) and every other lane it has. Then move, scale or turn the block on the Stage to change that key. In a Vector drawing it starts a new drawing copied from the one showing.
+- **Blank Keyframe** (F7) starts an empty drawing at the Playhead in a Vector drawing or a Flipbook.
+- **Insert Frame** (F5) adds a frame at the Playhead: the drawing there holds one frame longer, and the keys and blocks after it on the layer move one frame later. The movie grows when the layer runs past its end. On an empty frame, the block before it holds until there. **Remove Frame** (Shift+F5) takes the frame at the Playhead out, and what comes after moves one frame earlier.
 
-### Properties and the Library
+### The shape bar
 
-Properties shows the picked block's name, place, scale, turn and opacity at the Playhead, where it starts and how long it is. A value you type on a block with Move and Scale keys sets a key at the Playhead, as dragging it on the Stage does in Keyframe mode; on a block without keys it moves the block itself. With nothing picked, Properties shows the movie's size, frame rate and length.
+While a block of the current layer is picked, a bar sits over the top of the Stage. With a Vector drawing open (double-click it, or press **Edit Drawing**) and shapes picked with Select Strokes, it combines them:
 
-The Library lists what the movie holds: its drawings and Flipbooks, its groups and characters with their number of parts, and its pictures, video, sound and fonts with how many times each is used. Click a row to pick the block that uses it.
+- **Add** joins them into one. **Subtract** cuts the upper ones out of the lowest one. **Clip** keeps the upper ones only where they lie inside the lowest one.
+- **Merge** makes them one shape with each outline kept, in the lowest one's colour. **Blend** flows them into one shape with rounded joins, in their colours mixed.
+- **Weld** joins two picked strokes into one line at their nearest ends. **Split** cuts a stroke in two at the point you last pressed in Edit Points.
+- **Raise** and **Lower** move the picked shapes one step up or down in the drawing. With no drawing open they move the picked block's layer up or down, so it draws over or under the others.
+
+### Properties, Objects and the Library
+
+Properties shows the picked block's name, place, scale, turn and opacity at the Playhead, where it starts and how long it is. A value you type on a block with Move and Scale keys sets a key at the Playhead in Keyframe and Perform; in Compose it moves, scales or turns the block's whole motion. On a block without keys it moves the block itself. With nothing picked, Properties shows the movie's size, frame rate and length.
+
+Objects lists what is on the current layer in time order: each block with its frames, under a Vector drawing or a Flipbook each of its drawings, and under a group its parts. Click a block to pick it, a drawing to go to where it starts, a part to pick it inside its group.
+
+The Library lists what the movie holds: what you saved, its symbols, its drawings and Flipbooks, its groups and characters with their number of parts, and its pictures, video, sound and fonts with how many times each is used. Click a row to pick the block that uses it.
+
+- **Save Action** keeps the picked block's keys as an action. Double-click the action to put it on the picked block from the Playhead: the keys keep their timing, the motion starts where that block is, and the block grows when the action runs past its end.
+- **Save Drawing** keeps a copy of the picked Vector drawing, Drawing or Flipbook with all its drawings. Double-click it to place a new block of it at the Playhead on the current layer.
+- Right-click a saved item to use, rename or delete it.
+
+### Moving animated content in Compose
+
+In every mode the box on the Stage sits on the picture a block draws at the Playhead. In Compose, dragging, scaling or turning a block that has Move and Scale keys moves, scales or turns its whole motion, so the path keeps its shape and no key is added. To change one pose, use Keyframe.
 
 ## Vector drawings
 
@@ -89,7 +113,7 @@ Double-click a vector block, or use Content > Draw on Vector Drawing, to open it
 - **Fill** (K) fills the closed area under the click with the color. Fill gaps lets lines that do not quite meet still close an area; when no closed area is found, a notice says so.
 - **Add, Subtract, Intersect and Exclude** join the picked items into one fill: their outlines merged, the ones above cut out of the lowest one, only where they overlap, or everywhere but where they overlap.
 
-A vector block can hold a sequence of drawings, one after another in time. **New Drawing** (F7) starts an empty drawing at the Playhead and **Copy Drawing** (F6) starts one with a copy of the drawing before it; each drawing lasts until the next one begins, and the last lasts to the end of the block. The arrows step between drawings, and **Onion skin** shows the drawings before and after, faintly, while you draw. In Frames, F5 on a vector block makes the drawing at the Playhead last one frame longer, and the frame grid marks where each drawing starts.
+A vector block can hold a sequence of drawings, one after another in time. **New Drawing** (F7) starts an empty drawing at the Playhead and **Copy Drawing** (F6) starts one with a copy of the drawing before it; each drawing lasts until the next one begins, and the last lasts to the end of the block. The arrows step between drawings, and **Onion skin** shows the drawings before and after, faintly, while you draw. In Frames, F5 on a vector block makes the drawing at the Playhead last one frame longer, and the frame grid shows each drawing as its own exposure. The Frames shape bar adds Clip, Merge, Blend, Weld, Split, Raise and Lower (see The shape bar).
 
 File > SVG as Vector Drawing brings in an SVG file as a new vector block: its filled shapes become fills (holes included) and its outlined shapes become strokes, fitted to the movie. Pictures and text in the file are left out. File > Drawing as SVG (also on the block's right-click menu) saves the drawing at the Playhead as an SVG file.
 

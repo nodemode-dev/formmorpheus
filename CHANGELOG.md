@@ -2,6 +2,29 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.46.0 · 2026-12-09
+
+Frames becomes a channel timeline for frame-by-frame and keyed animation, from a tester's report on 0.45.3.
+
+### New
+- The frame grid's bar has the Compose, Perform and Keyframe modes, so you no longer go back to Dream to change mode. Switching to Frames from Compose starts you in Keyframe.
+- A layer with keys opens into one row per animated lane (the arrow before its eye, or right-click > Show Key Channels). Drag a key diamond to move it in time, right-click it for its easing or Delete Key, or press Delete.
+- Vector drawings and Flipbooks show each drawing as its own numbered exposure, frame by frame.
+- Blank Keyframe (F7) starts an empty drawing at the Playhead in a Vector drawing or a Flipbook.
+- Delete Layer: the bin button in the bar, and a right-click menu on each layer with Rename, Duplicate, Show Key Channels, New Layer and Delete Layer.
+- An Objects tab beside Properties lists what is on the current layer: its blocks, the drawings of a Vector drawing or Flipbook, and the parts of a group. Click one to pick it or go to it.
+- The Library keeps what you save: Save Action keeps a block's keys to put on any block again, from the Playhead; Save Drawing keeps a Vector drawing, Drawing or Flipbook with all its drawings to place again.
+- A shape bar over the Stage in Frames: Add, Subtract, Clip, Merge and Blend for picked shapes in a Vector drawing, Weld and Split for strokes, and Raise and Lower for shapes or a block's layer.
+
+### Changed
+- Clicking a layer's name now also picks its block at the Playhead, so the layer, the block and Properties agree.
+- Insert Keyframe sets the key, switches out of Compose, opens the layer's key channel so the key shows, and says what to do next.
+- In Compose, a block with keys keeps its box on the picture it draws, and dragging, scaling or turning it moves its whole motion. Typing a value in Properties in Compose does the same.
+
+### Fixed
+- Insert Frame and Remove Frame now work at the Playhead: the drawing there holds one frame longer or shorter, and the keys and blocks after it move with it. Before, they only lengthened or shortened the block at its end, which showed no change when the block ran to the end of the movie.
+- In Compose, the box of an animated block no longer comes away from the picture, and moving or resizing it now changes the block.
+
 ## 0.45.3 · 2026-12-09
 
 ### Changed
