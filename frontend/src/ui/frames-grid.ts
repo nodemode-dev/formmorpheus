@@ -4,6 +4,7 @@ import { setTrackLocked } from '../engine/lock-ops';
 import { laneFrames } from '../engine/keys';
 import type { Content, Movie, Track } from '../engine/types';
 import { timecode } from '../engine/time';
+import { isBlankFrame, vecStarts } from '../engine/vector';
 import { el, q, setText, setTitle } from './dom';
 import { promptName } from './dialogs';
 import { t } from './i18n';
@@ -21,6 +22,10 @@ export function blockMarks(c: Content, last: number): Mark[] {
   const out = new Map<number, boolean>();
   out.set(c.start, false);
   for (const lane of c.keys) for (const f of laneFrames(lane)) { const at = c.start + f; if (at >= c.start && at <= last) out.set(at, false); }
+  if (c.kind === 'vector' && c.vec) {
+    const starts = vecStarts(c.vec);
+    c.vec.frames.forEach((f, i) => { const at = c.start + starts[i] - c.offset; if (at >= c.start && at <= last) out.set(at, isBlankFrame(f)); });
+  }
   if (c.kind === 'flipbook') {
     // the first visible row stands for the block; its drawings loop from the block's start (offset and speed are not shown)
     const row = c.flip.find((r) => !r.hidden) ?? c.flip[0];

@@ -28,6 +28,8 @@ import { transitionAt, tracksHaveTransition } from './transitions';
 import { mixTransition } from './transition-draw';
 import { visibleMovie } from './hide-ops';
 import { drawSubtitles } from './subtitles';
+import { vecIndexAt } from './vector';
+import { drawVectorFrame } from './vector-draw';
 import { drawSceneFx } from './scene-fx';
 import { paintAdjustGlyph, paintShape } from './shape-draw';
 import { resolveShape } from './shape';
@@ -233,7 +235,7 @@ export class Renderer {
     if (this.mbPlan(c, local, a)) return true;
     switch (c.kind) {
       // shapes and solids are one CPU raster (shape-draw.ts) on every path, so the GPU shows the identical picture
-      case 'shape': case 'solid': return true;
+      case 'shape': case 'solid': case 'vector': return true;
       // layer trees and row masks are drawn by the GPU compositor itself (gpu/tree.ts)
       case 'group': {
         const g = srcFrame(c, local);
@@ -836,6 +838,7 @@ export class Renderer {
       case 'video': this.drawVideoContent(ctx, c, local, movie); break;
       case 'drawing': this.drawLayers(ctx, c.layers, movie, canvasOf(c, movie)); break;
       case 'flipbook': this.drawFlipbook(ctx, c, srcFrame(c, local), movie); break;
+      case 'vector': { const i = vecIndexAt(c.vec, srcFrame(c, local)); if (c.vec && i >= 0) drawVectorFrame(ctx, c.vec.frames[i]); break; }
       case 'text': this.drawText(ctx, c, movie, textPhase(c, local, t, movie)); break;
       case 'group': this.drawGroup(ctx, c, srcFrame(c, local), movie); break;
       case 'shape': case 'solid': if (c.shape) paintShape(ctx, c.shape, resolveShape(c.shape, t.shape), movie, false, c.kind === 'solid'); break;

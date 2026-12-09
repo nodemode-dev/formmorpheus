@@ -110,7 +110,38 @@ function content(c: unknown): Obj | null {
   c.volume = num(c.volume, 1);
   shapeDef(c, kind);
   character(c, kind);
+  vectorDef(c, kind);
   return c;
+}
+
+/** A Vector drawing keeps well-formed drawings only: strokes with whole samples, fills with path text; at least one drawing. */
+function vectorDef(c: Obj, kind: string): void {
+  if (kind !== 'vector') { delete c.vec; return; }
+  const v = isObj(c.vec) ? c.vec : {};
+  const color = (x: unknown): string => (typeof x === 'string' && /^#[0-9a-f]{3,8}$/i.test(x) ? x : '#000000');
+  const alpha = (o: Obj): void => { if (o.alpha === undefined) return; const a = num(o.alpha, 1); if (a >= 1) delete o.alpha; else o.alpha = Math.max(0, a); };
+  const frames = arr(v.frames).filter(isObj).map((f) => {
+    fillId(f, 'vf');
+    f.hold = Math.max(1, Math.round(num(f.hold, 1)));
+    f.strokes = arr(f.strokes).filter(isObj).filter((s) => Array.isArray(s.pts) && (s.pts as unknown[]).length >= 3 && (s.pts as unknown[]).every((n) => typeof n === 'number' && Number.isFinite(n))).map((s) => {
+      fillId(s, 'vs');
+      s.pts = (s.pts as number[]).slice(0, (s.pts as number[]).length - ((s.pts as number[]).length % 3));
+      s.color = color(s.color);
+      s.size = Math.max(0.1, num(s.size, 6));
+      if (s.thin !== undefined) s.thin = Math.max(0, Math.min(1, num(s.thin, 0.85)));
+      alpha(s);
+      return s;
+    });
+    f.fills = arr(f.fills).filter(isObj).filter((x) => typeof x.d === 'string' && x.d.length > 0).map((x) => {
+      fillId(x, 'vp');
+      x.color = color(x.color);
+      if (x.rule !== 'nonzero') delete x.rule;
+      alpha(x);
+      return x;
+    });
+    return f;
+  });
+  c.vec = { frames: frames.length ? frames : [{ id: 'vf-0', hold: 1, fills: [], strokes: [] }] };
 }
 
 /** A character's own fields are checked; fields a newer build added stay as they are and are written back. */
