@@ -2,8 +2,8 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.47.0
-Last updated: 2026-12-09 · the Frames layer tree
+Current build version: v0.48.0
+Last updated: 2026-12-09 · picked keys in the Frames channels
 
 ---
 
