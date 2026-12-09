@@ -2,6 +2,21 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.43.0 · 2026-12-08
+
+Symbols: make a piece of animation once, place it as often as you like, and change every copy at once. Part 3 of the work for issue #44.
+
+### New
+- Convert to Symbol (F8) makes the picked blocks a symbol, and they become its first instance. A Graphic follows the movie's time (Loop, Play Once or Single Frame, from a first frame you choose); a Movie Clip runs its own frames over and over.
+- Button symbols, with Up, Over, Down and Hit frames, are an option: Preferences > General > Symbols. They show their Up frame until the HTML export arrives.
+- Edit Symbol in Place opens an instance: in Frames the frame grid shows the symbol's layers, in Dream the Timeline opens it. A change you make inside one instance shows in all of them, in one undo step.
+- Break Apart (Shift+Ctrl+B) turns an instance back into a plain group. Add Frame Label names a frame of a symbol's timeline.
+- The Frames Library lists symbols first, with a picture of each. Drag one onto the Stage to place it there, double-click to place it at the Playhead, right-click to rename, duplicate, change its type, save it or delete it. Content > Delete Unused Symbols clears the ones nothing uses.
+- File > Symbol as File saves a symbol as a .fmsym file, with the symbols it places and the pictures they use; File > Symbols from File brings them into another movie.
+
+### Fixed
+- Drawing on a Vector drawing inside a group now draws where the group shows it, at the group's own time.
+
 ## 0.42.0 · 2026-12-08
 
 Vector drawings: lines and shapes that stay sharp and stay editable after you draw them. Part 2 of the work for issue #44.
