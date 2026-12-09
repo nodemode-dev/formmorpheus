@@ -8,6 +8,7 @@ import { timecode } from '../engine/time';
 import { isBlankFrame, vecStarts } from '../engine/vector';
 import { findContent } from '../engine/transform';
 import { groupCtx } from '../engine/group-ctx';
+import { moveInner, ownerGroup, updateAny } from '../engine/group-inner-ops';
 import { el, q, setClass, setHidden, setText, setTitle } from './dom';
 import { promptName } from './dialogs';
 import { formatKeys } from './commands';
@@ -53,12 +54,20 @@ export function exposures(c: Content, last: number): Exposure[] {
   return out;
 }
 
-/** A row of the grid: a layer, or one of its key channels when the layer is opened. */
-type Line = { kind: 'track'; track: Track } | { kind: 'lane'; track: Track; lane: KeyKind };
+/**
+ * A row of the grid: a layer, a group (or character) on a layer, or one of a layer's key channels. A layer inside a
+ * group sits under its group's row, indented by `depth`; `base` is the movie frame of its tracks' frame 0 and `inner`
+ * says it is inside a group (its blocks are edited through the group).
+ */
+type Where = { depth: number; base: number; inner: boolean };
+type Line =
+  | ({ kind: 'track'; track: Track } & Where)
+  | ({ kind: 'group'; track: Track; group: Content } & Where)
+  | ({ kind: 'lane'; track: Track; lane: KeyKind } & Where);
 
-/** What the grid asks of the Frames interface: the right-click menus of a layer and of a key. */
+/** What the grid asks of the Frames interface: the right-click menus of a layer (with `inner` for one inside a group) and of a key. */
 export interface FrameGridHooks {
-  layerMenu(trackId: string, x: number, y: number): void;
+  layerMenu(trackId: string, x: number, y: number, inner?: boolean): void;
   keyMenu(key: { id: string; kind: KeyKind; frame: number }, x: number, y: number): void;
 }
 
@@ -68,10 +77,12 @@ const KEY_R = 4.5;
 /**
  * The Frames interface's timeline: one row per track (layer), one column per frame. A block shows as a span of filled
  * cells with a diamond at each key and a bar at its last frame; a Vector drawing or a Flipbook shows each drawing as
- * its own exposure (numbered, hollow when empty). A layer with keys opens into one channel row per lane, whose key
- * diamonds can be dragged in time or right-clicked. Clicking a cell moves the Playhead there and picks the block
- * under it; clicking a layer's name picks its block at the Playhead; dragging a picked block moves it in time; the
- * ruler scrubs. Rows read the same tracks as the Dream Timeline, top to bottom.
+ * its own cel, with a square where it starts (outlined when empty). A layer opens into one channel row per lane, whose
+ * key diamonds can be dragged in time or right-clicked, and a row per group or character on it, which opens into the
+ * group's own layers, indented, as a tree. Clicking a cell moves the Playhead there and picks the block under it (a
+ * block inside a group is picked through it, as on the Stage); clicking a layer's name picks its block at the
+ * Playhead; dragging a picked block moves it in time; the ruler scrubs. Rows read the same tracks as the Dream
+ * Timeline, top to bottom.
  */
 export class FrameGrid {
   readonly root: HTMLElement;
@@ -83,7 +94,7 @@ export class FrameGrid {
   private readonly readout: HTMLElement;
   private rows = new Map<string, HTMLElement>();
   private queued = 0;
-  private drag: { id: string; from: number; moved: number; pointer: number } | null = null;
+  private drag: { id: string; from: number; moved: number; pointer: number; inner: boolean } | null = null;
   private scrubbing = false;
   /** The group whose layers the grid shows while working inside it (a symbol edited in place); null: the movie's. */
   private scope: string | null = null;
@@ -95,7 +106,7 @@ export class FrameGrid {
   private readonly open = new Set<string>();
   /** The key last pressed in a channel row (block id, lane, its frame in the block), drawn picked; Delete removes it. */
   private keySel: { id: string; kind: KeyKind; frame: number } | null = null;
-  private keyDrag: { id: string; kind: KeyKind; from: number; cur: number; pointer: number } | null = null;
+  private keyDrag: { id: string; kind: KeyKind; from: number; cur: number; pointer: number; base: number } | null = null;
   /** The grid had the last press, so Delete means the picked key, not the picked block. */
   private armed = false;
   private readonly modes: HTMLElement;
@@ -117,6 +128,7 @@ export class FrameGrid {
 <span class="fm-fr-crumb" hidden><button class="fm-fr-txt" type="button" data-act="out">${icon('chevronLeft', 13)}${t('Movie')}</button><span class="fm-fr-scope"></span></span>
 <span class="fm-fr-gap"></span>
 <button class="fm-fr-txt" type="button" data-run="frames-key" title="${t('Sets a key at the Playhead for the picked block (place, size, turn and its other lanes); a Vector drawing gets a new drawing copied from the one showing.')} (F6)">${t('Insert Keyframe')}</button>
+<button class="fm-fr-txt" type="button" data-run="frames-unkey" title="${t('Takes out the picked key, or the keys and the drawing that start at the Playhead on the picked block; the block keeps its span.')} (${formatKeys('Shift+F6')})">${t('Remove Keyframe')}</button>
 <button class="fm-fr-txt" type="button" data-run="frames-blank" title="${t('Starts an empty drawing at the Playhead in the picked Vector drawing or Flipbook.')} (F7)">${t('Blank Keyframe')}</button>
 <button class="fm-fr-txt" type="button" data-run="frames-insert" title="${t('Adds a frame at the Playhead: the drawing there holds one frame longer, and the keys and blocks after it move one frame later.')} (F5)">${t('Insert Frame')}</button>
 <button class="fm-fr-txt" type="button" data-run="frames-remove" title="${t('Takes the frame at the Playhead out: the keys and blocks after it move one frame earlier.')} (${formatKeys('Shift+F5')})">${t('Remove Frame')}</button>
@@ -146,10 +158,15 @@ export class FrameGrid {
     for (const ev of ['movie', 'selection', 'time', 'projects', 'mode'] as const) engine.on(ev, () => this.schedule());
     this.body.addEventListener('contextmenu', (e) => this.cellMenu(e));
     this.names.addEventListener('contextmenu', (e) => {
-      const id = (e.target as HTMLElement).closest<HTMLElement>('.fm-fr-row')?.dataset.track;
-      if (!id || this.scope || !this.hooks) return;
+      const line = this.lineOfRow(e.target);
+      if (!line || this.scope || !this.hooks) return;
       e.preventDefault();
-      this.hooks.layerMenu(id, e.clientX, e.clientY);
+      if (line.kind === 'group') this.pickBlock(line, line.group);
+      else if (!line.inner) {
+        const c = this.blockOn({ ...line, kind: 'track' } as Line, this.engine.frame);
+        if (c) this.pickBlock(line, c);
+      }
+      this.hooks.layerMenu(line.track.id, e.clientX, e.clientY, line.inner);
     });
     // Delete after a press in the grid takes out the picked key; the window's own Delete would take the picked block
     window.addEventListener('pointerdown', (e) => { this.armed = this.root.contains(e.target as Node); }, true);
@@ -197,11 +214,6 @@ export class FrameGrid {
     return c;
   }
 
-  /** Where the open group's own frame 0 sits in the movie. */
-  private base(): number {
-    return this.scoped()?.start ?? 0;
-  }
-
   private tracks(): Track[] {
     return this.scoped()?.tracks ?? this.engine.movie?.tracks ?? [];
   }
@@ -213,14 +225,86 @@ export class FrameGrid {
     return out;
   }
 
-  /** The grid's rows: each layer, and under an opened one its key channels (the movie's layers only). */
+  /** What opens under a layer: its key channels, and the groups and characters on it. */
+  private hasChildren(track: Track): boolean {
+    return this.laneKinds(track).length > 0 || track.content.some((c) => c.kind === 'group');
+  }
+
+  /**
+   * The grid's rows, as a tree: each layer; under an opened one its key channels and a row per group or character on
+   * it; under an opened group its own layers, indented, at the frames they play at. Inside a group opened in place the
+   * tree starts at that group's layers.
+   */
   private lines(): Line[] {
     const out: Line[] = [];
-    for (const track of this.tracks()) {
-      out.push({ kind: 'track', track });
-      if (!this.scope && this.open.has(track.id)) for (const lane of this.laneKinds(track)) out.push({ kind: 'lane', track, lane });
-    }
+    const walk = (tracks: Track[], depth: number, base: number, inner: boolean): void => {
+      for (const track of tracks) {
+        const at: Where = { depth, base, inner };
+        out.push({ kind: 'track', track, ...at });
+        if (!this.open.has(track.id) || out.length > 4000) continue;
+        for (const lane of this.laneKinds(track)) out.push({ kind: 'lane', track, lane, ...at });
+        for (const g of [...track.content].filter((c) => c.kind === 'group').sort((a, b) => a.start - b.start)) {
+          out.push({ kind: 'group', track, group: g, depth: depth + 1, base, inner });
+          if (this.tree.has(g.id)) walk(g.tracks, depth + 2, base + g.start, true);
+        }
+      }
+    };
+    const scope = this.scoped();
+    walk(this.tracks(), 0, scope?.start ?? 0, !!scope);
     return out;
+  }
+
+  /** Groups opened in the layer tree. */
+  private readonly tree = new Set<string>();
+
+  /** Opens or closes a group's own layers in the tree (opening its layer too, so it shows). */
+  toggleTree(groupId: string): void {
+    if (this.tree.has(groupId)) this.tree.delete(groupId);
+    else {
+      this.tree.add(groupId);
+      const m = this.engine.movie;
+      const t = m ? this.trackHolding(m.tracks, groupId) : null;
+      if (t) this.open.add(t.id);
+    }
+    this.schedule();
+  }
+
+  isTreeOpen(groupId: string): boolean { return this.tree.has(groupId); }
+
+  /** The part last revealed, so a pick made on the Stage opens its place in the tree once. */
+  private revealed: string | null = null;
+
+  /** Opens the tree down to block `id`: every group around it and the layers that hold them. */
+  private reveal(m: Movie, id: string): void {
+    let g = ownerGroup(m.tracks, id);
+    while (g) {
+      this.tree.add(g.id);
+      const t = this.trackHolding(m.tracks, g.id);
+      if (t) this.open.add(t.id);
+      g = ownerGroup(m.tracks, g.id);
+    }
+  }
+
+  /** The layer, at any depth, whose blocks include `id`. */
+  private trackHolding(tracks: Track[], id: string): Track | null {
+    for (const t of tracks) {
+      if (t.content.some((c) => c.id === id)) return t;
+      for (const c of t.content) if (c.kind === 'group') { const d = this.trackHolding(c.tracks, id); if (d) return d; }
+    }
+    return null;
+  }
+
+  /** A block on a line's layer at movie frame `f` (a group row only answers for its group). */
+  private blockOn(line: Line | undefined, f: number): Content | null {
+    if (!line) return null;
+    if (line.kind === 'group') return f >= line.base + line.group.start && f <= line.base + blockEnd(line.group) ? line.group : null;
+    return line.track.content.find((x) => f - line.base >= x.start && f - line.base <= blockEnd(x)) ?? null;
+  }
+
+  /** What is picked: the block picked inside a group when there is one, else the selection. */
+  private pickedIds(): Set<string> {
+    if (this.scope) return new Set(groupCtx.picked ? [groupCtx.picked] : []);
+    return new Set(groupCtx.picked ? [groupCtx.picked] : this.engine.selection.content);
   }
 
   /** The key the grid has picked, or null. */
@@ -237,9 +321,7 @@ export class FrameGrid {
   }
 
   private blockAt(clientX: number, clientY: number): Content | null {
-    const f = this.frameAt(clientX) - this.base();
-    const track = this.lines()[this.rowAt(clientY)]?.track;
-    return track?.content.find((x) => f >= x.start && f <= blockEnd(x)) ?? null;
+    return this.blockOn(this.lines()[this.rowAt(clientY)], this.frameAt(clientX));
   }
 
   /** The key diamond of a channel row under the pointer: its block, lane and frame in the block. */
@@ -252,7 +334,7 @@ export class FrameGrid {
       const lane = c.keys.find((l) => l.kind === line.lane);
       if (!lane) continue;
       for (const f of laneFrames(lane)) {
-        const d = Math.abs((c.start + f) * CELL + CELL / 2 - x);
+        const d = Math.abs((line.base + c.start + f) * CELL + CELL / 2 - x);
         if (d < bestD) { bestD = d; best = { c, kind: line.lane, frame: f }; }
       }
     }
@@ -267,17 +349,22 @@ export class FrameGrid {
     const key = this.keyAt(line, e.clientX);
     if (key) {
       this.keySel = { id: key.c.id, kind: key.kind, frame: key.frame };
-      this.engine.select([key.c.id], line.track.id);
-      this.engine.seek(key.c.start + key.frame);
+      this.pickBlock(line, key.c);
+      this.engine.seek(line.base + key.c.start + key.frame);
       this.schedule();
       this.hooks.keyMenu(this.keySel, e.clientX, e.clientY);
       return;
     }
-    const f = this.frameAt(e.clientX);
-    const c = line.track.content.find((x) => f >= x.start && f <= blockEnd(x));
-    if (c) this.engine.select([c.id], line.track.id);
-    else this.engine.select([], line.track.id);
-    this.hooks.layerMenu(line.track.id, e.clientX, e.clientY);
+    const c = this.blockOn(line, this.frameAt(e.clientX));
+    if (c) this.pickBlock(line, c);
+    else if (!line.inner) this.engine.select([], line.track.id);
+    this.hooks.layerMenu(line.track.id, e.clientX, e.clientY, line.inner);
+  }
+
+  /** Picks a block of a line: a top-level block with its layer, a block inside a group through that group. */
+  private pickBlock(line: Line, c: Content): void {
+    if (line.inner) this.engine.select([c.id]);
+    else this.engine.select([c.id], line.track.id);
   }
 
   private frameAt(clientX: number): number {
@@ -315,40 +402,47 @@ export class FrameGrid {
     this.engine.stop();
     this.keySel = null;
     const key = this.scope ? null : this.keyAt(line, e.clientX);
-    if (key && track) {
+    if (key && track && line) {
       // a key in a channel row: pick it and its block, go to it, and drag it along its block in time
       this.keySel = { id: key.c.id, kind: key.kind, frame: key.frame };
-      this.engine.select([key.c.id], track.id);
-      this.engine.seek(key.c.start + key.frame);
-      if (!track.locked) this.keyDrag = { id: key.c.id, kind: key.kind, from: key.frame, cur: key.frame, pointer: e.pointerId };
+      this.pickBlock(line, key.c);
+      this.engine.seek(line.base + key.c.start + key.frame);
+      if (!track.locked) this.keyDrag = { id: key.c.id, kind: key.kind, from: key.frame, cur: key.frame, pointer: e.pointerId, base: line.base };
       this.schedule();
       return;
     }
     this.engine.seek(f);
     if (this.scope) { this.engine.pick(this.blockAt(e.clientX, e.clientY)?.id ?? null); return; }
-    if (!track) { this.engine.select([]); return; }
-    const c = track.content.find((x) => f >= x.start && f <= blockEnd(x));
-    if (!c) { this.engine.select([], track.id); return; }
+    if (!track || !line) { this.engine.select([]); return; }
+    const c = this.blockOn(line, f);
+    if (!c) { if (!line.inner) this.engine.select([], track.id); return; }
+    if (line.inner) {
+      // inside a group: the block is picked through its group, and a drag moves it within the group
+      this.engine.select([c.id]);
+      if (!track.locked) this.drag = { id: c.id, from: f, moved: 0, pointer: e.pointerId, inner: true };
+      return;
+    }
     if (e.shiftKey) this.engine.toggleSelect(c.id);
-    else if (!this.engine.selected.some((s) => s.id === c.id)) this.engine.select([c.id], track.id);
-    if (!track.locked) this.drag = { id: c.id, from: f, moved: 0, pointer: e.pointerId };
+    else if (!this.engine.selected.some((s) => s.id === c.id) || groupCtx.picked) this.engine.select([c.id], track.id);
+    if (!track.locked) this.drag = { id: c.id, from: f, moved: 0, pointer: e.pointerId, inner: false };
   }
 
   private move(e: PointerEvent): void {
     if (this.scrubbing) { this.scrubAt(e.clientX); return; }
     const k = this.keyDrag;
     if (k && e.pointerId === k.pointer) {
-      const c = this.engine.movie?.tracks.flatMap((x) => x.content).find((x) => x.id === k.id);
+      const m = this.engine.movie;
+      const c = m ? findContent(m, k.id) : null;
       if (!c) return;
-      const to = Math.max(0, Math.min(c.duration - 1, this.frameAt(e.clientX) - c.start));
+      const to = Math.max(0, Math.min(c.duration - 1, this.frameAt(e.clientX) - k.base - c.start));
       // a key does not pass over another key of its lane (it would replace it)
       const lane = c.keys.find((l) => l.kind === k.kind);
       if (to === k.cur || (lane && laneFrames(lane).includes(to))) return;
       const from = k.cur;
-      if (this.engine.run('Move Key', (mv) => ops.updateContent(mv, k.id, (cc) => moveKey(cc, k.kind, from, to)), `frames-key-${k.id}`)) {
+      if (this.engine.run('Move Key', (mv) => updateAny(mv, k.id, (cc) => moveKey(cc, k.kind, from, to)), `frames-key-${k.id}`)) {
         k.cur = to;
         this.keySel = { id: k.id, kind: k.kind, frame: to };
-        this.engine.seek(c.start + to);
+        this.engine.seek(k.base + c.start + to);
       }
       return;
     }
@@ -356,6 +450,10 @@ export class FrameGrid {
     if (!d || e.pointerId !== d.pointer) return;
     const delta = this.frameAt(e.clientX) - d.from - d.moved;
     if (!delta) return;
+    if (d.inner) {
+      if (this.engine.run('Move in Time', (mv) => moveInner(mv, [d.id], delta), `frames-move-${d.id}`)) d.moved += delta;
+      return;
+    }
     const ids = this.engine.selected.map((c) => c.id);
     if (this.engine.run('Move in Time', (mv) => ops.moveContent(mv, ids, delta, 0), `frames-move-${d.id}`)) d.moved += delta;
   }
@@ -394,64 +492,106 @@ export class FrameGrid {
     this.edgeLoop = requestAnimationFrame(this.edgeStep);
   };
 
+  /** The rows as last drawn, by their name row's key. */
+  private byKey = new Map<string, Line>();
+
+  private lineOfRow(target: EventTarget | null): Line | null {
+    const key = (target as HTMLElement | null)?.closest<HTMLElement>('.fm-fr-row')?.dataset.key;
+    return key ? this.byKey.get(key) ?? null : null;
+  }
+
   private nameClick(e: MouseEvent): void {
-    const row = (e.target as HTMLElement).closest<HTMLElement>('.fm-fr-row');
-    const id = row?.dataset.track;
-    const track = this.tracks().find((x) => x.id === id);
-    if (!track || this.scope) return;
-    const what =(e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
-    if (what === 'eye') this.engine.run(track.hidden ? 'Show Layer' : 'Hide Layer', (m) => ops.setTrackHidden(m, track.id, !track.hidden));
-    else if (what === 'lock') this.engine.run(track.locked ? 'Unlock Layer' : 'Lock Layer', (m) => setTrackLocked(m, track.id, !track.locked));
-    else if (what === 'fold') this.toggleOpen(track.id);
-    else {
+    const line = this.lineOfRow(e.target);
+    if (!line) return;
+    const track = line.track;
+    const what = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
+    if (line.kind === 'group') {
+      if (what === 'fold') this.toggleTree(line.group.id);
+      else { this.keySel = null; this.pickBlock(line, line.group); }
+      return;
+    }
+    if (what === 'fold') { this.toggleOpen(track.id); return; }
+    if (this.scope) return;
+    if (what === 'eye' && !line.inner) this.engine.run(track.hidden ? 'Show Layer' : 'Hide Layer', (m) => ops.setTrackHidden(m, track.id, !track.hidden));
+    else if (what === 'lock' && !line.inner) this.engine.run(track.locked ? 'Unlock Layer' : 'Lock Layer', (m) => setTrackLocked(m, track.id, !track.locked));
+    else if (!what) {
       // the layer and what is on it are one choice: its block at the Playhead (else its first) is picked with it
-      const f = this.engine.frame;
-      const c = track.content.find((x) => f >= x.start && f <= blockEnd(x)) ?? track.content[0];
+      const c = this.blockOn({ ...line, kind: 'track', track } as Line, this.engine.frame) ?? track.content[0];
       this.keySel = null;
-      this.engine.select(c ? [c.id] : [], track.id);
+      if (c) this.pickBlock(line, c);
+      else if (!line.inner) this.engine.select([], track.id);
     }
   }
 
   private rename(e: MouseEvent): void {
-    const id = (e.target as HTMLElement).closest<HTMLElement>('.fm-fr-row')?.dataset.track;
-    const track = this.tracks().find((x) => x.id === id);
-    if (!track || this.scope || (e.target as HTMLElement).closest('[data-act]')) return;
+    const line = this.lineOfRow(e.target);
+    if (!line || line.kind !== 'track' || line.inner || this.scope || (e.target as HTMLElement).closest('[data-act]')) return;
+    const track = line.track;
     void promptName(t('Rename Layer'), track.name).then((name) => { if (name) this.engine.run('Rename Layer', (m) => ops.renameTrack(m, track.id, name)); });
   }
 
-  /** One name row per layer and per opened key channel, reused by id; only what changed is written. */
+  /** A row's disclosure arrow: none, shut or open, written only when it changes. */
+  private setFold(row: HTMLElement, state: 'none' | 'shut' | 'open', title: string): void {
+    const fold = q<HTMLButtonElement>(row, '[data-act="fold"]');
+    if (fold.dataset.state !== state) {
+      fold.dataset.state = state;
+      fold.innerHTML = state === 'none' ? '' : icon(state === 'open' ? 'chevronDown' : 'chevronRight', 12);
+      fold.disabled = state === 'none';
+    }
+    setTitle(fold, title);
+  }
+
+  /** One name row per layer, group and opened key channel, reused by key; only what changed is written. */
   private patchNames(m: Movie, lines: Line[]): void {
     const seen = new Set<string>();
     const current = this.engine.selection.track;
+    const picked = groupCtx.picked;
+    const pickedTrack = picked ? this.trackHolding(m.tracks, picked) : null;
+    const sel = new Set(this.engine.selection.content);
     let prev: HTMLElement | null = null;
+    this.byKey.clear();
     for (const line of lines) {
       const track = line.track;
-      const key = line.kind === 'lane' ? `${track.id}:${line.lane}` : track.id;
+      const key = line.kind === 'lane' ? `l:${track.id}:${line.lane}` : line.kind === 'group' ? `g:${line.group.id}` : `t:${track.id}`;
       seen.add(key);
+      this.byKey.set(key, line);
       let row = this.rows.get(key);
       if (!row) {
         row = line.kind === 'lane'
-          ? el(`<div class="fm-fr-row is-lane" data-track="${track.id}"><span class="fm-fr-diamond" aria-hidden="true"></span><span class="fm-fr-name"></span></div>`)
-          : el(`<div class="fm-fr-row" data-track="${track.id}"><button class="fm-fr-ic fm-fr-fold" type="button" data-act="fold"></button><button class="fm-fr-ic" type="button" data-act="eye"></button><button class="fm-fr-ic" type="button" data-act="lock"></button><span class="fm-fr-name"></span></div>`);
+          ? el(`<div class="fm-fr-row is-lane"><span class="fm-fr-diamond" aria-hidden="true"></span><span class="fm-fr-name"></span></div>`)
+          : line.kind === 'group'
+            ? el(`<div class="fm-fr-row is-group"><button class="fm-fr-ic fm-fr-fold" type="button" data-act="fold"></button><span class="fm-fr-gicon" aria-hidden="true"></span><span class="fm-fr-name"></span></div>`)
+            : el(`<div class="fm-fr-row"><button class="fm-fr-ic fm-fr-fold" type="button" data-act="fold"></button><button class="fm-fr-ic" type="button" data-act="eye"></button><button class="fm-fr-ic" type="button" data-act="lock"></button><span class="fm-fr-name"></span></div>`);
+        row.dataset.key = key;
+        row.dataset.track = track.id;
         this.rows.set(key, row);
       }
       const want: ChildNode | null = prev ? prev.nextSibling : this.names.firstChild;
       if (want !== row) this.names.insertBefore(row, want);
       prev = row;
+      const depth = String(line.depth);
+      if (row.style.getPropertyValue('--depth') !== depth) row.style.setProperty('--depth', depth);
+      // the row that is current is the one the Stage's pick is on: a layer inside a group when a part is picked
+      const onTrack = pickedTrack ? pickedTrack.id === track.id : !line.inner && track.id === current;
       if (line.kind === 'lane') {
         setText(q(row, '.fm-fr-name'), t(kindSpec(line.lane).label));
-        row.classList.toggle('is-current', track.id === current);
+        row.classList.toggle('is-current', onTrack);
         continue;
       }
-      const fold = q<HTMLButtonElement>(row, '[data-act="fold"]');
-      const keyed = !this.scope && this.laneKinds(track).length > 0;
-      const foldState = !keyed ? 'none' : this.open.has(track.id) ? 'open' : 'shut';
-      if (fold.dataset.state !== foldState) {
-        fold.dataset.state = foldState;
-        fold.innerHTML = foldState === 'none' ? '' : icon(foldState === 'open' ? 'chevronDown' : 'chevronRight', 12);
-        fold.disabled = foldState === 'none';
+      if (line.kind === 'group') {
+        const g = line.group;
+        this.setFold(row, g.tracks.length ? (this.tree.has(g.id) ? 'open' : 'shut') : 'none', t(this.tree.has(g.id) ? 'Hide its layers' : 'Show its layers'));
+        const gi = q(row, '.fm-fr-gicon');
+        const gk = g.character ? 'character' : g.symbol ? 'symbol' : 'group';
+        if (gi.dataset.kind !== gk) { gi.dataset.kind = gk; gi.innerHTML = icon(g.character ? 'character' : g.symbol ? 'smartObject' : 'group', 12); }
+        setText(q(row, '.fm-fr-name'), g.name);
+        row.classList.toggle('is-current', !picked && sel.has(g.id));
+        continue;
       }
-      setTitle(fold, keyed ? t(this.open.has(track.id) ? 'Hide key channels' : 'Show key channels') : '');
+      const kids = this.hasChildren(track);
+      this.setFold(row, kids ? (this.open.has(track.id) ? 'open' : 'shut') : 'none', kids ? t(this.open.has(track.id) ? 'Hide key channels and groups' : 'Show key channels and groups') : '');
+      setHidden(q(row, '[data-act="eye"]'), line.inner);
+      setHidden(q(row, '[data-act="lock"]'), line.inner);
       setText(q(row, '.fm-fr-name'), track.name);
       const eye = q<HTMLButtonElement>(row, '[data-act="eye"]');
       const lock = q<HTMLButtonElement>(row, '[data-act="lock"]');
@@ -461,7 +601,7 @@ export class FrameGrid {
       if (lock.dataset.state !== lockState) { lock.dataset.state = lockState; lock.innerHTML = icon(track.locked ? 'lock' : 'unlock', 13); }
       setTitle(eye, t(track.hidden ? 'Show Layer' : 'Hide Layer'));
       setTitle(lock, t(track.locked ? 'Unlock Layer' : 'Lock Layer'));
-      row.classList.toggle('is-current', track.id === current);
+      row.classList.toggle('is-current', onTrack);
       row.classList.toggle('is-hidden', !!track.hidden);
     }
     for (const [id, row] of this.rows) if (!seen.has(id)) { row.remove(); this.rows.delete(id); }
@@ -493,7 +633,9 @@ export class FrameGrid {
     const m = this.engine.movie;
     if (!m) return;
     const open = this.scoped();
-    const rows = this.lines(), off = open?.start ?? 0;
+    const pick = this.scope ? null : groupCtx.picked;
+    if (pick !== this.revealed) { this.revealed = pick; if (pick) this.reveal(m, pick); }
+    const rows = this.lines();
     this.patchNames(m, rows);
     this.patchBar();
     setHidden(this.crumb, !open);
@@ -502,7 +644,7 @@ export class FrameGrid {
     setText(this.readout, `${timecode(this.engine.frame, m.fps)} · ${this.engine.frame + 1} / ${m.duration} · ${m.fps} ${t('fps')}`);
     const cs = getComputedStyle(this.root);
     const col = (name: string): string => cs.getPropertyValue(name).trim() || '#888';
-    const ink = col('--text-primary'), muted = col('--text-muted'), line = col('--border-color'), accent = col('--accent-color'), lane = col('--bg-tertiary'), alt = col('--bg-secondary'), red = col('--danger');
+    const ink = col('--text-primary'), muted = col('--text-muted'), line = col('--border-color'), accent = col('--accent-color'), lane = col('--bg-tertiary'), alt = col('--bg-secondary'), red = col('--danger'), cel = col('--fm-fr-cel');
     const width = m.duration * CELL;
     const height = Math.max(rows.length * ROW, 1);
     const sw = `${width}px`, sh = `${height + HEAD}px`;
@@ -531,7 +673,7 @@ export class FrameGrid {
     const b = this.size(this.body, vw, vh);
     b.clearRect(0, 0, vw, vh);
     const firstRow = Math.floor(y0 / ROW), lastRow = Math.min(rows.length - 1, Math.ceil((y0 + vh) / ROW));
-    const picked = new Set(open ? (groupCtx.picked ? [groupCtx.picked] : []) : this.engine.selection.content);
+    const picked = this.pickedIds();
     const diamond = (cx: number, cy: number, r: number, fill: string, hollow = false): void => {
       b.beginPath(); b.moveTo(cx, cy - r); b.lineTo(cx + r, cy); b.lineTo(cx, cy + r); b.lineTo(cx - r, cy); b.closePath();
       if (hollow) { b.strokeStyle = fill; b.lineWidth = 1.2; b.stroke(); } else { b.fillStyle = fill; b.fill(); }
@@ -554,21 +696,23 @@ export class FrameGrid {
           const frames = laneFrames(kl).filter((f) => f >= 0 && f < c.duration);
           if (!frames.length) continue;
           const cy = y + ROW / 2;
-          const xs = frames.map((f) => (c.start + f) * CELL - x0 + CELL / 2);
+          const at0 = row.base + c.start;
+          const xs = frames.map((f) => (at0 + f) * CELL - x0 + CELL / 2);
           b.fillStyle = picked.has(c.id) ? accent : muted;
           b.globalAlpha = (track.hidden ? 0.45 : 1) * 0.6;
           if (xs.length > 1) b.fillRect(xs[0], cy - 0.5, xs[xs.length - 1] - xs[0], 1);
           b.globalAlpha = track.hidden ? 0.45 : 1;
           frames.forEach((f, i) => {
-            if (c.start + f < first - 1 || c.start + f > lastVis + 1) return;
+            if (at0 + f < first - 1 || at0 + f > lastVis + 1) return;
             const on = this.keySel?.id === c.id && this.keySel.kind === row.lane && this.keySel.frame === f;
             diamond(xs[i], cy, on ? KEY_R + 1 : KEY_R, on ? accent : picked.has(c.id) ? ink : muted);
           });
         }
         continue;
       }
-      for (const raw of track.content) {
-        const c = off ? { ...raw, start: raw.start + off } : raw;
+      // a group row shows its group's span only; a layer row shows its blocks at the frames they play at
+      for (const raw of row.kind === 'group' ? [row.group] : track.content) {
+        const c = row.base ? { ...raw, start: raw.start + row.base } : raw;
         const last = blockEnd(c);
         if (last < first || c.start > lastVis) continue;
         const sx = c.start * CELL - x0, ex = (last + 1) * CELL - x0;
@@ -584,15 +728,20 @@ export class FrameGrid {
         const ex2 = exposures(c, lastVis);
         let nextMark = last;
         if (ex2.length) {
-          // frame by frame: each drawing is its own exposure, edged, shaded every other one, numbered when it has room
+          // frame by frame: each drawing is its own cel, edged and shaded every other one, with a square where it
+          // starts (filled for a drawing, outlined for an empty one) and a thin bar while it holds; no pictures
           for (const xp of ex2) {
             if (xp.to < first || xp.from > lastVis) continue;
             const x1 = xp.from * CELL - x0, x2 = (xp.to + 1) * CELL - x0;
             if (xp.n % 2 === 0) { b.fillStyle = ink; b.globalAlpha = base * 0.08; b.fillRect(x1, y + 1, x2 - x1 - 1, ROW - 3); b.globalAlpha = base; }
-            b.fillStyle = ink; b.globalAlpha = base * 0.55; b.fillRect(x1, y + 1, 1, ROW - 3); b.globalAlpha = base;
-            b.beginPath(); b.arc(x1 + CELL / 2, cy, 3.2, 0, Math.PI * 2);
-            if (xp.blank) { b.strokeStyle = ink; b.lineWidth = 1.2; b.stroke(); } else { b.fillStyle = ink; b.fill(); }
-            if (x2 - x1 >= CELL * 3) { b.fillStyle = muted; b.fillText(String(xp.n), x1 + CELL + 2, cy); }
+            b.fillStyle = ink; b.globalAlpha = base * 0.55; b.fillRect(x1, y + 1, 1, ROW - 3);
+            if (x2 - x1 > CELL) { b.globalAlpha = base * 0.4; b.fillRect(x1 + CELL - 1, cy - 0.5, x2 - x1 - CELL - 2, 1); }
+            b.globalAlpha = base;
+            const sq = 7, sxq = x1 + (CELL - sq) / 2, syq = cy - sq / 2;
+            b.fillStyle = cel; b.fillRect(sxq, syq, sq, sq);
+            b.strokeStyle = ink; b.lineWidth = 1;
+            b.strokeRect(sxq + 0.5, syq + 0.5, sq - 1, sq - 1);
+            if (xp.blank) { b.fillStyle = alt; b.fillRect(sxq + 1.5, syq + 1.5, sq - 3, sq - 3); }
           }
           nextMark = c.start;
           // keys of a drawing block sit under its exposures

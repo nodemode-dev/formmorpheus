@@ -28,6 +28,17 @@ export function updateAny(movie: Movie, id: string, fn: (c: Content) => Content)
   return movie.tracks.some((t) => t.content.some((c) => c.id === id)) ? ops.updateContent(movie, id, fn) : updateInner(movie, id, fn);
 }
 
+/** Where the tracks that hold `id` have their frame 0, in movie frames: the starts of the groups around it added up (0 at the top). */
+export function innerBase(tracks: Track[], id: string): number {
+  const g = ownerGroup(tracks, id);
+  return g ? g.start + innerBase(tracks, g.id) : 0;
+}
+
+/** Runs `fn` on the tracks that hold `id` as if they were the movie's (the movie itself for a top-level block). */
+export function withinOwner(movie: Movie, id: string, fn: (m: Movie) => Movie): Movie {
+  return movie.tracks.some((t) => t.content.some((c) => c.id === id)) ? fn(movie) : viaGroup(movie, id, fn);
+}
+
 /** Runs `fn` on the group's tracks as if they were the movie's, and writes the result back. */
 function viaGroup(movie: Movie, innerId: string, fn: (m: Movie) => Movie): Movie {
   const g = ownerGroup(movie.tracks, innerId);

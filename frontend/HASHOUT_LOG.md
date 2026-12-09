@@ -2,10 +2,23 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.46.0
-Last updated: 2026-12-09 · Frames as a channel timeline
+Current build version: v0.47.0
+Last updated: 2026-12-09 · the Frames layer tree
 
 ---
+
+## 0.47.0 · The layer tree, cels with squares, Remove Keyframe, Edit from the layer menu
+
+- refers-to: ui/frames-grid.ts :: Line (Where: depth, base, inner), lines, hasChildren, tree, toggleTree, reveal, trackHolding, blockOn, pickBlock, pickedIds, byKey, lineOfRow, setFold, patchNames; ui/frames-dock.ts :: current; app/features/interfaces.ts :: baseOf, localOf, target, frames-unkey, frames-edit-flipbook, frames-edit-drawing, frames-show-inside, layerMenu hook; engine/frame-ops.ts :: removeKeyAt; engine/group-inner-ops.ts :: innerBase, withinOwner
+- **Rows carry where they are.** Every line has `depth` (indent), `base` (the movie frame of its tracks' frame 0: the starts of the groups around it added up) and `inner`. Drawing, hit tests and key drags add `base`, so the scoped view of a group opened in place is the same walk started at that group (`base = group.start`, `inner = true`) and the old `off` and `base()` went.
+- **The tree.** A layer's arrow opens its key channels and one `group` line per group on it (sorted by start); a group's arrow (`tree`) opens its tracks as lines at `depth + 2`. Groups are not retimed or looped in the grid: an inner block shows at `base + start` as if the group played at normal speed from its start.
+- **Inner picks** go through `engine.select([id])`, which selects the outermost group and sets `groupCtx.picked`, the same path as a click on the Stage. A drag moves the block with `moveInner`, keys move with `updateAny`. Eye and lock are top-level only (the inner tracks have no ops for them), so inner rows hide them.
+- **One selection.** The current row is the one holding `groupCtx.picked` when a part is picked, else `selection.track`. When the Stage picks a part, `reveal` opens every group around it and the layers that hold them, once per new pick (`revealed`), so closing the tree afterwards is kept.
+- **Properties on a part.** The dock's `current()` prefers `groupCtx.picked`, with its base for the local frame; writes go through `updateAny`, renames and opacity too.
+- **Frame commands on a part.** `target()` returns the picked part when the Playhead is over it; `withinOwner` runs the frame ops on the tracks that hold it, with the frame shifted by `innerBase`. The group itself does not grow with an inserted frame.
+- **Remove Keyframe** deletes the keys of every lane at the local frame and, unless retimed, the vector drawing or Flipbook frame (each row) that starts there, giving its hold to the one before; the block's span stays. With a key picked in a channel it is Delete Key.
+- **Cels.** A white square token `--fm-fr-cel` (themeable) with an ink edge marks a drawing's first frame; an empty drawing is the square outlined; a thin line runs while it holds. The drawing numbers went: the Objects tab lists them.
+- **Layer menu** items are set at each open: Edit Flipbook (`enter-content`), Edit Drawing (the vector editor), Show Its Layers, then the layer items, or only Insert and Remove Keyframe for a layer inside a group.
 
 ## 0.46.0 · Frames as a channel timeline: modes, key channels, exposures, Objects, saved Library items, the shape bar
 
