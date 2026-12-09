@@ -3,7 +3,8 @@ import * as ops from '../engine/ops';
 import * as keyOps from '../engine/key-ops';
 import { animate } from '../engine/keys';
 import { binEntries } from '../engine/bin-ops';
-import type { Content, Movie, Track } from '../engine/types';
+import type { Content, Movie, SymbolPlay, SymbolType, Track } from '../engine/types';
+import { setInstancePlay, symbolById } from '../engine/symbols';
 import { el, q, setHidden, setText } from './dom';
 import { t } from './i18n';
 import { icon } from './icons';
@@ -15,7 +16,20 @@ const KIND_LABEL: Record<string, string> = {
 
 type Field = 'x' | 'y' | 'scale' | 'rotation' | 'opacity';
 
-interface LibRow { key: string; kind: string; name: string; detail: string; target: string | null }
+interface LibRow { key: string; kind: string; name: string; detail: string; target: string | null; img?: string | null }
+
+/** What the Library asks of symbols (app/features/symbols.ts): placing one, its row menu and its picture. */
+export interface DockSymbols {
+  place(sid: string, client?: { x: number; y: number }): void;
+  menu(sid: string, x: number, y: number): void;
+  preview(sid: string): string | null;
+  onPreview(fn: () => void): void;
+}
+
+export const SYMBOL_DRAG = 'application/x-formmorpheus-symbol';
+
+const TYPE_LABEL: Record<SymbolType, string> = { graphic: 'Graphic', clip: 'Movie Clip', button: 'Button' };
+const PLAY_LABEL: Array<[SymbolPlay, string]> = [['loop', 'Loop'], ['once', 'Play Once'], ['single', 'Single Frame']];
 
 function eachContent(tracks: Track[], fn: (c: Content) => void): void {
   for (const tr of tracks) for (const c of tr.content) { fn(c); if (c.tracks.length) eachContent(c.tracks, fn); }
@@ -24,9 +38,15 @@ function eachContent(tracks: Track[], fn: (c: Content) => void): void {
 /** What the movie holds, by kind: its drawings and Flipbooks, its groups and characters, and its pictures, video, sound and fonts. */
 export function libraryRows(m: Movie): { title: string; rows: LibRow[] }[] {
   // the groups the movie places itself; their inner parts belong to them and are counted, not listed
+  const uses = new Map<string, Content[]>();
+  eachContent(m.tracks, (c) => { if (c.symbol) uses.set(c.symbol.id, [...(uses.get(c.symbol.id) ?? []), c]); });
+  const symbols: LibRow[] = (m.symbols ?? []).map((s) => {
+    const n = uses.get(s.id)?.length ?? 0;
+    return { key: s.id, kind: 'symbol', name: s.name, detail: `${t(TYPE_LABEL[s.type])} · ${n === 1 ? t('1 use') : t('{n} uses').replace('{n}', String(n))}`, target: uses.get(s.id)?.[0]?.id ?? null };
+  });
   const groups: LibRow[] = [];
   for (const tr of m.tracks) for (const c of tr.content) {
-    if (c.kind !== 'group') continue;
+    if (c.kind !== 'group' || c.symbol) continue;
     let parts = 0;
     eachContent(c.tracks, () => { parts++; });
     const what = c.character ? t('Character') : t('Group');
@@ -34,7 +54,11 @@ export function libraryRows(m: Movie): { title: string; rows: LibRow[] }[] {
   }
   const drawings: LibRow[] = [];
   const media: LibRow[] = [];
-  eachContent(m.tracks, (c) => {
+  // a symbol's drawings are listed once, as the symbol, not once in each instance
+  const outsideSymbols = (tracks: Track[], fn: (c: Content) => void): void => {
+    for (const tr of tracks) for (const c of tr.content) { fn(c); if (c.tracks.length && !c.symbol) outsideSymbols(c.tracks, fn); }
+  };
+  outsideSymbols(m.tracks, (c) => {
     if (c.kind !== 'vector' || !c.vec) return;
     const n = c.vec.frames.length;
     drawings.push({ key: c.id, kind: 'vector', name: c.name, detail: n === 1 ? t('1 drawing') : t('{n} drawings').replace('{n}', String(n)), target: c.id });
@@ -44,13 +68,14 @@ export function libraryRows(m: Movie): { title: string; rows: LibRow[] }[] {
     (e.kind === 'drawing' ? drawings : media).push(row);
   }
   return [
+    { title: t('Symbols'), rows: symbols },
     { title: t('Drawings and Flipbooks'), rows: drawings },
     { title: t('Groups and Characters'), rows: groups },
     { title: t('Media'), rows: media },
   ].filter((s) => s.rows.length);
 }
 
-const ROW_ICON: Record<string, string> = { vector: 'penTool', drawing: 'brush', group: 'folder', character: 'folderOpen', image: 'image', video: 'film', audio: 'play', font: 'charA' };
+const ROW_ICON: Record<string, string> = { symbol: 'smartObject', vector: 'penTool', drawing: 'brush', group: 'folder', character: 'folderOpen', image: 'image', video: 'film', audio: 'play', font: 'charA' };
 
 /**
  * The Frames interface's right column: Properties (the picked block's place, size, turn and opacity at the Playhead,
@@ -67,7 +92,7 @@ export class FramesDock {
   private queued = 0;
   private libSig = '';
 
-  constructor(private readonly engine: Engine) {
+  constructor(private readonly engine: Engine, private readonly symbols: DockSymbols | null = null) {
     this.root = el(`<aside class="fm-fr-dock">
 <div class="fm-fr-tabs" role="tablist">
 <button class="fm-fr-tab is-on" type="button" role="tab" data-tab="props">${t('Properties')}</button>
@@ -92,6 +117,15 @@ export class FramesDock {
 </div>
 <dl class="fm-fr-dl"><dt>${t('Starts at frame')}</dt><dd data-v="start"></dd><dt>${t('Length')}</dt><dd data-v="dur"></dd></dl>
 <p class="fm-fr-note" data-v="keyed"></p>
+<div class="fm-fr-sym" hidden>
+<p class="fm-fr-k">${t('Symbol')}</p>
+<dl class="fm-fr-dl"><dt>${t('Symbol')}</dt><dd data-v="sym"></dd><dt>${t('Type')}</dt><dd data-v="symtype"></dd><dt>${t('Frame labels')}</dt><dd data-v="labels"></dd></dl>
+<div class="fm-fr-two fm-fr-symplay">
+<label class="fm-fr-field"><span>${t('Play')}</span><select class="fm-fr-in" data-f="play">${PLAY_LABEL.map(([v, l]) => `<option value="${v}">${t(l)}</option>`).join('')}</select></label>
+<label class="fm-fr-field"><span>${t('First frame')}</span><input class="fm-fr-in" data-f="first" type="number" step="1" min="1"></label>
+</div>
+<button class="cv-btn fm-fr-wide" type="button" data-cmd="symbol-edit">${t('Edit Symbol in Place')}</button>
+</div>
 </div>
 </div>
 <div class="fm-fr-pane" data-pane="lib" hidden><div class="fm-fr-lib"></div></div>
@@ -115,6 +149,32 @@ export class FramesDock {
     this.lib.addEventListener('click', (e) => {
       const id = (e.target as HTMLElement).closest<HTMLElement>('[data-target]')?.dataset.target;
       if (id) this.engine.select([id]);
+    });
+    const symRow = (e: Event): HTMLElement | null => (e.target as HTMLElement).closest<HTMLElement>('[data-sid]');
+    this.lib.addEventListener('dblclick', (e) => { const r = symRow(e); if (r?.dataset.sid) this.symbols?.place(r.dataset.sid); });
+    this.lib.addEventListener('contextmenu', (e) => {
+      const r = symRow(e);
+      if (!r?.dataset.sid || !this.symbols) return;
+      e.preventDefault();
+      this.symbols.menu(r.dataset.sid, e.clientX, e.clientY);
+    });
+    this.lib.addEventListener('dragstart', (e) => {
+      const r = symRow(e);
+      if (!r?.dataset.sid || !e.dataTransfer) return;
+      e.dataTransfer.setData(SYMBOL_DRAG, r.dataset.sid);
+      e.dataTransfer.effectAllowed = 'copy';
+    });
+    this.symbols?.onPreview(() => this.schedule());
+    const playSel = q<HTMLSelectElement>(this.root, '[data-f="play"]');
+    const firstIn = q<HTMLInputElement>(this.root, '[data-f="first"]');
+    playSel.addEventListener('change', () => {
+      const c = this.engine.selected[0];
+      if (c?.symbol) this.engine.run('Symbol Play', (m) => setInstancePlay(m, c.id, playSel.value as SymbolPlay));
+    });
+    firstIn.addEventListener('change', () => {
+      const c = this.engine.selected[0];
+      const v = Number(firstIn.value);
+      if (c?.symbol && Number.isFinite(v)) this.engine.run('Symbol First Frame', (m) => setInstancePlay(m, c.id, c.symbol?.play ?? 'loop', v - 1));
     });
     for (const ev of ['movie', 'selection', 'time', 'projects'] as const) engine.on(ev, () => this.schedule());
   }
@@ -172,12 +232,25 @@ export class FramesDock {
       setText(q(this.root, '[data-v="start"]'), String(c.start + 1));
       setText(q(this.root, '[data-v="dur"]'), t('{n} frames').replace('{n}', String(c.duration)));
       setText(q(this.root, '[data-v="keyed"]'), c.keys.some((l) => l.kind === 'move') ? t('This block has keyframes: a value you type sets a key at the Playhead.') : '');
+      const def = c.symbol ? symbolById(m, c.symbol.id) : null;
+      setHidden(q(this.root, '.fm-fr-sym'), !def);
+      if (def && c.symbol) {
+        setText(q(this.root, '[data-v="kind"]'), t('Instance'));
+        setText(q(this.root, '[data-v="sym"]'), def.name);
+        setText(q(this.root, '[data-v="symtype"]'), t(TYPE_LABEL[def.type]));
+        setText(q(this.root, '[data-v="labels"]'), (def.labels ?? []).map((l) => `${l.frame + 1} ${l.name}`).join(', ') || t('None'));
+        setHidden(q(this.root, '.fm-fr-symplay'), def.type !== 'graphic');
+        const sel = q<HTMLSelectElement>(this.root, '[data-f="play"]');
+        if (document.activeElement !== sel && sel.value !== c.symbol.play) sel.value = c.symbol.play;
+        this.put(q<HTMLInputElement>(this.root, '[data-f="first"]'), String(c.offset + 1));
+      }
     }
     if (!q(this.root, '[data-pane="lib"]').hidden) this.patchLib(m);
   }
 
   private patchLib(m: Movie): void {
     const sections = libraryRows(m);
+    if (this.symbols) for (const s of sections) for (const r of s.rows) if (r.kind === 'symbol') r.img = this.symbols.preview(r.key);
     const sig = JSON.stringify(sections);
     if (sig === this.libSig) return;
     this.libSig = sig;
@@ -189,6 +262,14 @@ export class FramesDock {
       for (const r of s.rows) {
         const row = el(`<button class="fm-fr-librow" type="button">${icon(ROW_ICON[r.kind] ?? 'image', 14)}<span class="fm-fr-libname"></span><span class="fm-fr-libdet"></span></button>`);
         if (r.target) row.dataset.target = r.target;
+        if (r.kind === 'symbol') {
+          row.dataset.sid = r.key;
+          row.draggable = true;
+          row.classList.add('is-symbol');
+          const pic = el<HTMLElement>('<span class="fm-fr-libpic"></span>');
+          if (r.img) { const img = document.createElement('img'); img.alt = ''; img.src = r.img; pic.appendChild(img); }
+          row.firstElementChild?.replaceWith(pic);
+        }
         setText(q(row, '.fm-fr-libname'), r.name);
         setText(q(row, '.fm-fr-libdet'), r.detail);
         box.appendChild(row);

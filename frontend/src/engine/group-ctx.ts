@@ -5,4 +5,6 @@ export const groupCtx: {
   target: () => string | null;
   /** The block inside a group that is picked (outlined on the Timeline, edited by the Stage's box); its outermost group stays the selection. Set it through `engine.pick` or `engine.select`. */
   picked: string | null;
-} = { target: () => null, picked: null };
+  /** Opens a group to work inside it: the Timeline shows its tracks (Dream), the frame grid its layers (Frames). */
+  open: (id: string) => void;
+} = { target: () => null, picked: null, open: () => undefined };

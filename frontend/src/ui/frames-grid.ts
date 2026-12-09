@@ -5,7 +5,9 @@ import { laneFrames } from '../engine/keys';
 import type { Content, Movie, Track } from '../engine/types';
 import { timecode } from '../engine/time';
 import { isBlankFrame, vecStarts } from '../engine/vector';
-import { el, q, setText, setTitle } from './dom';
+import { findContent } from '../engine/transform';
+import { groupCtx } from '../engine/group-ctx';
+import { el, q, setHidden, setText, setTitle } from './dom';
 import { promptName } from './dialogs';
 import { t } from './i18n';
 import { icon } from './icons';
@@ -63,6 +65,11 @@ export class FrameGrid {
   private queued = 0;
   private drag: { id: string; from: number; moved: number; pointer: number } | null = null;
   private scrubbing = false;
+  /** The group whose layers the grid shows while working inside it (a symbol edited in place); null: the movie's. */
+  private scope: string | null = null;
+  private readonly crumb: HTMLElement;
+  /** Opens a block inside the open group (a double-click on it). */
+  editInner: ((c: Content) => void) | null = null;
 
   constructor(private readonly engine: Engine, private readonly run: (id: string) => void) {
     this.root = el(`<section class="fm-fr-grid" aria-label="${t('Frames')}">
@@ -73,6 +80,7 @@ export class FrameGrid {
 <button class="fm-fr-btn" type="button" data-cmd="next-frame" title="${t('Next Frame')}">${icon('chevronRight', 15)}</button>
 </div>
 <span class="fm-fr-readout"></span>
+<span class="fm-fr-crumb" hidden><button class="fm-fr-txt" type="button" data-act="out">${icon('chevronLeft', 13)}${t('Movie')}</button><span class="fm-fr-scope"></span></span>
 <span class="fm-fr-gap"></span>
 <button class="fm-fr-txt" type="button" data-cmd="frames-key">${t('Insert Keyframe')}</button>
 <button class="fm-fr-txt" type="button" data-cmd="frames-insert">${t('Insert Frame')}</button>
@@ -90,13 +98,19 @@ export class FrameGrid {
     this.head = q<HTMLCanvasElement>(this.root, '.fm-fr-head');
     this.body = q<HTMLCanvasElement>(this.root, '.fm-fr-cells');
     this.readout = q(this.root, '.fm-fr-readout');
+    this.crumb = q(this.root, '.fm-fr-crumb');
+    q(this.crumb, '[data-act="out"]').addEventListener('click', () => this.setScope(null));
     for (const ev of ['movie', 'selection', 'time', 'projects'] as const) engine.on(ev, () => this.schedule());
     this.scroller.addEventListener('scroll', () => { this.names.scrollTop = this.scroller.scrollTop; this.schedule(); }, { passive: true });
     this.names.addEventListener('wheel', (e) => { this.scroller.scrollTop += e.deltaY; e.preventDefault(); }, { passive: false });
     new ResizeObserver(() => this.schedule()).observe(this.scroller);
     this.head.addEventListener('pointerdown', (e) => this.scrubStart(e));
     this.body.addEventListener('pointerdown', (e) => this.cellDown(e));
-    this.body.addEventListener('dblclick', () => { if (this.engine.selected.length) this.run('enter-content'); });
+    this.body.addEventListener('dblclick', (e) => {
+      const inner = this.scope ? this.blockAt(e.clientX, e.clientY) : null;
+      if (inner) { this.editInner?.(inner); return; }
+      if (this.engine.selected.length) this.run('enter-content');
+    });
     window.addEventListener('pointermove', (e) => this.move(e));
     window.addEventListener('pointerup', () => this.up());
     this.names.addEventListener('click', (e) => this.nameClick(e));
@@ -108,8 +122,34 @@ export class FrameGrid {
     this.queued = requestAnimationFrame(() => { this.queued = 0; this.draw(); });
   }
 
+  /** Shows the layers of group `id` (null: the movie's); the group's blocks are drawn at the movie frames they play at. */
+  setScope(id: string | null): void {
+    this.scope = id;
+    this.engine.pick(null);
+    this.schedule();
+  }
+
+  private scoped(): Content | null {
+    const m = this.engine.movie;
+    if (!m || !this.scope) return null;
+    const c = findContent(m, this.scope);
+    if (!c || c.kind !== 'group') { this.scope = null; return null; }
+    return c;
+  }
+
+  /** Where the open group's own frame 0 sits in the movie. */
+  private base(): number {
+    return this.scoped()?.start ?? 0;
+  }
+
   private tracks(): Track[] {
-    return this.engine.movie?.tracks ?? [];
+    return this.scoped()?.tracks ?? this.engine.movie?.tracks ?? [];
+  }
+
+  private blockAt(clientX: number, clientY: number): Content | null {
+    const f = this.frameAt(clientX) - this.base();
+    const track = this.tracks()[this.rowAt(clientY)];
+    return track?.content.find((x) => f >= x.start && f <= blockEnd(x)) ?? null;
   }
 
   private frameAt(clientX: number): number {
@@ -138,6 +178,7 @@ export class FrameGrid {
     const track = this.tracks()[this.rowAt(e.clientY)];
     this.engine.stop();
     this.engine.seek(f);
+    if (this.scope) { this.engine.pick(this.blockAt(e.clientX, e.clientY)?.id ?? null); return; }
     if (!track) { this.engine.select([]); return; }
     const c = track.content.find((x) => f >= x.start && f <= blockEnd(x));
     if (!c) { this.engine.select([], track.id); return; }
@@ -166,8 +207,8 @@ export class FrameGrid {
     const row = (e.target as HTMLElement).closest<HTMLElement>('.fm-fr-row');
     const id = row?.dataset.track;
     const track = this.tracks().find((x) => x.id === id);
-    if (!track) return;
-    const what = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
+    if (!track || this.scope) return;
+    const what =(e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
     if (what === 'eye') this.engine.run(track.hidden ? 'Show Layer' : 'Hide Layer', (m) => ops.setTrackHidden(m, track.id, !track.hidden));
     else if (what === 'lock') this.engine.run(track.locked ? 'Unlock Layer' : 'Lock Layer', (m) => setTrackLocked(m, track.id, !track.locked));
     else this.engine.select([], track.id);
@@ -176,7 +217,7 @@ export class FrameGrid {
   private rename(e: MouseEvent): void {
     const id = (e.target as HTMLElement).closest<HTMLElement>('.fm-fr-row')?.dataset.track;
     const track = this.tracks().find((x) => x.id === id);
-    if (!track || (e.target as HTMLElement).closest('[data-act]')) return;
+    if (!track || this.scope || (e.target as HTMLElement).closest('[data-act]')) return;
     void promptName(t('Rename Layer'), track.name).then((name) => { if (name) this.engine.run('Rename Layer', (m) => ops.renameTrack(m, track.id, name)); });
   }
 
@@ -185,7 +226,7 @@ export class FrameGrid {
     const seen = new Set<string>();
     const current = this.engine.selection.track;
     let prev: HTMLElement | null = null;
-    for (const track of m.tracks) {
+    for (const track of this.tracks()) {
       seen.add(track.id);
       let row = this.rows.get(track.id);
       if (!row) {
@@ -223,12 +264,17 @@ export class FrameGrid {
     const m = this.engine.movie;
     if (!m) return;
     this.patchNames(m);
+    const open = this.scoped();
+    const rows = this.tracks(), off = open?.start ?? 0;
+    setHidden(this.crumb, !open);
+    if (open) setText(q(this.crumb, '.fm-fr-scope'), open.name);
+    this.root.classList.toggle('is-scoped', !!open);
     setText(this.readout, `${timecode(this.engine.frame, m.fps)} · ${this.engine.frame + 1} / ${m.duration} · ${m.fps} ${t('fps')}`);
     const cs = getComputedStyle(this.root);
     const col = (name: string): string => cs.getPropertyValue(name).trim() || '#888';
     const ink = col('--text-primary'), muted = col('--text-muted'), line = col('--border-color'), accent = col('--accent-color'), lane = col('--bg-tertiary'), alt = col('--bg-secondary'), red = col('--danger');
     const width = m.duration * CELL;
-    const height = Math.max(m.tracks.length * ROW, 1);
+    const height = Math.max(rows.length * ROW, 1);
     const sw = `${width}px`, sh = `${height + HEAD}px`;
     if (this.spacer.style.width !== sw) this.spacer.style.width = sw;
     if (this.spacer.style.height !== sh) this.spacer.style.height = sh;
@@ -254,10 +300,10 @@ export class FrameGrid {
 
     const b = this.size(this.body, vw, vh);
     b.clearRect(0, 0, vw, vh);
-    const firstRow = Math.floor(y0 / ROW), lastRow = Math.min(m.tracks.length - 1, Math.ceil((y0 + vh) / ROW));
-    const picked = new Set(this.engine.selection.content);
+    const firstRow = Math.floor(y0 / ROW), lastRow = Math.min(rows.length - 1, Math.ceil((y0 + vh) / ROW));
+    const picked = new Set(open ? (groupCtx.picked ? [groupCtx.picked] : []) : this.engine.selection.content);
     for (let r = firstRow; r <= lastRow; r++) {
-      const track = m.tracks[r];
+      const track = rows[r];
       const y = r * ROW - y0;
       b.globalAlpha = track.hidden ? 0.45 : 1;
       for (let f = first; f <= lastVis; f++) {
@@ -265,7 +311,8 @@ export class FrameGrid {
         b.fillStyle = (f + 1) % step === 0 ? lane : alt;
         b.fillRect(x, y, CELL - 1, ROW - 1);
       }
-      for (const c of track.content) {
+      for (const raw of track.content) {
+        const c = off ? { ...raw, start: raw.start + off } : raw;
         const last = blockEnd(c);
         if (last < first || c.start > lastVis) continue;
         const sx = c.start * CELL - x0, ex = (last + 1) * CELL - x0;

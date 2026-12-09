@@ -105,6 +105,7 @@ import { installDepth } from './features/depth';
 import { installWalkTo } from './features/walk-to';
 import { installInterfaces } from './features/interfaces';
 import { installVector } from './features/vector';
+import { installSymbols } from './features/symbols';
 import { pushCommands } from './push-commands';
 import { loopCommands } from './loop-commands';
 import { ACTION_MENU_ITEMS, actionCommands, importActionFile } from './action-commands';
@@ -968,7 +969,7 @@ export function startApp(): void {
   installSceneStrip(kit);
   installDepth(kit);
   installWalkTo(kit);
-  installInterfaces(kit, installVector(kit));
+  installInterfaces(kit, installVector(kit), installSymbols(kit));
 
   setMenuStyle(prefs.menuHidden, prefs.menuColors);
   const menubar = new MenuBar(q(root, '.cv-menubar'), commands, menus);

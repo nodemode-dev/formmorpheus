@@ -2,8 +2,17 @@
 // A block shows a window of its source that starts at `offset` and spans `duration * speed` source frames.
 // Forward, local frame L shows source frame offset + L * speed; reversed, the same window plays backward.
 // Speed 0 is a freeze: every frame shows source frame `offset`.
-import type { Content, Key } from './types';
+import type { Content, Key, SymbolRef } from './types';
 import { evalChannel } from './keys';
+
+/** The frame of its symbol's timeline an instance shows, from its source frame `f`: over and over, once then holding
+ *  the last, or always its first frame (`offset`). */
+export function symbolFrame(ref: SymbolRef, f: number, offset: number): number {
+  const len = Math.max(1, ref.len);
+  if (ref.play === 'single') return Math.max(0, Math.min(len - 1, offset));
+  if (ref.play === 'once') return Math.max(0, Math.min(len - 1, f));
+  return ((f % len) + len) % len;
+}
 
 export const SPEED_MIN = 0.25;
 export const SPEED_MAX = 4;
@@ -42,6 +51,7 @@ export function srcFrame(c: Content, local: number): number {
     const t = timeKeys(c);
     if (t) { const v = evalChannel(t, local); if (v !== null && Number.isFinite(v)) return Math.max(0, v); }
   }
+  if (c.symbol) return symbolFrame(c.symbol, c.speed === undefined && !c.reverse ? local + c.offset : Math.floor(c.reverse ? c.offset + (c.duration - 1 - local) * (c.speed ?? 1) : c.offset + local * (c.speed ?? 1)), c.offset);
   if (c.speed === undefined && !c.reverse) return local + c.offset;
   const s = c.speed ?? 1;
   if (s === 0) return c.offset;

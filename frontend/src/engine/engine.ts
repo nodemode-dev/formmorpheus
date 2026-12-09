@@ -147,17 +147,26 @@ export class Engine extends Emitter<EngineEvents> {
     this.emit('notice', vars ? { text, kind, vars } : { text, kind });
   }
 
+  /** Runs after every change made through `run`, inside the same undo step: answers the movie as it should be kept. */
+  private readonly commitHooks: Array<(before: Movie, next: Movie) => Movie> = [];
+
+  addCommitHook(fn: (before: Movie, next: Movie) => Movie): void {
+    this.commitHooks.push(fn);
+  }
+
   run(label: string, fn: (m: Movie) => OpResult, merge: string | null = null): boolean {
     const before = this.movie;
     if (!before) return false;
     let result: OpResult;
+    let next: Movie;
     try {
       result = fn(before);
+      next = 'movie' in result && !('tracks' in result) ? result.movie : (result as Movie);
+      for (const hook of this.commitHooks) if (next !== before) next = hook(before, next);
     } catch (e) {
       if (e instanceof ops.OpError) { this.notice(e.message, 'error'); return false; }
       throw e;
     }
-    const next = 'movie' in result && !('tracks' in result) ? result.movie : (result as Movie);
     const select = 'select' in result ? result.select : undefined;
     if (next === before) return false;
     this.history.record(before, label, merge);

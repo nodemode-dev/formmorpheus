@@ -2,7 +2,7 @@ import type { Engine } from '../engine/engine';
 import type { View } from '../engine/render';
 import { animate } from '../engine/keys';
 import { srcFrame } from '../engine/retime';
-import { apply, invert, topMatrix, type Mat } from '../engine/transform';
+import { apply, invert, mul, topMatrix, viewMat, worldMatrix, type Mat } from '../engine/transform';
 import { uid } from '../engine/model';
 import {
   addFill, addStroke, bendStroke, colorItems, combine, editFrame, fillBounds, insertDrawing, moveItems, removeItems, strokeBounds,
@@ -10,7 +10,7 @@ import {
 } from '../engine/vector';
 import type { VecFrame, VecRef, VecStroke } from '../engine/vector-types';
 import { drawVectorFrame, pathOf } from '../engine/vector-draw';
-import type { Content } from '../engine/types';
+import type { Content, Track } from '../engine/types';
 import { fillAt } from './vector-fill';
 import { el, q, setClass, setHidden, setText } from './dom';
 import { t } from './i18n';
@@ -166,9 +166,28 @@ export class VectorEditor {
     return c && c.kind === 'vector' ? c : null;
   }
 
+  /** The block's own frame at the Playhead: through the time of each group it sits in (a symbol's loop included). */
+  private localOf(c: Content): number {
+    const m = this.engine.movie;
+    let f = this.engine.frame;
+    const trail: Content[] = [];
+    const dig = (tracks: Track[]): boolean => {
+      for (const tr of tracks) for (const x of tr.content) {
+        if (x.id === c.id) return true;
+        trail.push(x);
+        if (dig(x.tracks)) return true;
+        trail.pop();
+      }
+      return false;
+    };
+    if (m) dig(m.tracks);
+    for (const g of trail) f = Math.floor(srcFrame(g, f - g.start));
+    return f - c.start;
+  }
+
   /** Index of the drawing under the Playhead, or -1 when the Playhead is outside the block. */
   private index(c: Content): number {
-    const local = this.engine.frame - c.start;
+    const local = this.localOf(c);
     if (local < 0 || local >= c.duration) return -1;
     return vecIndexAt(c.vec, srcFrame(c, local));
   }
@@ -182,7 +201,10 @@ export class VectorEditor {
   private matrix(c: Content): Mat | null {
     const v = this.hooks.view(), m = this.engine.movie;
     if (!v || !m) return null;
-    return topMatrix(m, c, this.engine.frame, animate(c, Math.max(0, this.engine.frame - c.start)), v);
+    const a = animate(c, Math.max(0, this.localOf(c)));
+    // inside a group (a symbol edited in place) the groups' own moves come first
+    const nested = !m.tracks.some((tr) => tr.content.some((x) => x.id === c.id));
+    return nested ? mul(viewMat(v), worldMatrix(m, c, this.engine.frame, a)) : topMatrix(m, c, this.engine.frame, a, v);
   }
 
   private local(c: Content, e: { clientX: number; clientY: number }): [number, number] | null {
@@ -526,7 +548,7 @@ export class VectorEditor {
   newDrawing(copy: boolean): void {
     const c = this.content();
     if (!c || !c.vec) return;
-    const local = this.engine.frame - c.start;
+    const local = this.localOf(c);
     if (local < 0 || local >= c.duration) { toast(t('Move the Playhead into the block first.'), 'info', { ms: 1600 }); return; }
     const res = insertDrawing(c.vec, srcFrame(c, local), copy);
     if (!res) { toast(t('A drawing already starts here. Move the Playhead to where the new one should begin.'), 'info', { ms: 2400 }); return; }

@@ -3,7 +3,7 @@
 import * as pcModule from 'polygon-clipping';
 import type { MultiPolygon } from 'polygon-clipping';
 import { uid } from './model';
-import * as ops from './ops';
+import { updateAny } from './group-inner-ops';
 import type { Content, Movie } from './types';
 import type { VecFill, VecFrame, VecRef, VecStroke, VectorDoc } from './vector-types';
 import { boundsOfRings, flatten, mapSegs, parsePath, ringsToD, segsToD, simplify, type Ring } from './vector-path';
@@ -98,7 +98,7 @@ export function fillBounds(f: VecFill): { x: number; y: number; w: number; h: nu
 
 /** The drawing's frame `index` changed by `fn`, inside the block with id `id`. */
 export function editFrame(movie: Movie, id: string, index: number, fn: (f: VecFrame) => VecFrame): Movie {
-  return ops.updateContent(movie, id, (c) => {
+  return updateAny(movie, id, (c) => {
     const doc = c.vec;
     if (!doc || !doc.frames[index]) return c;
     const next = fn(doc.frames[index]);
@@ -110,7 +110,7 @@ export function editFrame(movie: Movie, id: string, index: number, fn: (f: VecFr
 }
 
 export function withDoc(movie: Movie, id: string, fn: (doc: VectorDoc) => VectorDoc): Movie {
-  return ops.updateContent(movie, id, (c) => (c.vec ? { ...c, vec: fn(c.vec) } : c));
+  return updateAny(movie, id, (c) => (c.vec ? { ...c, vec: fn(c.vec) } : c));
 }
 
 export function addStroke(f: VecFrame, s: VecStroke): VecFrame {

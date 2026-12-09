@@ -13,7 +13,7 @@ export function usedAssetIds(movies: Movie[], extra: Content[] = []): Set<string
     for (const row of c.flip) for (const f of row.frames) f.layers.forEach(layer);
     if (c.tracks.length) walk(c.tracks);
   };
-  for (const m of movies) walk(m.tracks);
+  for (const m of movies) { walk(m.tracks); for (const s of m.symbols ?? []) walk(s.tracks); }
   extra.forEach(one);
   return ids;
 }

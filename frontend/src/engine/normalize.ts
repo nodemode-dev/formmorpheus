@@ -111,6 +111,10 @@ function content(c: unknown): Obj | null {
   shapeDef(c, kind);
   character(c, kind);
   vectorDef(c, kind);
+  const sym = c.symbol;
+  if (kind === 'group' && isObj(sym) && typeof sym.id === 'string' && sym.id) {
+    c.symbol = { id: sym.id, play: sym.play === 'once' || sym.play === 'single' ? sym.play : 'loop', len: Math.max(1, Math.round(num(sym.len, c.duration as number))) };
+  } else delete c.symbol;
   return c;
 }
 
@@ -283,5 +287,14 @@ export function normalizeMovie(raw: unknown): Movie {
   if (scenes) m.scenes = scenes;
   else delete m.scenes;
   if (m.layout !== 'frames' && m.layout !== 'board') delete m.layout;
+  const symbols = arr(m.symbols).filter(isObj).filter((s) => typeof s.id === 'string' && s.id && !BAD_IDS.has(s.id as string)).map((s) => {
+    const tracks = trackList(s.tracks);
+    let last = 1;
+    for (const t of tracks) for (const c of t.content as Obj[]) last = Math.max(last, (c.start as number) + (c.duration as number));
+    const labels = arr(s.labels).filter(isObj).filter((l) => typeof l.name === 'string' && l.name).map((l) => ({ frame: Math.max(0, Math.round(num(l.frame, 0))), name: l.name as string }));
+    return { id: s.id, name: str(s.name, 'Symbol'), type: s.type === 'clip' || s.type === 'button' ? s.type : 'graphic', tracks, duration: Math.max(1, Math.round(num(s.duration, last))), ...(labels.length ? { labels } : {}) };
+  });
+  if (symbols.length) m.symbols = symbols;
+  else delete m.symbols;
   return m as unknown as Movie;
 }

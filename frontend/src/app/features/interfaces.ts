@@ -7,9 +7,10 @@ import * as ops from '../../engine/ops';
 import * as keyOps from '../../engine/key-ops';
 import { evalLane, laneFrames } from '../../engine/keys';
 import { layoutOf, withLayout } from '../../engine/layout';
+import { groupCtx } from '../../engine/group-ctx';
 import type { Content, UiLayout } from '../../engine/types';
 import { FrameGrid } from '../../ui/frames-grid';
-import { FramesDock } from '../../ui/frames-dock';
+import { FramesDock, type DockSymbols } from '../../ui/frames-dock';
 import type { ShapeTool } from '../../ui/shape-stage';
 import { el, q, setClass } from '../../ui/dom';
 import { t } from '../../ui/i18n';
@@ -30,7 +31,7 @@ const TOOLS: Array<[string, string, string]> = [
   ['text', 'tType', 'Text'],
 ];
 
-export function installInterfaces(kit: FeatureKit, vector: VectorKit): void {
+export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: DockSymbols | null = null): void {
   const { root, engine, commands, stage } = kit;
   const main = q(root, '.fm-main');
   const has = (): boolean => !!engine.movie;
@@ -47,8 +48,12 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit): void {
   tools.appendChild(el('<span class="fm-fr-tools-gap"></span>'));
   tools.appendChild(el(`<button class="fm-fr-tool" type="button" data-cmd="stage-fit">${icon('fitView', 18)}</button>`));
   const grid = new FrameGrid(engine, (id) => commands.run(id));
-  const dock = new FramesDock(engine);
+  const dock = new FramesDock(engine, symbols);
   main.append(tools, dock.root, grid.root);
+  grid.editInner = (c) => { if (c.kind === 'vector') vector.editor.open(c.id); };
+  // working inside a group: the frame grid shows its layers in Frames, the Timeline opens it in Dream
+  const dreamOpen = groupCtx.open;
+  groupCtx.open = (id) => { if (main.classList.contains('is-frames')) grid.setScope(id); else dreamOpen(id); };
 
   const switcher = el(`<div class="fm-ui-switch" role="group" aria-label="${t('Interface')}">
 <button class="fm-ui-seg" type="button" data-ui="dream">${t('Dream')}</button>
