@@ -2,6 +2,19 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.47.0 · 2026-12-09
+
+The first of three releases that bring the Frames timeline closer to a channel and layer-tree timeline, from the same tester's suggestions.
+
+### New
+- The frame grid's layers are a tree. A layer opens into its key channels and a row for each group or character on it, and a group opens into its own layers, indented, at the frames they play at. Names and order are the Dream Timeline's.
+- A layer inside a group is picked through its group, as on the Stage, and a part picked on the Stage opens the tree down to it. Properties, the key channels and the frame commands work on that part.
+- Remove Keyframe (Shift+F6): takes out the picked key, or the keys and the drawing that start at the Playhead, and leaves the block's span alone.
+- Right-click on a Flipbook offers Edit Flipbook, on a Vector drawing Edit Drawing, on a group Show Its Layers.
+
+### Changed
+- Vector drawings and Flipbooks show their drawings as cels with a small white square where each starts (outlined when empty) and a line while it holds, in place of the numbered dots.
+
 ## 0.46.0 · 2026-12-09
 
 Frames becomes a channel timeline for frame-by-frame and keyed animation, from a tester's report on 0.45.3.
