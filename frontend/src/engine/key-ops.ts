@@ -307,7 +307,23 @@ export function pasteKeys(c: Content, clip: KeyClip, at: number): Content {
   return withLane(c, clip.kind, { ...lane, channels });
 }
 
-function mapFrames(c: Content, f: (frame: number) => number): Content {
+/**
+ * Every key of some channels of a lane changed by one amount: `add` is added to the channel's keys, `mul` multiplies
+ * them (a Compose edit of animated content moves, scales or turns its whole motion, so the path keeps its shape).
+ */
+export function offsetKeys(c: Content, kind: KeyKind, by: Record<string, { add?: number; mul?: number }>): Content {
+  const lane = laneOf(c, kind);
+  if (!lane) return c;
+  const channels: Record<string, Key[]> = { ...lane.channels };
+  for (const id in by) {
+    const d = by[id], list = lane.channels[id];
+    if (!list) continue;
+    channels[id] = list.map((k) => ({ ...k, value: k.value * (d.mul ?? 1) + (d.add ?? 0) }));
+  }
+  return withLane(c, kind, { ...lane, channels });
+}
+
+export function mapFrames(c: Content, f: (frame: number) => number): Content {
   if (!c.keys.length) return c;
   const keys = c.keys.map((lane) => {
     const channels: Record<string, Key[]> = {};

@@ -389,6 +389,14 @@ export interface ActionDef {
   blend?: number;
 }
 
+/**
+ * A Library item the person saved: an action (a block's keys, frames counted from 0, to put on any block at the
+ * Playhead) or a drawing (a copy of a Vector drawing or Flipbook block, with all its drawings, to place again).
+ */
+export type LibItem =
+  | { id: string; kind: 'action'; name: string; length: number; lanes: KeyLane[] }
+  | { id: string; kind: 'drawing'; name: string; content: Content };
+
 /** The longest action a file or a movie may carry, in frames (ten minutes at 24 fps). */
 export const ACTION_MAX_FRAMES = 24 * 60 * 10;
 
@@ -552,6 +560,8 @@ export interface Movie {
   symbols?: SymbolDef[];
   /** The story board (engine/board.ts). Absent: none. */
   board?: Board;
+  /** What the person saved to the Library (engine/library-ops.ts). Absent: none. */
+  library?: LibItem[];
   onion: OnionSettings;
   tracks: Track[];
   assets: Record<string, Asset>;
