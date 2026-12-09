@@ -2481,3 +2481,11 @@ Bug report (Discord, bug-report): dragging the Playhead left ran past the first 
 - frames-grid.ts: `scrubFrame` clamps `frameAt` to `ceil(scrollLeft / CELL)` .. `floor((scrollLeft + clientWidth) / CELL) - 1`; `scrubStart` and the scrubbing branch of `move` use it. Clicks in the cells and block drags keep `frameAt`, so a block can still be moved past the view.
 - Not changed: the drag does not scroll the view along; it stops at the edge, as it already did at the right.
 - Verified in Chromium (Park starter, 240 frames): Dream zoomed to frames 106 to 146, ruler dragged 300 px past each edge: 107 and 146. Frames grid scrolled to 600 px: 51 and 149.
+
+## v0.45.2 · the Camera lane and a press on a lane held to the visible frames too
+
+Bug report, again (Discord, after 0.45.1, on Windows 11): the Playhead still ran past the left end. 0.45.1 held only the Ruler and the Frames grid. The Camera lane, the 30 px strip right under the Ruler that the Playhead line crosses, scrubs on its own (camera-lane.ts `down` and `move`, kind `scrub`) and still seeked any frame from 0 to the movie's end. It is the easiest place to grab the line, so a drag there left the view. A press on an empty lane also set its first frame without the hold, though its drag went through `scrubTo`.
+- timeline.ts: `visibleFrame(x)` (public) holds a frame at x to `ceil(start)` .. `ceil(xf(width - RIGHT)) - 1`, the rule `scrubTo` had; `scrubTo` and the lane press use it.
+- camera-lane.ts: `down` and the scrub branch of `move` seek `timeline.visibleFrame(x)`. Removed: `this.engine.seek(Math.max(0, Math.min(m.duration - 1, Math.floor(this.timeline.axis().frame(x)))));` in `down` and the same with `ax.frame(this.xOf(e))` in `move`; `ax` is now read after the scrub branch, since only the key drag uses it.
+- Nothing about it is particular to Windows; the report came from there.
+- Verified in Chromium (Park starter, 240 frames, zoomed to frames 106 to 146): a drag in the Camera lane taken 300 px past each edge gave 98 and 154 on 0.45.1, and 107 and 146 with this change, the same as the Ruler.
