@@ -2,12 +2,12 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.49.0
-Last updated: 2026-12-09 · clip spans and Library clips in Frames
+Current build version: v0.50.0
+Last updated: 2026-12-09 · the window claims its key with a one-time code
 
 ---
 
-## unreleased · the window claims its key with a one-time code; consent answers settle
+## 0.50.0 · the window claims its key with a one-time code; consent answers settle
 
 - refers-to: io/window-key.ts :: CLAIM_STORE, forget, claimCode, claimKey, loadWindowKey, keyTaken, keyRequired; main.ts :: keyless, KEY_MISSING; app/capability.ts :: KEY_MISSING; dock-adapter.ts :: SETTLE_MS, changed, outsideAgents.show/gone/answer, consentAlwaysAll
 - kind: fix
