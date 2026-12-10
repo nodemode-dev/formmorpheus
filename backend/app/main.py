@@ -1,12 +1,13 @@
 import asyncio
 import logging
 import mimetypes
+import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.core import config, partsweep, window_key
+from app.core import agent_key, config, partsweep, window_key
 from app.core.guard import GuardMiddleware
 from app.core.page_policy import PagePolicy
 from app import penlink
@@ -32,7 +33,7 @@ log = logging.getLogger("formmorpheus")
 
 app = FastAPI(title=config.APP_NAME, version=config.VERSION)
 app.add_middleware(PagePolicy)
-app.add_middleware(window_key.WindowKeyGuard)
+app.add_middleware(window_key.WindowKeyGuard, tab_token=lambda headers: claude_code.is_inapp(headers.get(claude_code.INAPP_HEADER)))
 app.add_middleware(CORSMiddleware, allow_origins=config.window_origins(), allow_methods=["*"], allow_headers=["*"])
 app.add_middleware(GuardMiddleware)   # added last, so it runs first on every request
 
@@ -66,6 +67,18 @@ app.include_router(mcp.router)
 app.on_event("startup")(claude_code.sweep)
 app.on_event("shutdown")(terminals.close_all)
 app.on_event("shutdown")(claude_code.revoke_all)
+
+
+@app.on_event("startup")
+def _start_keys() -> None:
+    # the outside agents' key for this run, the window's kept claim after a dev reload, and the claim address on a terminal
+    agent_key.issue(config.data_dir())
+    window_key.restore(config.data_dir())
+    port = (os.environ.get("FORMMORPHEUS_PORT") or "").strip()
+    window_key.announce(os.environ.get("FORMMORPHEUS_WINDOW_URL", "").strip() or f"http://127.0.0.1:{port if port.isdigit() and port != '0' else config.BACKEND_PORT}")
+
+
+app.on_event("shutdown")(agent_key.withdraw)
 
 
 @app.on_event("startup")

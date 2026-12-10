@@ -64,9 +64,10 @@ def test_only_the_exact_key_is_valid():
 
 
 def test_the_key_is_given_once_and_a_second_claim_is_recorded(clock):
-    assert window_key.claim() == window_key.KEY
-    assert window_key.STATE == {"claimed": True, "secondClaim": False}
     assert window_key.claim() is None
+    assert window_key.claim(window_key.CLAIM_CODE) == window_key.KEY
+    assert window_key.STATE == {"claimed": True, "secondClaim": False}
+    assert window_key.claim(window_key.CLAIM_CODE) is None
     assert window_key.STATE == {"claimed": True, "secondClaim": True}
 
 
@@ -131,10 +132,13 @@ def test_a_preflight_passes_the_key_guard(api):
     assert api.options("/api/thing").status_code != 403
 
 
-def test_the_first_window_gets_the_key_and_the_second_is_refused(api):
+def test_the_first_window_gets_the_key_and_the_second_is_refused(api, monkeypatch):
+    monkeypatch.setenv(window_key.CLAIM_PRINT_ENV, "1")
+    code = {"code": window_key.CLAIM_CODE}
     assert api.get("/api/window/key").json() == {"claimed": False, "secondClaim": False, "packaged": False}
-    assert api.post("/api/window/key").json() == {"key": window_key.KEY}
-    assert api.post("/api/window/key").status_code == 409
+    assert api.post("/api/window/key").status_code == 403
+    assert api.post("/api/window/key", json=code).json() == {"key": window_key.KEY}
+    assert api.post("/api/window/key", json=code).status_code == 409
     assert api.get("/api/window/key").json() == {"claimed": True, "secondClaim": True, "packaged": False}
 
 

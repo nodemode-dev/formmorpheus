@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const HEADER = 'X-Formmorpheus-Window-Key';
 const STORE = 'formmorpheus-window-key';
+const CLAIM = 'formmorpheus-window-claim';
 
 interface Seen { url: string; method: string; key: string | null; headers: Headers }
 type Answer = (seen: Seen) => Response | Error;
@@ -45,11 +46,38 @@ describe('loadWindowKey', () => {
     expect(seen).toHaveLength(0);
   });
 
-  it('asks the engine for a key when none was given, and remembers it for a reload', async () => {
-    engine((s) => (s.url === '/api/window/key' && s.method === 'POST' ? json({ key: 'fresh' }) : json({}, 404)));
+  it('claims a key with the code in the address, takes the code out of the address and storage, and remembers the key', async () => {
+    const code = 'Abcdefghijklmnop_123';
+    history.replaceState(null, '', `/#claim=${code}`);
+    let body = '';
+    engine((s) => {
+      if (s.url === '/api/window/key' && s.method === 'POST') return json({ key: 'fresh' });
+      return json({}, 404);
+    });
+    const native = window.fetch;
+    window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => { body = String(init?.body ?? body); return native(input, init); }) as typeof window.fetch;
+    vi.stubGlobal('fetch', window.fetch);
     await mod.loadWindowKey();
+    expect(JSON.parse(body)).toEqual({ code });
     expect(mod.windowKey()).toBe('fresh');
     expect(sessionStorage.getItem(STORE)).toBe('fresh');
+    expect(sessionStorage.getItem(CLAIM)).toBeNull();
+    expect(location.hash).toBe('');
+  });
+
+  it('asks for no key when the address carries no claim code', async () => {
+    engine(() => json({ key: 'free' }));
+    await mod.loadWindowKey();
+    expect(mod.windowKey()).toBe('');
+    expect(seen.filter((s) => s.method === 'POST')).toHaveLength(0);
+  });
+
+  it('spends the kept code on any answer, a refusal included', async () => {
+    sessionStorage.setItem(CLAIM, 'Abcdefghijklmnop_123');
+    engine(() => json({ detail: 'no' }, 403));
+    await mod.loadWindowKey();
+    expect(mod.windowKey()).toBe('');
+    expect(sessionStorage.getItem(CLAIM)).toBeNull();
   });
 
   it('reuses a remembered key the engine still accepts', async () => {
@@ -60,12 +88,12 @@ describe('loadWindowKey', () => {
     expect(seen.map((s) => s.url)).toEqual(['/api/window/ticket']);
   });
 
-  it('replaces a remembered key the engine no longer accepts', async () => {
+  it('drops a remembered key the engine no longer accepts and never falls back to it', async () => {
     sessionStorage.setItem(STORE, 'stale');
     engine((s) => (s.url === '/api/window/ticket' ? json({}, 403) : json({ key: 'renewed' })));
     await mod.loadWindowKey();
-    expect(mod.windowKey()).toBe('renewed');
-    expect(sessionStorage.getItem(STORE)).toBe('renewed');
+    expect(mod.windowKey()).toBe('');
+    expect(sessionStorage.getItem(STORE)).toBeNull();
   });
 
   it('ignores a given key that is not a non-empty string', async () => {
@@ -86,6 +114,7 @@ describe('loadWindowKey', () => {
   });
 
   it('ignores an answer whose key is not a string', async () => {
+    sessionStorage.setItem(CLAIM, 'Abcdefghijklmnop_123');
     engine(() => json({ key: 12345 }));
     await mod.loadWindowKey();
     expect(mod.windowKey()).toBe('');

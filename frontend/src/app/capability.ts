@@ -31,6 +31,7 @@ export function missingCapabilities(): string[] {
 
 /** Shows the one message, built once. Colors and type come from the tokens. */
 export const KEY_TAKEN = 'This engine already gave its window key to another window or tab. Close that one, or start the engine again, then reload this page.';
+export const KEY_MISSING = 'This page has no window key. Open the address ./formmorpheus printed in its terminal (it carries a one-time code), or open the FormMorpheus app.';
 
 export function showUnsupported(missing: string[], title = 'FormMorpheus cannot start on this system.', system = true): void {
   const box = document.createElement('div');

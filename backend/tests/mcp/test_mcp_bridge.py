@@ -1,6 +1,6 @@
 from app.core import config
 from app.routers import mcp
-from app.services import bridge
+from app.services import agent_paths, bridge
 
 
 def test_the_bridge_routes_refuse_a_caller_without_the_window_key(anon_client):
@@ -39,7 +39,8 @@ def test_a_waiting_file_inside_the_library_is_served_uncached(client, monkeypatc
     folder.mkdir(parents=True, exist_ok=True)
     picture = folder / "picture.png"
     picture.write_bytes(b"pixels")
-    monkeypatch.setattr(bridge, "file_for", lambda rid: str(picture) if rid == "abc" else None)
+    record = agent_paths.check(picture, folder)
+    monkeypatch.setattr(bridge, "file_for", lambda rid: record if rid == "abc" else None)
     response = client.get("/api/mcp/bridge/file/abc")
     assert response.status_code == 200
     assert response.content == b"pixels"

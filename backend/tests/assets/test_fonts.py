@@ -72,7 +72,8 @@ def test_unusable_font_file_names_are_refused(client, name):
 
 def test_a_file_in_the_data_folder_above_fonts_cannot_be_read(client, data_dir):
     (data_dir / "secret.ttf").write_bytes(TTF)
-    assert client.get(f"{F}/..%2Fsecret.ttf").status_code in (400, 404)
+    # the key guard refuses a path with a dot segment before any route sees it
+    assert client.get(f"{F}/..%2Fsecret.ttf").status_code in (400, 403, 404)
     assert client.get(f"{F}/..%5Csecret.ttf").status_code == 400
 
 

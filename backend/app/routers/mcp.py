@@ -3,17 +3,22 @@ the open window polls to carry out what the engine cannot do alone. The handler 
 0.46.3's routers/mcp.py; the window queue follows FormVis 2.8.1's bridge."""
 import asyncio
 import base64
+import hashlib
 import json
+import os
+import re
 import time
+import unicodedata
 import uuid
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import StreamingResponse
 
 from app.core import config, window_key
 from app.routers import characters, exports, fonts, jobs, library, trash, voice
-from app.services import agent_access, bridge, claude_code, comfy_bridge, movies, voice_remote, voice_runtime
+from app.services import agent_access, agent_paths, bridge, claude_code, comfy_bridge, movies, voice_remote, voice_runtime
 from app.services import ffmpeg as ff
 
 router = APIRouter()
@@ -23,8 +28,16 @@ SERVER = {"name": "formmorpheus", "title": "FormMorpheus", "version": config.VER
 CAPS = {"tools": {}}
 LIST_CACHE = {"ttlMs": 60_000, "cacheScope": "private"}
 MAX_BODY = 4 * 1024 * 1024
-CONSENT_WAIT = 120.0
+CONSENT_WAIT = 90.0
 DECLINE_PAUSE = 120.0
+WAITING_MAX = 4
+ASK_ARGS_MAX = 20_000
+NAME_MAX = 60
+HIDDEN = frozenset({"Cc", "Cf", "Zl", "Zp", "Co", "Cs", "Cn"})
+# deny and once only: a standing yes would approve every future command or generation run, whatever it carries
+NO_ALWAYS = frozenset({"run_command", "comfy_generate"})
+SECRET_WORDS = frozenset({"token", "secret", "password", "passwd", "credential", "auth", "bearer", "cookie", "apikey"})
+KEY_WORDS = frozenset({"api", "access", "secret", "private", "signing"})
 EXPORT_WAIT = 600.0
 IMPORT_WAIT = 120.0
 VOICE_WAIT = 600.0
@@ -67,12 +80,31 @@ class Agent:
 
 
 SESSIONS: dict[str, str] = {}
-_declined = [0.0]
+_declined: dict[str, float] = {}
+ALWAYS_TOOLS: set[str] = set()   # "always" answers, per tool, in memory for this engine run, for any outside agent
+_waiting = [0]
+HINTS = ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
 
 
-def _tool(name: str, kind: str, description: str, props: dict, required: list[str] | None = None, destructive: bool = False) -> dict:
-    return {"name": name, "description": description, "inputSchema": {"type": "object", "properties": props, "required": required or []},
-            "annotations": {"readOnlyHint": kind == "reads", "destructiveHint": destructive, "openWorldHint": False}, "_kind": kind}
+def _tool(name: str, kind: str, title: str, description: str, props: dict, required: list[str] | None = None, *,
+          readOnlyHint: bool, destructiveHint: bool, idempotentHint: bool, openWorldHint: bool) -> dict:
+    """Every tool states all four hints; a tool that could be read as both harmless and destructive does not load."""
+    hints = {"readOnlyHint": readOnlyHint, "destructiveHint": destructiveHint, "idempotentHint": idempotentHint, "openWorldHint": openWorldHint}
+    bad = [k for k, v in hints.items() if not isinstance(v, bool)]
+    if bad:
+        raise TypeError(f"tool {name}: {', '.join(bad)} must be true or false")
+    if readOnlyHint and destructiveHint:
+        raise ValueError(f"tool {name} cannot be both read-only and destructive")
+    if readOnlyHint != (kind == "reads"):
+        raise ValueError(f"tool {name}: readOnlyHint must match its class {kind}")
+    if not isinstance(title, str) or not title.strip() or title == name:
+        raise ValueError(f"tool {name} needs a human title")
+    unknown = sorted(set(required or []) - set(props))
+    if unknown:
+        raise ValueError(f"tool {name} requires arguments it does not list: {', '.join(unknown)}")
+    return {"name": name, "title": title, "description": description,
+            "inputSchema": {"type": "object", "properties": props, "required": required or [], "additionalProperties": False},
+            "annotations": {"title": title, **hints}, "_kind": kind}
 
 
 def _command(name: str, kind: str, description: str, props: dict, required: list[str] | None = None) -> dict:
@@ -84,65 +116,80 @@ _INT = {"type": "integer"}
 _MOVIE = {"type": "string", "description": "A movie's name, as list_movies gives it"}
 _CHARACTER = {"type": "string", "description": "A saved character's name, as list_characters gives it"}
 TOOLS = [
-    _tool("get_context", "reads", "Reads what FormMorpheus is and how it stands: the version, the library folder, whether the window is open, "
-          "whether outside agents are allowed, and whether ffmpeg is found and which encoders it has.", {}),
-    _tool("list_movies", "reads", "Reads the movie library: each movie's name, last change, file size, tags and stack. query narrows by words in the name.",
-          {"query": _S, "stack": {"type": "string", "description": "Only the movies in this stack"}}),
-    _tool("get_movie", "reads", "Reads one movie's metadata from its file without loading its media: size, frame rate, length, tracks with their content, "
-          "counts by kind, assets, and whether it has a poster, a preview and saved history.", {"movie": _MOVIE}, ["movie"]),
-    _tool("get_movie_picture", "reads", "Reads a movie's poster, and its preview frame when the file carries one, as PNG pictures.",
-          {"movie": _MOVIE, "which": {"type": "string", "enum": ["poster", "preview", "both"], "description": "Default both"}}, ["movie"]),
-    _tool("list_characters", "reads", "Reads the saved characters (the Characters library): each character's name, last change and file size. "
-          "query narrows by words in the name.", {"query": _S}),
-    _tool("manage_movie", "changes", "Changes the library: create makes an empty movie (name, width, height, fps, seconds), rename gives a movie a new name (to), "
+    _tool("get_context", "reads", "Show FormMorpheus and how it stands", "Reads what FormMorpheus is and how it stands: the version, the library folder, whether the window is open, "
+          "whether outside agents are allowed, and whether ffmpeg is found and which encoders it has.", {},
+          readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("list_movies", "reads", "List the movie library", "Reads the movie library: each movie's name, last change, file size, tags and stack. query narrows by words in the name.",
+          {"query": _S, "stack": {"type": "string", "description": "Only the movies in this stack"}},
+          readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("get_movie", "reads", "Read one movie's details", "Reads one movie's metadata from its file without loading its media: size, frame rate, length, tracks with their content, "
+          "counts by kind, assets, and whether it has a poster, a preview and saved history.", {"movie": _MOVIE}, ["movie"],
+          readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("get_movie_picture", "reads", "Show a movie's poster and preview", "Reads a movie's poster, and its preview frame when the file carries one, as PNG pictures.",
+          {"movie": _MOVIE, "which": {"type": "string", "enum": ["poster", "preview", "both"], "description": "Default both"}}, ["movie"],
+          readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("list_characters", "reads", "List the saved characters", "Reads the saved characters (the Characters library): each character's name, last change and file size. "
+          "query narrows by words in the name.", {"query": _S},
+          readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("manage_movie", "changes", "Create, rename, copy, delete or restore a movie", "Changes the library: create makes an empty movie (name, width, height, fps, seconds), rename gives a movie a new name (to), "
           "duplicate copies it, delete moves it to Recently Deleted (it is never erased here), restore brings a deleted movie back (movie is its name or "
-          "the id list_deleted gives). The first change asks the person in the FormMorpheus window unless they allowed outside agents.",
+          "the id list_deleted gives). Each change asks the person in the FormMorpheus window (deny, once, or always for that change until FormMorpheus "
+          "restarts) unless they allowed outside agents in Preferences.",
           {"action": {"type": "string", "enum": ["create", "rename", "duplicate", "delete", "restore"]}, "movie": _MOVIE,
            "to": {"type": "string", "description": "rename: the new name"}, "name": {"type": "string", "description": "create: the new movie's name"},
            "width": {"type": "integer", "minimum": 16, "maximum": 3840}, "height": {"type": "integer", "minimum": 16, "maximum": 3840},
            "fps": {"type": "number", "minimum": 1, "maximum": 120}, "seconds": {"type": "number", "minimum": 0.05, "maximum": 3600}},
-          ["action"], destructive=True),
-    _tool("export_movie", "asks", "Asks first: the person approves in the FormMorpheus window, which then renders the movie and writes the file to the app's "
-          "Exports folder. Formats the browser cannot encode go through the person's ffmpeg (get_context says which it has). from and to are movie "
-          "frames, to not included; size, range, quality and sound default to the movie's own. Waits up to 2 minutes for the answer and 10 minutes for the export.",
+          ["action"],
+          readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False),
+    _tool("export_movie", "asks", "Export a movie to a file", "Asks first: the person approves in the FormMorpheus window, which then renders the movie and writes the file to the app's "
+          "Exports folder, under a new name when one is taken (an export never replaces a file). Formats the browser cannot encode go through the person's "
+          "ffmpeg (get_context says which it has). from and to are movie frames, to not included; size, range, quality and sound default to the movie's own. "
+          "Waits up to 90 seconds for the answer and 10 minutes for the export.",
           {"movie": _MOVIE, "format": {"type": "string", "enum": EXPORT_FORMATS}, "width": _INT, "height": _INT, "from": _INT, "to": _INT,
            "quality": {"type": "string", "enum": ["low", "medium", "high", "very-high"]}, "audio": {"type": "boolean"},
            "name": {"type": "string", "description": "The file's name without its extension (default the movie's)"}},
-          ["movie", "format"]),
-    _tool("import_file", "asks", "Asks first: the person approves in the FormMorpheus window, which then imports a picture, video, sound or font file into "
-          "a movie and saves it. path is absolute and must be inside the library folder (get_context gives it). at is the movie frame to place it at. "
-          "Waits up to 2 minutes for the answer and 2 minutes for the import.",
+          ["movie", "format"],
+          readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False),
+    _tool("import_file", "asks", "Import a file into a movie", "Asks first: the person approves in the FormMorpheus window, which then imports a picture, video, sound or font file into "
+          "a movie and saves it. path is a full path exactly as it is (no spaces around it, no ~ or ..) to one plain file inside the library folder "
+          "(get_context gives it). at is the movie frame to place it at. Waits up to 90 seconds for the answer and 2 minutes for the import.",
           {"path": _S, "movie": _MOVIE, "at": {"type": "integer", "minimum": 0}, "track": {"type": "string", "description": "A track's name (default the top track when it has room there, else a new track)"}},
-          ["path", "movie"]),
-    _tool("add_character", "asks", "Asks first: the person approves in the FormMorpheus window, which then adds a saved character to the movie open "
+          ["path", "movie"],
+          readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
+    _tool("add_character", "asks", "Add a saved character to a movie", "Asks first: the person approves in the FormMorpheus window, which then adds a saved character to the movie open "
           "there (or to movie, which it opens) at the playhead, as one group with its own copy of every part, and saves the movie. character is a name "
-          "from list_characters; at is the movie frame to place it at instead of the playhead. Waits up to 2 minutes for the answer and 2 minutes for the work.",
+          "from list_characters; at is the movie frame to place it at instead of the playhead. Waits up to 90 seconds for the answer and 2 minutes for the work.",
           {"character": _CHARACTER, "movie": {"type": "string", "description": "A movie's name, as list_movies gives it (default the movie open in the window)"},
            "at": {"type": "integer", "minimum": 0}},
-          ["character"]),
-    _tool("list_voices", "reads", "Reads the AI voices: for each engine (builtin, the built-in voice; local, a voice app on this computer; online, an online voice "
-          "with the person's own key) whether it is ready, why not when it is not, and its voices when it is. engine narrows to one.",
-          {"engine": {"type": "string", "enum": ["builtin", "local", "online"], "description": "Default all three"}}),
-    _tool("add_voice", "asks", "Asks first: the person approves in the FormMorpheus window, which then speaks text with an AI voice, places the sound on "
+          ["character"],
+          readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
+    _tool("list_voices", "reads", "List the AI voices", "Reads the AI voices: for each engine (builtin, the built-in voice; local, a voice app on this computer; online, an online voice "
+          "with the person's own key) whether it is ready, why not when it is not, and its voices when it is. engine narrows to one; online asks the online service.",
+          {"engine": {"type": "string", "enum": ["builtin", "local", "online"], "description": "Default all three"}},
+          readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True),
+    _tool("add_voice", "asks", "Speak a line with an AI voice", "Asks first: the person approves in the FormMorpheus window, which then speaks text with an AI voice, places the sound on "
           "the Timeline of the movie open there (or of movie, which it opens) at the playhead, and saves the movie. engine is builtin (default), local or "
           "online; voice is an id from list_voices; language (the built-in voice, default en-us) and speed (0.5 to 2, not online) shape the speech; model "
           "picks the local or online model; at is the movie frame to place it at instead of the playhead. text is at most 10000 characters, 2000 online, "
-          "and online sends it to the online service. Waits up to 2 minutes for the answer and 10 minutes for the work.",
+          "and online sends it to the online service. Waits up to 90 seconds for the answer and 10 minutes for the work.",
           {"text": {"type": "string", "maxLength": 10000, "description": "The words to speak"}, "engine": {"type": "string", "enum": ["builtin", "local", "online"]},
            "voice": {"type": "string", "description": "A voice's id, as list_voices gives it (default the engine's own)"},
            "language": {"type": "string", "description": "The built-in voice's language, as list_voices gives it (default en-us)"},
            "speed": {"type": "number", "minimum": 0.5, "maximum": 2}, "model": _S,
            "movie": {"type": "string", "description": "A movie's name, as list_movies gives it (default the movie open in the window)"},
            "at": {"type": "integer", "minimum": 0}},
-          ["text"]),
-    _tool("list_subtitles", "reads", "Reads a movie's subtitles from its file without the window: whether the video shows them, their look (font, size as a percent "
+          ["text"],
+          readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True),
+    _tool("list_subtitles", "reads", "Read a movie's subtitles", "Reads a movie's subtitles from its file without the window: whether the video shows them, their look (font, size as a percent "
           "of the movie's height, position, color, band behind the words) and each line with its id, start and end in seconds and in movie frames "
-          "(end not included), and its text. At most 500 lines, with a count of the rest.", {"movie": _MOVIE}, ["movie"]),
-    _tool("set_subtitles", "asks", "Asks first: the person approves in the FormMorpheus window, which then changes the subtitles of the movie open there "
+          "(end not included), and its text. At most 500 lines, with a count of the rest.", {"movie": _MOVIE}, ["movie"],
+          readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("set_subtitles", "asks", "Change a movie's subtitles", "Asks first: the person approves in the FormMorpheus window, which then changes the subtitles of the movie open there "
           "(or of movie, which it opens) and saves the movie. lines (start and end in seconds) or srt (the text of a .srt or .vtt file) give the lines; mode "
           "replace (default) puts them in place of every line, add keeps the others. from_voices makes lines from every sound an AI voice spoke. show "
           "turns them on or off in the video; style sets their look. Give at least one of lines, srt, show, from_voices or style. At most 2000 lines. "
-          "Waits up to 2 minutes for the answer and 2 minutes for the work.",
+          "The question shows every argument in full, so a call whose arguments pass 20000 characters is refused: send long subtitles in parts with mode add. "
+          "Waits up to 90 seconds for the answer and 2 minutes for the work.",
           {"movie": {"type": "string", "description": "A movie's name, as list_movies gives it (default the movie open in the window)"},
            "lines": {"type": "array", "maxItems": MAX_SUBTITLE_LINES, "items": {"type": "object", "properties": {
                "start": {"type": "number", "minimum": 0, "description": "Seconds"}, "end": {"type": "number", "description": "Seconds, after start"},
@@ -154,28 +201,35 @@ TOOLS = [
            "style": {"type": "object", "properties": {"font": {"type": "string", "description": "A font family, as list_fonts or the Text card names it"},
                      "size": {"type": "number", "minimum": 2, "maximum": 15, "description": "Percent of the movie's height"},
                      "position": {"type": "string", "enum": ["top", "middle", "bottom"]}, "color": {"type": "string", "description": "#rrggbb"},
-                     "band": {"type": "boolean", "description": "A dark band behind the words"}}}}),
-    _tool("comfy_status", "reads", "Reads the person's Comfy server without the window: its address, whether FormMorpheus can reach it, whether the "
-          "generation pack is installed and recent enough, its memory profile and device, and whether a sign-in key is stored. Nothing is changed.", {}),
-    _tool("comfy_workflows", "reads", "Reads the generation workflows the Comfy server offers: each one's id, title, what it makes, its slots (name, type, "
-          "default, limits) and whether everything it needs is installed there, with what is missing when not. Needs the pack installed.", {}),
-    _tool("comfy_job", "reads", "Reads one Comfy job by its id: its state (queued, running, done, failed, cancelled), progress, the result files when it is done, "
+                     "band": {"type": "boolean", "description": "A dark band behind the words"}}, "additionalProperties": False}},
+          readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
+    _tool("comfy_status", "reads", "Check the Comfy server", "Reads the person's Comfy server without the window: its address, whether FormMorpheus can reach it, whether the "
+          "generation pack is installed and recent enough, its memory profile and device, and whether a sign-in key is stored. Nothing is changed.", {},
+          readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True),
+    _tool("comfy_workflows", "reads", "List the Comfy workflows", "Reads the generation workflows the Comfy server offers: each one's id, title, what it makes, its slots (name, type, "
+          "default, limits) and whether everything it needs is installed there, with what is missing when not. Needs the pack installed.", {},
+          readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True),
+    _tool("comfy_job", "reads", "Read a Comfy job", "Reads one Comfy job by its id: its state (queued, running, done, failed, cancelled), progress, the result files when it is done, "
           "and the reason when it failed. Nothing is changed.",
-          {"job": {"type": "string", "description": "A job id such as job_ followed by 24 hex digits"}}, ["job"]),
-    _tool("comfy_generate", "asks", "Asks first: the person approves in the FormMorpheus window, which then sends the blocks selected on its Timeline (and their "
+          {"job": {"type": "string", "description": "A job id such as job_ followed by 24 hex digits"}}, ["job"],
+          readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True),
+    _tool("comfy_generate", "asks", "Generate video with Comfy", "Asks first: the person approves in the FormMorpheus window, which then sends the blocks selected on its Timeline (and their "
           "drawings or keyframes) to the Comfy server, waits for the job, and places the results on new tracks at the source's start, in the movie open there "
           "(or in movie, which it opens), then saves the movie. mode: fluid (a shot from flipbook keyframes), animate (a drawing), erase, add or relight "
           "(on a video block, from a drawing at its first frame), matte or upscale. prompt and seed are optional; slots sets other plain values of the workflow, "
-          "as comfy_workflows lists them. The Comfy server must be ready for that mode. Waits up to 2 minutes for the answer and 30 minutes for the work.",
+          "as comfy_workflows lists them. The Comfy server must be ready for that mode. Waits up to 90 seconds for the answer and 30 minutes for the work.",
           {"mode": {"type": "string", "enum": COMFY_MODES}, "prompt": {"type": "string", "maxLength": 4000, "description": "What to make"},
            "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647}, "slots": {"type": "object", "description": "Other plain slot values by slot name"},
            "movie": {"type": "string", "description": "A movie's name, as list_movies gives it (default the movie open in the window)"}},
-          ["mode"]),
-    _tool("list_commands", "reads", "Reads the commands that are not tools: id, class (reads, changes the library) and what each does; id returns one with its parameters.",
-          {"id": _S}),
-    _tool("run_command", "changes", "Changes the library or reads, as the command's class says: runs one command from list_commands with its params. "
-          "A command that changes the library asks the person first unless they allowed outside agents.",
-          {"id": _S, "params": {"type": "object"}}, ["id"], destructive=True),
+          ["mode"],
+          readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True),
+    _tool("list_commands", "reads", "List the other commands", "Reads the commands that are not tools: id, class (reads, changes the library) and what each does; id returns one with its parameters.",
+          {"id": _S},
+          readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("run_command", "changes", "Run one of the other commands", "Changes the library or reads, as the command's class says: runs one command from list_commands with its params. "
+          "A command that changes the library asks the person each time (deny or once) unless they allowed outside agents in Preferences.",
+          {"id": _S, "params": {"type": "object"}}, ["id"],
+          readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False),
 ]
 COMMANDS = [
     _command("list_deleted", "reads", "Reads Recently Deleted: each item's id, name, kind (movie, character or export), when it was deleted and the days left before it goes.", {}),
@@ -247,7 +301,79 @@ def _size(n: int) -> str:
     return f"{n / 1048576:.1f} MB" if n >= 1048576 else f"{max(1, n // 1024)} KB"
 
 
-async def _gate(a: Agent, kind: str, what: str) -> str | None:
+def _shown(value) -> str:
+    """Every argument as the person reads it: control, format, separator, private-use and unassigned characters are
+    written as escapes, so an argument cannot draw a fake line or hide text in the question."""
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
+    return "".join(f"\\u{{{ord(ch):04x}}}" if unicodedata.category(ch) in HIDDEN else ch for ch in text)
+
+
+def _shown_path(path) -> str:
+    return "".join(f"\\u{{{ord(ch):04x}}}" if unicodedata.category(ch).startswith("M") else ch for ch in _shown(str(path)))
+
+
+def _ask_name(a: Agent) -> str:
+    if a.inapp:
+        return ""
+    name = _shown(unicodedata.normalize("NFKC", str(a.name or "").strip()))[:NAME_MAX]
+    return f"Outside agent: {name or 'unnamed'}"
+
+
+def _words(name: str) -> list[str]:
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", str(name))
+    return [w.lower() for w in re.split(r"[\s_\-]+", spaced) if w]
+
+
+def secret_name(name: str) -> bool:
+    words = _words(name)
+    flat = re.sub(r"[\W_]+", "", str(name)).lower()
+    return (any(w in SECRET_WORDS for w in words) or any(a in KEY_WORDS and b == "key" for a, b in zip(words, words[1:]))
+            or any(w in flat for w in SECRET_WORDS | {f"{k}key" for k in KEY_WORDS}))
+
+
+def _fingerprint(value) -> str:
+    raw = json.dumps(value, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
+    return f"(hidden, fingerprint {hashlib.sha256(raw).hexdigest()[:8]})"
+
+
+def _hide_secrets(value):
+    if isinstance(value, dict):
+        return {k: _fingerprint(v) if secret_name(k) else _hide_secrets(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_hide_secrets(v) for v in value]
+    return value
+
+
+def carries_secret(value) -> bool:
+    if isinstance(value, dict):
+        return any(secret_name(k) or carries_secret(v) for k, v in value.items())
+    if isinstance(value, list):
+        return any(carries_secret(v) for v in value)
+    return False
+
+
+def _describe_args(args: dict) -> str:
+    parts = [f"{_shown(k)}={_shown(v)}" for k, v in _hide_secrets(args).items()]
+    return ", ".join(parts) if parts else "no arguments"
+
+
+def _asked(what: str, name: str, args: dict) -> str:
+    return f"{_shown(what)} (tool {name}: {_describe_args(args)})"
+
+
+def _always_key(name: str, args: dict) -> str:
+    """What an "always" answer covers: the tool, or for manage_movie the one action, never the agent's name."""
+    if name == "manage_movie":
+        return f"{name} {args.get('action')}"
+    return name
+
+
+def _always_allowed(kind: str, name: str, args: dict) -> bool:
+    return kind == "changes" and name not in NO_ALWAYS and not carries_secret(args)
+
+
+async def _gate(a: Agent, kind: str, what: str, name: str = "", args: dict | None = None) -> str | None:
+    args = args or {}
     choice = agent_access.choice()
     if choice == "blocked":
         return BLOCKED
@@ -256,31 +382,38 @@ async def _gate(a: Agent, kind: str, what: str) -> str | None:
     live = bridge.live()
     if kind == "asks" and not live:
         return NO_WINDOW.format(what=what)
-    if kind == "changes" and (a.inapp or choice == "allowed"):
+    key = _always_key(name, args)
+    if kind == "changes" and (a.inapp or choice == "allowed" or (key in ALWAYS_TOOLS and not carries_secret(args))):
         return None
     if not live:
         return OFF
-    if time.monotonic() < _declined[0]:
+    if time.monotonic() < _declined.get(key, 0.0):
         return DECLINED
-    # a standing yes needs a keyring to seal it, so without one the window offers only this once
-    always = kind == "changes" and agent_access.can_allow()
-    offers = ["deny", "once", "always"] if always else ["deny", "once"]
-    said = await bridge.ask("" if a.inapp else a.name, what, offers, CONSENT_WAIT)
+    question = _asked(what, name, args)
+    if len(question) + len(_ask_name(a)) > ASK_ARGS_MAX:
+        return (f"The arguments to {name} are too long to show the person in full in one question ({len(question):,} characters, at most "
+                f"{ASK_ARGS_MAX:,}), so nothing was done. Split the work into smaller calls, then retry.")
+    if _waiting[0] >= WAITING_MAX:
+        return f"FormMorpheus already has {WAITING_MAX} questions waiting for the person. Wait for them to answer, then retry."
+    # exports, imports and the other window jobs ask every time; only library changes can be allowed always
+    offers = ["deny", "once", "always"] if _always_allowed(kind, name, args) else ["deny", "once"]
+    _waiting[0] += 1
+    try:
+        said = await bridge.ask(_ask_name(a), question, offers, CONSENT_WAIT)
+    finally:
+        _waiting[0] -= 1
     if said is None:
-        return f"Nobody answered in the FormMorpheus window within {int(CONSENT_WAIT // 60)} minutes, so nothing was done. Ask the person to answer there, then retry."
-    if said == "deny":
-        _declined[0] = time.monotonic() + DECLINE_PAUSE
+        return f"Nobody answered in the FormMorpheus window within {int(CONSENT_WAIT)} seconds, so nothing was done. Ask the person to answer there, then retry."
+    if said == "deny" or said not in offers:
+        _declined[key] = time.monotonic() + DECLINE_PAUSE
         return "The person said no in the FormMorpheus window, so nothing was done."
-    if said == "always" and always:
-        try:
-            agent_access.set_choice("allowed")
-        except agent_access.NeedsKeyring:
-            pass   # the keyring would not keep the key, so this answer counts as once
+    if said == "always":
+        ALWAYS_TOOLS.add(key)
     return None
 
 
-async def _window(a: Agent, kind: str, payload: dict, what: str, wait: float, file: str | None = None) -> dict:
-    refused = await _gate(a, "asks", what)
+async def _window(a: Agent, kind: str, payload: dict, what: str, wait: float, file: object | None = None, args: dict | None = None) -> dict:
+    refused = await _gate(a, "asks", what, kind, args if args is not None else payload)
     if refused:
         raise ToolError(refused)
     if not bridge.live():
@@ -417,7 +550,7 @@ async def t_manage_movie(a: Agent, args: dict) -> dict:
         stem = _movie(args.get("movie")).stem
     if action == "rename" and not str(args.get("to") or "").strip():
         raise ToolError("rename needs to, the new name.")
-    refused = await _gate(a, "changes", _what(action, args))
+    refused = await _gate(a, "changes", _what(action, args), "manage_movie", args)
     if refused:
         raise ToolError(refused)
     if action == "create":
@@ -453,7 +586,10 @@ async def t_export_movie(a: Agent, args: dict) -> dict:
             payload["name"] = exports.clean_name(payload["name"])
         except HTTPException:
             raise ToolError(f"{payload['name']} cannot be a file name.") from None
-    out = await _window(a, "export_movie", payload, f"export the movie {path.stem} as {fmt}", EXPORT_WAIT)
+    stem = payload.get("name") or path.stem
+    what = (f"export the movie {path.stem} as {fmt} to a new file named {_shown(stem)} (a number is added when that name is taken; "
+            f"no file is replaced) in {_shown_path(str(config.exports_dir()))}")
+    out = await _window(a, "export_movie", payload, what, EXPORT_WAIT, args=args)
     try:
         written = exports.export_path(str(out.get("file") or ""))
     except HTTPException:
@@ -467,26 +603,24 @@ async def t_export_movie(a: Agent, args: dict) -> dict:
 
 
 async def t_import_file(a: Agent, args: dict) -> dict:
-    raw = str(args.get("path") or "").strip()
-    src = Path(raw).expanduser()
-    if not raw or not src.is_absolute():
-        raise ToolError(f"Give path as an absolute path inside the library folder ({config.library_dir()}).")
-    if not _inside(src, config.library_dir()):
-        raise ToolError(f"{src} is outside the library folder ({config.library_dir()}); agents may import only files inside it. Copy the file there first.")
-    src = src.resolve()
-    if not src.is_file():
-        raise ToolError(f"There is no file at {src}.")
+    # checked exactly as given and resolved once; the window later reads only the file recorded here
+    folder = config.library_dir()
+    try:
+        record = agent_paths.check(agent_paths.exact(args.get("path")), folder)
+    except agent_paths.BadPath as exc:
+        raise ToolError(f"{exc} The library folder is {folder}.") from None
+    src = Path(record.path)
     if src.suffix.lower() not in IMPORTS:
         raise ToolError(f"FormMorpheus does not import {src.suffix or 'files without an extension'} files this way.")
-    if src.stat().st_size > MAX_IMPORT:
+    if record.size > MAX_IMPORT:
         raise ToolError("That file is over 2 GB.")
     movie = _movie(args.get("movie"))
-    payload = {"movie": movie.stem, "file": src.name, "size": src.stat().st_size}
+    payload = {"movie": movie.stem, "file": src.name, "size": record.size}
     if args.get("at") is not None:
         payload["at"] = max(0, int(args["at"]))
     if args.get("track"):
         payload["track"] = str(args["track"])[:120]
-    out = await _window(a, "import_file", payload, f"import the file {src.name} into the movie {movie.stem}", IMPORT_WAIT, str(src))
+    out = await _window(a, "import_file", payload, f"import the file {_shown_path(src)} into the movie {movie.stem}", IMPORT_WAIT, record, args=args)
     added = str(out.get("content") or src.name)
     return _ok(f"Imported {src.name} into {movie.stem} as {added}" + (", and the movie was saved." if out.get("saved") else "; the movie is not saved yet."),
                {"movie": movie.stem, "content": added, "kind": out.get("kind"), "saved": bool(out.get("saved"))})
@@ -501,7 +635,7 @@ async def t_add_character(a: Agent, args: dict) -> dict:
     if args.get("at") is not None:
         payload["at"] = max(0, int(args["at"]))
     where = f"the movie {payload['movie']}" if movie else "the movie open in the window"
-    out = await _window(a, "add_character", payload, f"add the character {stem} to {where}", IMPORT_WAIT)
+    out = await _window(a, "add_character", payload, f"add the character {stem} to {where}", IMPORT_WAIT, args=args)
     added = str(out.get("content") or stem)
     into = str(out.get("movie") or payload.get("movie") or "")
     return _ok(f"Added the character {stem} as {added}" + (f" in {into}" if into else "") + (", and the movie was saved." if out.get("saved") else "; the movie is not saved yet."),
@@ -611,7 +745,7 @@ async def t_add_voice(a: Agent, args: dict) -> dict:
     flat = " ".join(words.split())
     said = flat if len(flat) <= 60 else flat[:57].rstrip() + "..."
     where = f"the movie {payload['movie']}" if movie else "the movie open in the window"
-    out = await _window(a, "add_voice", payload, f'speak "{said}" with {VOICE_WORDS[engine]} and add the sound to {where}', VOICE_WAIT)
+    out = await _window(a, "add_voice", payload, f'speak "{said}" with {VOICE_WORDS[engine]} and add the sound to {where}', VOICE_WAIT, args=args)
     name = str(out.get("content") or "")
     try:
         seconds = round(float(out.get("seconds") or 0), 2)
@@ -736,7 +870,7 @@ async def t_set_subtitles(a: Agent, args: dict) -> dict:
     if movie:
         payload["movie"] = _movie(movie).stem
     where = f"the movie {payload['movie']}" if movie else "the movie open in the window"
-    out = await _window(a, "set_subtitles", payload, f"change the subtitles of {where}: {', '.join(doing)}", SUBTITLE_WAIT)
+    out = await _window(a, "set_subtitles", payload, f"change the subtitles of {where}: {', '.join(doing)}", SUBTITLE_WAIT, args=args)
     try:
         count = max(0, int(out.get("lines") or 0))
     except (TypeError, ValueError):
@@ -851,7 +985,8 @@ async def t_comfy_generate(a: Agent, args: dict) -> dict:
     if not hs.get("installed") or not hs.get("supported"):
         raise ToolError("Nothing was generated. " + str(hs.get("message") or "The Comfy server is not ready."))
     where = f"the movie {payload['movie']}" if movie else "the movie open in the window"
-    out = await _window(a, "comfy_generate", payload, f"send the selected blocks to the Comfy server ({mode}) and add the results to {where}", COMFY_WAIT)
+    out = await _window(a, "comfy_generate", payload, f"send the selected blocks to the Comfy server at {comfy_bridge.current_url()} ({mode}) and add the results to {where}",
+                        COMFY_WAIT, args=args)
     try:
         blocks = int(out.get("blocks") or 0)
     except (TypeError, ValueError):
@@ -933,7 +1068,11 @@ async def t_run_command(a: Agent, args: dict) -> dict:
     if cid not in CMDS:
         raise ToolError(f"No command has the id {cid or '(none)'}. list_commands lists them.")
     params = args.get("params") if isinstance(args.get("params"), dict) else {}
-    refused = await _gate(a, CMDS[cid]["kind"], f"run the command {cid}" + (f" on the movie {params.get('movie')}" if params.get("movie") else ""))
+    spec = CMDS[cid]["params"]
+    unknown = sorted(k for k in params if k not in spec["properties"])
+    if unknown:
+        raise ToolError(f"The command {cid} does not take {', '.join(unknown)}. It takes: {', '.join(spec['properties']) or 'no params'}.")
+    refused = await _gate(a, CMDS[cid]["kind"], f"run the command {cid}" + (f" on the movie {params.get('movie')}" if params.get("movie") else ""), "run_command", args)
     if refused:
         raise ToolError(refused)
     return await _run(cid, params)
@@ -942,9 +1081,45 @@ async def t_run_command(a: Agent, args: dict) -> dict:
 HANDLERS = {name[2:]: fn for name, fn in globals().items() if name.startswith("t_") and callable(fn)}
 
 
+_JSON_TYPES = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "array": list, "object": dict}
+
+
+def _type_ok(value, wanted) -> bool:
+    for t in wanted if isinstance(wanted, list) else [wanted]:
+        if t in ("integer", "number") and isinstance(value, bool):
+            continue
+        if isinstance(value, _JSON_TYPES.get(t, object)):
+            return True
+    return False
+
+
+def _bad_args(name: str, args: dict) -> str | None:
+    """Before anyone is asked: an unknown argument, a missing one, a wrong JSON type or a value outside the list."""
+    schema = NAMES[name]["inputSchema"]
+    props, required = schema["properties"], schema.get("required") or []
+    takes = ", ".join(props) or "no arguments"
+    unknown = sorted(k for k in args if k not in props)
+    if unknown:
+        return f"{name} does not take {', '.join(unknown)}. It takes: {takes}."
+    missing = [k for k in required if args.get(k) is None]
+    if missing:
+        return f"{name} needs {', '.join(missing)}. It takes: {takes}."
+    for key, value in args.items():
+        spec = props[key]
+        if "type" in spec and not _type_ok(value, spec["type"]):
+            wanted = spec["type"] if isinstance(spec["type"], list) else [spec["type"]]
+            return f"{name}: {key} must be {' or '.join(wanted)}."
+        if "enum" in spec and value not in spec["enum"]:
+            return f"{name}: {key} is one of {', '.join(str(x) for x in spec['enum'])}."
+    return None
+
+
 async def call_tool(a: Agent, name: str, args: dict) -> dict:
     if agent_access.choice() == "blocked":
         return _fail(BLOCKED)
+    bad = _bad_args(name, args)
+    if bad:
+        return _fail(bad)
     try:
         return await HANDLERS[name](a, args)
     except ToolError as exc:
@@ -958,8 +1133,9 @@ async def call_tool(a: Agent, name: str, args: dict) -> dict:
 
 
 def _agent(request: Request, params: dict) -> Agent:
+    """Only the guard's verdict makes a caller an agent tab; a client's own name is a label for the question, nothing more."""
     token = request.headers.get(claude_code.INAPP_HEADER, "")
-    if claude_code.is_inapp(token):
+    if request.scope.get(window_key.CALLER) == "tab" and claude_code.is_inapp(token):
         return Agent(claude_code.inapp_name(token), True)
     info = (params.get("_meta") or {}).get("io.modelcontextprotocol/clientInfo") or {}
     name = info.get("name") if isinstance(info, dict) else None
@@ -1071,10 +1247,25 @@ async def bridge_result(request: Request) -> dict:
 
 
 @router.get("/api/mcp/bridge/file/{rid}")
-def bridge_file(rid: str, request: Request) -> FileResponse:
+def bridge_file(rid: str, request: Request) -> StreamingResponse:
     window_key.require(request)
-    raw = bridge.file_for(rid)
-    path = Path(raw) if raw else None
-    if path is None or not _inside(path, config.library_dir()) or not path.is_file():
+    record = bridge.file_for(rid)
+    if not isinstance(record, agent_paths.Checked):
         raise HTTPException(404, "No file waits for that request.")
-    return FileResponse(path, filename=path.name, headers={"Cache-Control": "no-store"})
+    try:
+        fd = agent_paths.open_checked(record, config.library_dir())
+    except OSError:
+        raise HTTPException(404, "No file waits for that request.") from None
+    size = os.fstat(fd).st_size
+
+    def chunks():
+        left = size
+        with os.fdopen(fd, "rb") as handle:
+            while left > 0 and (block := handle.read(min(left, 1024 * 1024))):
+                left -= len(block)
+                yield block
+
+    name = Path(record.path).name
+    return StreamingResponse(chunks(), media_type="application/octet-stream",
+                             headers={"Cache-Control": "no-store", "Content-Length": str(size),
+                                      "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})

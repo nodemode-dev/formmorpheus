@@ -18,7 +18,37 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PORTS = (9494, 9496)
+AGENT_KEY_FILE = "mcp-agent.key"
 STATE = {"session": None, "version": None, "started": False, "base": None}
+
+
+def data_dir() -> Path:
+    """The engine's data folder, found the way backend/app/core/config.py finds it."""
+    raw = os.environ.get("FORMMORPHEUS_DATA_DIR")
+    if raw:
+        return Path(raw).expanduser()
+    if os.environ.get("FORMMORPHEUS_PORTABLE") == "1":
+        return ROOT / "backend" / "FormmorpheusData"
+    home = Path.home()
+    if sys.platform == "darwin":
+        return home / "Library" / "Application Support" / "formmorpheus"
+    if sys.platform.startswith("win"):
+        return Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming") / "formmorpheus"
+    base = Path(os.environ.get("XDG_DATA_HOME") or ".")
+    return (base if base.is_absolute() else home / ".local" / "share") / "formmorpheus"
+
+
+def agent_key() -> str:
+    """Read on every request: the engine makes a new key each run."""
+    try:
+        return (data_dir() / AGENT_KEY_FILE).read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def agent_headers() -> dict:
+    token = agent_key()
+    return {"Authorization": f"Bearer {token}"} if token else {}
 
 
 def say(text: str) -> None:
@@ -83,7 +113,7 @@ def start_engine() -> bool:
 def post(line: str, msg: dict) -> tuple[str, dict]:
     params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
     version = (params.get("_meta") or {}).get("io.modelcontextprotocol/protocolVersion") or STATE["version"] or params.get("protocolVersion") or "2025-11-25"
-    headers = {"Content-Type": "application/json", "Accept": "application/json", "MCP-Protocol-Version": version}
+    headers = {"Content-Type": "application/json", "Accept": "application/json", "MCP-Protocol-Version": version, **agent_headers()}
     if STATE["session"] and msg.get("method") != "initialize":
         headers["Mcp-Session-Id"] = STATE["session"]
     req = urllib.request.Request(base() + "/mcp", data=line.encode("utf-8"), method="POST", headers=headers)
@@ -124,6 +154,10 @@ def forward(line: str) -> str | None:
 
 
 def main() -> None:
+    if "--headers" in sys.argv[1:]:
+        # Claude Code's headersHelper: the key goes from the file straight into the request, never into a config file
+        print(json.dumps(agent_headers()))
+        return
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8")
         sys.stdout.reconfigure(encoding="utf-8")

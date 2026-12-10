@@ -994,7 +994,7 @@ An outside agent is a program on your computer, such as Claude Code, Codex, Curs
 - **Reads** run at once: the version, the library folder and what your ffmpeg can encode (`get_context`), the movie list (`list_movies`), one movie's size, frame rate, length, tracks and content (`get_movie`), a movie's poster and preview (`get_movie_picture`), the saved characters in your Characters library (`list_characters`), which voices are ready on this computer and what each can speak with (`list_voices`), a movie's subtitles with their look and each line's start and end in seconds and frames (`list_subtitles`), and the other commands (`list_commands`). `run_command` also reads Recently Deleted, the Exports folder, stacks, fonts and the encoders your ffmpeg has.
 - **Changes to the library** are made by `manage_movie`: create an empty movie, rename, duplicate, delete and restore. Delete moves a movie to Recently Deleted and never erases it. `run_command` also sets a movie's tags and its stack.
 - **Five always ask first**: `export_movie` makes a file in the Exports folder, `import_file` brings a picture, video, sound or font file into a movie and saves it, `add_character` puts a copy of a saved character into a movie at the Playhead (or a frame the agent names), as Add to Movie in the Characters panel does, and saves the movie, and `add_voice` speaks a line with the built-in voice, a voice app on this computer or an online voice and puts the sound on the movie's Timeline at the Playhead (or a frame the agent names), as AI Voice does, and saves the movie, and `set_subtitles` changes a movie's subtitles (lines in seconds or the text of a .srt or .vtt file, replacing or adding to the lines, making lines from AI voices, showing or hiding them and their look), as the Subtitles card does, and saves the movie. All five need the FormMorpheus window open. You approve each one in it, and the window opens that movie to carry it out (`add_character`, `add_voice` and `set_subtitles` use the movie already open when the agent names none).
-- **Comfy**: `comfy_status` reads whether your Comfy server can be reached and is ready (it shows only whether a sign-in key is saved, never the key), `comfy_workflows` lists what the server can make and what it is missing, and `comfy_job` follows one job. `comfy_generate` always asks first: with your yes, the window sends the blocks selected on its Timeline to the Comfy server for a mode (fluid, animate, erase, add, relight, matte or upscale), waits for the job, places the results on new tracks and saves the movie. It waits up to 2 minutes for your answer and 30 minutes for the work, and it does not ask when the server cannot do the job anyway.
+- **Comfy**: `comfy_status` reads whether your Comfy server can be reached and is ready (it shows only whether a sign-in key is saved, never the key), `comfy_workflows` lists what the server can make and what it is missing, and `comfy_job` follows one job. `comfy_generate` always asks first: with your yes, the window sends the blocks selected on its Timeline to the Comfy server for a mode (fluid, animate, erase, add, relight, matte or upscale), waits for the job, places the results on new tracks and saves the movie. It waits up to 90 seconds for your answer and 30 minutes for the work, and it does not ask when the server cannot do the job anyway.
 
 Agents work only on FormMorpheus's own data: your movie library, your Characters library (the Characters folder in the data folder), Recently Deleted, the Exports folder and the added fonts. None of these tools reads another file or folder on your computer, and an import takes only a file that is already inside the library folder. A program you run in the terminal panel can still do whatever it can do on its own, as in any terminal.
 
@@ -1008,7 +1008,11 @@ Open Preferences (Ctrl+,) and choose **Agents**. **Outside agents** has three ch
 | Allowed | Changes to the library go ahead without asking. An export or an import still asks each time. |
 | Blocked | Every agent is refused, reads included, and so are the agents in the terminal panel. A question that was waiting is answered Deny. |
 
-An agent you open yourself in the terminal panel is treated as yours: under Ask or Allowed it makes library changes without asking, and an export or an import still asks. FormMorpheus seals the choice with a key kept in the system keychain. If the setting is changed from outside the app to allow agents, FormMorpheus ignores that change, asks again, and says so in Preferences. On a computer with no system keyring at all, such as some Linux setups without a secret service, Allowed cannot be sealed, so it is not offered: outside agents ask each time, the question in the window has no Always allow, and Preferences says that Allowed and Always allow need a system keyring on this computer.
+An agent you open yourself in the terminal panel is treated as yours: under Ask or Allowed it makes library changes without asking, and an export or an import still asks. An outside agent is always named as one in the question, whatever name it gives itself. FormMorpheus seals the choice with a key kept in the system keychain. If the setting is changed from outside the app to allow agents, FormMorpheus ignores that change, asks again, and says so in Preferences. On a computer with no system keyring at all, such as some Linux setups without a secret service, Allowed cannot be sealed, so it is not offered and outside agents ask each time.
+
+A tool call with an argument the tool does not take, or of the wrong type, is refused with a message that lists what the tool takes. So is a `run_command` parameter the command does not take.
+
+`import_file` takes a path exactly as written: an absolute path, with no spaces around it, no `~`, no `..` part and no `name:` prefix. The file must be a regular file inside the library folder, not a link to somewhere else and not a hard link, and the window reads that same file only. An export never replaces a file: when the name is taken, by a file or a link, it gets a number.
 
 ### Connect a client
 
@@ -1028,11 +1032,23 @@ After `install`, open the client in your folder, approve the `formmorpheus` serv
 
 When an agent needs your yes, a box opens in the middle of the FormMorpheus window. It names the agent (or says an outside agent), says what it asked to do, such as "rename the movie Intro to Opening", and reminds you that you can turn this off in Preferences, Agents. When several questions wait, it shows them one at a time.
 
-- **Deny**: nothing is done. For the next 2 minutes the agent's requests that need your yes are refused without asking again. Escape also denies.
-- **Allow once**: this one request goes ahead.
-- **Always allow all outside agents**: sets Outside agents to Allowed. It is not offered for an export or an import, which always ask, nor on a computer with no system keyring.
+The box shows every value the agent sent with the request, in full. Characters that do not print, or that change the direction of text, are shown as codes such as `\u{202e}`, and the value of a field whose name looks like a password, token or key is replaced by a short fingerprint. A request too long to show is refused without asking. At most four questions wait at a time.
 
-If nobody answers within 2 minutes, the question closes and nothing is done.
+- **Deny**: nothing is done. For the next 2 minutes that same kind of change is refused without asking again. Escape also denies.
+- **Allow once**: this one request goes ahead.
+- **Always allow this change, for any outside agent, until FormMorpheus restarts**: this kind of change (one tool, or one action of `manage_movie`) goes ahead without asking until the engine stops. It does not change the Outside agents setting. It is not offered for an export, an import or another request that always asks, for `run_command` or `comfy_generate`, or for a request that carries a password, token or key.
+
+An answer clicked within a second of a new question appearing is ignored and the question is shown again, so a question cannot slip in under a click. If nobody answers within 90 seconds, the question closes and nothing is done.
+
+### Keys
+
+Three keys keep other programs on this computer away from the engine:
+
+- **The window key** is for the FormMorpheus window only. The desktop app hands it to its own window. From source, `./formmorpheus` prints an address with a one-time code (`formmorpheus window: open http://localhost:5194/#claim=...`); open that address, and the page uses the code once to take the key. Another tab, or a page opened without the code, cannot take it. The code is printed only on a terminal and never put on a command line.
+- **The agent key** is for `/mcp` only. The engine writes it to `mcp-agent.key` in the data folder, readable by you only, and makes a new one at each start. `./formmorpheus mcp` sends it for you, and the Claude Code entry that `./formmorpheus agents install` writes reads it each time it connects; no entry ever contains the key. A client that takes the MCP address by itself sends it as `Authorization: Bearer <key>`.
+- **An agent tab** in the terminal panel has a token of its own, also for `/mcp` only.
+
+A request with no key, or the wrong one, is refused.
 
 ### The terminal panel
 

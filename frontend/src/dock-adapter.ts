@@ -55,16 +55,22 @@ const adders: Array<(r: ConsentRequest) => void> = [];
 const withdrawers: Array<(id: string) => void> = [];
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 let choice: StoredChoice = 'ask';
+// an answer within a second of the questions changing is ignored, so a new question cannot slip in under a click
+const SETTLE_MS = 1000;
+let changedAt = 0;
+const changed = (): void => { changedAt = Date.now(); };
 
 export const outsideAgents = {
   show(asked: ConsentRequest): void {
     if (waiting.has(asked.id)) return;
     const request: ConsentRequest = { ...asked, what: asked.what || t('create and change movies'), notes: NOTES.map((n) => t(n)) };
     waiting.set(request.id, request);
+    changed();
     for (const add of adders) add(request);
   },
   gone(id: string): void {
     if (!waiting.delete(id)) return;
+    changed();
     for (const withdraw of withdrawers) withdraw(id);
   },
   subscribe(add: (r: ConsentRequest) => void, withdraw: (id: string) => void): void {
@@ -73,9 +79,17 @@ export const outsideAgents = {
     for (const request of waiting.values()) add(request);
   },
   async answer(id: string, answer: ConsentChoice): Promise<void> {
-    if (!waiting.delete(id)) return;
+    const request = waiting.get(id);
+    if (!request) return;
+    if (Date.now() - changedAt < SETTLE_MS) {
+      // the dock drops the question it thinks was answered; it comes back once the questions have settled
+      setTimeout(() => { if (waiting.get(id) === request) for (const add of adders) add(request); }, SETTLE_MS);
+      return;
+    }
+    waiting.delete(id);
+    changed();
+    // "always" covers this one change for any outside agent until the engine restarts; the stored choice stays as it is
     await call(`/api/agents/consent/${encodeURIComponent(id)}`, 'POST', { choice: answer }).catch(() => undefined);
-    if (answer === 'always') choice = 'allowed';
   },
   async restore(): Promise<void> {
     try {
@@ -139,6 +153,7 @@ export function formmorpheusDock(host: DockHost): DockAdapter<OwnKind> {
       tourPanelBody: 'This panel runs a terminal, and Claude Code and other AI programs that can work on your {noun} for you. It stays out of the way until you open it.',
       empty: 'No terminal is open. Start a shell with the plus button, or Claude Code with the agent button.',
       tourChatBody: 'Type what you want in this line, for example "{example}", and press Enter. Claude Code opens in a new tab and does it in {app}.',
+      consentAlwaysAll: 'Always allow this change, for any outside agent, until {app} restarts',
     },
     placement: {
       mode: 'own',

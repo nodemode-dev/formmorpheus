@@ -2,6 +2,17 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.50.0 · 2026-12-09
+
+Stronger boundaries between FormMorpheus and other programs on your computer.
+
+### Changed
+- From source, `./formmorpheus` prints an address with a one-time code. Open that address: only a page opened with the code can take the window's key. A page opened without it says how to get in.
+- Outside agents need FormMorpheus's agent key to reach `/mcp`. `./formmorpheus mcp` and the Claude Code entry that `./formmorpheus agents install` writes send it for you; run `install` again to update an older entry.
+- The question in the window shows every value the agent sent, in full, and waits 90 seconds. Always allow now covers that one kind of change, for any outside agent, until FormMorpheus restarts, and no longer turns on Allowed. Commands and Comfy generation never offer it.
+- An agent's import takes an exact absolute path to a regular file in the library folder, not a link out of it and not a hard link. An export never replaces a file or writes through a link.
+- A tool call with an argument the tool does not take is refused with a list of what it takes.
+
 ## 0.49.0 · 2026-12-09
 
 The last of three releases for the Frames timeline: blocks as clips with finite spans, span handles, and clips in the Library.

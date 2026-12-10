@@ -7,6 +7,16 @@ Last updated: 2026-12-09 · clip spans and Library clips in Frames
 
 ---
 
+## unreleased · the window claims its key with a one-time code; consent answers settle
+
+- refers-to: io/window-key.ts :: CLAIM_STORE, forget, claimCode, claimKey, loadWindowKey, keyTaken, keyRequired; main.ts :: keyless, KEY_MISSING; app/capability.ts :: KEY_MISSING; dock-adapter.ts :: SETTLE_MS, changed, outsideAgents.show/gone/answer, consentAlwaysAll
+- kind: fix
+- logged: 2026-12-09
+
+- **The claim.** The page takes the code from `#claim=` in its address, removes it from the address at once with `history.replaceState` (no history entry, no Referer), keeps it in sessionStorage only until the engine answers, and posts it as JSON. Any answer spends it, a refusal included; only a failed connection keeps it for a retry. A remembered key the engine no longer accepts is dropped, never used as a fallback.
+- **No key.** When the engine guards its routes (its GET `/api/window/key` answers with a boolean `claimed`) and the page has no key, the page shows KEY_MISSING instead of a window whose every request fails. The iPad's scheme handler does not answer that route, so it is unaffected. KEY_MISSING is English only for now.
+- **Consent.** An "always" answer no longer sets the stored choice to Allowed in the window: the engine keeps it per tool for this run. An answer within `SETTLE_MS` (1 s) of the questions changing is ignored and the question is shown again a second later, so a new question cannot take a click meant for another. The label for `always: 'all'` now says it covers this change, for any outside agent, until the app restarts.
+
 ## 0.49.0 · Clip spans: finite first spans, edge handles, Alt retime, Library clips, ripple drops
 
 - refers-to: engine/frame-ops.ts :: firstSpan, retimeContent, retimeBlock, placeRipple; engine/engine.ts :: finiteSpans, insert; engine/library-ops.ts :: saveClip, dropLibItem; engine/types.ts :: LibItem 'clip'; engine/normalize.ts :: library; engine/asset-gc.ts :: usedAssetIds; ui/frames-grid.ts :: EDGE_GRIP, edgeAt, span, LIB_DRAG, dropLib, up (to the Library), FrameGridHooks.dropItem/toLibrary; ui/frames-dock.ts :: libraryRows (Clips), lib rows draggable; app/features/interfaces.ts :: startClip, saveClipOf, lib-save-clip, useItem (clip), grid hooks

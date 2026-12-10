@@ -3,4 +3,9 @@ set -e
 cd "$(dirname "$0")"
 [ -f venv/bin/activate ] || { echo "[formmorpheus] backend venv missing, run ./formmorpheus_oc_install" >&2; exit 1; }
 source venv/bin/activate
+# the window's one-time claim code, made here so every reload child shares it; only on a terminal, never in argv
+if [ -t 2 ] && [ -z "${FORMMORPHEUS_WINDOW_CLAIM_CODE:-}" ]; then
+  FORMMORPHEUS_WINDOW_CLAIM_CODE="$(python -c 'import secrets; print(secrets.token_urlsafe(18))')"
+  export FORMMORPHEUS_WINDOW_CLAIM_CODE
+fi
 exec uvicorn app.main:app --reload --timeout-graceful-shutdown 3 --host 127.0.0.1 --port "${FORMMORPHEUS_PORT:-9494}"
