@@ -451,7 +451,7 @@ def test_the_finder_matches_the_hash_recorded_for_its_version():
     agents = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(agents)
     raw = (root / "backend" / "app" / "services" / "agent_lookup.py").read_bytes()
-    assert agent_lookup.VERSION == "1.1.0"
+    assert agent_lookup.VERSION == "1.2.0"
     assert agents.LOOKUP_HASHES[agent_lookup.VERSION] == hashlib.sha256(raw).hexdigest()
     assert agents.lookup_problems() == []
 

@@ -7,8 +7,8 @@ from app.core import window_key
 from app.services import agent_access, bridge, terminal
 
 router = APIRouter(prefix="/api/agents", tags=["agents"])
-CONTRACT = "2.2.1"
-TABS = ["shell", "claude", "codex", "cursor", "antigravity"]
+CONTRACT = "2.3.1"
+TABS = ["shell", "claude", "codex", "cursor", "antigravity", "grok"]
 
 
 class ChoiceBody(BaseModel):

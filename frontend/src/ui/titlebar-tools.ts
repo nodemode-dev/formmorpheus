@@ -23,7 +23,7 @@ export class TitleTools {
       (theme.children[1] as HTMLElement).hidden = !light;
       theme.setAttribute('aria-pressed', String(light));
     };
-    theme.addEventListener('click', () => { setTheme(readChoice().theme === 'light' ? 'studio' : 'light'); syncTheme(); });
+    theme.addEventListener('click', () => { setTheme(readChoice().theme === 'light' ? 'form-dark' : 'light'); syncTheme(); });
     syncTheme();
     document.addEventListener('nm:ui-settings-changed', syncTheme);
     this.pop.appendChild(this.results);

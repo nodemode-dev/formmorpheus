@@ -7,13 +7,18 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
+#[cfg(target_os = "linux")]
+mod desktop_entry;
 mod engine_start;
 mod packaged;
 mod folder;
 mod recent;
 mod reveal;
+#[cfg(target_os = "linux")]
+mod system_wayland;
 mod text_edit;
 mod traffic_lights;
+mod ui_scale;
 #[cfg(windows)]
 mod win_job;
 mod window_state;
@@ -22,6 +27,39 @@ const FALLBACK_SIZE: (f64, f64) = (1323.0, 860.0);
 const MIN_SIZE: (f64, f64) = (980.0, 640.0);
 const SCREEN_FRACTION: f64 = 0.9;
 const TITLE: &str = "FormMorpheus";
+
+#[cfg(target_os = "linux")]
+const DESKTOP: desktop_entry::Spec = desktop_entry::Spec {
+    id: "ai.nodemode.formmorpheus",
+    name: "FormMorpheus",
+    comment: "Animation: a Stage over a Timeline, drawn frame by frame, keyframed or performed live.",
+    categories: "Graphics;2DGraphics;AudioVideo;Video;",
+};
+
+#[cfg(target_os = "linux")]
+#[tauri::command]
+fn desktop_entry_status(app: tauri::AppHandle, state: tauri::State<'_, desktop_entry::DesktopEntry>) -> desktop_entry::Status {
+    desktop_entry::status(&app, &state, &DESKTOP)
+}
+
+#[cfg(target_os = "linux")]
+#[tauri::command]
+fn desktop_entry_set(app: tauri::AppHandle, on: bool) -> Result<desktop_entry::Outcome, String> {
+    desktop_entry::set_enabled(&app, &DESKTOP, on)
+}
+
+#[cfg(not(target_os = "linux"))]
+#[tauri::command]
+fn desktop_entry_status() -> serde_json::Value {
+    serde_json::json!({ "outcome": "none", "appimage": false, "enabled": false, "path": "" })
+}
+
+#[cfg(not(target_os = "linux"))]
+#[tauri::command]
+fn desktop_entry_set(on: bool) -> serde_json::Value {
+    let _ = on;
+    serde_json::json!({ "outcome": "none", "appimage": false, "enabled": false, "path": "" })
+}
 
 type EngineStep = Result<CommandEvent, Option<engine_start::Wait>>;
 
@@ -311,6 +349,8 @@ fn data_given(args: &[String]) -> Option<String> {
 
 fn main() {
     #[cfg(target_os = "linux")]
+    system_wayland::use_system_wayland();
+    #[cfg(target_os = "linux")]
     linux_graphics();
     reveal::mark_launch();
     #[cfg(windows)]
@@ -322,7 +362,10 @@ fn main() {
         }))
         .manage(OpenQueue(Mutex::new(Opens::default())))
         .manage(window_state::Memory::default())
-        .manage(Backend(Mutex::new(None)))
+        .manage(Backend(Mutex::new(None)));
+    #[cfg(target_os = "linux")]
+    let app = app.manage(desktop_entry::DesktopEntry::default());
+    let app = app
         .on_window_event(|window, event| {
             window_state::track(window, event);
             if window.label() == "main"
@@ -343,12 +386,23 @@ fn main() {
             traffic_lights::set_window_title,
             reveal::app_ready,
             text_edit::text_edit,
-            folder::reveal_folder
+            folder::reveal_folder,
+            desktop_entry_status,
+            desktop_entry_set,
+            ui_scale::ui_scale_get,
+            ui_scale::ui_scale_set
         ])
+        .on_page_load(|webview, _payload| {
+            if webview.label() != "splash" {
+                ui_scale::apply(webview);
+            }
+        })
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let handle = app.handle().clone();
+            #[cfg(target_os = "linux")]
+            desktop_entry::sync(&handle, &DESKTOP);
             reveal::round_splash(&handle);
             let launch_args: Vec<String> = std::env::args().collect();
             open_paths(&handle, paths_from_args(&launch_args, None));

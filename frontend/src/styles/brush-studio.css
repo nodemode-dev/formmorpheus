@@ -16,7 +16,7 @@
 .fm-bs-btn svg { width: 14px; height: 14px; flex: 0 0 auto; }
 .fm-bs-btn.is-primary { background: var(--accent-color); color: var(--text-on-accent); }
 .fm-bs-btn.is-primary:hover:not(:disabled) { background: var(--accent-color-hover); color: var(--text-on-accent); }
-.fm-bs-btn.is-danger { background: var(--danger-fill); color: var(--text-on-accent); }
+.fm-bs-btn.is-danger { background: var(--danger-fill); color: var(--text-on-danger); }
 .fm-bs-btn.is-small { height: var(--ctl-sm); padding: 0 var(--space-2); font-size: var(--fs-11); }
 .fm-bs-btn:focus-visible, .fm-bs-sec-head:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
 

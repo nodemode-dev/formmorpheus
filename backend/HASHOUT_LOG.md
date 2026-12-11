@@ -7,6 +7,57 @@ Last updated: 2026-11-29 · the fixes of 0.38.1
 
 ---
 
+## v0.50.0 · Install buttons: the maker's installer in a dock tab
+
+- refers-to: services/agent_programs.py :: title, _forget_when_done, install_tab; routers/terminal.py :: InstallBody, agents_install (POST /api/agents/install); ../docs/api-contract.json; ../setup/api_contract_check (desktop-only, by the /api/agents prefix)
+- kind: decision
+- logged: 2026-12-11
+
+- Why: the dock 2.3 module shows an Install button for a missing program when the adapter gives `install`. The engine side follows formpdf's `install_tab`: a shell-kind tab titled "Install <Program>", in the home folder, running `agent_lookup.install_argv(kind)` (PowerShell with the maker's line on Windows, the login shell with `-l -c` elsewhere), so no command interpreter reads the line and the person sees it run. A second click while that tab is alive returns the same tab.
+- Refusals: an unknown kind is a `KeyError` (404); a kind with no line for this system a `LookupError` (409). The route takes the window key (`_mine`), so outside agents and the MCP tools cannot start an install.
+- When the tab ends, `_forget_when_done` drops the finder's cache and both status caches, so the dock's next `agentStatus()` finds the new program and opens it.
+
+## v0.50.0 · the Windows shell tab starts a shell that exists
+
+- refers-to: services/terminal.py :: login_shell; ../.docs/wiki/Agents.md (The terminal panel)
+- kind: fix
+- logged: 2026-12-11
+
+- Why: `login_shell` used `COMSPEC` exactly as given, or `cmd.exe`. A `COMSPEC` in quotes (some installers write it so) or naming a file that is gone stopped the tab at its start. It is now used only when, without its quotes, it names a file; otherwise the system folder's Windows PowerShell, then `powershell.exe` or `pwsh.exe` on PATH, then the system folder's `cmd.exe`, then plain `cmd.exe`.
+- The shell gets no words of ours: one program path, started by pywinpty as a process of its own, never through `cmd.exe /c`. The tab's folder is the process folder, so a home or agent folder with spaces is never parsed by the interpreter.
+
+## v0.50.0 · Claude Code starts on Windows when its words would be refused
+
+- refers-to: services/claude_code.py :: FILES, BESIDE, PASTE, revoke, _private_file, note_file, spaced, beside, windows_words, pasted, type_when_ready, sweep, tab_argv (note), launch, open_tab
+- kind: fix
+- logged: 2026-12-11
+
+- Why: on Windows a `claude.cmd` (or any batch file the finder cannot see through) is started by `cmd.exe /c`, and the finder refuses words the interpreter would change. The Claude Code tab passed its system note inline and the person's first message as a word, so the spaced note itself beside a spaced program path, or a message with `&`, `%`, quotes or a new line, ended in a refusal shown to the person. The family's route, after formpdf's `launch`: try the plain words first; on Windows after a refusal, put the note in a private file (`AgentTokens/note-*.txt`, 0600) named by `--append-system-prompt-file`, give every path by its short name (finder 1.2.0 `short_name`), and when the settings or note path still holds a space copy both (0600) into `.formmorpheus-tab` inside the agent folder and name them relative to it, the tab starting in that folder. If the first message is still refused it is left out of the words and typed into the tab once its output has been still for 1.5 s (bracketed paste, so several lines arrive as one message). macOS and Linux keep the plain words.
+- The files belong to the tab's token: `revoke` removes them with the token, and the `.formmorpheus-tab` folder when it is empty; `sweep` at start removes stale note files beside stale settings files.
+- A message for a Claude Code tab that is already running is pasted the same way, where it was typed with a bare carriage return, so a message of several lines is one message.
+- Codex, Cursor, Antigravity and Grok start with no words of FormMorpheus's (their settings are files), so they need nothing more; their program path takes the short-name retry inside `start_argv`.
+- Seen: the route with `start_argv` set to `win32`, a `claude.cmd`, settings and agent folders with spaces and a message with `&`: the words were the interpreter, the program, the relative settings and note files, and the message came back to be typed. Not run on Windows itself.
+
+## v0.50.0 · Grok is the fifth agent program
+
+- refers-to: services/agent_programs.py :: PROGRAMS["grok"], OWN_FOLDER, _mcp_file, _tab_entry, write_tab_entry, remove_tab_entry, open_tab; services/claude_code.py :: OVERRIDES["grok"]; routers/agents.py :: TABS; tests/agents/test_agent_programs.py :: test_status_answers_all_five_programs_and_is_kept
+- kind: decision
+- logged: 2026-12-11
+
+- Why: Grok Build (`grok`) joins Codex, Cursor and Antigravity. The finder 1.2.0 knows where it installs; `FORMMORPHEUS_GROK_BIN` is its override, like the other four. `GET /api/agent/status` answers for five programs and `POST /api/agent/grok/open` opens it through the same `agent_open` route.
+- Grok reads a project `.mcp.json` in Claude Code's format, so its tab gets what Antigravity's gets: a folder of its own, `<data>/agent-tabs/grok`, whose `.mcp.json` carries the `formmorpheus_tab` entry (`type` http, the engine's `/mcp`, the tab's own token in `x-formmorpheus-inapp`), written through `_replace` (mode 0600, other entries kept) and taken out when the tab closes, only when it still holds that tab's token. Antigravity's entry keeps its `serverUrl` form.
+- The agents install needs nothing new for Grok: the `.mcp.json` it already writes for Claude Code in the project folder is the file Grok reads.
+
+## v0.50.0 · the shared finder is 1.2.0: Grok, install lines and short names
+
+- refers-to: services/agent_lookup.py (finder 1.2.0, copied byte for byte from the family's reference) :: PROGRAMS["grok"], PROGRAMS["cursor"]["install_windows"], install_argv, short_name, start_argv; ../setup/agents.py :: LOOKUP_HASHES; tests/agents/test_agent_lookup.py :: test_the_finder_matches_the_hash_recorded_for_its_version
+- kind: decision
+- logged: 2026-12-11
+
+- Why: the FormAI suite release adds Grok Build as the fifth agent program and an Install button for each program. 1.2.0 knows Grok (`grok`, with `~/.grok/bin`, `%USERPROFILE%\.grok\bin` and `%LOCALAPPDATA%\Programs\grok`), each maker's official install line (Cursor's Windows line is `irm 'https://cursor.com/install?win32=true' | iex`), and `install_argv(kind)`, the words an Install tab runs.
+- On Windows a program path with a space followed by another spaced or empty word was refused by 1.1.0; 1.2.0 retries with the path's short (8.3) name first, so such a start goes through wherever the volume keeps short names. Operators (`&`, `|`, `%` and the rest) stay refused.
+- SHA-256 `83cce4f6826747d70ade7f0340e69602187ca27b8e386e0f913ac06b5bfd911b`, recorded beside every earlier version. The finder tests here use paths that do not exist, which have no short name on Windows either, so their refusals hold there; they pass with and without a stand-in for short names.
+
 ## unreleased · the built-in voice: a download that carries on, a folder of the person's choosing, a status that answers at once (issue #45)
 
 - refers-to: app/services/voice_runtime.py :: default_folder, folder, status, PARTS, _free, RETRIES, _download, move_to, reveal; app/routers/voice.py :: FolderBody, builtin_folder (PUT /api/voice/builtin/folder), builtin_reveal (POST /api/voice/builtin/reveal); ../setup/api_contract_check :: DESKTOP_ONLY; ../docs/api-contract.json

@@ -7,6 +7,47 @@ Last updated: 2026-11-22 · the release builds for macOS and Linux finish
 
 ---
 
+## v0.50.0 · the interface scale is the web view's page zoom
+
+- refers-to: src/ui_scale.rs (new, the family's file) :: FILE, saved, apply, ui_scale_get, ui_scale_set; src/main.rs :: mod ui_scale, invoke_handler, on_page_load; build.rs :: APP_COMMANDS; capabilities/default.json :: allow-ui-scale-get, allow-ui-scale-set, core:webview:allow-set-webview-zoom
+- kind: decision
+- logged: 2026-12-11
+
+- **Why the shell:** page zoom keeps text sharp and leaves each monitor's own system scaling on top of it, and a value the shell applies in `on_page_load` is there before the page paints, on every reload. The value lives in `ui-scale.json` in the config folder, clamped to 50% to 200%.
+- **The splash is left alone:** the builder-wide `on_page_load` skips the `splash` window, whose fixed 360 by 200 size would clip a zoomed page. The main window's own `on_page_load` (traffic lights) is unchanged.
+
+## v0.50.0 · the AppImage adds itself to the applications menu
+
+- refers-to: src/desktop_entry.rs (new, the family's file) :: Spec, Outcome, DesktopEntry, Status, sync, status, set_enabled; src/main.rs :: DESKTOP, desktop_entry_status, desktop_entry_set (Linux and the other systems), manage(DesktopEntry), setup; build.rs :: APP_COMMANDS; capabilities/default.json
+- kind: decision
+- logged: 2026-12-11
+
+- **What:** an AppImage is one file the person keeps anywhere, and nothing put it in the desktop's applications menu. In `setup`, which runs after `use_system_wayland` has restarted the program when it needed to, `desktop_entry::sync` writes `~/.local/share/applications/ai.nodemode.formmorpheus.desktop` (Exec and TryExec the AppImage's path, quoted; Icon and StartupWMClass; categories Graphics, 2DGraphics, AudioVideo and Video) and copies the bundled hicolor icons beside it, only inside an AppImage (`APPIMAGE` set) and only while the person has not turned it off (`desktop-entry-off` in the config folder). It rewrites the entry when the AppImage moved. deb and rpm carry their own entry and never reach this.
+- **The window's questions:** `desktop_entry_status` answers the outcome of this start (added, updated, kept, off, failed, none), whether this is an AppImage, whether it is on, and the entry's path; `desktop_entry_set(on)` removes the entry and icons and writes the off file, or removes the off file and syncs again. On macOS and Windows the same two commands answer `{ "outcome": "none", "appimage": false, "enabled": false, "path": "" }`, so the window needs no system test. Both are app commands in `build.rs` and allowed in the capability the page is granted.
+- **Not run:** a real AppImage on a desktop; cargo check passes on Linux.
+
+## v0.50.0 · the AppImage uses the system's Wayland libraries
+
+- refers-to: src/system_wayland.rs (new, the family's file from FormVis 2.10.1) :: LIBRARIES, system_dirs, fits, preloaded, use_system_wayland; src/main.rs :: mod system_wayland, main
+- kind: fix
+- logged: 2026-12-11
+
+- **What failed:** in the family's AppImages the bundled libwayland copies, built on the CI machine, shadow the system's. Mesa's EGL driver loads libwayland-client on X11 too and on a newer system needs the newer copy, so WebKitGTK stopped at start with "Could not create default EGL display: EGL_BAD_PARAMETER".
+- **Now:** `main()` calls `system_wayland::use_system_wayland()` first on Linux, before `linux_graphics` and anything else. Inside an AppImage (`APPDIR` set) whose `usr/lib` carries one of the four libwayland files, it finds the system's copy for this processor and starts the program again (`exec`, same arguments) with those copies in `LD_PRELOAD`; the web view's processes inherit it. Nothing happens outside an AppImage, so deb, rpm and Flatpak are as before. `FORMMORPHEUS_BUNDLED_WAYLAND=1` keeps the bundled copies. If the new start fails it says so on stderr and goes on as before.
+- The file is the family's copy with this app's opt-out name and message prefix; the environment the restart carries is the one the person started with, so `linux_graphics` still sets its variables after it.
+- **Not run:** a real Wayland desktop.
+
+## v0.50.0 · the Windows installer stops a running engine first
+
+- refers-to: windows/hooks.nsh (new) :: NSIS_HOOK_PREINSTALL, NSIS_HOOK_PREUNINSTALL; tauri.conf.json :: bundle.windows.nsis.installerHooks
+- kind: fix
+- logged: 2026-12-11
+
+- **What failed:** installing a new version (or uninstalling) while FormMorpheus or a leftover engine was running stopped on a file in use, `engine/formmorpheus-engine.exe` or one of its libraries, with a stray error from the installer.
+- **Now:** both hooks run `"$SYSDIR\taskkill.exe" /F /T /IM formmorpheus-engine.exe` through `nsExec` (no console window), drop its exit code (`Pop $0`, nothing to stop is not an error) and wait 800 ms for Windows to let go of the files. `/T` ends what the engine started too (ffmpeg, the voice runtime). The full path to taskkill means no PATH lookup. The app's own window process is the installer's to close as before.
+- **Not changed:** the WiX (.msi) installer, which has no such hook in Tauri's config, and the portable Windows zip, which the person unpacks; the release settings stay as they were.
+- **Seen:** the JSON parses and the hook names are the ones Tauri 2's NSIS template calls. Not run: a Windows install.
+
 ## after v0.40.0 · the window check starts the browser again when it does not answer, and says why
 
 - refers-to: ../setup/window_check (`Pipe.__init__`, `Pipe.why`, `Pipe.call`, `main`)

@@ -4,7 +4,7 @@ description: "Works with FormMorpheus, the Form family's animation studio (Vite 
 license: Apache-2.0
 metadata:
   author: nodemode-ai
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # FormMorpheus
