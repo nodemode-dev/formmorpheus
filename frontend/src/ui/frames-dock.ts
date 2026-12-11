@@ -308,9 +308,9 @@ export class FramesDock {
       const keyed = cc.keys.some((l) => l.kind === 'move') && local >= 0 && local < cc.duration;
       if (keyed && this.engine.mode === 'compose') {
         // Compose moves, scales or turns the whole motion, as a drag of the box there does
-        const now = animate(cc, local);
-        const by = f === 'scale' ? { scaleX: { mul: now.scaleX ? v / 100 / now.scaleX : 1 }, scaleY: { mul: now.scaleY ? v / 100 / now.scaleY : 1 } } : { [f]: { add: v - (f === 'x' ? now.x : f === 'y' ? now.y : now.rotation) } };
-        return keyOps.offsetKeys(cc, 'move', by);
+        const now = animate(cc, local), r = now.scaleX ? v / 100 / now.scaleX : 1;
+        const kx = cc.transform.stretchX ?? 1, ky = cc.transform.stretchY ?? 1;
+        return keyOps.composeMotion(cc, local, f === 'scale' ? { scaleX: (now.scaleX / kx) * r, scaleY: (now.scaleY / ky) * r } : { [f]: v });
       }
       if (keyed) {
         const vals: Record<string, number> = f === 'scale' ? { scaleX: v / 100, scaleY: v / 100 } : { [f]: v };
