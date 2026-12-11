@@ -7,6 +7,17 @@ Last updated: 2026-11-22 · the release builds for macOS and Linux finish
 
 ---
 
+## v0.50.0 · the Windows installer stops a running engine first
+
+- refers-to: windows/hooks.nsh (new) :: NSIS_HOOK_PREINSTALL, NSIS_HOOK_PREUNINSTALL; tauri.conf.json :: bundle.windows.nsis.installerHooks
+- kind: fix
+- logged: 2026-12-11
+
+- **What failed:** installing a new version (or uninstalling) while FormMorpheus or a leftover engine was running stopped on a file in use, `engine/formmorpheus-engine.exe` or one of its libraries, with a stray error from the installer.
+- **Now:** both hooks run `"$SYSDIR\taskkill.exe" /F /T /IM formmorpheus-engine.exe` through `nsExec` (no console window), drop its exit code (`Pop $0`, nothing to stop is not an error) and wait 800 ms for Windows to let go of the files. `/T` ends what the engine started too (ffmpeg, the voice runtime). The full path to taskkill means no PATH lookup. The app's own window process is the installer's to close as before.
+- **Not changed:** the WiX (.msi) installer, which has no such hook in Tauri's config, and the portable Windows zip, which the person unpacks; the release settings stay as they were.
+- **Seen:** the JSON parses and the hook names are the ones Tauri 2's NSIS template calls. Not run: a Windows install.
+
 ## after v0.40.0 · the window check starts the browser again when it does not answer, and says why
 
 - refers-to: ../setup/window_check (`Pipe.__init__`, `Pipe.why`, `Pipe.call`, `main`)
