@@ -9,7 +9,8 @@ import { gesturePrefs, setFingerPaints } from './gestures';
 import { icon } from './icons';
 import { languages, onLanguage, setLanguage, t, type Lang } from './i18n';
 import { checkRow, colorRow, selectRow, sliderRow } from './panels/controls';
-import { SCRUB_SPEEDS, UI_FONT_SIZES, UI_SCALES, UNDO_CHOICES, loadPrefs, savePrefs, setUiScale, uiScaleChoice, type Prefs, type ScrubSpeed, type UiFontSize } from './prefs';
+import { SCRUB_SPEEDS, UI_FONT_SIZES, UNDO_CHOICES, loadPrefs, savePrefs, type Prefs, type ScrubSpeed, type UiFontSize } from './prefs';
+import { UI_SCALE_EVENT, UI_SCALE_PRESETS, readScale, setScale } from './ui-scale';
 import { LibraryFolderDialog } from './library-folder';
 import { THEATER_LAYOUTS, setTheaterLayout, theaterLayout } from './shell-opts';
 import { NEW_MOVIE_LAYOUTS, chooseNewMovieLayout, newMovieLayout } from './interface-pref';
@@ -62,7 +63,17 @@ export class SettingsDialog extends Dialog {
   private readonly themeDarkRow = selectRow('Dark theme', Object.entries(THEMES).filter(([, th]) => !th.light).map(([k, th]) => [k, th.label] as const), (v) => this.change({ themeDark: v }));
   private readonly languageRow = selectRow('Language', languages(), (v) => { this.change({ language: v as Lang }); void setLanguage(v as Lang); });
   private readonly fontSizeRow = selectRow('Text size', UI_FONT_SIZES, (v) => this.change({ uiFontSize: v as UiFontSize }));
-  private readonly scaleRow = selectRow('Interface scale', UI_SCALES, (v) => setUiScale(v));
+  private readonly scaleRow = selectRow('Interface size', [...UI_SCALE_PRESETS.map((p) => [String(p), `${Math.round(p * 100)}%`] as const), ['custom', 'Custom']], (v) => {
+    if (v === 'custom') this.scaleCustom.focus();
+    else void setScale(Number(v));
+  });
+  private readonly scaleCustom = el<HTMLInputElement>('<input class="cv-input" type="number" min="50" max="200" step="5" inputmode="numeric">');
+  private readonly scaleCustomRow = (() => {
+    const row = el('<label class="cv-field"><span>Custom size (%)</span></label>');
+    row.append(this.scaleCustom);
+    this.scaleCustom.addEventListener('change', () => { const v = this.scaleCustom.valueAsNumber; if (Number.isFinite(v)) void setScale(v / 100); else this.syncScale(readScale()); });
+    return row;
+  })();
   private readonly animationsRow = checkRow('Animations', (v) => this.change({ animations: v }));
   private readonly gpuRow = checkRow('GPU compositing', (v) => this.change({ gpu: v }));
   private readonly noticeRow = selectRow('Notice time', NOTICE_CHOICES, (v) => this.change({ noticeSeconds: Number(v) }));
@@ -144,7 +155,7 @@ export class SettingsDialog extends Dialog {
         try {
           for (const k of Object.keys(localStorage)) if (k.startsWith('formmorpheus.') || k.startsWith('formmorpheus_') || k === 'nodemode_ui_settings') localStorage.removeItem(k);
         } catch { /* storage blocked */ }
-        location.reload();
+        void setScale(1).catch(() => 1).then(() => location.reload());
       });
     });
     const entryGroup = grp('Applications Menu', this.entryRow.el, nt('On, FormMorpheus keeps an entry with its icon in your desktop\'s applications menu that opens this AppImage, and moves it with the file. Off removes the entry.'));
@@ -160,7 +171,7 @@ export class SettingsDialog extends Dialog {
       grp('Reset', reset));
     add('Interface',
       grp('Theme', this.grid, nt('Right-click a theme to favorite it. Theme and accent are shared with the other Form apps on this device.'), this.accentRow.el, this.intensityRow.el, nt('Intensity sets how strongly the accent tints what it marks; 100% is the design\'s.'), this.themeAutoRow.el, cols(this.themeLightRow.el, this.themeDarkRow.el), nt('Match System Appearance switches between the light and dark theme chosen here when the appearance of the computer changes.')),
-      grp('Language, Text and Scale', this.languageRow.el, nt('The language of the whole interface. Names you give movies and layers stay as you wrote them.'), cols(this.fontSizeRow.el, this.scaleRow.el)),
+      grp('Language, Text and Scale', this.languageRow.el, nt('The language of the whole interface. Names you give movies and layers stay as you wrote them.'), cols(this.fontSizeRow.el, this.scaleRow.el), this.scaleCustomRow, nt('Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.')),
       grp('Motion and Notices', this.animationsRow.el, this.noticeRow.el),
       grp('Performance', this.gpuRow.el, nt('Draws the Stage and exports on the graphics card when it gives the same picture as the processor. Off, or without WebGL 2, everything is drawn on the processor.')));
     add('Timeline',
@@ -254,6 +265,14 @@ export class SettingsDialog extends Dialog {
       this.sync();
     });
     this.showSection('General');
+    document.addEventListener(UI_SCALE_EVENT, () => this.syncScale(readScale()));
+  }
+
+  private syncScale(scale: number): void {
+    const preset = UI_SCALE_PRESETS.find((p) => Math.abs(p - scale) < 0.001);
+    this.scaleRow.set(preset === undefined ? 'custom' : String(preset));
+    const pct = String(Math.round(scale * 100));
+    if (this.scaleCustom.value !== pct) this.scaleCustom.value = pct;
   }
 
   show(section?: string): void {
@@ -272,7 +291,7 @@ export class SettingsDialog extends Dialog {
     this.themeDarkRow.set(p.themeDark);
     this.languageRow.set(p.language);
     this.fontSizeRow.set(p.uiFontSize);
-    this.scaleRow.set(uiScaleChoice());
+    this.syncScale(readScale());
     this.animationsRow.set(p.animations);
     this.gpuRow.set(p.gpu);
     this.noticeRow.set(String(p.noticeSeconds));

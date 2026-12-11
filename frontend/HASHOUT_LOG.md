@@ -7,6 +7,17 @@ Last updated: 2026-12-09 · clip spans and Library clips in Frames
 
 ---
 
+## 0.50.0 · Interface size in Preferences and the View menu
+
+- refers-to: ui/settings-dialog.ts :: scaleRow, scaleCustom, scaleCustomRow, syncScale, UI_SCALE_EVENT listener, Reset All Preferences; app/app.ts :: ui-zoom-in, ui-zoom-out, ui-zoom-reset, SCALE_MENU, View menu; ui/prefs.ts (UI_SCALES, uiScaleChoice, setUiScale removed); ../tests/unit/ui/prefs.test.ts (their block removed); ui/i18n/*.ts
+- kind: decision
+- logged: 2026-12-11
+- **Preferences, Interface.** "Interface size" offers the family's presets (75, 90, 100, 110, 125 and 150%) and Custom; "Custom size (%)" is always there beside it (50 to 200, steps of 5), so nothing appears or moves when Custom is picked. A typed value applies on `change`, not on each keystroke, so typing 150 never passes through 1% and 15%. Both rows follow `formai:ui-scale`, so a menu zoom shows in an open Preferences page. Picking Custom only moves the focus to the field.
+- **View, Interface Size.** Zoom In, Zoom Out (steps of 10%) and Actual Size, each disabled at its limit. They carry no keys: Ctrl/Cmd with `=`, `-` and `0` already zoom the Timeline (or the Stage under the pointer) and fit it, so `scaleChord` is not wired; the person can give these commands keys of their own in Keyboard Shortcuts.
+- **Reset All Preferences** also sets the size back to 100% (through the shell) before the page reloads.
+- **Removed.** `UI_SCALES` (80, 90, 100, 110, 125, 150%), `uiScaleChoice()` and `setUiScale()`, which kept `formmorpheus.uiZoom` and sent `formmorpheus:ui-zoom` with no listener left; the old key is carried over once by `carryOldScale`. The test block for them went with them. The "Interface scale" entry in each table became "Interface size".
+- **Seen:** the built window served by the engine in headless Chrome at 1400 by 860, at 75%, 100% and 150%: the Theater and Preferences, Interface draw without overlap. At 150% that view is 933 by 573 page pixels, and the Preferences rail starts a little left of the window's edge; that is the family's known limit (the minimum window size does not grow with the scale), not logged again.
+
 ## 0.50.0 · the family's interface scale engine
 
 - refers-to: ui/ui-scale.ts (new, the family's file) :: UI_SCALE_PRESETS, clampScale, readScale, bootScale, setScale, syncScale, zoomIn, zoomOut, zoomReset, scaleChord; main.ts :: bootScale, carryOldScale, syncScale; ui/prefs.ts :: carryOldScale; ../src-tauri/src/ui_scale.rs

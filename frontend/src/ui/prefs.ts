@@ -237,15 +237,6 @@ export function carryOldScale(): boolean {
   } catch { return false; }
 }
 
-export const UI_SCALES: ReadonlyArray<readonly [string, string]> = [['0.8', '80%'], ['0.9', '90%'], ['1', '100%'], ['1.1', '110%'], ['1.25', '125%'], ['1.5', '150%']];
-export function uiScaleChoice(): string {
-  try { const v = localStorage.getItem('formmorpheus.uiZoom') ?? '1'; return UI_SCALES.some(([k]) => k === v) ? v : '1'; } catch { return '1'; }
-}
-export function setUiScale(v: string): void {
-  try { localStorage.setItem('formmorpheus.uiZoom', v); } catch { /* kept for this session only */ }
-  window.dispatchEvent(new Event('formmorpheus:ui-zoom'));
-}
-
 let systemScheme: MediaQueryList | null = null;
 let systemSchemeOn: (() => void) | null = null;
 export function followSystemTheme(p: Prefs): void {

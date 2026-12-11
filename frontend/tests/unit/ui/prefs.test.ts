@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { THEMES } from '@src/ui/themes';
-import { applyUiFontSize, cleanBindings, DEFAULT_PREFS, loadPrefs, recalled, remembered, setUiScale, systemLang, uiScaleChoice, updatePrefs } from '@src/ui/prefs';
+import { applyUiFontSize, cleanBindings, DEFAULT_PREFS, loadPrefs, recalled, remembered, systemLang, updatePrefs } from '@src/ui/prefs';
 
 const KEY = 'formmorpheus.prefs';
 const store = (v: unknown): void => localStorage.setItem(KEY, JSON.stringify(v));
@@ -161,25 +161,6 @@ describe('updatePrefs and dialog memory', () => {
     remembered('export', 'fmt', 'mp4');
     expect(localStorage.getItem(KEY)).not.toContain('marker');
     expect(recalled('export', 'fmt')).toBe('mp4');
-  });
-});
-
-describe('interface scale', () => {
-  it('accepts only the listed scale choices', () => {
-    expect(uiScaleChoice()).toBe('1');
-    localStorage.setItem('formmorpheus.uiZoom', '1.25');
-    expect(uiScaleChoice()).toBe('1.25');
-    localStorage.setItem('formmorpheus.uiZoom', '3');
-    expect(uiScaleChoice()).toBe('1');
-  });
-
-  it('stores a new scale and announces it', () => {
-    const seen = vi.fn();
-    window.addEventListener('formmorpheus:ui-zoom', seen);
-    setUiScale('1.5');
-    window.removeEventListener('formmorpheus:ui-zoom', seen);
-    expect(seen).toHaveBeenCalledTimes(1);
-    expect(uiScaleChoice()).toBe('1.5');
   });
 });
 
