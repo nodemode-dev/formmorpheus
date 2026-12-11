@@ -7,6 +7,18 @@ Last updated: 2026-11-29 · the fixes of 0.38.1
 
 ---
 
+## v0.50.0 · Claude Code starts on Windows when its words would be refused
+
+- refers-to: services/claude_code.py :: FILES, BESIDE, PASTE, revoke, _private_file, note_file, spaced, beside, windows_words, pasted, type_when_ready, sweep, tab_argv (note), launch, open_tab
+- kind: fix
+- logged: 2026-12-11
+
+- Why: on Windows a `claude.cmd` (or any batch file the finder cannot see through) is started by `cmd.exe /c`, and the finder refuses words the interpreter would change. The Claude Code tab passed its system note inline and the person's first message as a word, so the spaced note itself beside a spaced program path, or a message with `&`, `%`, quotes or a new line, ended in a refusal shown to the person. The family's route, after formpdf's `launch`: try the plain words first; on Windows after a refusal, put the note in a private file (`AgentTokens/note-*.txt`, 0600) named by `--append-system-prompt-file`, give every path by its short name (finder 1.2.0 `short_name`), and when the settings or note path still holds a space copy both (0600) into `.formmorpheus-tab` inside the agent folder and name them relative to it, the tab starting in that folder. If the first message is still refused it is left out of the words and typed into the tab once its output has been still for 1.5 s (bracketed paste, so several lines arrive as one message). macOS and Linux keep the plain words.
+- The files belong to the tab's token: `revoke` removes them with the token, and the `.formmorpheus-tab` folder when it is empty; `sweep` at start removes stale note files beside stale settings files.
+- A message for a Claude Code tab that is already running is pasted the same way, where it was typed with a bare carriage return, so a message of several lines is one message.
+- Codex, Cursor, Antigravity and Grok start with no words of FormMorpheus's (their settings are files), so they need nothing more; their program path takes the short-name retry inside `start_argv`.
+- Seen: the route with `start_argv` set to `win32`, a `claude.cmd`, settings and agent folders with spaces and a message with `&`: the words were the interpreter, the program, the relative settings and note files, and the message came back to be typed. Not run on Windows itself.
+
 ## v0.50.0 · Grok is the fifth agent program
 
 - refers-to: services/agent_programs.py :: PROGRAMS["grok"], OWN_FOLDER, _mcp_file, _tab_entry, write_tab_entry, remove_tab_entry, open_tab; services/claude_code.py :: OVERRIDES["grok"]; routers/agents.py :: TABS; tests/agents/test_agent_programs.py :: test_status_answers_all_five_programs_and_is_kept
