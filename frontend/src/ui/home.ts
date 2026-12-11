@@ -54,7 +54,7 @@ export class HomeScreen {
       <button class="cv-home-plus" type="button" data-cmd="new" title="New Movie" aria-label="New Movie">${icon('plus', 18)}</button>
     </header>
     <nav class="cv-home-nav" aria-label="Home">
-      <button class="cv-home-brand" type="button" data-brand aria-haspopup="menu" title="About, What's New, Help">formmorpheus <span translate="no">by nodemode.ai</span></button>
+      <button class="cv-home-brand" type="button" data-brand aria-haspopup="menu" title="About, What's New, Help"><img class="cv-home-brand-mark" src="/mark.png" width="26" height="26" alt="" draggable="false"><span class="cv-home-brand-text" translate="no"><b>FormMorpheus</b><span>by nodemode.ai</span></span></button>
       <button class="cv-home-nav-item cv-home-storage" type="button" data-storage>${icon('folder', 16)}<span>Library folder</span></button>
       <button class="cv-home-nav-item cv-home-storage" type="button" data-cloud>${icon('upload', 16)}<span>Cloud folder</span></button>
       ${navItem('projects', 'folder', 'Movies')}${navItem('recent', 'history', 'Recent')}${navItem('start', 'film', 'Start')}${navItem('outputs', 'download', 'Exports')}${navItem('trash', 'delete', 'Recently Deleted')}

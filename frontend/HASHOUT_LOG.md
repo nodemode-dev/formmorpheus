@@ -7,6 +7,15 @@ Last updated: 2026-12-09 · clip spans and Library clips in Frames
 
 ---
 
+## 0.50.0 · the Home side panel header: the mark, FormMorpheus, by nodemode.ai
+
+- refers-to: ui/home.ts :: the side panel's brand button; styles/shell.css :: .cv-home-brand, .cv-home-brand-mark, .cv-home-brand-text; ui/about-dialog.ts (unchanged: Version is `VERSION`)
+- kind: decision
+- logged: 2026-12-11
+- **FormDeck's header.** The side panel's first row (shown in the Library layout of the Theater) is now the app's mark (`/mark.png`, 26 px, the picture About uses), then "FormMorpheus" with "by nodemode.ai" under it, each kept to one line, where it was a lowercase name with the byline beside it, which would not fit beside the mark. The row is 40 px with 10 px below it (was 36 and 14), so the items under it stay exactly where they were; it is still the About, What's New and Help button and keeps its place in the keyboard order (`a11y.ts`).
+- **About** already shows the version from `version.ts`, beside the engine's.
+- **Seen:** headless Chrome at 75%, 100% and 150%: one line each, nothing clipped.
+
 ## 0.50.0 · 26 themes with FORM-DARK, true-black AMOLED, readable text on the accent
 
 - refers-to: ui/themes.ts :: ThemeProfile (hidden, oled 'black'), THEMES (form-dark, amoled, paper, mist, sage, blossom; eight hidden), DEFAULT_THEME, EARLIER_THEME, accentInk, applyTheme (--accent-contrast, data-oled), registerSkins (base), themeSwatchesHtml; index.html (first-paint script: PROFILES, LIGHT, OLED, the earlier look kept, --accent-contrast); styles/tokens.css :: --text-on-accent, --text-on-danger, :root[data-oled="black"]; styles/{brush-studio,paint-ui15,popovers,shell,timeline-extras,w16-panels,panels}.css; ui/prefs.ts :: DEFAULT_PREFS.themeDark; ui/titlebar-tools.ts (the light or dark button); ui/settings-dialog.ts :: themeLightRow, themeDarkRow; ui/i18n/*.ts (four names)
