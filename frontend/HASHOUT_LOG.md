@@ -7,6 +7,15 @@ Last updated: 2026-12-09 · clip spans and Library clips in Frames
 
 ---
 
+## 0.50.0 · the shared dock is module 2.3.1
+
+- refers-to: dock/ (shared module 2.3.1, MANIFEST.json, CONTRACT.md); ui/i18n/*.ts (the dock's new and changed sentences); ../backend/app/routers/agents.py :: CONTRACT, TABS; ../agents/manifest.json; ../NOTICE.md
+- kind: decision
+- logged: 2026-12-11
+- **Copied whole.** `dock/` is the family's module 2.3.1, file for file with its `MANIFEST.json`, and `./formmorpheus agents sync --check` holds it there. 2.3.0 brings Grok as a fifth program, Install buttons for a missing program (the More agents row and Claude Code's not-installed note) when the adapter gives `install`, and Claude Code as the tab the dock opens on when it is installed; 2.3.1 gives the Install buttons the base button class too. Nothing in the app subclasses `Dock`, so the module's new private members meet nothing of ours.
+- **The engine's record.** `GET /api/agents` reports contract 2.3.1 and lists `grok` among the tabs; `agents/manifest.json` is written again from it.
+- **Words.** The dock's sentences go through `t(english)`. The four sentences 2.3.0 changes are replaced in place in every table that had them (keeping each entry's quote style), and the three new ones (`Install {program}`, `Installing {program} in a new tab...`, `{program} is installed. It may ask...`) are added to all 27 full tables; es-MX keeps its own forms of the three it already had. Each sentence names More agents as the table already names that menu.
+
 ## 0.49.0 · Clip spans: finite first spans, edge handles, Alt retime, Library clips, ripple drops
 
 - refers-to: engine/frame-ops.ts :: firstSpan, retimeContent, retimeBlock, placeRipple; engine/engine.ts :: finiteSpans, insert; engine/library-ops.ts :: saveClip, dropLibItem; engine/types.ts :: LibItem 'clip'; engine/normalize.ts :: library; engine/asset-gc.ts :: usedAssetIds; ui/frames-grid.ts :: EDGE_GRIP, edgeAt, span, LIB_DRAG, dropLib, up (to the Library), FrameGridHooks.dropItem/toLibrary; ui/frames-dock.ts :: libraryRows (Clips), lib rows draggable; app/features/interfaces.ts :: startClip, saveClipOf, lib-save-clip, useItem (clip), grid hooks
