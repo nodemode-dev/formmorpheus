@@ -20,8 +20,8 @@ Every one of these carries the version; change them all in the release commit an
 | `frontend/package.json` | `version` |
 | `frontend/package-lock.json` | the two `version` fields of the root package |
 | `frontend/src/version.ts` | `VERSION` (the launchers read it: `fm_version` in `setup/lib.sh`, `:read_version` in `formmorpheus.bat`) |
-| `ios/Engine/EngineSupport.swift` | the version string the iPad engine reports |
-| `ios/project.yml` | `MARKETING_VERSION` |
+| `ios/project.yml` | `MARKETING_VERSION` (the iPad engine reports it: `ios/Engine/EngineSupport.swift` reads the bundle's short version) |
+| `docs/api-contract.json` | `info.version`, written by `setup/api_contract_dump` from `backend/app/__init__.py` |
 | `src-tauri/Cargo.toml` | `version` |
 | `src-tauri/Cargo.lock` | the `formmorpheus` package's `version` |
 | `src-tauri/tauri.conf.json` | `version` |
