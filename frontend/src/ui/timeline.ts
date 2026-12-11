@@ -50,6 +50,7 @@ import { blockFrame, resizeAction } from '../engine/action-ops';
 type SavedViewArgs = SavedView & { id: string };
 import { rulerDrag, SpacePan } from './timeline-nav';
 import { toast } from './toast';
+import { wheelAlong, wheelPixels } from './wheel-delta';
 
 const RULER_H = 28;
 /** Room the person glyph of a character takes on its name chip, in px. */
@@ -2347,20 +2348,21 @@ export class TimelineView {
     if (!m) return;
     e.preventDefault();
     const r = this.lanes.getBoundingClientRect();
+    const d = wheelPixels(e), along = wheelAlong(e);
     if (e.shiftKey && (e.ctrlKey || e.metaKey)) {
       // track height: up enlarges the tracks, down shrinks them to fit more
-      this.setRowHeight(BLOCK_H * Math.exp(-e.deltaY * 0.002));
+      this.setRowHeight(BLOCK_H * Math.exp(-along * 0.002));
       this.scrollY = this.clampScroll(this.scrollY, m);
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) {
       const x = e.clientX - r.left, anchor = this.xf(x);
-      this.ppf = Math.min(MAX_PPF, Math.max(this.minPpf(m), this.ppf * Math.exp(-e.deltaY * 0.002)));
+      this.ppf = Math.min(MAX_PPF, Math.max(this.minPpf(m), this.ppf * Math.exp(-along * 0.002)));
       this.start = Math.max(0, anchor - (x - LEFT) / this.ppf);
-    } else if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-      this.start = Math.max(0, this.start + (e.shiftKey ? e.deltaY : e.deltaX) / this.ppf);
+    } else if (e.shiftKey || Math.abs(d.x) > Math.abs(d.y)) {
+      this.start = Math.max(0, this.start + (e.shiftKey ? along : d.x) / this.ppf);
     } else {
-      this.scrollY = this.clampScroll(this.scrollY + e.deltaY, m);
+      this.scrollY = this.clampScroll(this.scrollY + d.y, m);
     }
     this.schedule();
   }
