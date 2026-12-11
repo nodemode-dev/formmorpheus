@@ -3,7 +3,7 @@
 An agent may import only a file inside the library folder. The path is refused unless it is a plain full path (no
 spaces around it, no `..`, no `~`, no `name:` or `name,` prefix that a media opener would read as a protocol). Its real
 path must be inside the library, it must be a regular file with one name (a hard link could live anywhere), and its
-identity (device and inode) is recorded before the person is asked. The window then reads it through
+identity (device, inode, size and both change times) is recorded before the person is asked. The window then reads it through
 `open_checked`, which opens it without following a link and refuses anything that is no longer the recorded file."""
 import os
 import re
@@ -28,6 +28,12 @@ class Checked:
     dev: int
     ino: int
     size: int
+    mtime_ns: int = 0
+    ctime_ns: int = 0
+
+    def same(self, st: os.stat_result) -> bool:
+        # an inode freed by a delete is often handed to the next new file, so the size and both times are compared too
+        return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns) == (self.dev, self.ino, self.size, self.mtime_ns, self.ctime_ns)
 
 
 def real(path) -> Path:
@@ -71,7 +77,7 @@ def check(path: Path, folder: Path) -> Checked:
         raise BadPath(f"{path} is not a plain file.")
     if st.st_nlink > 1:
         raise BadPath(f"{path} has more than one name (a hard link), so FormMorpheus cannot tell where it lives. Copy it into the library folder instead.")
-    return Checked(str(target), st.st_dev, st.st_ino, st.st_size)
+    return Checked(str(target), st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
 
 
 F_GETPATH = 50
@@ -102,7 +108,7 @@ def open_checked(record: Checked, folder: Path) -> int:
     fd = os.open(record.path, os.O_RDONLY | (NOFOLLOW_ANY or NOFOLLOW) | CLOEXEC)
     try:
         st = os.fstat(fd)
-        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or (st.st_dev, st.st_ino) != (record.dev, record.ino):
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or not record.same(st):
             raise PermissionError("The file changed after the person was asked.")
         opened = fd_path(fd)
         if opened is not None and not inside(opened, folder):
