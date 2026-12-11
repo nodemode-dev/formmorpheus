@@ -2,10 +2,32 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
-## 0.50.0 · unreleased
+## 0.50.0 · 2026-12-11
+
+The FormAI suite release: Grok as a fifth agent, one-click installs, safer starts on Windows, the family's 26 themes, an interface size, and the AppImage in your applications menu.
+
+### New
+- Grok (xAI's Grok Build) is the fifth agent program in the terminal panel, beside Claude Code, Codex, Cursor and Antigravity. Its tab connects to FormMorpheus on its own and asks you to sign in the first time; signing in needs a SuperGrok or X Premium+ plan.
+- Install buttons: when Claude Code, Codex, Cursor, Antigravity or Grok is missing, the panel offers Install. One click runs the maker's own installer in a new tab, where you see the command, and opens the program when it is done. View, Install Agent Program has the same five commands.
+- The terminal panel opens on Claude Code when it is installed.
+- 26 themes: FORM-DARK, and new Paper, Mist, Sage and Blossom light themes. FORM-DARK and the FormMorpheus violet are the look for new people; if you have used FormMorpheus before, your theme and accent stay exactly as they were, and you can switch at any time in Preferences, Interface.
+- Interface size in Preferences, Interface: 75% to 150%, or your own size from 50% to 200%, and View, Interface Size with Zoom In, Zoom Out and Actual Size. Ctrl or Cmd with + - 0 still zoom the Timeline and the Stage; you can give the new commands keys of your own in Keyboard Shortcuts.
+- The Linux AppImage adds itself to your applications menu, with its icon, the first time it starts, and says so once with a Remove button. Preferences, General, Add to the applications menu turns it off or on at any time.
+- The Home side panel opens with the FormMorpheus mark, its name and "by nodemode.ai".
+- Every new sentence is translated in all 30 languages.
+
+### Changed
+- Text on the accent color turns black or white, whichever reads better, so it stays readable on any accent.
+- AMOLED Black is black on every surface, menus, fields and group heads included.
+- Ember, Violet Haze, Slate, Mono Ink, Deep Ocean, Rose Noir, Terminal Green and High Contrast are no longer offered in the theme picker; if one of them is your theme, it stays.
+- Interface size replaces Interface scale in Preferences; a scale you had chosen there is carried over once.
 
 ### Fixed
 - Linux AppImage no longer crashes at start on Wayland desktops; it uses the system's Wayland libraries when present; FORMMORPHEUS_BUNDLED_WAYLAND=1 keeps the AppImage's own copies; deb, rpm and Flatpak are not affected.
+- On Windows, Claude Code starts when its instructions, a folder with spaces or your first message would have been refused by the command interpreter: the instructions go in a file, paths are shortened, and the message is typed into the tab once it is ready.
+- On Windows, the terminal tab starts your shell even when COMSPEC is quoted or gone, falling back to PowerShell, in a folder whose path has spaces.
+- The Windows installer stops a running FormMorpheus engine before it replaces or removes files, so it no longer stops on a file in use.
+- The Interface scale setting in Preferences did nothing; the new Interface size applies at once.
 
 ## 0.49.0 · 2026-12-09
 

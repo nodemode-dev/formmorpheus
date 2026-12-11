@@ -2,8 +2,8 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.49.0
-Last updated: 2026-12-09 · clip spans and Library clips in Frames
+Current build version: v0.50.0
+Last updated: 2026-12-11 · the FormAI suite release: Grok, Install buttons, themes, interface size and the AppImage menu entry
 
 ---
 
