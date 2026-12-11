@@ -15,7 +15,7 @@ Every one of these carries the version; change them all in the release commit an
 
 | File | What to change |
 | --- | --- |
-| `README.md` | the version badge (its alt text and the badge address) |
+| `README.md` | the version badge and the Status: Live badge (each one's alt text and badge address) |
 | `backend/app/__init__.py` | `__version__` |
 | `frontend/package.json` | `version` |
 | `frontend/package-lock.json` | the two `version` fields of the root package |

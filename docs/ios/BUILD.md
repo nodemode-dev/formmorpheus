@@ -1,6 +1,6 @@
 # Build FormMorpheus for iPad
 
-The iPad app is a beta that you build yourself. It has been built and run on an iPad Pro 13-inch (M5) with Apple Pencil Pro on iPadOS 26.3, where drawing, squeeze, barrel roll and hover were checked with the Pencil Pro.
+The iPad app is one that you build yourself. It has been built and run on an iPad Pro 13-inch (M5) with Apple Pencil Pro on iPadOS 26.3, where drawing, squeeze, barrel roll and hover were checked with the Pencil Pro.
 
 This is the first-run guide for the Mac that builds the iPad app. You need a Mac with Xcode 26 or later (iPadOS 26 SDK), an Apple developer account signed in to Xcode, Node.js, and an iPad on iPadOS 16.4 or later.
 
