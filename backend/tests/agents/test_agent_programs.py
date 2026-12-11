@@ -104,7 +104,7 @@ def test_signed_in_reads_the_auth_status_answer(monkeypatch, stdout, want):
     assert agent_programs.claude_signed_in("/x/claude") is want
 
 
-def test_status_answers_all_four_programs_and_is_kept(monkeypatch):
+def test_status_answers_all_five_programs_and_is_kept(monkeypatch):
     calls = []
 
     def located(kind, fresh=False):
@@ -114,13 +114,13 @@ def test_status_answers_all_four_programs_and_is_kept(monkeypatch):
 
     monkeypatch.setattr(claude_code, "located", located)
     got = agent_programs.status()
-    assert set(got) == {"claude", "codex", "cursor", "antigravity"}
+    assert set(got) == {"claude", "codex", "cursor", "antigravity", "grok"}
     assert got["codex"]["installed"] is True and got["cursor"]["installed"] is False
     assert got["claude"]["signedIn"] is None
     agent_programs.status()
-    assert len(calls) == 4
+    assert len(calls) == 5
     agent_programs.status(fresh=True)
-    assert len(calls) == 8
+    assert len(calls) == 10
 
 
 def test_open_tab_refuses_a_program_that_does_not_run(monkeypatch):

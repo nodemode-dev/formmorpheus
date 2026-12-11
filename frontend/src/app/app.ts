@@ -124,7 +124,7 @@ import { gestures } from '../ui/gestures';
 import { TrackMenu } from '../ui/track-menu';
 import { VERSION } from '../version';
 import { Dock } from '../dock/dock';
-import { formmorpheusDock, outsideAgents, reserveDock } from '../dock-adapter';
+import { formmorpheusDock, outsideAgents, reserveDock, type OwnKind } from '../dock-adapter';
 import { startAgentBridge } from './agent-bridge';
 
 const SHELL = `<div class="cv-app fm-app">
@@ -890,7 +890,7 @@ export function startApp(): void {
     run: () => buildPanel.toggle(),
   });
   reserveDock(platform.kind === 'ipad');
-  const dock: Dock<'antigravity'> | null = platform.kind === 'ipad' ? null : new Dock(formmorpheusDock({
+  const dock: Dock<OwnKind> | null =platform.kind === 'ipad' ? null : new Dock(formmorpheusDock({
     context: () => {
       const m = engine.movie;
       if (!m) return 'FormMorpheus window: no movie open';

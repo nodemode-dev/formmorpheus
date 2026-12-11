@@ -7,6 +7,16 @@ Last updated: 2026-11-29 · the fixes of 0.38.1
 
 ---
 
+## v0.50.0 · Grok is the fifth agent program
+
+- refers-to: services/agent_programs.py :: PROGRAMS["grok"], OWN_FOLDER, _mcp_file, _tab_entry, write_tab_entry, remove_tab_entry, open_tab; services/claude_code.py :: OVERRIDES["grok"]; routers/agents.py :: TABS; tests/agents/test_agent_programs.py :: test_status_answers_all_five_programs_and_is_kept
+- kind: decision
+- logged: 2026-12-11
+
+- Why: Grok Build (`grok`) joins Codex, Cursor and Antigravity. The finder 1.2.0 knows where it installs; `FORMMORPHEUS_GROK_BIN` is its override, like the other four. `GET /api/agent/status` answers for five programs and `POST /api/agent/grok/open` opens it through the same `agent_open` route.
+- Grok reads a project `.mcp.json` in Claude Code's format, so its tab gets what Antigravity's gets: a folder of its own, `<data>/agent-tabs/grok`, whose `.mcp.json` carries the `formmorpheus_tab` entry (`type` http, the engine's `/mcp`, the tab's own token in `x-formmorpheus-inapp`), written through `_replace` (mode 0600, other entries kept) and taken out when the tab closes, only when it still holds that tab's token. Antigravity's entry keeps its `serverUrl` form.
+- The agents install needs nothing new for Grok: the `.mcp.json` it already writes for Claude Code in the project folder is the file Grok reads.
+
 ## v0.50.0 · the shared finder is 1.2.0: Grok, install lines and short names
 
 - refers-to: services/agent_lookup.py (finder 1.2.0, copied byte for byte from the family's reference) :: PROGRAMS["grok"], PROGRAMS["cursor"]["install_windows"], install_argv, short_name, start_argv; ../setup/agents.py :: LOOKUP_HASHES; tests/agents/test_agent_lookup.py :: test_the_finder_matches_the_hash_recorded_for_its_version

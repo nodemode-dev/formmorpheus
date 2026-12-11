@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """./formmorpheus agents: set up coding agents for FormMorpheus, and keep the agent files in step with the code.
 
-install writes the MCP entries for Claude Code, Codex, Cursor and Antigravity and copies the skill pack where they read it.
+install writes the MCP entries for Claude Code (whose .mcp.json Grok reads too), Codex, Cursor and Antigravity and copies the skill pack where they read it.
 sync mirrors .claude/skills to .agents/skills and writes agents/manifest.json from the MCP server's own code; --check
 changes nothing and exits 1 when anything is stale. FormDeck 0.46.3's setup/agents.py with this app's names."""
 import ast
@@ -28,7 +28,7 @@ LOOKUP_HASHES = {"1.0.0": "252ea9bb9419d4990f174f91914f09800497bc69e98f849f5643b
                  "1.2.0": "83cce4f6826747d70ade7f0340e69602187ca27b8e386e0f913ac06b5bfd911b"}
 PORT = int(os.environ.get("FORMMORPHEUS_PORT") or 9494)
 PY = "python" if os.name == "nt" else "python3"
-USAGE = """usage: ./formmorpheus agents install [--dry-run]   set up Claude Code, Codex, Cursor and Antigravity here and in the folder you ran it from
+USAGE = """usage: ./formmorpheus agents install [--dry-run]   set up Claude Code, Codex, Cursor, Antigravity and Grok here and in the folder you ran it from
        ./formmorpheus agents sync [--check]       mirror .claude/skills to .agents/skills and write agents/manifest.json"""
 
 
@@ -250,7 +250,7 @@ def install(dry: bool) -> int:
         print(f"""
 Next:
   1. Start FormMorpheus: ./formmorpheus (the window at http://localhost:5194; the engine at http://127.0.0.1:{PORT}).
-  2. Open Claude Code, Codex, Cursor or Antigravity in {caller()} and approve the formmorpheus MCP server.
+  2. Open Claude Code, Codex, Cursor, Antigravity or Grok in {caller()} and approve the formmorpheus MCP server.
   3. Ask: "List my movies and export the newest as MP4". The first change asks you in the FormMorpheus window.""")
     return 0
 

@@ -189,9 +189,9 @@ export class SettingsDialog extends Dialog {
     terminalRow.append(terminalBtn);
     if (platform.kind === 'ipad') terminalRow.hidden = true;
     if (platform.kind !== 'ipad') add('Agents',
-      grp('Outside Agents', this.agentsRow.el, this.agentsChanged, this.agentsNoKeyring, nt(t('Off by default. Ask: an outside agent such as Claude Code, Codex, Cursor or Antigravity asks you in this window before it changes a movie. Allowed: it works without asking. Blocked: every agent is refused, the ones in the terminal panel included.'))),
+      grp('Outside Agents', this.agentsRow.el, this.agentsChanged, this.agentsNoKeyring, nt(t('Off by default. Ask: an outside agent such as Claude Code, Codex, Cursor, Antigravity or Grok asks you in this window before it changes a movie. Allowed: it works without asking. Blocked: every agent is refused, the ones in the terminal panel included.'))),
       grp('Connect a Client', mcpRow('MCP address', `http://127.0.0.1:${mcpPort}/mcp`), mcpRow('Standard input and output', './formmorpheus mcp'), nt(t('Give an MCP client the address, or, for a client that starts its own server, the command, run in the FormMorpheus folder.'))),
-      grp('Terminal', terminalRow, nt(t('The terminal panel runs a shell, Claude Code, Codex, Cursor and Antigravity beside the Stage and the Timeline.'))));
+      grp('Terminal', terminalRow, nt(t('The terminal panel runs a shell, Claude Code, Codex, Cursor, Antigravity and Grok beside the Stage and the Timeline.'))));
     for (const name of SECTION_ORDER) {
       const tab = this.nav.querySelector<HTMLElement>(`[data-section="${name}"]`), card = this.sections.get(name);
       if (tab?.parentElement) tab.parentElement.appendChild(tab);

@@ -7,6 +7,14 @@ Last updated: 2026-12-09 · clip spans and Library clips in Frames
 
 ---
 
+## 0.50.0 · Grok in the dock adapter
+
+- refers-to: dock-adapter.ts :: OwnKind, KINDS, tabs, agentStatus; app/app.ts :: dock (Dock<OwnKind>); ui/settings-dialog.ts :: Agents page notes; ui/i18n/*.ts (the two notes)
+- kind: decision
+- logged: 2026-12-11
+- **A further kind, not a module program.** The module's `DockProgram` stays claude, codex and cursor, so Grok joins Antigravity as the adapter's own kind: `OwnKind` is `'antigravity' | 'grok'`, `tabs().builtin` and `KINDS` list it, and `agentStatus()` copies the engine's `grok` answer. Opening goes through the generic `/api/agent/{kind}/open`. `app.ts` names the dock `Dock<OwnKind>` so the next kind is one edit.
+- **Words.** The Agents page's two notes name five programs; each of the 27 tables gets the same change to its own list (the conjunction moves to Grok).
+
 ## 0.50.0 · the shared dock is module 2.3.1
 
 - refers-to: dock/ (shared module 2.3.1, MANIFEST.json, CONTRACT.md); ui/i18n/*.ts (the dock's new and changed sentences); ../backend/app/routers/agents.py :: CONTRACT, TABS; ../agents/manifest.json; ../NOTICE.md

@@ -151,7 +151,7 @@ echo   ios                 macOS only; on Windows it says so and stops
 echo   doctor              check the toolchain, installs and ports
 echo   lint                text lint: no em dash, emoji, attribution trailers or banned names
 echo   test [layer]        run the tests: interface (vitest), engine (pytest), or both when no layer is given
-echo   agents install      set up Claude Code, Codex, Cursor and Antigravity for FormMorpheus (--dry-run shows what)
+echo   agents install      set up Claude Code, Codex, Cursor, Antigravity and Grok for FormMorpheus (--dry-run shows what)
 echo   agents sync         mirror the skill pack and write agents\manifest.json (--check: exit 1 when stale)
 echo   mcp                 FormMorpheus as an MCP server on standard input and output (for clients that start one)
 echo   version             the version and build
