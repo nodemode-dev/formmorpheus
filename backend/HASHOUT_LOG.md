@@ -24,6 +24,7 @@ Last updated: 2026-11-29 · the fixes of 0.38.1
 - Secret-looking names are found as words, as word pairs ending in key, and inside the name with separators removed (`APIToken`, `clientsecret`). An "always" answer never covers a call that carries one. `FORMMORPHEUS_WINDOW_CLAIM_PRINT` is popped at import like the code, so nothing the engine starts inherits it.
 - The export question names the new file's name and folder and says no file is replaced; the extension and a possible number are still decided by the window when it writes.
 - Not done here: exports still hold the call up to `EXPORT_WAIT` (600 s); the exact final export file is not computed before the question; the Exports folder is not opened through a directory descriptor; see the PR's "Left for the owner".
+- `agent_paths.Checked.same` compares the size and both change times (`st_mtime_ns`, `st_ctime_ns`) as well as the device and inode. Linux filesystems hand a freed inode to the next new file, so a file deleted and written again under the same name could pass the old identity check; CI on Linux caught it (`test_the_window_reads_only_the_file_the_person_was_asked_about`), macOS (APFS) does not reuse inodes that way.
 
 ## v0.50.0 · Install buttons: the maker's installer in a dock tab
 

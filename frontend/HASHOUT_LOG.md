@@ -7,7 +7,41 @@ Last updated: 2026-12-11 · the window claims its key with a one-time code; Shif
 
 ---
 
-## 0.50.0 · the window claims its key with a one-time code; consent answers settle
+## 0.51.0 · Compose moves keyed content as if it sat in a group of its own
+
+- refers-to: engine/key-ops.ts :: composeMotion, ComposePose; ui/stage-view.ts :: writeKeys; ui/frames-dock.ts :: write
+- kind: fix
+- logged: 2026-12-11
+
+- **The parent.** The edit that takes the pose at the Playhead to the wanted one is read as a parent transform G(z) = C + d + A (z - C), with C the anchor's place at the Playhead (place plus pivot) and A = R(turn) R(phi) diag(sx, sy) R(-phi). A place is the anchor's offset, so for every place key t at frame f the new place is G(t + p_f) - p_f, with p_f the pivot there; the pivot itself is in the picture's own space and is left alone. At the Playhead this gives exactly the wanted pose, so the box and the picture cannot part.
+- **Why it replaced offsetKeys there.** `offsetKeys` added the place change to the x and y keys and multiplied the scale keys: a turn or a scale left the path as it was, a channel with no keys (a block keyed on its scale only) could not move at all, and the scale ratio was taken against the scale with the stretch in it while the Stage's pose has the stretch taken out, so a stretched block jumped. `offsetKeys` stays for other callers.
+- **x and y together.** With no turn and an even scale (or a stretch with the content upright) A is diagonal and each channel moves on its own keys. Otherwise a turn mixes x and y, so every frame that has a key in either channel gets a key in both, read from the shown place; that is the only case where a key is added, and it is said in the function's comment.
+- **Curves.** A key's spatial tangents (`sp.in`, `sp.out`) are offsets, so they take A without the move; the path keeps its shape.
+- **Scale.** An even scale multiplies the base scale and the scaleX and scaleY keys. A stretch runs along the content's own axes at the Playhead (phi is its turn there): a keyed scale channel takes it, else the base stretch does, and a stretch past zero toggles the flip, as Compose's side nodes do.
+- **Rounding.** Places and turns are kept to 0.01 and scales to 0.001, so a long drag (one call per pointer move, each against the state the last one left) does not pile up float noise in the saved movie.
+
+## 0.51.0 · Shift and Ctrl with the wheel on the Dream Timeline and the frame grid (#59)
+
+- refers-to: ui/wheel-delta.ts :: wheelPixels, wheelAlong; ui/timeline.ts :: wheel; ui/frames-grid.ts :: wheel, CELL, CELL_MIN, CELL_MAX, draw (step)
+- kind: fix
+- logged: 2026-12-11
+
+- **The cause.** Chromium (Windows, Linux, WebView2) and WebKit (a Mac mouse) turn a Shift+wheel into a sideways wheel: the distance arrives in `deltaX` and `deltaY` is 0. The Timeline read `deltaY` whenever Shift was held, so it moved by nothing. Firefox keeps it in `deltaY`, so neither may be assumed: `wheelAlong` takes the larger of the two. `wheelPixels` turns line and page units into pixels.
+- **The frame grid** had no wheel of its own besides the names column (vertical only) and no zoom: Ctrl+wheel did nothing there (the report's video, recorded on Linux, shows the Stage's zoom moving instead). It now zooms the cell width about the frame under the pointer (the middle of the grid from the names column) and scrolls along with Shift. A plain wheel over the cells is still the browser's own scroll.
+- **CELL is the module's.** One Frames grid shows at a time, so the width lives with the module rather than on every call; it is 4 to 48 px, in quarter steps. The spacer's width is set before `scrollLeft`, else the browser clamps the scroll to the old width. The frame numbers step to every second or fourth mark when cells are narrow, so they never run into each other.
+
+## 0.51.0 · the frame grid's layer headers stand apart from the tree
+
+- refers-to: ui/frames-grid.ts :: Line (lane.owner), BLOCK_ICON, blockLanes, blocksUnder, lines, toggleOpen, blockOn, keysIn, keyAt, nameClick, patchNames, draw; styles/frames.css :: .fm-fr-row.is-head
+- kind: decision
+- logged: 2026-12-11
+
+- **Asked for.** People on the Discord found the header rows mixed into the layer tree with the key channels, so drops of actions and clips landed in the wrong place. They asked for the headers to be separate and inert, holding groups and drawings only, as on the Dream Timeline.
+- **What changed.** A key channel row belonged to the layer and showed the keys of every block on it; it now belongs to one block (`owner`), sitting under that block's row. The header row draws the blocks' spans and cels but no key diamonds; the block's row draws its diamonds. A drop, a click and a key hit on a block's row or one of its channels resolve to that block only (`blockOn`); the header finds whichever block is at the frame.
+- **One click still shows channels.** Opening a header also opens its drawings (not its groups), so the channels show as they did before.
+- **Not done.** The header is a band of its own in the same column, not a second pinned column: a separate column would need its own scroll sync with the rows and was left for when the grid's layout is next reworked.
+
+## 0.51.0 · the window claims its key with a one-time code; consent answers settle
 
 - refers-to: io/window-key.ts :: CLAIM_STORE, forget, claimCode, claimKey, loadWindowKey, keyTaken, keyRequired; main.ts :: keyless, KEY_MISSING; app/capability.ts :: KEY_MISSING; dock-adapter.ts :: SETTLE_MS, changed, outsideAgents.show/gone/answer, consentAlwaysAll
 - kind: fix

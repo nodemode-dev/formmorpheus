@@ -4,7 +4,20 @@ Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written f
 
 ## 0.51.0 · 2026-12-11
 
-Stronger boundaries between FormMorpheus and other programs on your computer.
+Stronger boundaries between FormMorpheus and other programs on your computer, Compose that moves animated content as one, and a frame grid you can zoom.
+
+### New
+- Frames: Ctrl with the wheel (Cmd on a Mac) widens or narrows the frame cells about the frame under the pointer, and Shift with the wheel scrolls along the frames.
+
+### Improved
+- Compose: moving, scaling or turning a block with Move and Scale keys now treats it as if it sat in a group of its own. The path and its curves scale and turn with it about the anchor and every key follows, so there is no need to group it first.
+- Frames: each layer's header is a band of its own, apart from the tree under it, as on the Dream Timeline. The header holds the layer's blocks and takes drops; keys sit on each block's own row, and a block's row opens into its key channels.
+
+### Fixed
+- Timeline: Shift with the wheel did not scroll along the Timeline, and Ctrl with the wheel did not zoom it, on Windows, Linux and with a Mac mouse (#59).
+- Compose: scaling a keyed block that had a stretch jumped, a value with no key of its own (a place on a block keyed only on its scale, say) did not change, and turning or scaling left the path as it was.
+- Frames: a Library item dropped on a key channel or a group's row could land on another block of the same layer.
+- An agent's import read by the window is refused when the file was swapped for another after you were asked, on Linux too.
 
 ### Changed
 - From source, `./formmorpheus` prints an address with a one-time code. Open that address: only a page opened with the code can take the window's key. A page opened without it says how to get in.
