@@ -15,9 +15,13 @@ import { promptName } from './dialogs';
 import { formatKeys } from './commands';
 import { t } from './i18n';
 import { icon } from './icons';
+import { wheelAlong, wheelPixels } from './wheel-delta';
 
-/** Width of one frame cell and height of one layer row, in CSS pixels (the canvas draws at the device ratio). */
-const CELL = 12;
+/** Width of one frame cell, in CSS pixels (the canvas draws at the device ratio). Ctrl or Cmd and the wheel change it
+ *  between CELL_MIN and CELL_MAX; one Frames grid shows at a time, so the width is the module's. */
+let CELL = 12;
+const CELL_MIN = 4;
+const CELL_MAX = 48;
 /** Edge scroll during a Playhead drag past the grid: pixels per animation frame, at the edge and at most, and how much
  *  each pixel past the edge adds (the Dream timeline uses the same). */
 const EDGE_MIN = 4;
@@ -56,15 +60,19 @@ export function exposures(c: Content, last: number): Exposure[] {
 }
 
 /**
- * A row of the grid: a layer, a group (or character) on a layer, or one of a layer's key channels. A layer inside a
- * group sits under its group's row, indented by `depth`; `base` is the movie frame of its tracks' frame 0 and `inner`
- * says it is inside a group (its blocks are edited through the group).
+ * A row of the grid: a layer's header, a block on a layer (a group, a character or a drawing with keys), or one key
+ * channel of that block. The header is inert: it holds its blocks and takes drops, and keys never sit on it. A layer
+ * inside a group sits under its group's row, indented by `depth`; `base` is the movie frame of its tracks' frame 0 and
+ * `inner` says it is inside a group (its blocks are edited through the group).
  */
 type Where = { depth: number; base: number; inner: boolean };
 type Line =
   | ({ kind: 'track'; track: Track } & Where)
   | ({ kind: 'group'; track: Track; group: Content } & Where)
-  | ({ kind: 'lane'; track: Track; lane: KeyKind } & Where);
+  | ({ kind: 'lane'; track: Track; lane: KeyKind; owner: Content } & Where);
+
+/** The icon of a block row in the layer tree, by what the block is. */
+const BLOCK_ICON: Partial<Record<Content['kind'], string>> = { vector: 'paintbrush', flipbook: 'paintbrush', image: 'image', video: 'film', shape: 'shape', text: 'typeTool' };
 
 /** What the grid asks of the Frames interface: the right-click menus of a layer (with `inner` for one inside a group) and of a key. */
 export interface FrameGridHooks {
@@ -95,9 +103,9 @@ const EDGE_GRIP = 5;
 /**
  * The Frames interface's timeline: one row per track (layer), one column per frame. A block shows as a span of filled
  * cells with a diamond at each key and a bar at its last frame; a Vector drawing or a Flipbook shows each drawing as
- * its own cel, with a square where it starts (outlined when empty). A layer opens into one channel row per lane, whose
- * key diamonds can be dragged in time or right-clicked, and a row per group or character on it, which opens into the
- * group's own layers, indented, as a tree. Clicking a cell moves the Playhead there and picks the block under it (a
+ * its own cel, with a square where it starts (outlined when empty). A layer's header is inert: it opens into a row per
+ * group, character or keyed block on it, and a block's row opens into one channel row per lane, whose key diamonds can
+ * be dragged in time or right-clicked, and for a group into its own layers, indented, as a tree. Clicking a cell moves the Playhead there and picks the block under it (a
  * block inside a group is picked through it, as on the Stage); clicking a layer's name picks its block at the
  * Playhead; dragging a picked block moves it in time; the ruler scrubs. Rows read the same tracks as the Dream
  * Timeline, top to bottom.
@@ -203,7 +211,8 @@ export class FrameGrid {
       this.run('frames-delete-key');
     }, true);
     this.scroller.addEventListener('scroll', () => { this.names.scrollTop = this.scroller.scrollTop; this.schedule(); }, { passive: true });
-    this.names.addEventListener('wheel', (e) => { this.scroller.scrollTop += e.deltaY; e.preventDefault(); }, { passive: false });
+    this.names.addEventListener('wheel', (e) => this.wheel(e, true), { passive: false });
+    this.scroller.addEventListener('wheel', (e) => this.wheel(e, false), { passive: false });
     new ResizeObserver(() => this.schedule()).observe(this.scroller);
     this.head.addEventListener('pointerdown', (e) => this.scrubStart(e));
     this.body.addEventListener('pointerdown', (e) => this.cellDown(e));
@@ -248,22 +257,25 @@ export class FrameGrid {
     return this.scoped()?.tracks ?? this.engine.movie?.tracks ?? [];
   }
 
-  /** The lanes the blocks of a layer have, in the order of their first block that has each. */
-  private laneKinds(track: Track): KeyKind[] {
-    const out: KeyKind[] = [];
-    for (const c of track.content) for (const l of c.keys) if (!out.includes(l.kind) && laneFrames(l).length) out.push(l.kind);
-    return out;
+  /** The keyed lanes of one block, in its own lane order. */
+  private blockLanes(c: Content): KeyKind[] {
+    return c.keys.filter((l) => laneFrames(l).length).map((l) => l.kind);
   }
 
-  /** What opens under a layer: its key channels, and the groups and characters on it. */
+  /** The blocks that get a row under a layer's header: groups and characters, and any block with keys, in time order. */
+  private blocksUnder(track: Track): Content[] {
+    return [...track.content].filter((c) => c.kind === 'group' || this.blockLanes(c).length > 0).sort((a, b) => a.start - b.start);
+  }
+
+  /** What opens under a layer: the groups, characters and keyed blocks on it. */
   private hasChildren(track: Track): boolean {
-    return this.laneKinds(track).length > 0 || track.content.some((c) => c.kind === 'group');
+    return this.blocksUnder(track).length > 0;
   }
 
   /**
-   * The grid's rows, as a tree: each layer; under an opened one its key channels and a row per group or character on
-   * it; under an opened group its own layers, indented, at the frames they play at. Inside a group opened in place the
-   * tree starts at that group's layers.
+   * The grid's rows, as a tree: each layer's header; under an opened one a row per group, character or keyed block on
+   * it; under an opened block its key channels, and under an opened group its own layers, indented, at the frames they
+   * play at. Keys belong to blocks, never to a header. Inside a group opened in place the tree starts at its layers.
    */
   private lines(): Line[] {
     const out: Line[] = [];
@@ -272,10 +284,11 @@ export class FrameGrid {
         const at: Where = { depth, base, inner };
         out.push({ kind: 'track', track, ...at });
         if (!this.open.has(track.id) || out.length > 4000) continue;
-        for (const lane of this.laneKinds(track)) out.push({ kind: 'lane', track, lane, ...at });
-        for (const g of [...track.content].filter((c) => c.kind === 'group').sort((a, b) => a.start - b.start)) {
-          out.push({ kind: 'group', track, group: g, depth: depth + 1, base, inner });
-          if (this.tree.has(g.id)) walk(g.tracks, depth + 2, base + g.start, true);
+        for (const c of this.blocksUnder(track)) {
+          out.push({ kind: 'group', track, group: c, depth: depth + 1, base, inner });
+          if (!this.tree.has(c.id)) continue;
+          for (const lane of this.blockLanes(c)) out.push({ kind: 'lane', track, lane, owner: c, depth: depth + 2, base, inner });
+          if (c.kind === 'group') walk(c.tracks, depth + 2, base + c.start, true);
         }
       }
     };
@@ -327,7 +340,9 @@ export class FrameGrid {
   /** A block on a line's layer at movie frame `f` (a group row only answers for its group). */
   private blockOn(line: Line | undefined, f: number): Content | null {
     if (!line) return null;
-    if (line.kind === 'group') return f >= line.base + line.group.start && f <= line.base + blockEnd(line.group) ? line.group : null;
+    // a block's row and its channels are that block only; the header finds whichever block is at the frame
+    const own = line.kind === 'group' ? line.group : line.kind === 'lane' ? line.owner : null;
+    if (own) return f >= line.base + own.start && f <= line.base + blockEnd(own) ? own : null;
     return line.track.content.find((x) => f - line.base >= x.start && f - line.base <= blockEnd(x)) ?? null;
   }
 
@@ -361,7 +376,7 @@ export class FrameGrid {
     for (let r = r0; r <= r1; r++) {
       const line = lines[r];
       if (line.kind !== 'lane') continue;
-      for (const c of line.track.content) {
+      for (const c of [line.owner]) {
         const lane = c.keys.find((l) => l.kind === line.lane);
         if (!lane) continue;
         for (const f of laneFrames(lane)) {
@@ -375,9 +390,14 @@ export class FrameGrid {
 
   isOpen(trackId: string): boolean { return this.open.has(trackId); }
 
-  /** Opens or closes a layer's key channels. */
+  /** Opens or closes a layer's blocks; opening shows the key channels of its drawings too (groups stay shut). */
   toggleOpen(trackId: string): void {
-    if (this.open.has(trackId)) this.open.delete(trackId); else this.open.add(trackId);
+    if (this.open.has(trackId)) this.open.delete(trackId);
+    else {
+      this.open.add(trackId);
+      const track = this.tracks().find((x) => x.id === trackId);
+      if (track) for (const c of this.blocksUnder(track)) if (c.kind !== 'group') this.tree.add(c.id);
+    }
     this.schedule();
   }
 
@@ -391,7 +411,7 @@ export class FrameGrid {
     const r = this.body.getBoundingClientRect();
     const x = clientX - r.left + this.scroller.scrollLeft;
     let best: { c: Content; kind: KeyKind; frame: number } | null = null, bestD = KEY_R + 3;
-    for (const c of line.track.content) {
+    for (const c of [line.owner]) {
       const lane = c.keys.find((l) => l.kind === line.lane);
       if (!lane) continue;
       for (const f of laneFrames(lane)) {
@@ -638,6 +658,36 @@ export class FrameGrid {
     this.edgeLoop = 0;
   }
 
+  /** Ctrl, Cmd or Alt and the wheel widen or narrow the frame cells about the frame under the pointer; Shift, or a
+   *  sideways wheel, scrolls along the frames; a plain wheel scrolls the layers (the cells scroll on their own). */
+  private wheel(e: WheelEvent, overNames: boolean): void {
+    const m = this.engine.movie;
+    if (!m) return;
+    const d = wheelPixels(e), along = wheelAlong(e);
+    if (e.ctrlKey || e.metaKey || e.altKey) {
+      e.preventDefault();
+      const r = this.scroller.getBoundingClientRect();
+      const px = overNames ? this.scroller.clientWidth / 2 : Math.max(0, Math.min(this.scroller.clientWidth, e.clientX - r.left));
+      const at = (this.scroller.scrollLeft + px) / CELL;
+      const next = Math.min(CELL_MAX, Math.max(CELL_MIN, Math.round(CELL * Math.exp(-along * 0.002) * 4) / 4));
+      if (next === CELL) return;
+      CELL = next;
+      this.spacer.style.width = `${m.duration * CELL}px`;
+      this.scroller.scrollLeft = Math.max(0, at * CELL - px);
+      this.schedule();
+      return;
+    }
+    if (e.shiftKey || Math.abs(d.x) > Math.abs(d.y)) {
+      e.preventDefault();
+      this.scroller.scrollLeft += e.shiftKey ? along : d.x;
+      return;
+    }
+    if (overNames) {
+      e.preventDefault();
+      this.scroller.scrollTop += d.y;
+    }
+  }
+
   /** A Playhead drag on the frame numbers: held to the visible cells, and past either side of the grid it scrolls
    *  that way, faster the further out, until the first or last frame shows. */
   private scrubAt(clientX: number): void {
@@ -683,13 +733,12 @@ export class FrameGrid {
     if (line.kind === 'lane') {
       // a channel's name picks all its keys (Shift adds them to the pick): that property, ready to move, ease or save
       const all: KeyRef[] = [];
-      for (const c of track.content) {
+      for (const c of [line.owner]) {
         const lane = c.keys.find((l) => l.kind === line.lane);
         if (lane) for (const f of laneFrames(lane)) all.push({ id: c.id, kind: line.lane, frame: f });
       }
       this.keys = e.shiftKey ? [...this.keys, ...all.filter((k) => !this.isPicked(k.id, k.kind, k.frame))] : all;
-      const c = all[0] ? track.content.find((x) => x.id === all[0].id) : null;
-      if (c) this.pickBlock(line, c);
+      this.pickBlock(line, line.owner);
       this.schedule();
       return;
     }
@@ -735,7 +784,7 @@ export class FrameGrid {
     this.byKey.clear();
     for (const line of lines) {
       const track = line.track;
-      const key = line.kind === 'lane' ? `l:${track.id}:${line.lane}` : line.kind === 'group' ? `g:${line.group.id}` : `t:${track.id}`;
+      const key = line.kind === 'lane' ? `l:${line.owner.id}:${line.lane}` : line.kind === 'group' ? `g:${line.group.id}` : `t:${track.id}`;
       seen.add(key);
       this.byKey.set(key, line);
       let row = this.rows.get(key);
@@ -744,7 +793,7 @@ export class FrameGrid {
           ? el(`<div class="fm-fr-row is-lane"><span class="fm-fr-diamond" aria-hidden="true"></span><span class="fm-fr-name"></span></div>`)
           : line.kind === 'group'
             ? el(`<div class="fm-fr-row is-group"><button class="fm-fr-ic fm-fr-fold" type="button" data-act="fold"></button><span class="fm-fr-gicon" aria-hidden="true"></span><span class="fm-fr-name"></span></div>`)
-            : el(`<div class="fm-fr-row"><button class="fm-fr-ic fm-fr-fold" type="button" data-act="fold"></button><button class="fm-fr-ic" type="button" data-act="eye"></button><button class="fm-fr-ic" type="button" data-act="lock"></button><span class="fm-fr-name"></span></div>`);
+            : el(`<div class="fm-fr-row is-head"><button class="fm-fr-ic fm-fr-fold" type="button" data-act="fold"></button><button class="fm-fr-ic" type="button" data-act="eye"></button><button class="fm-fr-ic" type="button" data-act="lock"></button><span class="fm-fr-name"></span></div>`);
         row.dataset.key = key;
         row.dataset.track = track.id;
         this.rows.set(key, row);
@@ -762,17 +811,18 @@ export class FrameGrid {
         continue;
       }
       if (line.kind === 'group') {
-        const g = line.group;
-        this.setFold(row, g.tracks.length ? (this.tree.has(g.id) ? 'open' : 'shut') : 'none', t(this.tree.has(g.id) ? 'Hide its layers' : 'Show its layers'));
+        const g = line.group, isGroup = g.kind === 'group';
+        const kids = (isGroup && g.tracks.length > 0) || this.blockLanes(g).length > 0, shown = this.tree.has(g.id);
+        this.setFold(row, kids ? (shown ? 'open' : 'shut') : 'none', !kids ? '' : isGroup ? t(shown ? 'Hide its layers' : 'Show its layers') : t(shown ? 'Hide its key channels' : 'Show its key channels'));
         const gi = q(row, '.fm-fr-gicon');
-        const gk = g.character ? 'character' : g.symbol ? 'symbol' : 'group';
-        if (gi.dataset.kind !== gk) { gi.dataset.kind = gk; gi.innerHTML = icon(g.character ? 'character' : g.symbol ? 'smartObject' : 'group', 12); }
+        const gk = !isGroup ? g.kind : g.character ? 'character' : g.symbol ? 'symbol' : 'group';
+        if (gi.dataset.kind !== gk) { gi.dataset.kind = gk; gi.innerHTML = icon(!isGroup ? BLOCK_ICON[g.kind] ?? 'layers' : g.character ? 'character' : g.symbol ? 'smartObject' : 'group', 12); }
         setText(q(row, '.fm-fr-name'), g.name);
         row.classList.toggle('is-current', !picked && sel.has(g.id));
         continue;
       }
       const kids = this.hasChildren(track);
-      this.setFold(row, kids ? (this.open.has(track.id) ? 'open' : 'shut') : 'none', kids ? t(this.open.has(track.id) ? 'Hide key channels and groups' : 'Show key channels and groups') : '');
+      this.setFold(row, kids ? (this.open.has(track.id) ? 'open' : 'shut') : 'none', kids ? t(this.open.has(track.id) ? 'Hide its groups and keyed blocks' : 'Show its groups and keyed blocks') : '');
       setHidden(q(row, '[data-act="eye"]'), line.inner);
       setHidden(q(row, '[data-act="lock"]'), line.inner);
       setText(q(row, '.fm-fr-name'), track.name);
@@ -837,7 +887,9 @@ export class FrameGrid {
     const vw = this.scroller.clientWidth, vh = Math.max(0, this.scroller.clientHeight - HEAD);
     const x0 = this.scroller.scrollLeft, y0 = this.scroller.scrollTop;
     const first = Math.floor(x0 / CELL), lastVis = Math.min(m.duration - 1, Math.ceil((x0 + vw) / CELL));
-    const step = m.fps >= 20 ? 5 : 4;
+    const base = m.fps >= 20 ? 5 : 4;
+    // narrow cells number every second or fourth mark, so the numbers never run into each other
+    const step = CELL * base >= 28 ? base : CELL * base * 2 >= 28 ? base * 2 : base * 4;
 
     const h = this.size(this.head, vw, HEAD);
     h.clearRect(0, 0, vw, HEAD);
@@ -873,8 +925,8 @@ export class FrameGrid {
         b.fillRect(x, y, CELL - 1, ROW - 1);
       }
       if (row.kind === 'lane') {
-        // a channel row: each block's keys of this lane, joined by a line where the value moves between them
-        for (const c of track.content) {
+        // a channel row: its block's keys of this lane, joined by a line where the value moves between them
+        for (const c of [row.owner]) {
           const kl = c.keys.find((l) => l.kind === row.lane);
           if (!kl) continue;
           const frames = laneFrames(kl).filter((f) => f >= 0 && f < c.duration);
@@ -932,7 +984,8 @@ export class FrameGrid {
         const base = track.hidden ? 0.45 : 1;
         b.globalAlpha = base;
         const cy = y + ROW / 2;
-        const keyFrames = [...new Set(c.keys.flatMap((l) => laneFrames(l)).map((f) => c.start + f))].filter((f) => f >= c.start && f <= last).sort((a, b2) => a - b2);
+        // a layer's header is inert: its blocks show their spans and drawings, and their keys show on the block's own row
+        const keyFrames = row.kind !== 'group' ? [] : [...new Set(c.keys.flatMap((l) => laneFrames(l)).map((f) => c.start + f))].filter((f) => f >= c.start && f <= last).sort((a, b2) => a - b2);
         const ex2 = exposures(c, lastVis);
         let nextMark = last;
         if (ex2.length) {

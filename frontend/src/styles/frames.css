@@ -219,6 +219,9 @@
 }
 .fm-fr-row.is-current { background: var(--accent-soft); color: var(--text-primary); }
 .fm-fr-row.is-hidden .fm-fr-name { opacity: 0.5; }
+/* a layer's header: its own band, apart from the tree of blocks and key channels under it, as on the Dream Timeline */
+.fm-fr-row.is-head { background: var(--bg-tertiary); color: var(--text-primary); font-weight: 600; box-shadow: inset 2px 0 0 var(--text-muted); }
+.fm-fr-row.is-head.is-current { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent-color); }
 .fm-fr-ic { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-muted); cursor: pointer; }
 .fm-fr-ic:hover { background: var(--bg-hover); color: var(--text-primary); }
 .fm-fr-ic[data-state="on"][data-act="lock"], .fm-fr-ic[data-state="off"][data-act="eye"] { color: var(--accent-color); }
