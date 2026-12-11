@@ -7,6 +7,15 @@ Last updated: 2026-11-29 · the fixes of 0.38.1
 
 ---
 
+## v0.50.0 · the Windows shell tab starts a shell that exists
+
+- refers-to: services/terminal.py :: login_shell; ../.docs/wiki/Agents.md (The terminal panel)
+- kind: fix
+- logged: 2026-12-11
+
+- Why: `login_shell` used `COMSPEC` exactly as given, or `cmd.exe`. A `COMSPEC` in quotes (some installers write it so) or naming a file that is gone stopped the tab at its start. It is now used only when, without its quotes, it names a file; otherwise the system folder's Windows PowerShell, then `powershell.exe` or `pwsh.exe` on PATH, then the system folder's `cmd.exe`, then plain `cmd.exe`.
+- The shell gets no words of ours: one program path, started by pywinpty as a process of its own, never through `cmd.exe /c`. The tab's folder is the process folder, so a home or agent folder with spaces is never parsed by the interpreter.
+
 ## v0.50.0 · Claude Code starts on Windows when its words would be refused
 
 - refers-to: services/claude_code.py :: FILES, BESIDE, PASTE, revoke, _private_file, note_file, spaced, beside, windows_words, pasted, type_when_ready, sweep, tab_argv (note), launch, open_tab
