@@ -79,8 +79,9 @@ def test_an_idea_reads_back_and_deletes(client, data_dir, frozen):
 
 @pytest.mark.parametrize("name", ["notes.txt", "idea-2024-01-02.txt", "idea-20240102-030405.md", "idea-20240102-030405-1234.txt", "..%2Fsettings.json", "idea-20240102-030405.txt.bak"])
 def test_names_that_are_not_idea_files_are_refused(client, name):
-    assert client.get(f"{I}/{name}").status_code in (400, 404)
-    assert client.delete(f"{I}/{name}").status_code in (400, 404)
+    # a dot segment is refused by the key guard (403) before the route sees it
+    assert client.get(f"{I}/{name}").status_code in (400, 403, 404)
+    assert client.delete(f"{I}/{name}").status_code in (400, 403, 404)
 
 
 def test_a_non_idea_name_is_refused_even_when_the_file_exists(client, data_dir):

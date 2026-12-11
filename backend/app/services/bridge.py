@@ -17,7 +17,7 @@ _pending: collections.deque = collections.deque()
 _ready: asyncio.Event | None = None
 _waiting: dict[str, asyncio.Future] = {}
 _taken: dict[str, float] = {}
-_files: dict[str, str] = {}
+_files: dict[str, object] = {}   # what the window may read for that request: agent_paths.Checked, never a bare path
 _questions: dict[str, dict] = {}
 _ids = itertools.count(1)
 _seen = [0.0]
@@ -40,7 +40,7 @@ def live() -> bool:
     return (_seen[0] > 0 and now - _seen[0] <= LIVE) or any(now - t < TAKEN_LIFE for t in _taken.values())
 
 
-async def call(kind: str, arguments: dict, timeout: float, file: str | None = None) -> dict | None:
+async def call(kind: str, arguments: dict, timeout: float, file: object | None = None) -> dict | None:
     rid = f"w{next(_ids)}"
     fut = asyncio.get_running_loop().create_future()
     _waiting[rid] = fut
@@ -109,7 +109,7 @@ def result(rid: str, body) -> bool:
     return True
 
 
-def file_for(rid: str) -> str | None:
+def file_for(rid: str) -> object | None:
     return _files.get(rid) if rid in _taken or rid in _waiting else None
 
 

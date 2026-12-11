@@ -1,6 +1,6 @@
 // Pure keyframe edits: every function returns a new Content (structural sharing) and never mutates.
 import type { Content, Ease, Key, KeyKind, KeyLane } from './types';
-import { baseValues, boneSpec, easeAt, evalLane, laneRank, kindSpec, laneFrames, laneOf, warpRows, warpSize } from './keys';
+import { animate, baseValues, boneSpec, easeAt, evalLane, laneRank, kindSpec, laneFrames, laneOf, warpRows, warpSize } from './keys';
 import { WARP_MAX, WARP_MIN, meshOffset, warpId } from './warp-draw';
 import { mirrorSpan, withEase } from './graph-ops';
 import { srcFrame } from './retime';
@@ -321,6 +321,82 @@ export function offsetKeys(c: Content, kind: KeyKind, by: Record<string, { add?:
     channels[id] = list.map((k) => ({ ...k, value: k.value * (d.mul ?? 1) + (d.add ?? 0) }));
   }
   return withLane(c, kind, { ...lane, channels });
+}
+
+/** A pose a Compose edit asks for at one frame: place, turn, and scale without the content's stretch (as the Stage's box reads it). */
+export interface ComposePose { x: number; y: number; scaleX: number; scaleY: number; rotation: number }
+
+const round2 = (v: number): number => Math.round(v * 100) / 100;
+
+/**
+ * A Compose edit of animated content, as if the content sat in a group of its own that was moved, scaled or turned.
+ * The edit that takes the pose at `local` to `want` is applied to the whole motion about the anchor there: every Move
+ * key, the path's curves and the base transform follow, so the path keeps its shape and the box stays on the picture.
+ * A one-axis stretch runs along the content's own axes at that frame. No key is added unless a turn needs a place
+ * key where only one of x and y had one.
+ */
+export function composeMotion(c: Content, local: number, want: Partial<ComposePose>): Content {
+  const now = animate(c, local), t = c.transform;
+  const kx = t.stretchX ?? 1, ky = t.stretchY ?? 1;
+  const ratio = (w: number | undefined, n: number): number => (w === undefined || !n || !Number.isFinite(w / n) ? 1 : w / n);
+  const sx = ratio(want.scaleX, now.scaleX / kx), sy = ratio(want.scaleY, now.scaleY / ky);
+  const turn = (want.rotation ?? now.rotation) - now.rotation;
+  const dx = (want.x ?? now.x) - now.x, dy = (want.y ?? now.y) - now.y;
+  const even = Math.abs(sx - sy) < 1e-9;
+  // A = R(turn) R(phi) diag(sx, sy) R(-phi): the parent's linear part
+  const phi = even ? 0 : (now.rotation * Math.PI) / 180, th = (turn * Math.PI) / 180;
+  const cp = Math.cos(phi), sp = Math.sin(phi), ct = Math.cos(th), st = Math.sin(th);
+  const s00 = cp * cp * sx + sp * sp * sy, s01 = cp * sp * (sx - sy), s11 = sp * sp * sx + cp * cp * sy;
+  const a00 = ct * s00 - st * s01, a01 = ct * s01 - st * s11, a10 = st * s00 + ct * s01, a11 = st * s01 + ct * s11;
+  const cx = now.x + (now.px ?? 0), cy = now.y + (now.py ?? 0);
+  // a place is the anchor's offset, so the anchor point is what the parent moves
+  const place = (x: number, y: number, px: number, py: number): [number, number] => {
+    const zx = x + px - cx, zy = y + py - cy;
+    return [round2(cx + dx + a00 * zx + a01 * zy - px), round2(cy + dy + a10 * zx + a11 * zy - py)];
+  };
+  const lin = (v: [number, number]): [number, number] => [round2(a00 * v[0] + a01 * v[1]), round2(a10 * v[0] + a11 * v[1])];
+  const lane = laneOf(c, 'move');
+  const has = (id: string): boolean => !!lane?.channels[id]?.length;
+  const [bx, by] = place(t.x, t.y, c.pivot?.x ?? 0, c.pivot?.y ?? 0);
+  const base = { ...t, x: bx, y: by, rotation: round2(t.rotation + turn) };
+  if (even) base.scale = Math.round(t.scale * sx * 1000) / 1000;
+  else {
+    // one axis: a keyed scale channel takes it, else the stretch does (a stretch past zero flips)
+    if (!has('scaleX')) { base.stretchX = Math.round(kx * Math.abs(sx) * 1000) / 1000; if (sx < 0) base.flipH = !t.flipH; }
+    if (!has('scaleY')) { base.stretchY = Math.round(ky * Math.abs(sy) * 1000) / 1000; if (sy < 0) base.flipV = !t.flipV; }
+  }
+  if (!lane) return { ...c, transform: base };
+  const channels: Record<string, Key[]> = { ...lane.channels };
+  const xs = lane.channels.x ?? [], ys = lane.channels.y ?? [];
+  if (xs.length || ys.length) {
+    const pivotAt = (f: number): [number, number] => { const a = animate(c, f); return [a.px ?? 0, a.py ?? 0]; };
+    const bend = (k: Key): Key => (k.sp ? { ...k, sp: { ...k.sp, in: lin(k.sp.in), out: lin(k.sp.out) } } : k);
+    if (Math.abs(a01) < 1e-12 && Math.abs(a10) < 1e-12) {
+      // no turn: x and y move apart, each on its own keys
+      if (xs.length) channels.x = xs.map((k) => { const [px, py] = pivotAt(k.frame); return bend({ ...k, value: place(k.value, 0, px, py)[0] }); });
+      if (ys.length) channels.y = ys.map((k) => { const [px, py] = pivotAt(k.frame); return { ...k, value: place(0, k.value, px, py)[1] }; });
+    } else {
+      // a turn mixes x and y, so each place key needs both: the shown place is read where only one was keyed
+      let nx: Key[] = [], ny: Key[] = [];
+      const frames = [...new Set([...xs, ...ys].map((k) => k.frame))].sort((a, b) => a - b);
+      for (const f of frames) {
+        const a = animate(c, f), kx0 = xs.find((k) => k.frame === f), ky0 = ys.find((k) => k.frame === f);
+        const [x, y] = place(a.x, a.y, a.px ?? 0, a.py ?? 0);
+        const ease = (kx0 ?? ky0 as Key).ease;
+        nx = putKey(nx, bend(kx0 ? { ...kx0, value: x } : { frame: f, value: x, ease }));
+        ny = putKey(ny, ky0 ? { ...ky0, value: y } : { frame: f, value: y, ease });
+      }
+      channels.x = nx;
+      channels.y = ny;
+    }
+  }
+  if (turn && channels.rotation) channels.rotation = channels.rotation.map((k) => ({ ...k, value: round2(k.value + turn) }));
+  const scaleKeys = (id: 'scaleX' | 'scaleY', by: number): void => {
+    if (by !== 1 && channels[id]) channels[id] = channels[id].map((k) => ({ ...k, value: Math.round(k.value * by * 1000) / 1000 }));
+  };
+  scaleKeys('scaleX', sx);
+  scaleKeys('scaleY', sy);
+  return { ...withLane(c, 'move', { ...lane, channels }), transform: base };
 }
 
 export function mapFrames(c: Content, f: (frame: number) => number): Content {

@@ -166,7 +166,23 @@ def sweep() -> None:
 def is_inapp(value) -> bool:
     if not isinstance(value, str) or not value:
         return False
-    return any(hmac.compare_digest(value.encode("utf-8"), t.encode("utf-8")) for t in list(TOKENS))
+    for token in list(TOKENS):
+        if hmac.compare_digest(value.encode("utf-8"), token.encode("utf-8")):
+            _forget_file(token)
+            return True
+    return False
+
+
+def _forget_file(token: str) -> None:
+    """The tab's config file holds its token; once the tab has connected it is deleted, so it does not sit on disk."""
+    path = TOKENS.get(token)
+    if path is None:
+        return
+    TOKENS[token] = None
+    try:
+        path.unlink()
+    except OSError:
+        pass
 
 
 def inapp_name(value) -> str:

@@ -2,6 +2,30 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.51.0 · 2026-12-11
+
+Stronger boundaries between FormMorpheus and other programs on your computer, Compose that moves animated content as one, and a frame grid you can zoom.
+
+### New
+- Frames: Ctrl with the wheel (Cmd on a Mac) widens or narrows the frame cells about the frame under the pointer, and Shift with the wheel scrolls along the frames.
+
+### Improved
+- Compose: moving, scaling or turning a block with Move and Scale keys now treats it as if it sat in a group of its own. The path and its curves scale and turn with it about the anchor and every key follows, so there is no need to group it first.
+- Frames: each layer's header is a band of its own, apart from the tree under it, as on the Dream Timeline. The header holds the layer's blocks and takes drops; keys sit on each block's own row, and a block's row opens into its key channels.
+
+### Fixed
+- Timeline: Shift with the wheel did not scroll along the Timeline, and Ctrl with the wheel did not zoom it, on Windows, Linux and with a Mac mouse (#59).
+- Compose: scaling a keyed block that had a stretch jumped, a value with no key of its own (a place on a block keyed only on its scale, say) did not change, and turning or scaling left the path as it was.
+- Frames: a Library item dropped on a key channel or a group's row could land on another block of the same layer.
+- An agent's import read by the window is refused when the file was swapped for another after you were asked, on Linux too.
+
+### Changed
+- From source, `./formmorpheus` prints an address with a one-time code. Open that address: only a page opened with the code can take the window's key. A page opened without it says how to get in.
+- Outside agents need FormMorpheus's agent key to reach `/mcp`. `./formmorpheus mcp` and the Claude Code entry that `./formmorpheus agents install` writes send it for you; run `install` again to update an older entry.
+- The question in the window shows every value the agent sent, in full, and waits 90 seconds. Always allow now covers that one kind of change, for any outside agent, until FormMorpheus restarts, and no longer turns on Allowed. Commands and Comfy generation never offer it.
+- An agent's import takes an exact absolute path to a regular file in the library folder, not a link out of it and not a hard link. An export never replaces a file or writes through a link.
+- A tool call with an argument the tool does not take is refused with a list of what it takes.
+
 ## 0.50.0 · 2026-12-11
 
 The FormAI suite release: Grok as a fifth agent, one-click installs, safer starts on Windows, the family's 26 themes, an interface size, and the AppImage in your applications menu.

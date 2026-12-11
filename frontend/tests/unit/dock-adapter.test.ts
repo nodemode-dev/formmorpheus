@@ -27,6 +27,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   localStorage.clear();
   for (const a of ['data-ft-dock', 'data-ft-dock-side', 'data-ft-dock-h', 'data-ft-dock-w']) document.documentElement.removeAttribute(a);
@@ -69,7 +70,9 @@ describe('outsideAgents', () => {
 
   it('posts an answer to the engine with the id encoded and ignores unknown ids', async () => {
     const { outsideAgents } = await load();
+    vi.useFakeTimers();
     outsideAgents.show(req('a/b'));
+    vi.advanceTimersByTime(1000);
     await outsideAgents.answer('nope', 'once');
     expect(calls).toHaveLength(0);
     await outsideAgents.answer('a/b', 'once');
@@ -79,12 +82,30 @@ describe('outsideAgents', () => {
     expect(outsideAgents.waiting()).toBe(0);
   });
 
-  it('remembers an always answer even when the engine cannot be reached afterwards', async () => {
+  it('never turns an always answer into the stored Allowed choice', async () => {
     const { outsideAgents } = await load();
+    vi.useFakeTimers();
     outsideAgents.show(req('a'));
+    vi.advanceTimersByTime(1000);
     await outsideAgents.answer('a', 'always');
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual({ choice: 'always' });
     replies.push({ status: -1 });
-    expect(await outsideAgents.get()).toEqual({ value: 'allowed', changedOutside: false, keyring: true });
+    expect((await outsideAgents.get()).value).toBe('ask');
+  });
+
+  it('ignores an answer that comes within a second of a new question and shows the question again', async () => {
+    const { outsideAgents } = await load();
+    vi.useFakeTimers();
+    const got: string[] = [];
+    outsideAgents.subscribe((r) => got.push(r.id), () => undefined);
+    outsideAgents.show(req('a'));
+    await outsideAgents.answer('a', 'once');
+    expect(calls).toHaveLength(0);
+    expect(outsideAgents.waiting()).toBe(1);
+    vi.advanceTimersByTime(1000);
+    expect(got).toEqual(['a', 'a']);
+    await outsideAgents.answer('a', 'once');
+    expect(calls).toHaveLength(1);
   });
 
   it('reads the stored choice and treats unknown values as ask', async () => {

@@ -8,7 +8,8 @@ from mcp_helpers import call, text
 
 @pytest.fixture(autouse=True)
 def quiet(monkeypatch):
-    monkeypatch.setattr(mcp, "_declined", [0.0])
+    monkeypatch.setattr(mcp, "_declined", {})
+    monkeypatch.setattr(mcp, "ALWAYS_TOOLS", set())
     monkeypatch.setattr(bridge, "live", lambda: False)
     monkeypatch.setattr(mcp.ff, "probe", lambda: None)
 
@@ -93,10 +94,15 @@ def test_a_yes_once_in_the_window_lets_the_change_through_and_keeps_asking(clien
     assert seen[0][2] == ["deny", "once", "always"]
 
 
-def test_a_yes_always_in_the_window_allows_outside_agents(client, monkeypatch):
-    answer_with(monkeypatch, "always")
+def test_a_yes_always_in_the_window_allows_that_change_only_and_never_the_stored_choice(client, monkeypatch):
+    seen = []
+    answer_with(monkeypatch, "always", seen)
     call(client, "manage_movie", {"action": "create", "name": "First"})
-    assert agent_access.choice() == "allowed"
+    call(client, "manage_movie", {"action": "create", "name": "Second"})
+    assert len(seen) == 1
+    assert agent_access.choice() == "ask"
+    call(client, "manage_movie", {"action": "duplicate", "movie": "First"})
+    assert len(seen) == 2
 
 
 def test_a_no_in_the_window_stops_the_change_and_pauses_further_asking(client, monkeypatch):
@@ -221,24 +227,25 @@ def test_without_a_keyring_a_stored_allowed_still_asks(client, no_ring):
     assert names(client) == []
 
 
-def test_without_a_keyring_the_window_does_not_offer_always(client, monkeypatch, no_ring):
+def test_without_a_keyring_the_window_still_offers_always_for_this_run(client, monkeypatch, no_ring):
     seen = []
     answer_with(monkeypatch, "once", seen)
     call(client, "manage_movie", {"action": "create", "name": "First"})
-    assert seen[0][2] == ["deny", "once"]
+    assert seen[0][2] == ["deny", "once", "always"]
     assert names(client) == ["First"]
 
 
-def test_without_a_keyring_an_always_answer_counts_as_once(client, monkeypatch, no_ring):
+def test_without_a_keyring_an_always_answer_is_kept_in_memory_only(client, monkeypatch, no_ring):
     answer_with(monkeypatch, "always")
     result = call(client, "manage_movie", {"action": "create", "name": "First"})
     assert "isError" not in result
     assert agent_access.choice() == "ask"
+    assert mcp.ALWAYS_TOOLS == {"manage_movie create"}
 
 
-def test_an_always_answer_the_keyring_cannot_keep_counts_as_once(client, monkeypatch, forgetful_ring):
+def test_an_always_answer_never_writes_the_stored_choice(client, monkeypatch, forgetful_ring):
     answer_with(monkeypatch, "always")
     result = call(client, "manage_movie", {"action": "create", "name": "First"})
     assert "isError" not in result
     assert names(client) == ["First"]
-    assert agent_access.state()["keyring"] is False
+    assert agent_access.choice() == "ask"

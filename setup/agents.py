@@ -9,7 +9,9 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -41,6 +43,10 @@ def caller() -> Path:
     return Path(raw).resolve() if raw else ROOT
 
 
+def _command_line(parts: list[str]) -> str:
+    return subprocess.list2cmdline(parts) if os.name == "nt" else " ".join(shlex.quote(part) for part in parts)
+
+
 def entries(portable: bool) -> dict:
     script = "${CLAUDE_PROJECT_DIR:-.}/setup/mcp_stdio.py" if portable else str(ROOT / "setup" / "mcp_stdio.py")
     cursor = "${workspaceFolder}/setup/mcp_stdio.py" if portable else str(ROOT / "setup" / "mcp_stdio.py")
@@ -48,8 +54,11 @@ def entries(portable: bool) -> dict:
         codex = 'command = "sh"\nargs = ["-c", "exec python3 \\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/setup/mcp_stdio.py\\""]\n'
     else:
         codex = f"command = {json.dumps(PY)}\nargs = [{json.dumps(str(ROOT / 'setup' / 'mcp_stdio.py'))}]\n"
+    # Claude Code's http entry gets the agent key from the bridge each time it connects; no key is ever written here
+    helper = f'{PY} "${{CLAUDE_PROJECT_DIR:-.}}/setup/mcp_stdio.py" --headers' if portable else _command_line([PY, str(ROOT / "setup" / "mcp_stdio.py"), "--headers"])
     return {
-        "claude": {"formmorpheus": {"type": "http", "url": f"http://127.0.0.1:{PORT}/mcp"}, "formmorpheus-stdio": {"type": "stdio", "command": PY, "args": [script]}},
+        "claude": {"formmorpheus": {"type": "http", "url": f"http://127.0.0.1:{PORT}/mcp", "headersHelper": helper},
+                   "formmorpheus-stdio": {"type": "stdio", "command": PY, "args": [script]}},
         "codex": "[mcp_servers.formmorpheus]\n" + codex + "startup_timeout_sec = 30\ntool_timeout_sec = 900\n",
         "cursor": {"formmorpheus": {"command": PY, "args": [cursor]}},
         "antigravity": {"formmorpheus": {"command": PY, "args": [str(ROOT / "setup" / "mcp_stdio.py")]}},
@@ -251,7 +260,9 @@ def install(dry: bool) -> int:
 Next:
   1. Start FormMorpheus: ./formmorpheus (the window at http://localhost:5194; the engine at http://127.0.0.1:{PORT}).
   2. Open Claude Code, Codex, Cursor, Antigravity or Grok in {caller()} and approve the formmorpheus MCP server.
-  3. Ask: "List my movies and export the newest as MP4". The first change asks you in the FormMorpheus window.""")
+  3. Ask: "List my movies and export the newest as MP4". FormMorpheus asks in its window before an agent changes anything
+     (deny, once, or always for that change until FormMorpheus restarts; exports and imports ask every time).
+     The http entry and the stdio bridge read FormMorpheus's agent key from mcp-agent.key in its data folder.""")
     return 0
 
 

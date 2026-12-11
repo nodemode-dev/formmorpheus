@@ -61,15 +61,36 @@ def read_export(name: str) -> FileResponse:
 
 
 def free_path(path: Path) -> Path:
-    """An export never replaces an earlier one: a taken name becomes "name 2", "name 3" and so on."""
-    if not path.exists():
+    """An export never replaces an earlier one: a taken name becomes "name 2", "name 3" and so on. A link counts as
+    taken even when it points nowhere."""
+    if not os.path.lexists(path):
         return path
     n = 2
     while True:
         cand = path.with_name(f"{path.stem} {n}{path.suffix}")
-        if not cand.exists():
+        if not os.path.lexists(cand):
             return cand
         n += 1
+
+
+def _place(tmp: Path, path: Path) -> Path:
+    """Publishes the finished file under a name nobody holds: a name taken between free_path and now (or a link
+    planted there) is never replaced, the next free name is used instead."""
+    while True:
+        try:
+            os.link(tmp, path, follow_symlinks=False)
+            return path
+        except FileExistsError:
+            path = free_path(path)
+        except OSError:
+            # no hard links on this volume: an exclusive create and a copy
+            try:
+                with open(path, "xb") as dst, open(tmp, "rb") as src:
+                    while chunk := src.read(1024 * 1024):
+                        dst.write(chunk)
+                return path
+            except FileExistsError:
+                path = free_path(path)
 
 
 @router.put("/{name}")
@@ -79,13 +100,13 @@ async def write_export(name: str, request: Request) -> dict:
     tmp = path.with_name(f".{uuid.uuid4().hex}.part")
     size = 0
     try:
-        with open(tmp, "wb") as out:
+        with open(tmp, "xb") as out:
             async for chunk in request.stream():
                 size += len(chunk)
                 if size > config.MAX_EXPORT_BYTES:
                     raise HTTPException(413, "The export is too large to keep.")
                 out.write(chunk)
-        os.replace(tmp, path)
+        path = _place(tmp, path)
     finally:
         if tmp.exists():
             tmp.unlink(missing_ok=True)
