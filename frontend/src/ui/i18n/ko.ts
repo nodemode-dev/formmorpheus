@@ -1110,4 +1110,8 @@ export const ko: Record<string, string> = {
   'Install Cursor': "Cursor 설치",
   'Install Antigravity': "Antigravity 설치",
   'Install Grok': "Grok 설치",
+  'Applications Menu': "응용 프로그램 메뉴",
+  'Add to the applications menu (AppImage)': "응용 프로그램 메뉴에 추가 (AppImage)",
+  'On, FormMorpheus keeps an entry with its icon in your desktop\'s applications menu that opens this AppImage, and moves it with the file. Off removes the entry.': "켜면 FormMorpheus가 데스크톱의 응용 프로그램 메뉴에 이 AppImage를 여는 아이콘 항목을 두고, 파일을 옮기면 항목도 따라 옮깁니다. 끄면 항목을 지웁니다.",
+  'FormMorpheus was added to your applications menu. You can remove it now or turn this off at any time in Preferences.': "FormMorpheus가 응용 프로그램 메뉴에 추가되었습니다. 지금 제거하거나 환경 설정에서 언제든지 끌 수 있습니다.",
 };

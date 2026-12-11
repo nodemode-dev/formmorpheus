@@ -930,4 +930,8 @@ export const hu: Record<string, string> = {
   'Install Cursor': "A Cursor telepítése",
   'Install Antigravity': "Az Antigravity telepítése",
   'Install Grok': "A Grok telepítése",
+  'Applications Menu': "Alkalmazásmenü",
+  'Add to the applications menu (AppImage)': "Hozzáadás az alkalmazásmenühöz (AppImage)",
+  'On, FormMorpheus keeps an entry with its icon in your desktop\'s applications menu that opens this AppImage, and moves it with the file. Off removes the entry.': "Bekapcsolva a FormMorpheus egy ikonos bejegyzést tart az asztali környezet alkalmazásmenüjében, amely ezt az AppImage-et nyitja meg, és a fájllal együtt áthelyezi. Kikapcsolva a bejegyzés eltűnik.",
+  'FormMorpheus was added to your applications menu. You can remove it now or turn this off at any time in Preferences.': "A FormMorpheus bekerült az alkalmazásmenübe. Most eltávolíthatja, vagy bármikor kikapcsolhatja a Beállításokban.",
 };

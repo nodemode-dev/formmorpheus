@@ -1064,4 +1064,8 @@ export const fi: Record<string, string> = {
   'Install Cursor': "Asenna Cursor",
   'Install Antigravity': "Asenna Antigravity",
   'Install Grok': "Asenna Grok",
+  'Applications Menu': "Sovellusvalikko",
+  'Add to the applications menu (AppImage)': "Lisää sovellusvalikkoon (AppImage)",
+  'On, FormMorpheus keeps an entry with its icon in your desktop\'s applications menu that opens this AppImage, and moves it with the file. Off removes the entry.': "Päällä FormMorpheus pitää työpöytäsi sovellusvalikossa kuvakkeellaan merkityn kohdan, joka avaa tämän AppImagen, ja siirtää sen tiedoston mukana. Pois poistaa kohdan.",
+  'FormMorpheus was added to your applications menu. You can remove it now or turn this off at any time in Preferences.': "FormMorpheus lisättiin sovellusvalikkoosi. Voit poistaa sen nyt tai ottaa tämän pois käytöstä milloin tahansa Asetuksissa.",
 };

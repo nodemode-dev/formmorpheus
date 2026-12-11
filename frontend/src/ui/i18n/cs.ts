@@ -930,4 +930,8 @@ export const cs: Record<string, string> = {
   'Install Cursor': "Nainstalovat Cursor",
   'Install Antigravity': "Nainstalovat Antigravity",
   'Install Grok': "Nainstalovat Grok",
+  'Applications Menu': "Nabídka aplikací",
+  'Add to the applications menu (AppImage)': "Přidat do nabídky aplikací (AppImage)",
+  'On, FormMorpheus keeps an entry with its icon in your desktop\'s applications menu that opens this AppImage, and moves it with the file. Off removes the entry.': "Zapnuto: FormMorpheus udržuje v nabídce aplikací vašeho prostředí položku se svou ikonou, která otevře tento AppImage, a přesune ji spolu se souborem. Vypnuto položku odstraní.",
+  'FormMorpheus was added to your applications menu. You can remove it now or turn this off at any time in Preferences.': "FormMorpheus byl přidán do nabídky aplikací. Můžete ho teď odebrat nebo to kdykoli vypnout v Předvolbách.",
 };

@@ -125,6 +125,7 @@ import { TrackMenu } from '../ui/track-menu';
 import { VERSION } from '../version';
 import { Dock } from '../dock/dock';
 import { formmorpheusDock, outsideAgents, reserveDock, type OwnKind } from '../dock-adapter';
+import { announceEntry } from '../ui/desktop-entry';
 import { startAgentBridge } from './agent-bridge';
 
 const SHELL = `<div class="cv-app fm-app">
@@ -1156,5 +1157,5 @@ export function startApp(): void {
 
   applyShellPrefs(prefs);
   const faces = Promise.all(['400', '500', '600'].map((w) => document.fonts.load(`${w} 12px Inter`)));
-  void Promise.race([faces, new Promise((r) => window.setTimeout(r, 2500))]).then(() => requestAnimationFrame(() => revealApp()));
+  void Promise.race([faces, new Promise((r) => window.setTimeout(r, 2500))]).then(() => requestAnimationFrame(() => { revealApp(); void announceEntry(); }));
 }

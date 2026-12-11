@@ -1150,4 +1150,8 @@ export const vi: Record<string, string> = {
   'Install Cursor': "Cài đặt Cursor",
   'Install Antigravity': "Cài đặt Antigravity",
   'Install Grok': "Cài đặt Grok",
+  'Applications Menu': "Menu ứng dụng",
+  'Add to the applications menu (AppImage)': "Thêm vào menu ứng dụng (AppImage)",
+  'On, FormMorpheus keeps an entry with its icon in your desktop\'s applications menu that opens this AppImage, and moves it with the file. Off removes the entry.': "Khi bật, FormMorpheus giữ một mục có biểu tượng của nó trong menu ứng dụng của màn hình nền, mở tệp AppImage này, và di chuyển mục theo tệp. Khi tắt, mục bị gỡ bỏ.",
+  'FormMorpheus was added to your applications menu. You can remove it now or turn this off at any time in Preferences.': "FormMorpheus đã được thêm vào menu ứng dụng của bạn. Bạn có thể gỡ nó ngay bây giờ hoặc tắt tính năng này bất cứ lúc nào trong Tùy chọn.",
 };

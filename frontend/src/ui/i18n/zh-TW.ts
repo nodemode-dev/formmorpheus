@@ -1150,4 +1150,8 @@ export const zhTW: Record<string, string> = {
   'Install Cursor': "安裝 Cursor",
   'Install Antigravity': "安裝 Antigravity",
   'Install Grok': "安裝 Grok",
+  'Applications Menu': "應用程式選單",
+  'Add to the applications menu (AppImage)': "加入應用程式選單 (AppImage)",
+  'On, FormMorpheus keeps an entry with its icon in your desktop\'s applications menu that opens this AppImage, and moves it with the file. Off removes the entry.': "開啟時，FormMorpheus 會在桌面的應用程式選單中保留一個帶圖示的項目，用來開啟這個 AppImage，檔案移動時項目也會跟著更新。關閉時會移除該項目。",
+  'FormMorpheus was added to your applications menu. You can remove it now or turn this off at any time in Preferences.': "FormMorpheus 已加入你的應用程式選單。你可以現在移除它，也可以隨時在偏好設定中關閉此功能。",
 };

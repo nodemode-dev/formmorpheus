@@ -18,6 +18,7 @@ import { PenSettingsPage } from './pen-settings';
 import { THEMES, readChoice, setAccent, setIntensity, setTheme, themeSwatchesHtml } from './themes';
 import { VIDEO_TOOLS, VideoToolsPage } from './video-tools';
 import { COMFY_SECTION, ComfySettingsPage } from './comfy-settings';
+import { onEntryStatus, setEntry } from './desktop-entry';
 
 const RAIL_KEY = 'formmorpheus.prefsRailCollapsed';
 const AUTOSAVE_CHOICES: ReadonlyArray<readonly [string, string]> = [['0', 'Off'], ['10', '10 s'], ['30', '30 s'], ['60', '1 min'], ['300', '5 min']];
@@ -82,6 +83,7 @@ export class SettingsDialog extends Dialog {
   private readonly snapAlwaysRow = checkRow('Snap Stage drags to the frame without Shift (otherwise only while Shift or a second finger is held)', (v) => this.change({ stageSnapAlways: v }));
   private readonly fingerPaintRow = checkRow('Paint with finger', (v) => setFingerPaints(v));
   private readonly confirmDeleteRow =checkRow('Ask before deleting content', (v) => this.change({ confirmDelete: v }));
+  private readonly entryRow = checkRow('Add to the applications menu (AppImage)', (v) => void setEntry(v));
   private readonly agentsRow = selectRow(t('Outside agents'), [['ask', t('Ask')], ['allowed', t('Allowed')], ['blocked', t('Blocked')]], (v) => {
     void outsideAgents.set(v as StoredChoice).then(() => setHidden(this.agentsChanged, true), () => { toast(t('The engine did not keep the Outside agents setting. Start it with ./formmorpheus, then try again.'), 'error'); void this.loadAgents(); });
   });
@@ -145,12 +147,15 @@ export class SettingsDialog extends Dialog {
         location.reload();
       });
     });
+    const entryGroup = grp('Applications Menu', this.entryRow.el, nt('On, FormMorpheus keeps an entry with its icon in your desktop\'s applications menu that opens this AppImage, and moves it with the file. Off removes the entry.'));
+    onEntryStatus((s) => { setHidden(entryGroup, !s?.appimage); this.entryRow.set(s?.enabled === true); });
     add('General',
       grp('Startup', this.homeRow.el, this.homeCloseRow.el, this.whatsNewRow.el, nt('The Theater, your wall of movies, covers the stage while no movie is open. What\'s New lists the recent additions and opens once after an update when the third choice is on.')),
       grp('Theater', this.layoutRow.el, nt('Gallery shows your movies as a wall of posters with their names. Library adds a standing sidebar, filter and sort, and each movie\'s kind and age.')),
       grp('New movies', this.newLayoutRow.el, nt('Dream puts the Stage over the Timeline of blocks. Frames adds a frame grid, a tools column, Properties and the Library. Each movie remembers the interface it was last open in.')),
       grp('Symbols', this.buttonsRow.el, nt('Adds Button to the symbol types. A button has Up, Over, Down and Hit frames; the HTML export makes it answer the pointer, and elsewhere it shows its Up frame.')),
       grp('Saving', this.autosaveRow.el, nt('A movie is in the Theater from the moment you make it, and every step you take is written to it within a moment. There is nothing to save. This interval is a safety net: it writes the open movie again if a write was ever missed.')),
+      entryGroup,
       grp('Settings Storage', pathRow('Settings folder', this.dataPath), pathRow('Library folder', this.libraryPath), this.libraryBtn, nt('The library is where your movies are kept: on this computer, in iCloud Drive or in a folder of your own. Window preferences such as this page, the theme and the interface scale stay in this window\'s own storage.')),
       grp('Reset', reset));
     add('Interface',

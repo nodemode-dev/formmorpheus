@@ -933,4 +933,8 @@ export const srLatn: Record<string, string> = {
   'Install Cursor': "Instaliraj Cursor",
   'Install Antigravity': "Instaliraj Antigravity",
   'Install Grok': "Instaliraj Grok",
+  'Applications Menu': "Meni aplikacija",
+  'Add to the applications menu (AppImage)': "Dodaj u meni aplikacija (AppImage)",
+  'On, FormMorpheus keeps an entry with its icon in your desktop\'s applications menu that opens this AppImage, and moves it with the file. Off removes the entry.': "Uključeno: FormMorpheus drži u meniju aplikacija vaše radne površine stavku sa svojom ikonom koja otvara ovaj AppImage i premešta je zajedno sa datotekom. Isključeno uklanja stavku.",
+  'FormMorpheus was added to your applications menu. You can remove it now or turn this off at any time in Preferences.': "FormMorpheus je dodat u vaš meni aplikacija. Možete ga sada ukloniti ili ovo isključiti bilo kada u Postavkama.",
 };

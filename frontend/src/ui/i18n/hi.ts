@@ -1112,4 +1112,8 @@ export const hi: Record<string, string> = {
   'Install Cursor': "Cursor इंस्टॉल करें",
   'Install Antigravity': "Antigravity इंस्टॉल करें",
   'Install Grok': "Grok इंस्टॉल करें",
+  'Applications Menu': "ऐप्लिकेशन मेनू",
+  'Add to the applications menu (AppImage)': "ऐप्लिकेशन मेनू में जोड़ें (AppImage)",
+  'On, FormMorpheus keeps an entry with its icon in your desktop\'s applications menu that opens this AppImage, and moves it with the file. Off removes the entry.': "चालू होने पर FormMorpheus आपके डेस्कटॉप के ऐप्लिकेशन मेनू में अपने आइकन के साथ एक प्रविष्टि रखता है जो इस AppImage को खोलती है, और फ़ाइल के साथ उसे भी ले जाता है। बंद करने पर प्रविष्टि हट जाती है।",
+  'FormMorpheus was added to your applications menu. You can remove it now or turn this off at any time in Preferences.': "FormMorpheus आपके ऐप्लिकेशन मेनू में जोड़ दिया गया है। आप इसे अभी हटा सकते हैं या प्राथमिकताएँ में कभी भी इसे बंद कर सकते हैं।",
 };

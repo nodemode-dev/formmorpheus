@@ -950,4 +950,8 @@ export const uk: Record<string, string> = {
   'Install Cursor': "Установити Cursor",
   'Install Antigravity': "Установити Antigravity",
   'Install Grok': "Установити Grok",
+  'Applications Menu': "Меню застосунків",
+  'Add to the applications menu (AppImage)': "Додати до меню застосунків (AppImage)",
+  'On, FormMorpheus keeps an entry with its icon in your desktop\'s applications menu that opens this AppImage, and moves it with the file. Off removes the entry.': "Увімкнено: FormMorpheus тримає в меню застосунків вашої стільниці пункт зі своїм значком, що відкриває цей AppImage, і переносить його разом із файлом. Вимкнено: пункт видаляється.",
+  'FormMorpheus was added to your applications menu. You can remove it now or turn this off at any time in Preferences.': "FormMorpheus додано до меню застосунків. Його можна видалити зараз або будь-коли вимкнути це в Параметрах.",
 };

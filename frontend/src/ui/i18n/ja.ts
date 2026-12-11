@@ -1110,4 +1110,8 @@ export const ja: Record<string, string> = {
   'Install Cursor': "Cursor をインストール",
   'Install Antigravity': "Antigravity をインストール",
   'Install Grok': "Grok をインストール",
+  'Applications Menu': "アプリケーションメニュー",
+  'Add to the applications menu (AppImage)': "アプリケーションメニューに追加 (AppImage)",
+  'On, FormMorpheus keeps an entry with its icon in your desktop\'s applications menu that opens this AppImage, and moves it with the file. Off removes the entry.': "オンにすると、FormMorpheus はデスクトップのアプリケーションメニューに、この AppImage を開くアイコン付きの項目を置き、ファイルを移動すると項目も追従します。オフにすると項目を削除します。",
+  'FormMorpheus was added to your applications menu. You can remove it now or turn this off at any time in Preferences.': "FormMorpheus をアプリケーションメニューに追加しました。今すぐ削除することも、環境設定でいつでもオフにすることもできます。",
 };

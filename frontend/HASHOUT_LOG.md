@@ -7,6 +7,15 @@ Last updated: 2026-12-09 · clip spans and Library clips in Frames
 
 ---
 
+## 0.50.0 · the applications menu notice and switch
+
+- refers-to: ui/desktop-entry.ts (new) :: EntryStatus, entryStatus, onEntryStatus, setEntry, announceEntry; app/app.ts :: reveal (announceEntry after revealApp); ui/settings-dialog.ts :: entryRow, General, Applications Menu; ui/i18n/*.ts (four sentences)
+- kind: decision
+- logged: 2026-12-11
+- **Asked once.** After the app is revealed, `announceEntry` asks the shell for `desktop_entry_status` (nothing outside the desktop shell). Only when this start added the entry does it show one notice through the app's own `toast`, with a Remove action that calls `desktop_entry_set(false)`; `sessionStorage` keeps a reload of the page from showing it twice in one run. Nothing new is drawn over the window: the notice is the ordinary one, in its corner.
+- **The switch.** Preferences, General has an Applications Menu group with "Add to the applications menu (AppImage)" and a note. It is built once with the page and only hidden or shown (`setHidden`) by the status, which `onEntryStatus` hands over as soon as it is known and again after every change, so the box and the shell always agree. Outside an AppImage the group stays hidden.
+- **Words.** The notice, the group's name, the switch and the note are in all 27 tables; es-MX has its own forms of the switch and the notice. Each notice names Preferences the way its table does.
+
 ## 0.50.0 · Install buttons and Install commands
 
 - refers-to: dock-adapter.ts :: install; app/app.ts :: INSTALLS, INSTALL_MENU, install-* commands, View menu; ui/i18n/*.ts (six labels)

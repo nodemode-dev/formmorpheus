@@ -7,6 +7,16 @@ Last updated: 2026-11-22 · the release builds for macOS and Linux finish
 
 ---
 
+## v0.50.0 · the AppImage adds itself to the applications menu
+
+- refers-to: src/desktop_entry.rs (new, the family's file) :: Spec, Outcome, DesktopEntry, Status, sync, status, set_enabled; src/main.rs :: DESKTOP, desktop_entry_status, desktop_entry_set (Linux and the other systems), manage(DesktopEntry), setup; build.rs :: APP_COMMANDS; capabilities/default.json
+- kind: decision
+- logged: 2026-12-11
+
+- **What:** an AppImage is one file the person keeps anywhere, and nothing put it in the desktop's applications menu. In `setup`, which runs after `use_system_wayland` has restarted the program when it needed to, `desktop_entry::sync` writes `~/.local/share/applications/ai.nodemode.formmorpheus.desktop` (Exec and TryExec the AppImage's path, quoted; Icon and StartupWMClass; categories Graphics, 2DGraphics, AudioVideo and Video) and copies the bundled hicolor icons beside it, only inside an AppImage (`APPIMAGE` set) and only while the person has not turned it off (`desktop-entry-off` in the config folder). It rewrites the entry when the AppImage moved. deb and rpm carry their own entry and never reach this.
+- **The window's questions:** `desktop_entry_status` answers the outcome of this start (added, updated, kept, off, failed, none), whether this is an AppImage, whether it is on, and the entry's path; `desktop_entry_set(on)` removes the entry and icons and writes the off file, or removes the off file and syncs again. On macOS and Windows the same two commands answer `{ "outcome": "none", "appimage": false, "enabled": false, "path": "" }`, so the window needs no system test. Both are app commands in `build.rs` and allowed in the capability the page is granted.
+- **Not run:** a real AppImage on a desktop; cargo check passes on Linux.
+
 ## v0.50.0 · the AppImage uses the system's Wayland libraries
 
 - refers-to: src/system_wayland.rs (new, the family's file from FormVis 2.10.1) :: LIBRARIES, system_dirs, fits, preloaded, use_system_wayland; src/main.rs :: mod system_wayland, main

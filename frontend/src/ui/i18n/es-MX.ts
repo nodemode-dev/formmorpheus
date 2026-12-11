@@ -90,4 +90,6 @@ export const esMX: Record<string, string> = {
   'Jacket': 'Chamarra', 'Jeans': 'Jeans', 'Joggers': 'Pants deportivos', 'Overalls': 'Overol', 'Scrubs': 'Uniforme quirúrgico', 'Shorts': 'Short', 'Side Part': 'Partido de lado',
   'Sneakers': 'Tenis', 'Tank': 'Playera sin mangas', 'Tee': 'Playera', 'Tee & Jeans': 'Playera y jeans', 'The tinkerer': 'El inventor', 'Top Bun': 'Chongo', 'Trainers': 'Tenis',
   'Varsity Jacket': 'Chamarra universitaria', 'Winter Puffer': 'Chamarra acolchada', '{name} added to the movie.': '{name} se agregó a la película.',
+  'Add to the applications menu (AppImage)': "Agregar al menú de aplicaciones (AppImage)",
+  'FormMorpheus was added to your applications menu. You can remove it now or turn this off at any time in Preferences.': "FormMorpheus se agregó a tu menú de aplicaciones. Puedes quitarlo ahora o desactivarlo cuando quieras en Preferencias.",
 };

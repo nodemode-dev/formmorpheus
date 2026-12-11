@@ -1131,4 +1131,8 @@ export const th: Record<string, string> = {
   'Install Cursor': "ติดตั้ง Cursor",
   'Install Antigravity': "ติดตั้ง Antigravity",
   'Install Grok': "ติดตั้ง Grok",
+  'Applications Menu': "เมนูแอปพลิเคชัน",
+  'Add to the applications menu (AppImage)': "เพิ่มลงในเมนูแอปพลิเคชัน (AppImage)",
+  'On, FormMorpheus keeps an entry with its icon in your desktop\'s applications menu that opens this AppImage, and moves it with the file. Off removes the entry.': "เมื่อเปิด FormMorpheus จะเก็บรายการพร้อมไอคอนไว้ในเมนูแอปพลิเคชันของเดสก์ท็อปคุณ ซึ่งเปิด AppImage นี้ และย้ายตามเมื่อไฟล์ย้าย เมื่อปิดจะลบรายการออก",
+  'FormMorpheus was added to your applications menu. You can remove it now or turn this off at any time in Preferences.': "เพิ่ม FormMorpheus ลงในเมนูแอปพลิเคชันของคุณแล้ว คุณลบออกได้ตอนนี้ หรือปิดการทำงานนี้ได้ทุกเมื่อในค่ากำหนด",
 };

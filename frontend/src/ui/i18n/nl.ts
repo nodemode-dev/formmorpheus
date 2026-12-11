@@ -1091,4 +1091,8 @@ export const nl: Record<string, string> = {
   'Install Cursor': "Cursor installeren",
   'Install Antigravity': "Antigravity installeren",
   'Install Grok': "Grok installeren",
+  'Applications Menu': "Toepassingenmenu",
+  'Add to the applications menu (AppImage)': "Toevoegen aan het toepassingenmenu (AppImage)",
+  'On, FormMorpheus keeps an entry with its icon in your desktop\'s applications menu that opens this AppImage, and moves it with the file. Off removes the entry.': "Aan: FormMorpheus houdt in het toepassingenmenu van je bureaublad een item met zijn pictogram dat deze AppImage opent, en verplaatst het mee met het bestand. Uit verwijdert het item.",
+  'FormMorpheus was added to your applications menu. You can remove it now or turn this off at any time in Preferences.': "FormMorpheus is toegevoegd aan je toepassingenmenu. Je kunt het nu verwijderen of dit op elk moment uitzetten in Voorkeuren.",
 };
