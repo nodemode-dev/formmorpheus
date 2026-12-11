@@ -1101,4 +1101,8 @@ export const nb: Record<string, string> = {
   'Zoom Out': "Zoom ut",
   'Actual Size': "Faktisk størrelse",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "Grensesnittstørrelse gjør hele vinduet større eller mindre, fra 50 % til 200 %. Visning, Grensesnittstørrelse har Zoom inn, Zoom ut og Faktisk størrelse.",
+  'Paper (light)': "Papir (lys)",
+  'Mist (light)': "Dis (lys)",
+  'Sage (light)': "Salvie (lys)",
+  'Blossom (light)': "Blomst (lys)",
 };

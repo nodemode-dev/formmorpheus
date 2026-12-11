@@ -1141,4 +1141,8 @@ export const th: Record<string, string> = {
   'Zoom Out': "ซูมออก",
   'Actual Size': "ขนาดจริง",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "ขนาดอินเทอร์เฟซทำให้ทั้งหน้าต่างใหญ่ขึ้นหรือเล็กลง ตั้งแต่ 50% ถึง 200% มุมมอง > ขนาดอินเทอร์เฟซ มีซูมเข้า ซูมออก และขนาดจริง",
+  'Paper (light)': "กระดาษ (อ่อน)",
+  'Mist (light)': "หมอก (อ่อน)",
+  'Sage (light)': "เสจ (อ่อน)",
+  'Blossom (light)': "ดอกไม้ (อ่อน)",
 };

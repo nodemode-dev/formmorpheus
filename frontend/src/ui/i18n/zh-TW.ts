@@ -1160,4 +1160,8 @@ export const zhTW: Record<string, string> = {
   'Zoom Out': "縮小",
   'Actual Size': "實際大小",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "介面大小可將整個視窗放大或縮小，範圍為 50% 到 200%。「檢視 > 介面大小」中有放大、縮小和實際大小。",
+  'Paper (light)': "紙張 (淺)",
+  'Mist (light)': "薄霧 (淺)",
+  'Sage (light)': "鼠尾草 (淺)",
+  'Blossom (light)': "花朵 (淺)",
 };

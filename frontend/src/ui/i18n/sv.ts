@@ -1032,4 +1032,8 @@ export const sv: Record<string, string> = {
   'Zoom Out': "Zooma ut",
   'Actual Size': "Faktisk storlek",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "Gränssnittsstorlek gör hela fönstret större eller mindre, från 50 % till 200 %. Visa, Gränssnittsstorlek har Zooma in, Zooma ut och Faktisk storlek.",
+  'Paper (light)': "Papper (ljus)",
+  'Mist (light)': "Dis (ljus)",
+  'Sage (light)': "Salvia (ljus)",
+  'Blossom (light)': "Blom (ljus)",
 };

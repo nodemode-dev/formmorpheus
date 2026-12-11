@@ -943,4 +943,8 @@ export const pl: Record<string, string> = {
   'Zoom Out': "Pomniejsz",
   'Actual Size': "Rzeczywisty rozmiar",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "Rozmiar interfejsu powiększa lub pomniejsza całe okno, od 50% do 200%. Widok, Rozmiar interfejsu ma Powiększ, Pomniejsz i Rzeczywisty rozmiar.",
+  'Paper (light)': "Papier (jasny)",
+  'Mist (light)': "Mgła (jasny)",
+  'Sage (light)': "Szałwia (jasny)",
+  'Blossom (light)': "Kwiat (jasny)",
 };

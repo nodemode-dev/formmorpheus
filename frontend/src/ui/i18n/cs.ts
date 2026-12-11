@@ -940,4 +940,8 @@ export const cs: Record<string, string> = {
   'Zoom Out': "Oddálit",
   'Actual Size': "Skutečná velikost",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "Velikost rozhraní zvětší nebo zmenší celé okno, od 50 % do 200 %. Zobrazení, Velikost rozhraní nabízí Přiblížit, Oddálit a Skutečná velikost.",
+  'Paper (light)': "Papír (světlý)",
+  'Mist (light)': "Mlha (světlá)",
+  'Sage (light)': "Šalvěj (světlá)",
+  'Blossom (light)': "Květ (světlý)",
 };

@@ -1101,4 +1101,8 @@ export const nl: Record<string, string> = {
   'Zoom Out': "Uitzoomen",
   'Actual Size': "Werkelijke grootte",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "Interfacegrootte maakt het hele venster groter of kleiner, van 50% tot 200%. Weergave, Interfacegrootte heeft Inzoomen, Uitzoomen en Werkelijke grootte.",
+  'Paper (light)': "Papier (licht)",
+  'Mist (light)': "Nevel (licht)",
+  'Sage (light)': "Salie (licht)",
+  'Blossom (light)': "Bloesem (licht)",
 };

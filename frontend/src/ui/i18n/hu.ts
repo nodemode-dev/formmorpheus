@@ -940,4 +940,8 @@ export const hu: Record<string, string> = {
   'Zoom Out': "Kicsinyítés",
   'Actual Size': "Tényleges méret",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "A felület mérete az egész ablakot nagyobbá vagy kisebbé teszi, 50%-tól 200%-ig. A Nézet, Felület mérete menüben van Nagyítás, Kicsinyítés és Tényleges méret.",
+  'Paper (light)': "Papír (világos)",
+  'Mist (light)': "Köd (világos)",
+  'Sage (light)': "Zsálya (világos)",
+  'Blossom (light)': "Virág (világos)",
 };

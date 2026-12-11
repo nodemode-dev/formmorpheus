@@ -1125,4 +1125,8 @@ export const ar: Record<string, string> = {
   'Zoom Out': "تصغير",
   'Actual Size': "الحجم الفعلي",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "يجعل حجم الواجهة النافذة كلها أكبر أو أصغر، من 50% إلى 200%. في عرض، حجم الواجهة: تكبير وتصغير والحجم الفعلي.",
+  'Paper (light)': "ورق (فاتح)",
+  'Mist (light)': "ضباب (فاتح)",
+  'Sage (light)': "مريمية (فاتح)",
+  'Blossom (light)': "زهر (فاتح)",
 };

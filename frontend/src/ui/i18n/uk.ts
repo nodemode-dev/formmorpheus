@@ -960,4 +960,8 @@ export const uk: Record<string, string> = {
   'Zoom Out': "Зменшити",
   'Actual Size': "Фактичний розмір",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "Розмір інтерфейсу збільшує або зменшує все вікно, від 50% до 200%. У меню «Перегляд, Розмір інтерфейсу» є «Збільшити», «Зменшити» і «Фактичний розмір».",
+  'Paper (light)': "Папір (світлий)",
+  'Mist (light)': "Туман (світлий)",
+  'Sage (light)': "Шавлія (світлий)",
+  'Blossom (light)': "Цвіт (світлий)",
 };

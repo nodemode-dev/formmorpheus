@@ -239,7 +239,7 @@ body { font-size: var(--fs-12); line-height: 1.35; }
 .cv-face-list { position: fixed; z-index: var(--z-menu); pointer-events: auto; max-height: 50vh; overflow-y: auto; padding: var(--space-1) 0; border: 1px solid var(--line-1); border-radius: var(--radius-md); background: var(--bg-secondary); box-shadow: 0 10px 30px color-mix(in srgb, var(--shadow-color) 45%, transparent); }
 .cv-face-list[hidden] { display: none; }
 .cv-face-row { padding: var(--space-1) var(--space-3); color: var(--text-secondary); font-size: var(--fs-12); white-space: nowrap; cursor: default; }
-.cv-face-row.is-on { background: var(--accent-color); color: var(--text-primary); }
+.cv-face-row.is-on { background: var(--accent-color); color: var(--text-on-accent); }
 .cv-face-head { padding: var(--space-2) var(--space-3) var(--space-1); color: var(--text-muted); font-size: var(--fs-10); letter-spacing: 0.04em; text-transform: uppercase; cursor: default; }
 .cv-type-editor { position: absolute; left: var(--x, 0); top: var(--y, 0); width: var(--w, 0); height: var(--h, 0); z-index: var(--z-raised); margin: 0; padding: 0; border: 0; outline: 1px dashed var(--accent-color); background: transparent; color: var(--ink, currentColor); font: var(--font, inherit); line-height: var(--lh, normal); text-align: var(--align, left); letter-spacing: var(--ls, normal); font-kerning: var(--kern, normal); white-space: pre; overflow: hidden; resize: none; caret-color: var(--accent-color); }
 .cv-readout { min-width: 64px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
@@ -550,7 +550,7 @@ body.narrow-options { --cv-options-h: 32px; }
 .cv-caption[hidden] { display: none; }
 .cv-caption-btn { width: var(--cv-titlebar-h); height: 100%; display: grid; place-items: center; border: 0; background: transparent; color: var(--text-secondary); cursor: default; }
 .cv-caption-btn:hover { background: var(--border-light); color: var(--text-primary); }
-.cv-caption-btn.is-close:hover { background: var(--danger); color: var(--text-on-accent); }
+.cv-caption-btn.is-close:hover { background: var(--danger); color: var(--text-on-danger); }
 /* A select shown as the target's menu (ui/dropdown.ts; s21, s23): the button, a rounded list, grey headings, a tick. */
 .cv-dd-native { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0; pointer-events: none; }
 .cv-dd-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; height: 28px; padding: 0 8px 0 10px; border: 1px solid var(--line-2); border-radius: var(--radius-md); background: var(--surface-2); color: var(--text-primary); font: inherit; font-size: 13px; cursor: pointer; }

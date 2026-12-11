@@ -59,8 +59,8 @@ export class SettingsDialog extends Dialog {
   private readonly accentRow = colorRow('Accent', (v) => { setAccent(v); this.sync(); });
   private readonly intensityRow = sliderRow('Accent intensity (%)', 0, 150, 5, (v) => setIntensity(v / 100));
   private readonly themeAutoRow = checkRow('Match System Appearance', (v) => this.change({ themeAuto: v }));
-  private readonly themeLightRow = selectRow('Light theme', Object.entries(THEMES).filter(([, th]) => th.light).map(([k, th]) => [k, th.label] as const), (v) => this.change({ themeLight: v }));
-  private readonly themeDarkRow = selectRow('Dark theme', Object.entries(THEMES).filter(([, th]) => !th.light).map(([k, th]) => [k, th.label] as const), (v) => this.change({ themeDark: v }));
+  private readonly themeLightRow = selectRow('Light theme', Object.entries(THEMES).filter(([k, th]) => th.light && (!th.hidden || k === this.prefs.themeLight)).map(([k, th]) => [k, th.label] as const), (v) => this.change({ themeLight: v }));
+  private readonly themeDarkRow = selectRow('Dark theme', Object.entries(THEMES).filter(([k, th]) => !th.light && (!th.hidden || k === this.prefs.themeDark)).map(([k, th]) => [k, th.label] as const), (v) => this.change({ themeDark: v }));
   private readonly languageRow = selectRow('Language', languages(), (v) => { this.change({ language: v as Lang }); void setLanguage(v as Lang); });
   private readonly fontSizeRow = selectRow('Text size', UI_FONT_SIZES, (v) => this.change({ uiFontSize: v as UiFontSize }));
   private readonly scaleRow = selectRow('Interface size', [...UI_SCALE_PRESETS.map((p) => [String(p), `${Math.round(p * 100)}%`] as const), ['custom', 'Custom']], (v) => {

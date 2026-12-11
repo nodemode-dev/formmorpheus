@@ -1120,4 +1120,8 @@ export const ko: Record<string, string> = {
   'Zoom Out': "축소",
   'Actual Size': "실제 크기",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "인터페이스 크기는 창 전체를 50%에서 200%까지 크게 또는 작게 만듭니다. 보기, 인터페이스 크기에 확대, 축소, 실제 크기가 있습니다.",
+  'Paper (light)': "종이 (밝음)",
+  'Mist (light)': "안개 (밝음)",
+  'Sage (light)': "세이지 (밝음)",
+  'Blossom (light)': "꽃 (밝음)",
 };

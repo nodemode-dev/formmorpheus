@@ -943,4 +943,8 @@ export const srLatn: Record<string, string> = {
   'Zoom Out': "Umanji",
   'Actual Size': "Stvarna veličina",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "Veličina interfejsa povećava ili smanjuje ceo prozor, od 50% do 200%. Prikaz, Veličina interfejsa ima Uvećaj, Umanji i Stvarna veličina.",
+  'Paper (light)': "Papir (svetao)",
+  'Mist (light)': "Izmaglica (svetao)",
+  'Sage (light)': "Žalfija (svetao)",
+  'Blossom (light)': "Cvet (svetao)",
 };

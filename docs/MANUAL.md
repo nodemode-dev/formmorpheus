@@ -942,8 +942,8 @@ Theater is the name of the Home screen, where your movies are kept. The Theater 
 
 Open with Ctrl+, (File or Edit menu). The pages:
 
-- **General**: show Home at launch and when the last movie closes, What's New, Autosave, the settings and library folders, and Reset All Preferences.
-- **Interface**: theme (29 themes, light and dark, or match the system), accent color and intensity, language, text size, interface scale, animations, notice time.
+- **General**: show Home at launch and when the last movie closes, What's New, Autosave, the settings and library folders, Add to the applications menu (only in the Linux AppImage), and Reset All Preferences.
+- **Interface**: theme (26 themes, light and dark, or match the system; FORM-DARK is the first, and new for this version along with Paper, Mist, Sage and Blossom), accent color and intensity, language, text size, interface size (75% to 150%, or your own from 50% to 200%, also in View · Interface Size), animations, notice time. Text on the accent color turns black or white, whichever reads better.
 - **Timeline**: undo steps, scrub speed (Precise, Medium or Fast, which also sets how fast scrubbing the frame strip moves), two and three-finger tap for undo and redo, and ask before deleting.
 - **Pen and Tablet**: the test pad, the pressure curve and what the pen's eraser end and buttons do (see Pen tablets).
 - **Video Tools** (desktop only): which ffmpeg FormMorpheus uses and what it can encode, and Download ffmpeg and Remove for the family's build (see Engine formats).

@@ -1123,4 +1123,8 @@ export const id: Record<string, string> = {
   'Zoom Out': "Perkecil",
   'Actual Size': "Ukuran Sebenarnya",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "Ukuran antarmuka membuat seluruh jendela lebih besar atau lebih kecil, dari 50% hingga 200%. Tampilan, Ukuran antarmuka berisi Perbesar, Perkecil, dan Ukuran Sebenarnya.",
+  'Paper (light)': "Kertas (terang)",
+  'Mist (light)': "Kabut (terang)",
+  'Sage (light)': "Sage (terang)",
+  'Blossom (light)': "Bunga (terang)",
 };

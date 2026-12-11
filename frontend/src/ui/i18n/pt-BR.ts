@@ -1193,4 +1193,8 @@ export const ptBR: Record<string, string> = {
   'Zoom Out': "Diminuir zoom",
   'Actual Size': "Tamanho real",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "O tamanho da interface deixa a janela inteira maior ou menor, de 50% a 200%. Visualizar, Tamanho da interface tem Aumentar zoom, Diminuir zoom e Tamanho real.",
+  'Paper (light)': "Papel (clara)",
+  'Mist (light)': "Névoa (clara)",
+  'Sage (light)': "Sálvia (clara)",
+  'Blossom (light)': "Flor (clara)",
 };

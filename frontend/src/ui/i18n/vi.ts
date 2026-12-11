@@ -1160,4 +1160,8 @@ export const vi: Record<string, string> = {
   'Zoom Out': "Thu nhỏ",
   'Actual Size': "Kích thước thực",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "Kích thước giao diện làm cả cửa sổ lớn hơn hoặc nhỏ hơn, từ 50% đến 200%. Xem, Kích thước giao diện có Phóng to, Thu nhỏ và Kích thước thực.",
+  'Paper (light)': "Giấy (nhạt)",
+  'Mist (light)': "Sương (nhạt)",
+  'Sage (light)': "Xô thơm (nhạt)",
+  'Blossom (light)': "Hoa (nhạt)",
 };

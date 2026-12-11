@@ -1120,4 +1120,8 @@ export const ja: Record<string, string> = {
   'Zoom Out': "縮小",
   'Actual Size': "実際のサイズ",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "インターフェイスのサイズで、ウインドウ全体を 50% から 200% まで大きくしたり小さくしたりできます。「表示 > インターフェイスのサイズ」に拡大、縮小、実際のサイズがあります。",
+  'Paper (light)': "紙 (明)",
+  'Mist (light)': "霧 (明)",
+  'Sage (light)': "セージ (明)",
+  'Blossom (light)': "花 (明)",
 };

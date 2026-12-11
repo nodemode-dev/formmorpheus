@@ -1016,4 +1016,8 @@ export const el: Record<string, string> = {
   'Zoom Out': "Σμίκρυνση",
   'Actual Size': "Πραγματικό μέγεθος",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "Το μέγεθος περιβάλλοντος μεγαλώνει ή μικραίνει ολόκληρο το παράθυρο, από 50% έως 200%. Η Προβολή, Μέγεθος περιβάλλοντος έχει Μεγέθυνση, Σμίκρυνση και Πραγματικό μέγεθος.",
+  'Paper (light)': "Χαρτί (ανοιχτό)",
+  'Mist (light)': "Ομίχλη (ανοιχτή)",
+  'Sage (light)': "Φασκόμηλο (ανοιχτό)",
+  'Blossom (light)': "Άνθος (ανοιχτό)",
 };

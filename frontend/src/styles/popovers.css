@@ -66,7 +66,7 @@
 .fm-pop-row:hover, .fm-pop-row:focus-visible, .fm-pop-row.is-open { background: var(--surface-raised); outline: none; }
 .fm-pop-row.is-disabled, .fm-cm-tile.is-disabled, .fm-pop-row.is-disabled input { opacity: 0.4; pointer-events: none; }
 .fm-pop-row.is-danger { color: var(--danger); }
-.fm-pop-row.is-danger:hover { background: var(--danger-soft); color: var(--text-on-accent); }
+.fm-pop-row.is-danger:hover { background: var(--danger-soft); color: var(--text-on-danger); }
 .fm-pop-row.is-gone { display: none; }
 .fm-pop-ico { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; color: var(--text-secondary); }
 .fm-pop-ico:empty { display: none; }

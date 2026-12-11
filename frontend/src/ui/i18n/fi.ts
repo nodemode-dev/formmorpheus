@@ -1074,4 +1074,8 @@ export const fi: Record<string, string> = {
   'Zoom Out': "Loitonna",
   'Actual Size': "Todellinen koko",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "Käyttöliittymän koko suurentaa tai pienentää koko ikkunaa 50 %:sta 200 %:iin. Näytä, Käyttöliittymän koko -valikossa ovat Lähennä, Loitonna ja Todellinen koko.",
+  'Paper (light)': "Paperi (vaalea)",
+  'Mist (light)': "Usva (vaalea)",
+  'Sage (light)': "Salvia (vaalea)",
+  'Blossom (light)': "Kukka (vaalea)",
 };

@@ -1065,4 +1065,8 @@ export const tr: Record<string, string> = {
   'Zoom Out': "Uzaklaştır",
   'Actual Size': "Gerçek Boyut",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "Arayüz boyutu tüm pencereyi %50 ile %200 arasında büyütür ya da küçültür. Görünüm, Arayüz boyutu menüsünde Yakınlaştır, Uzaklaştır ve Gerçek Boyut vardır.",
+  'Paper (light)': "Kâğıt (açık)",
+  'Mist (light)': "Sis (açık)",
+  'Sage (light)': "Adaçayı (açık)",
+  'Blossom (light)': "Çiçek (açık)",
 };

@@ -1122,4 +1122,8 @@ export const hi: Record<string, string> = {
   'Zoom Out': "ज़ूम आउट",
   'Actual Size': "वास्तविक आकार",
   'Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.': "इंटरफ़ेस आकार पूरी विंडो को 50% से 200% तक बड़ा या छोटा करता है। दृश्य, इंटरफ़ेस आकार में ज़ूम इन, ज़ूम आउट और वास्तविक आकार हैं।",
+  'Paper (light)': "कागज़ (हल्का)",
+  'Mist (light)': "धुंध (हल्की)",
+  'Sage (light)': "सेज (हल्का)",
+  'Blossom (light)': "फूल (हल्का)",
 };

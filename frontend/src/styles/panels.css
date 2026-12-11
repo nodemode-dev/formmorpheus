@@ -264,7 +264,7 @@
 .cv-modkey { height: 28px; padding: 0 var(--space-2); box-sizing: border-box; font: inherit; color: var(--text-secondary); background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); cursor: pointer; }
 .cv-modkey:hover { background: var(--bg-hover); }
 .cv-modkey[aria-pressed="true"] { color: var(--text-primary); border-color: var(--accent-color); }
-.cv-modkey.is-latched { background: var(--accent-color); border-color: var(--accent-color); color: var(--bg-primary); }
+.cv-modkey.is-latched { background: var(--accent-color); border-color: var(--accent-color); color: var(--text-on-accent); }
 .cv-modkeys-hint { padding: 0 var(--space-3) var(--space-2); color: var(--text-secondary); }
 .cv-measure-wrap { height: 132px; overflow: auto; }
 .cv-measure-table { width: 100%; border-collapse: collapse; color: var(--text-secondary); }
