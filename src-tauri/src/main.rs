@@ -12,6 +12,8 @@ mod packaged;
 mod folder;
 mod recent;
 mod reveal;
+#[cfg(target_os = "linux")]
+mod system_wayland;
 mod text_edit;
 mod traffic_lights;
 #[cfg(windows)]
@@ -310,6 +312,8 @@ fn data_given(args: &[String]) -> Option<String> {
 }
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    system_wayland::use_system_wayland();
     #[cfg(target_os = "linux")]
     linux_graphics();
     reveal::mark_launch();

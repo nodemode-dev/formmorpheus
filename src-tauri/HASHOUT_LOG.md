@@ -7,6 +7,17 @@ Last updated: 2026-11-22 · the release builds for macOS and Linux finish
 
 ---
 
+## v0.50.0 · the AppImage uses the system's Wayland libraries
+
+- refers-to: src/system_wayland.rs (new, the family's file from FormVis 2.10.1) :: LIBRARIES, system_dirs, fits, preloaded, use_system_wayland; src/main.rs :: mod system_wayland, main
+- kind: fix
+- logged: 2026-12-11
+
+- **What failed:** in the family's AppImages the bundled libwayland copies, built on the CI machine, shadow the system's. Mesa's EGL driver loads libwayland-client on X11 too and on a newer system needs the newer copy, so WebKitGTK stopped at start with "Could not create default EGL display: EGL_BAD_PARAMETER".
+- **Now:** `main()` calls `system_wayland::use_system_wayland()` first on Linux, before `linux_graphics` and anything else. Inside an AppImage (`APPDIR` set) whose `usr/lib` carries one of the four libwayland files, it finds the system's copy for this processor and starts the program again (`exec`, same arguments) with those copies in `LD_PRELOAD`; the web view's processes inherit it. Nothing happens outside an AppImage, so deb, rpm and Flatpak are as before. `FORMMORPHEUS_BUNDLED_WAYLAND=1` keeps the bundled copies. If the new start fails it says so on stderr and goes on as before.
+- The file is the family's copy with this app's opt-out name and message prefix; the environment the restart carries is the one the person started with, so `linux_graphics` still sets its variables after it.
+- **Not run:** a real Wayland desktop.
+
 ## v0.50.0 · the Windows installer stops a running engine first
 
 - refers-to: windows/hooks.nsh (new) :: NSIS_HOOK_PREINSTALL, NSIS_HOOK_PREUNINSTALL; tauri.conf.json :: bundle.windows.nsis.installerHooks

@@ -2,6 +2,11 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.50.0 · unreleased
+
+### Fixed
+- Linux AppImage no longer crashes at start on Wayland desktops; it uses the system's Wayland libraries when present; FORMMORPHEUS_BUNDLED_WAYLAND=1 keeps the AppImage's own copies; deb, rpm and Flatpak are not affected.
+
 ## 0.49.0 · 2026-12-09
 
 The last of three releases for the Frames timeline: blocks as clips with finite spans, span handles, and clips in the Library.
