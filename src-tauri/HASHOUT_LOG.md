@@ -7,6 +7,15 @@ Last updated: 2026-11-22 · the release builds for macOS and Linux finish
 
 ---
 
+## v0.50.0 · the interface scale is the web view's page zoom
+
+- refers-to: src/ui_scale.rs (new, the family's file) :: FILE, saved, apply, ui_scale_get, ui_scale_set; src/main.rs :: mod ui_scale, invoke_handler, on_page_load; build.rs :: APP_COMMANDS; capabilities/default.json :: allow-ui-scale-get, allow-ui-scale-set, core:webview:allow-set-webview-zoom
+- kind: decision
+- logged: 2026-12-11
+
+- **Why the shell:** page zoom keeps text sharp and leaves each monitor's own system scaling on top of it, and a value the shell applies in `on_page_load` is there before the page paints, on every reload. The value lives in `ui-scale.json` in the config folder, clamped to 50% to 200%.
+- **The splash is left alone:** the builder-wide `on_page_load` skips the `splash` window, whose fixed 360 by 200 size would clip a zoomed page. The main window's own `on_page_load` (traffic lights) is unchanged.
+
 ## v0.50.0 · the AppImage adds itself to the applications menu
 
 - refers-to: src/desktop_entry.rs (new, the family's file) :: Spec, Outcome, DesktopEntry, Status, sync, status, set_enabled; src/main.rs :: DESKTOP, desktop_entry_status, desktop_entry_set (Linux and the other systems), manage(DesktopEntry), setup; build.rs :: APP_COMMANDS; capabilities/default.json

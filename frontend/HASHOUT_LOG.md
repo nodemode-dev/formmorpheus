@@ -7,6 +7,14 @@ Last updated: 2026-12-09 · clip spans and Library clips in Frames
 
 ---
 
+## 0.50.0 · the family's interface scale engine
+
+- refers-to: ui/ui-scale.ts (new, the family's file) :: UI_SCALE_PRESETS, clampScale, readScale, bootScale, setScale, syncScale, zoomIn, zoomOut, zoomReset, scaleChord; main.ts :: bootScale, carryOldScale, syncScale; ui/prefs.ts :: carryOldScale; ../src-tauri/src/ui_scale.rs
+- kind: decision
+- logged: 2026-12-11
+- **One size, kept by the shell.** In the desktop app the size is the web view's own page zoom: `ui_scale_set` writes `ui-scale.json` in the shell's config folder and zooms every window, and the shell's `on_page_load` applies it as each page loads, so the window never paints at another size and text stays sharp. In a browser tab (and on iPad) `bootScale()` sets CSS `zoom` on the root from `localStorage['formai.uiScale']`, first thing in `main.ts`, while `#app` is still hidden. `syncScale()` copies the shell's value into local storage so the zoom steps start from the right number.
+- **The old setting.** Preferences had an "Interface scale" choice kept in `formmorpheus.uiZoom` whose value nothing applied any more (its event had no listener). `carryOldScale()` reads it once at start: a value other than 100% becomes the family scale through `setScale` (unless a family scale is already saved), and the old key is removed either way, so the two can never both apply. When it carries a value, `syncScale` is skipped for that start so the shell's older answer cannot overwrite it.
+
 ## 0.50.0 · the applications menu notice and switch
 
 - refers-to: ui/desktop-entry.ts (new) :: EntryStatus, entryStatus, onEntryStatus, setEntry, announceEntry; app/app.ts :: reveal (announceEntry after revealApp); ui/settings-dialog.ts :: entryRow, General, Applications Menu; ui/i18n/*.ts (four sentences)

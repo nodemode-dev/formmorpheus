@@ -18,6 +18,7 @@ mod reveal;
 mod system_wayland;
 mod text_edit;
 mod traffic_lights;
+mod ui_scale;
 #[cfg(windows)]
 mod win_job;
 mod window_state;
@@ -387,8 +388,15 @@ fn main() {
             text_edit::text_edit,
             folder::reveal_folder,
             desktop_entry_status,
-            desktop_entry_set
+            desktop_entry_set,
+            ui_scale::ui_scale_get,
+            ui_scale::ui_scale_set
         ])
+        .on_page_load(|webview, _payload| {
+            if webview.label() != "splash" {
+                ui_scale::apply(webview);
+            }
+        })
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {

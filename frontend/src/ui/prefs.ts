@@ -1,5 +1,6 @@
 import { THEMES, readChoice, setTheme } from './themes';
 import { isLang, LANG_CODES, type Lang } from './i18n/langs';
+import { setScale } from './ui-scale';
 
 export type DialogValue = string | boolean;
 export type UiFontSize = 'small' | 'default' | 'large' | 'larger';
@@ -223,6 +224,17 @@ function scalePxFonts(k: number): void {
     try { css += walk(sheet.cssRules); } catch { /* another origin */ }
   }
   pxFontSheet.textContent = css;
+}
+
+export function carryOldScale(): boolean {
+  try {
+    const old = localStorage.getItem('formmorpheus.uiZoom');
+    if (old === null) return false;
+    localStorage.removeItem('formmorpheus.uiZoom');
+    if (localStorage.getItem('formai.uiScale') !== null || !Number.isFinite(Number(old)) || Number(old) === 1) return false;
+    void setScale(Number(old));
+    return true;
+  } catch { return false; }
 }
 
 export const UI_SCALES: ReadonlyArray<readonly [string, string]> = [['0.8', '80%'], ['0.9', '90%'], ['1', '100%'], ['1.1', '110%'], ['1.25', '125%'], ['1.5', '150%']];
