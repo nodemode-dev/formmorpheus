@@ -7,6 +7,16 @@ Last updated: 2026-11-29 · the fixes of 0.38.1
 
 ---
 
+## v0.50.0 · the shared finder is 1.2.0: Grok, install lines and short names
+
+- refers-to: services/agent_lookup.py (finder 1.2.0, copied byte for byte from the family's reference) :: PROGRAMS["grok"], PROGRAMS["cursor"]["install_windows"], install_argv, short_name, start_argv; ../setup/agents.py :: LOOKUP_HASHES; tests/agents/test_agent_lookup.py :: test_the_finder_matches_the_hash_recorded_for_its_version
+- kind: decision
+- logged: 2026-12-11
+
+- Why: the FormAI suite release adds Grok Build as the fifth agent program and an Install button for each program. 1.2.0 knows Grok (`grok`, with `~/.grok/bin`, `%USERPROFILE%\.grok\bin` and `%LOCALAPPDATA%\Programs\grok`), each maker's official install line (Cursor's Windows line is `irm 'https://cursor.com/install?win32=true' | iex`), and `install_argv(kind)`, the words an Install tab runs.
+- On Windows a program path with a space followed by another spaced or empty word was refused by 1.1.0; 1.2.0 retries with the path's short (8.3) name first, so such a start goes through wherever the volume keeps short names. Operators (`&`, `|`, `%` and the rest) stay refused.
+- SHA-256 `83cce4f6826747d70ade7f0340e69602187ca27b8e386e0f913ac06b5bfd911b`, recorded beside every earlier version. The finder tests here use paths that do not exist, which have no short name on Windows either, so their refusals hold there; they pass with and without a stand-in for short names.
+
 ## unreleased · the built-in voice: a download that carries on, a folder of the person's choosing, a status that answers at once (issue #45)
 
 - refers-to: app/services/voice_runtime.py :: default_folder, folder, status, PARTS, _free, RETRIES, _download, move_to, reveal; app/routers/voice.py :: FolderBody, builtin_folder (PUT /api/voice/builtin/folder), builtin_reveal (POST /api/voice/builtin/reveal); ../setup/api_contract_check :: DESKTOP_ONLY; ../docs/api-contract.json
