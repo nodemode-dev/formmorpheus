@@ -1144,4 +1144,10 @@ export const zhTW: Record<string, string> = {
   'Install {program}': "安裝 {program}",
   'Installing {program} in a new tab. It opens here when it is done.': "正在新分頁中安裝 {program}。完成後會在這裡開啟。",
   '{program} is installed. It may ask you to sign in the first time.': "{program} 已安裝。第一次使用時可能會要求你登入。",
+  'Install Agent Program': "安裝代理程式",
+  'Install Claude Code': "安裝 Claude Code",
+  'Install Codex': "安裝 Codex",
+  'Install Cursor': "安裝 Cursor",
+  'Install Antigravity': "安裝 Antigravity",
+  'Install Grok': "安裝 Grok",
 };

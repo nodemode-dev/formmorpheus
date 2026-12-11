@@ -3,6 +3,7 @@ clause 10). FormDeck 0.46.3's services/agent_programs.py with this app's names."
 import json
 import os
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -160,3 +161,33 @@ def open_tab(kind: str, cols: int = 100, rows: int = 30) -> dict:
     if own:
         session.on_close.append(lambda: remove_tab_entry(own, token, kind))
     return session.describe() | {"mcpConfig": wrote}
+
+
+def title(kind: str) -> str:
+    return "Claude Code" if kind == "claude" else PROGRAMS[kind]["title"]
+
+
+def _forget_when_done(session: terminal.Session) -> None:
+    def wait() -> None:
+        while session.alive:
+            time.sleep(1.0)
+        agent_lookup.forget()
+        _cache["value"] = None
+        claude_code._cache["value"] = None
+    threading.Thread(target=wait, name=f"install-{session.id}", daemon=True).start()
+
+
+def install_tab(kind: str, cols: int = 100, rows: int = 30) -> dict:
+    if kind != "claude" and kind not in PROGRAMS:
+        raise KeyError(kind)
+    name = f"Install {title(kind)}"
+    running = next((s for s in terminal.SESSIONS.values() if s.kind == "shell" and s.alive and s.title == name), None)
+    if running is not None:
+        return running.describe()
+    env = terminal.base_env()
+    argv = agent_lookup.install_argv(kind, env)
+    if not argv:
+        raise LookupError(f"FormMorpheus has no install command for {title(kind)} on this computer.")
+    session = terminal.open_session(str(Path.home()), cols, rows, name, argv, env, "shell")
+    _forget_when_done(session)
+    return session.describe() | {"install": agent_lookup.install(kind)}

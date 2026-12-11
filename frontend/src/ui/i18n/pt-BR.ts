@@ -1177,4 +1177,10 @@ export const ptBR: Record<string, string> = {
   'Install {program}': "Instalar {program}",
   'Installing {program} in a new tab. It opens here when it is done.': "Instalando {program} em uma nova aba. Ele abre aqui quando terminar.",
   '{program} is installed. It may ask you to sign in the first time.': "{program} está instalado. Na primeira vez, ele pode pedir que você faça login.",
+  'Install Agent Program': "Instalar programa de agente",
+  'Install Claude Code': "Instalar Claude Code",
+  'Install Codex': "Instalar Codex",
+  'Install Cursor': "Instalar Cursor",
+  'Install Antigravity': "Instalar Antigravity",
+  'Install Grok': "Instalar Grok",
 };

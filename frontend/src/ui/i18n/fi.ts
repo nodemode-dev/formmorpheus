@@ -1058,4 +1058,10 @@ export const fi: Record<string, string> = {
   'Install {program}': "Asenna {program}",
   'Installing {program} in a new tab. It opens here when it is done.': "{program} asennetaan uudessa välilehdessä. Se avautuu tähän, kun asennus on valmis.",
   '{program} is installed. It may ask you to sign in the first time.': "{program} on asennettu. Ensimmäisellä kerralla se voi pyytää sinua kirjautumaan sisään.",
+  'Install Agent Program': "Asenna agenttiohjelma",
+  'Install Claude Code': "Asenna Claude Code",
+  'Install Codex': "Asenna Codex",
+  'Install Cursor': "Asenna Cursor",
+  'Install Antigravity': "Asenna Antigravity",
+  'Install Grok': "Asenna Grok",
 };

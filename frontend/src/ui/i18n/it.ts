@@ -1181,4 +1181,10 @@ export const it: Record<string, string> = {
   'Install {program}': "Installa {program}",
   'Installing {program} in a new tab. It opens here when it is done.': "Installazione di {program} in una nuova scheda. Si apre qui quando ha finito.",
   '{program} is installed. It may ask you to sign in the first time.': "{program} è installato. La prima volta potrebbe chiederti di accedere.",
+  'Install Agent Program': "Installa programma agente",
+  'Install Claude Code': "Installa Claude Code",
+  'Install Codex': "Installa Codex",
+  'Install Cursor': "Installa Cursor",
+  'Install Antigravity': "Installa Antigravity",
+  'Install Grok': "Installa Grok",
 };

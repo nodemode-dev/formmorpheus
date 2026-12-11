@@ -924,4 +924,10 @@ export const cs: Record<string, string> = {
   'Install {program}': "Nainstalovat {program}",
   'Installing {program} in a new tab. It opens here when it is done.': "Program {program} se instaluje na nové kartě. Po dokončení se otevře zde.",
   '{program} is installed. It may ask you to sign in the first time.': "Program {program} je nainstalován. Poprvé vás může požádat o přihlášení.",
+  'Install Agent Program': "Nainstalovat program agenta",
+  'Install Claude Code': "Nainstalovat Claude Code",
+  'Install Codex': "Nainstalovat Codex",
+  'Install Cursor': "Nainstalovat Cursor",
+  'Install Antigravity': "Nainstalovat Antigravity",
+  'Install Grok': "Nainstalovat Grok",
 };

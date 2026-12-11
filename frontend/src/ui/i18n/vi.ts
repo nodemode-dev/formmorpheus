@@ -1144,4 +1144,10 @@ export const vi: Record<string, string> = {
   'Install {program}': "Cài đặt {program}",
   'Installing {program} in a new tab. It opens here when it is done.': "Đang cài đặt {program} trong một thẻ mới. Nó sẽ mở ở đây khi xong.",
   '{program} is installed. It may ask you to sign in the first time.': "{program} đã được cài đặt. Lần đầu nó có thể yêu cầu bạn đăng nhập.",
+  'Install Agent Program': "Cài đặt chương trình tác nhân",
+  'Install Claude Code': "Cài đặt Claude Code",
+  'Install Codex': "Cài đặt Codex",
+  'Install Cursor': "Cài đặt Cursor",
+  'Install Antigravity': "Cài đặt Antigravity",
+  'Install Grok': "Cài đặt Grok",
 };

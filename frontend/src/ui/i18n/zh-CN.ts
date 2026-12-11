@@ -1144,4 +1144,10 @@ export const zhCN: Record<string, string> = {
   'Install {program}': "安装 {program}",
   'Installing {program} in a new tab. It opens here when it is done.': "正在新标签页中安装 {program}。完成后会在这里打开。",
   '{program} is installed. It may ask you to sign in the first time.': "{program} 已安装。第一次使用时可能会要求你登录。",
+  'Install Agent Program': "安装智能体程序",
+  'Install Claude Code': "安装 Claude Code",
+  'Install Codex': "安装 Codex",
+  'Install Cursor': "安装 Cursor",
+  'Install Antigravity': "安装 Antigravity",
+  'Install Grok': "安装 Grok",
 };

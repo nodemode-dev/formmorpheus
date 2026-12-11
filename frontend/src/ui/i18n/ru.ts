@@ -928,4 +928,10 @@ export const ru: Record<string, string> = {
   'Install {program}': "Установить {program}",
   'Installing {program} in a new tab. It opens here when it is done.': "Программа {program} устанавливается в новой вкладке. Когда установка закончится, она откроется здесь.",
   '{program} is installed. It may ask you to sign in the first time.': "Программа {program} установлена. При первом запуске она может попросить войти в учётную запись.",
+  'Install Agent Program': "Установить программу-агент",
+  'Install Claude Code': "Установить Claude Code",
+  'Install Codex': "Установить Codex",
+  'Install Cursor': "Установить Cursor",
+  'Install Antigravity': "Установить Antigravity",
+  'Install Grok': "Установить Grok",
 };

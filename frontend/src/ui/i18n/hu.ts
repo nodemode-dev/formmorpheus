@@ -924,4 +924,10 @@ export const hu: Record<string, string> = {
   'Install {program}': "A(z) {program} telepítése",
   'Installing {program} in a new tab. It opens here when it is done.': "A(z) {program} telepítése egy új lapon folyik. Ha elkészült, itt nyílik meg.",
   '{program} is installed. It may ask you to sign in the first time.': "A(z) {program} telepítve van. Első alkalommal bejelentkezést kérhet.",
+  'Install Agent Program': "Ágensprogram telepítése",
+  'Install Claude Code': "A Claude Code telepítése",
+  'Install Codex': "A Codex telepítése",
+  'Install Cursor': "A Cursor telepítése",
+  'Install Antigravity': "Az Antigravity telepítése",
+  'Install Grok': "A Grok telepítése",
 };

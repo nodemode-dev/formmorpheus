@@ -7,6 +7,16 @@ Last updated: 2026-11-29 · the fixes of 0.38.1
 
 ---
 
+## v0.50.0 · Install buttons: the maker's installer in a dock tab
+
+- refers-to: services/agent_programs.py :: title, _forget_when_done, install_tab; routers/terminal.py :: InstallBody, agents_install (POST /api/agents/install); ../docs/api-contract.json; ../setup/api_contract_check (desktop-only, by the /api/agents prefix)
+- kind: decision
+- logged: 2026-12-11
+
+- Why: the dock 2.3 module shows an Install button for a missing program when the adapter gives `install`. The engine side follows formpdf's `install_tab`: a shell-kind tab titled "Install <Program>", in the home folder, running `agent_lookup.install_argv(kind)` (PowerShell with the maker's line on Windows, the login shell with `-l -c` elsewhere), so no command interpreter reads the line and the person sees it run. A second click while that tab is alive returns the same tab.
+- Refusals: an unknown kind is a `KeyError` (404); a kind with no line for this system a `LookupError` (409). The route takes the window key (`_mine`), so outside agents and the MCP tools cannot start an install.
+- When the tab ends, `_forget_when_done` drops the finder's cache and both status caches, so the dock's next `agentStatus()` finds the new program and opens it.
+
 ## v0.50.0 · the Windows shell tab starts a shell that exists
 
 - refers-to: services/terminal.py :: login_shell; ../.docs/wiki/Agents.md (The terminal panel)

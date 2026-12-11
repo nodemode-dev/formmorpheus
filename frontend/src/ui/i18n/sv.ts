@@ -1016,4 +1016,10 @@ export const sv: Record<string, string> = {
   'Install {program}': "Installera {program}",
   'Installing {program} in a new tab. It opens here when it is done.': "{program} installeras i en ny flik. Det öppnas här när det är klart.",
   '{program} is installed. It may ask you to sign in the first time.': "{program} är installerat. Första gången kan det be dig att logga in.",
+  'Install Agent Program': "Installera agentprogram",
+  'Install Claude Code': "Installera Claude Code",
+  'Install Codex': "Installera Codex",
+  'Install Cursor': "Installera Cursor",
+  'Install Antigravity': "Installera Antigravity",
+  'Install Grok': "Installera Grok",
 };

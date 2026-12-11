@@ -944,4 +944,10 @@ export const uk: Record<string, string> = {
   'Install {program}': "Установити {program}",
   'Installing {program} in a new tab. It opens here when it is done.': "Програма {program} установлюється в новій вкладці. Коли все буде готово, вона відкриється тут.",
   '{program} is installed. It may ask you to sign in the first time.': "Програму {program} встановлено. Під час першого запуску вона може попросити увійти в обліковий запис.",
+  'Install Agent Program': "Установити програму-агент",
+  'Install Claude Code': "Установити Claude Code",
+  'Install Codex': "Установити Codex",
+  'Install Cursor': "Установити Cursor",
+  'Install Antigravity': "Установити Antigravity",
+  'Install Grok': "Установити Grok",
 };

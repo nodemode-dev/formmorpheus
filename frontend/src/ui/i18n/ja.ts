@@ -1104,4 +1104,10 @@ export const ja: Record<string, string> = {
   'Install {program}': "{program} をインストール",
   'Installing {program} in a new tab. It opens here when it is done.': "{program} を新しいタブでインストールしています。完了するとここで開きます。",
   '{program} is installed. It may ask you to sign in the first time.': "{program} がインストールされました。初回はサインインを求められることがあります。",
+  'Install Agent Program': "エージェントプログラムをインストール",
+  'Install Claude Code': "Claude Code をインストール",
+  'Install Codex': "Codex をインストール",
+  'Install Cursor': "Cursor をインストール",
+  'Install Antigravity': "Antigravity をインストール",
+  'Install Grok': "Grok をインストール",
 };

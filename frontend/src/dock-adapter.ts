@@ -190,6 +190,7 @@ export function formmorpheusDock(host: DockHost): DockAdapter<OwnKind> {
       }
       return out;
     },
+    install: async (kind, o) => record(await call<EngineTerminal>('/api/agents/install', 'POST', { kind, cols: o.cols, rows: o.rows })),
     consent: { subscribe: (add, withdraw) => outsideAgents.subscribe(add, withdraw), answer: (id, answer) => outsideAgents.answer(id, answer) },
     storedChoice: { get: () => outsideAgents.get(), set: (value) => outsideAgents.set(value) },
     openSettings: () => host.openSettings(),

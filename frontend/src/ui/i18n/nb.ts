@@ -1085,4 +1085,10 @@ export const nb: Record<string, string> = {
   'Install {program}': "Installer {program}",
   'Installing {program} in a new tab. It opens here when it is done.': "{program} installeres i en ny fane. Det åpnes her når det er ferdig.",
   '{program} is installed. It may ask you to sign in the first time.': "{program} er installert. Første gang kan det be deg om å logge inn.",
+  'Install Agent Program': "Installer agentprogram",
+  'Install Claude Code': "Installer Claude Code",
+  'Install Codex': "Installer Codex",
+  'Install Cursor': "Installer Cursor",
+  'Install Antigravity': "Installer Antigravity",
+  'Install Grok': "Installer Grok",
 };

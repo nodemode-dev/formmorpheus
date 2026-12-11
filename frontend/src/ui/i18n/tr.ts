@@ -1049,4 +1049,10 @@ export const tr: Record<string, string> = {
   'Install {program}': "{program} yükle",
   'Installing {program} in a new tab. It opens here when it is done.': "{program} yeni bir sekmede yükleniyor. Bittiğinde burada açılır.",
   '{program} is installed. It may ask you to sign in the first time.': "{program} yüklendi. İlk seferde oturum açmanızı isteyebilir.",
+  'Install Agent Program': "Aracı programı yükle",
+  'Install Claude Code': "Claude Code'u yükle",
+  'Install Codex': "Codex'i yükle",
+  'Install Cursor': "Cursor'ı yükle",
+  'Install Antigravity': "Antigravity'yi yükle",
+  'Install Grok': "Grok'u yükle",
 };

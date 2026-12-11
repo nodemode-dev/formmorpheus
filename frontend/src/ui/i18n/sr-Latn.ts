@@ -927,4 +927,10 @@ export const srLatn: Record<string, string> = {
   'Install {program}': "Instaliraj {program}",
   'Installing {program} in a new tab. It opens here when it is done.': "Program {program} se instalira u novoj kartici. Otvoriće se ovde kada završi.",
   '{program} is installed. It may ask you to sign in the first time.': "Program {program} je instaliran. Prvi put može da traži da se prijavite.",
+  'Install Agent Program': "Instaliraj program agenta",
+  'Install Claude Code': "Instaliraj Claude Code",
+  'Install Codex': "Instaliraj Codex",
+  'Install Cursor': "Instaliraj Cursor",
+  'Install Antigravity': "Instaliraj Antigravity",
+  'Install Grok': "Instaliraj Grok",
 };

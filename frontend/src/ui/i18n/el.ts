@@ -1000,4 +1000,10 @@ export const el: Record<string, string> = {
   'Install {program}': "Εγκατάσταση {program}",
   'Installing {program} in a new tab. It opens here when it is done.': "Το {program} εγκαθίσταται σε νέα καρτέλα. Ανοίγει εδώ μόλις τελειώσει.",
   '{program} is installed. It may ask you to sign in the first time.': "Το {program} εγκαταστάθηκε. Την πρώτη φορά μπορεί να σας ζητήσει να συνδεθείτε.",
+  'Install Agent Program': "Εγκατάσταση προγράμματος πράκτορα",
+  'Install Claude Code': "Εγκατάσταση Claude Code",
+  'Install Codex': "Εγκατάσταση Codex",
+  'Install Cursor': "Εγκατάσταση Cursor",
+  'Install Antigravity': "Εγκατάσταση Antigravity",
+  'Install Grok': "Εγκατάσταση Grok",
 };

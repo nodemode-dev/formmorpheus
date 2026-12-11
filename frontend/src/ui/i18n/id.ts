@@ -1107,4 +1107,10 @@ export const id: Record<string, string> = {
   'Install {program}': "Instal {program}",
   'Installing {program} in a new tab. It opens here when it is done.': "Menginstal {program} di tab baru. Akan terbuka di sini setelah selesai.",
   '{program} is installed. It may ask you to sign in the first time.': "{program} sudah terinstal. Pertama kali, ia mungkin meminta Anda masuk.",
+  'Install Agent Program': "Instal program agen",
+  'Install Claude Code': "Instal Claude Code",
+  'Install Codex': "Instal Codex",
+  'Install Cursor': "Instal Cursor",
+  'Install Antigravity': "Instal Antigravity",
+  'Install Grok': "Instal Grok",
 };

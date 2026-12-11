@@ -1106,4 +1106,10 @@ export const hi: Record<string, string> = {
   'Install {program}': "{program} इंस्टॉल करें",
   'Installing {program} in a new tab. It opens here when it is done.': "{program} एक नए टैब में इंस्टॉल हो रहा है। पूरा होने पर यह यहीं खुलेगा।",
   '{program} is installed. It may ask you to sign in the first time.': "{program} इंस्टॉल हो गया है। पहली बार यह आपसे साइन इन करने को कह सकता है।",
+  'Install Agent Program': "एजेंट प्रोग्राम इंस्टॉल करें",
+  'Install Claude Code': "Claude Code इंस्टॉल करें",
+  'Install Codex': "Codex इंस्टॉल करें",
+  'Install Cursor': "Cursor इंस्टॉल करें",
+  'Install Antigravity': "Antigravity इंस्टॉल करें",
+  'Install Grok': "Grok इंस्टॉल करें",
 };

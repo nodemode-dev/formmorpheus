@@ -1125,4 +1125,10 @@ export const th: Record<string, string> = {
   'Install {program}': "ติดตั้ง {program}",
   'Installing {program} in a new tab. It opens here when it is done.': "กำลังติดตั้ง {program} ในแท็บใหม่ จะเปิดที่นี่เมื่อเสร็จ",
   '{program} is installed. It may ask you to sign in the first time.': "ติดตั้ง {program} แล้ว ครั้งแรกอาจขอให้คุณลงชื่อเข้าใช้",
+  'Install Agent Program': "ติดตั้งโปรแกรมเอเจนต์",
+  'Install Claude Code': "ติดตั้ง Claude Code",
+  'Install Codex': "ติดตั้ง Codex",
+  'Install Cursor': "ติดตั้ง Cursor",
+  'Install Antigravity': "ติดตั้ง Antigravity",
+  'Install Grok': "ติดตั้ง Grok",
 };

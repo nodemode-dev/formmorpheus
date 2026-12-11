@@ -1109,4 +1109,10 @@ export const ar: Record<string, string> = {
   'Install {program}': "تثبيت {program}",
   'Installing {program} in a new tab. It opens here when it is done.': "يجري تثبيت {program} في تبويب جديد. يُفتح هنا عند الانتهاء.",
   '{program} is installed. It may ask you to sign in the first time.': "تم تثبيت {program}. قد يطلب منك تسجيل الدخول في المرة الأولى.",
+  'Install Agent Program': "تثبيت برنامج وكيل",
+  'Install Claude Code': "تثبيت Claude Code",
+  'Install Codex': "تثبيت Codex",
+  'Install Cursor': "تثبيت Cursor",
+  'Install Antigravity': "تثبيت Antigravity",
+  'Install Grok': "تثبيت Grok",
 };

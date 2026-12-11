@@ -7,6 +7,15 @@ Last updated: 2026-12-09 · clip spans and Library clips in Frames
 
 ---
 
+## 0.50.0 · Install buttons and Install commands
+
+- refers-to: dock-adapter.ts :: install; app/app.ts :: INSTALLS, INSTALL_MENU, install-* commands, View menu; ui/i18n/*.ts (six labels)
+- kind: decision
+- logged: 2026-12-11
+- **Adapter.** `install(kind, {cols, rows})` posts to `/api/agents/install` and returns the tab's record; giving it is what makes the module draw its Install buttons and open the program when the install tab ends.
+- **Commands.** `install-claude`, `install-codex`, `install-cursor`, `install-antigravity` and `install-grok` call `dock.install(kind)`, which opens the dock when it is closed. They sit in View, Install Agent Program, after Claude Code, and in the command palette; like the other dock commands they exist only where the dock does (not on iPad). They are window commands, not engine commands, so `list_commands` never offers them to an agent.
+- **Words.** The six labels are fixed strings so the menus' `t()` finds them; each table's text follows its own `Install {program}` sentence, with Hungarian articles and Turkish case endings written out by name.
+
 ## 0.50.0 · Grok in the dock adapter
 
 - refers-to: dock-adapter.ts :: OwnKind, KINDS, tabs, agentStatus; app/app.ts :: dock (Dock<OwnKind>); ui/settings-dialog.ts :: Agents page notes; ui/i18n/*.ts (the two notes)
