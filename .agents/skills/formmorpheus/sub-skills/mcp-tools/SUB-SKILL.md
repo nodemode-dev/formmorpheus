@@ -9,7 +9,7 @@ description: "Driving FormMorpheus as an agent through its MCP server: connectin
 
 - HTTP: `http://127.0.0.1:9494/mcp` when started with `./formmorpheus`; the desktop app's engine prefers port 9496. Streamable HTTP in stateless JSON mode; protocol revisions are `VERSIONS` in `backend/app/routers/mcp.py`. A 2026-07-28 client sends the revision in `params._meta["io.modelcontextprotocol/protocolVersion"]` (or the `MCP-Protocol-Version` header) and may start with `server/discover`; a 2025-11-25 client starts with `initialize`.
 - stdio: `./formmorpheus mcp` (`formmorpheus.bat mcp` on Windows) runs `setup/mcp_stdio.py`, which forwards each line to the running engine and starts this copy's engine when none answers.
-- `./formmorpheus agents install` writes the entries for Claude Code (`.mcp.json`), Codex (`.codex/config.toml`), Cursor (`.cursor/mcp.json`) and Antigravity, and copies this skill pack. `--dry-run` shows what it would write.
+- `./formmorpheus agents install` writes the entries for Claude Code and Grok (`.mcp.json`), Codex (`.codex/config.toml`), Cursor (`.cursor/mcp.json`) and Antigravity, and copies this skill pack. `--dry-run` shows what it would write.
 - The generated list of tools and commands is `agents/manifest.json` (`mcp.tools`, `mcp.read_only`, `mcp.approval_gated`, `mcp.asks_first`, `mcp.commands`). Read it rather than counting.
 
 ## The classes

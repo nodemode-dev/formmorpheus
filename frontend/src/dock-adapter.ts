@@ -7,8 +7,8 @@ export const DOCK_KEY = 'formmorpheus.dock';
 export const DOCK_SIZES = { minHeight: 140, maxHeightShare: 0.7, defaultHeight: 280, minWidth: 460, maxWidthShare: 0.6, defaultWidth: 460, keepWidth: 440 };
 const RIGHT_FROM = 900;
 const KEY_HEADER = 'X-Formmorpheus-Window-Key';
-export type OwnKind = 'antigravity';
-const KINDS: Array<PtyKind | OwnKind> = ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'agent'];
+export type OwnKind = 'antigravity' | 'grok';
+const KINDS: Array<PtyKind | OwnKind> = ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok', 'agent'];
 const NOTES = ['You can turn this off any time in Preferences, Agents.'];
 
 export interface DockHost {
@@ -164,7 +164,7 @@ export function formmorpheusDock(host: DockHost): DockAdapter<OwnKind> {
     isDockChord: (e) => mod(e) && !e.altKey && !e.shiftKey && e.code === 'Backquote' && !(host.layerOpen() && !inDock(e)),
     chordLabel: () => `${isMac ? 'Cmd' : 'Ctrl'}+\``,
     passKey: (e) => mod(e) && e.shiftKey && !e.altKey && e.code === 'Backquote',
-    tabs: () => ({ builtin: ['shell', 'claude', 'codex', 'cursor', 'antigravity'] }),
+    tabs: () => ({ builtin: ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'] }),
     classes: { iconButton: 'cv-tt-btn', button: 'cv-btn', primaryButton: 'cv-btn-primary', input: 'cv-input', select: 'cv-input', note: 'cv-note' },
     t: (_key, english) => t(english),
     onTheme: (handler) => { document.addEventListener('nm:ui-settings-changed', handler); },
@@ -199,12 +199,13 @@ export function formmorpheusDock(host: DockHost): DockAdapter<OwnKind> {
       let said: Partial<Record<DockProgram | OwnKind, { installed?: unknown; version?: unknown; install?: unknown; signedIn?: unknown; said?: unknown }>>;
       try { said = await call('/api/agent/status'); } catch { return null; }
       const out: DockAgentStatus<OwnKind> = {};
-      for (const kind of ['claude', 'codex', 'cursor', 'antigravity'] as const) {
+      for (const kind of ['claude', 'codex', 'cursor', 'antigravity', 'grok'] as const) {
         const s = said[kind];
         if (s) out[kind] = { installed: s.installed === true, version: text(s.version) || null, install: text(s.install), signedIn: typeof s.signedIn === 'boolean' ? s.signedIn : null, ...(s.installed !== true && text(s.said) ? { note: text(s.said) } : {}) };
       }
       return out;
     },
+    install: async (kind, o) => record(await call<EngineTerminal>('/api/agents/install', 'POST', { kind, cols: o.cols, rows: o.rows })),
     consent: { subscribe: (add, withdraw) => outsideAgents.subscribe(add, withdraw), answer: (id, answer) => outsideAgents.answer(id, answer) },
     storedChoice: { get: () => outsideAgents.get(), set: (value) => outsideAgents.set(value) },
     openSettings: () => host.openSettings(),

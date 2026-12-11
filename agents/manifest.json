@@ -110,13 +110,14 @@
   ],
   "dock": {
     "present": true,
-    "contract": "2.2.1",
+    "contract": "2.3.1",
     "tabs": [
       "shell",
       "claude",
       "codex",
       "cursor",
-      "antigravity"
+      "antigravity",
+      "grok"
     ]
   }
 }

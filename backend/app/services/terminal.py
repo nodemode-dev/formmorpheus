@@ -85,7 +85,14 @@ def engine_url() -> str:
 
 def login_shell() -> list[str]:
     if os.name == "nt":
-        return [os.environ.get("COMSPEC", "cmd.exe")]
+        comspec = os.environ.get("COMSPEC", "").strip().strip('"')
+        if comspec and os.path.isfile(comspec):
+            return [comspec]
+        system = Path(os.environ.get("SystemRoot") or "C:\\Windows") / "System32"
+        for shell in (system / "WindowsPowerShell" / "v1.0" / "powershell.exe", shutil.which("powershell.exe"), shutil.which("pwsh.exe"), system / "cmd.exe"):
+            if shell and os.path.isfile(shell):
+                return [str(shell)]
+        return ["cmd.exe"]
     shell = os.environ.get("SHELL") or shutil.which("bash") or "/bin/sh"
     return [shell, "-l"]
 

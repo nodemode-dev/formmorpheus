@@ -1,6 +1,6 @@
 # Agents
 
-FormMorpheus has an MCP server for outside agents such as Claude Code, Codex, Cursor and Antigravity, and a terminal panel that runs a shell and those four programs beside the Stage and the Timeline. Both are for the desktop: on iPad there is no terminal panel and no Agents page in Preferences. The manual's Agents section is the person's guide; this page maps the parts.
+FormMorpheus has an MCP server for outside agents such as Claude Code, Codex, Cursor, Antigravity and Grok, and a terminal panel that runs a shell and those five programs beside the Stage and the Timeline. Both are for the desktop: on iPad there is no terminal panel and no Agents page in Preferences. The manual's Agents section is the person's guide; this page maps the parts.
 
 ## What an agent can do
 
@@ -45,7 +45,7 @@ The choice is kept in `settings.json` beside the library setting. It is sealed w
 
 | Client | File | Entry |
 |---|---|---|
-| Claude Code | `.mcp.json` | `formmorpheus` over HTTP at `http://127.0.0.1:9494/mcp` (the `FORMMORPHEUS_PORT` set when it ran, if any), and `formmorpheus-stdio` |
+| Claude Code and Grok | `.mcp.json` | `formmorpheus` over HTTP at `http://127.0.0.1:9494/mcp` (the `FORMMORPHEUS_PORT` set when it ran, if any), and `formmorpheus-stdio` |
 | Codex | `.codex/config.toml` | `formmorpheus` running `setup/mcp_stdio.py` |
 | Cursor | `.cursor/mcp.json` | `formmorpheus` running `setup/mcp_stdio.py` |
 | Antigravity | `~/.gemini/config/mcp_config.json` | `formmorpheus` running `setup/mcp_stdio.py` |
@@ -60,22 +60,22 @@ The engine queues the question, the window polls `/api/mcp/bridge/next` with its
 
 - Open it with View, Terminal or Ctrl+` (Cmd+` on macOS). New Terminal opens a shell; Claude Code opens with Shift+Ctrl+`. The panel sits at the bottom or the right (right needs a window of 900 pixels or more), is resized by dragging its edge, and keeps its side, size and open state.
 - A tab is a program in a pseudo-terminal: `ptyprocess` on macOS and Linux, `pywinpty` on Windows. On a system without one, opening a tab fails with a sentence that says so. Every terminal route needs the window's key.
-- A shell tab starts the login shell (`$SHELL -l`; `cmd.exe` on Windows) in the home folder. From source, the FormMorpheus folder is first on its PATH.
-- FormMorpheus neither installs nor signs in to Claude Code, Codex, Cursor or Antigravity. Each is found, in order, at its `FORMMORPHEUS_*_BIN` path, on the engine's PATH, in the usual install folders for the system, and on the PATH of the person's own shell. A missing program shows the line to install it, to run in a terminal.
-- Each agent tab is connected to `/mcp` with a token that works only while the tab is open. Claude Code gets a generated config file in `AgentTokens/` of the data folder (readable by the person only, removed when the tab closes) and the server name `formmorpheus_tab`. Codex and Cursor get a `formmorpheus_tab` entry in `.codex/config.toml` or `.cursor/mcp.json` of the working folder, which reads the token from `FORMMORPHEUS_INAPP_TOKEN`; a file there that FormMorpheus did not write is left alone. Antigravity works in `agent-tabs/antigravity` of the data folder, with its entry in `.agents/mcp_config.json` there, removed when the tab closes. The Claude Code, Codex and Cursor tabs work in `Agent` of the data folder, or `FORMMORPHEUS_AGENT_DIR`.
+- A shell tab starts the login shell (`$SHELL -l`) in the home folder. On Windows it starts the program `COMSPEC` names when that is a file, otherwise Windows PowerShell from the system folder, PowerShell 7, or `cmd.exe`, with no words of FormMorpheus's; the folder is the tab's process folder, so a path with spaces never goes through the command interpreter. From source, the FormMorpheus folder is first on its PATH.
+- FormMorpheus never signs in to Claude Code, Codex, Cursor, Antigravity or Grok. Each is found, in order, at its `FORMMORPHEUS_*_BIN` path, on the engine's PATH, in the usual install folders for the system, and on the PATH of the person's own shell. A missing program shows its maker's install line and an Install button: `POST /api/agents/install {kind, cols, rows}` (window key only, so no agent can call it) opens a shell tab named "Install <Program>" running the finder's `install_argv` (PowerShell on Windows, the login shell elsewhere), answers 404 for an unknown program and 409 when there is no line for this system, and forgets the finder's answers when the tab ends so the dock finds the new program and opens it. View, Install Agent Program has one command per program.
+- Each agent tab is connected to `/mcp` with a token that works only while the tab is open. Claude Code gets a generated config file in `AgentTokens/` of the data folder (readable by the person only, removed when the tab closes) and the server name `formmorpheus_tab`. Codex and Cursor get a `formmorpheus_tab` entry in `.codex/config.toml` or `.cursor/mcp.json` of the working folder, which reads the token from `FORMMORPHEUS_INAPP_TOKEN`; a file there that FormMorpheus did not write is left alone. Antigravity works in `agent-tabs/antigravity` of the data folder, with its entry in `.agents/mcp_config.json` there, removed when the tab closes. Grok works in `agent-tabs/grok`, with its entry (HTTP, the tab's own token in the header) in `.mcp.json` there, written private to the person, other entries kept, and removed when the tab closes. The Claude Code, Codex and Cursor tabs work in `Agent` of the data folder, or `FORMMORPHEUS_AGENT_DIR`.
 - Closing FormMorpheus ends every tab and drops every token.
 
 ## Configuration
 
 | Variable | What it does |
 |---|---|
-| `FORMMORPHEUS_CLAUDE_BIN`, `FORMMORPHEUS_CODEX_BIN`, `FORMMORPHEUS_CURSOR_BIN`, `FORMMORPHEUS_ANTIGRAVITY_BIN` | the path of that agent program, tried first |
+| `FORMMORPHEUS_CLAUDE_BIN`, `FORMMORPHEUS_CODEX_BIN`, `FORMMORPHEUS_CURSOR_BIN`, `FORMMORPHEUS_ANTIGRAVITY_BIN`, `FORMMORPHEUS_GROK_BIN` | the path of that agent program, tried first |
 | `FORMMORPHEUS_AGENT_DIR` | the working folder of the Claude Code, Codex and Cursor tabs (default `Agent` in the data folder) |
 | `FORMMORPHEUS_MCP_URL` | for `./formmorpheus mcp`: the engine's `/mcp` address; no engine is started then |
 | `FORMMORPHEUS_MCP_AUTOSTART` | for `./formmorpheus mcp`: `0` never starts an engine |
 | `FORMMORPHEUS_COMFY_URL` | the address of the Comfy server that `comfy_*` tools and Generate use; wins over the saved address (default `http://127.0.0.1:8188`) |
 
-The engine sets `FORMMORPHEUS_TERMINAL`, `FORMMORPHEUS_URL` and `FORMMORPHEUS_MCP_URL` in every tab, and `FORMMORPHEUS_INAPP_TOKEN` in the Codex, Cursor and Antigravity tabs. The launcher sets `FORMMORPHEUS_CALLER_DIR`. None of these is set by hand.
+The engine sets `FORMMORPHEUS_TERMINAL`, `FORMMORPHEUS_URL` and `FORMMORPHEUS_MCP_URL` in every tab, and `FORMMORPHEUS_INAPP_TOKEN` in the Codex, Cursor, Antigravity and Grok tabs. The launcher sets `FORMMORPHEUS_CALLER_DIR`. None of these is set by hand.
 
 ## Source
 
@@ -85,6 +85,6 @@ The engine sets `FORMMORPHEUS_TERMINAL`, `FORMMORPHEUS_URL` and `FORMMORPHEUS_MC
 | `backend/app/routers/agents.py`, `terminal.py` | the choice and the questions, the tabs, for the window |
 | `backend/app/services/agent_access.py`, `backend/app/core/seal.py` | the choice and its seal |
 | `backend/app/services/bridge.py` | the queue between agent calls and the window |
-| `backend/app/services/terminal.py`, `claude_code.py`, `agent_programs.py`, `agent_lookup.py` | tabs, tokens, the four programs and the finder |
+| `backend/app/services/terminal.py`, `claude_code.py`, `agent_programs.py`, `agent_lookup.py` | tabs, tokens, the five programs and the finder |
 | `setup/agents.py`, `setup/mcp_stdio.py` | `./formmorpheus agents` and `./formmorpheus mcp` |
 | `frontend/src/dock/`, `dock-adapter.ts`, `app/agent-bridge.ts` | the shared dock module, this app's adapter, the window's side of the queue |

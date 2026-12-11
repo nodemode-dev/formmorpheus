@@ -2,8 +2,8 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.50.0
-Last updated: 2026-12-09 · the window claims its key with a one-time code
+Current build version: v0.51.0
+Last updated: 2026-12-11 · the window claims its key with a one-time code; Shift and Ctrl wheel on the Timeline; Compose moves keyed content as one; Frames track headers apart from the layer tree
 
 ---
 
@@ -16,6 +16,84 @@ Last updated: 2026-12-09 · the window claims its key with a one-time code
 - **The claim.** The page takes the code from `#claim=` in its address, removes it from the address at once with `history.replaceState` (no history entry, no Referer), keeps it in sessionStorage only until the engine answers, and posts it as JSON. Any answer spends it, a refusal included; only a failed connection keeps it for a retry. A remembered key the engine no longer accepts is dropped, never used as a fallback.
 - **No key.** When the engine guards its routes (its GET `/api/window/key` answers with a boolean `claimed`) and the page has no key, the page shows KEY_MISSING instead of a window whose every request fails. The iPad's scheme handler does not answer that route, so it is unaffected. KEY_MISSING is English only for now.
 - **Consent.** An "always" answer no longer sets the stored choice to Allowed in the window: the engine keeps it per tool for this run. An answer within `SETTLE_MS` (1 s) of the questions changing is ignored and the question is shown again a second later, so a new question cannot take a click meant for another. The label for `always: 'all'` now says it covers this change, for any outside agent, until the app restarts.
+
+## 0.50.0 · the FormAI suite release: Grok, Install buttons, themes, interface size and the AppImage menu entry
+
+---
+
+## 0.50.0 · the Home side panel header: the mark, FormMorpheus, by nodemode.ai
+
+- refers-to: ui/home.ts :: the side panel's brand button; styles/shell.css :: .cv-home-brand, .cv-home-brand-mark, .cv-home-brand-text; ui/about-dialog.ts (unchanged: Version is `VERSION`)
+- kind: decision
+- logged: 2026-12-11
+- **FormDeck's header.** The side panel's first row (shown in the Library layout of the Theater) is now the app's mark (`/mark.png`, 26 px, the picture About uses), then "FormMorpheus" with "by nodemode.ai" under it, each kept to one line, where it was a lowercase name with the byline beside it, which would not fit beside the mark. The row is 40 px with 10 px below it (was 36 and 14), so the items under it stay exactly where they were; it is still the About, What's New and Help button and keeps its place in the keyboard order (`a11y.ts`).
+- **About** already shows the version from `version.ts`, beside the engine's.
+- **Seen:** headless Chrome at 75%, 100% and 150%: one line each, nothing clipped.
+
+## 0.50.0 · 26 themes with FORM-DARK, true-black AMOLED, readable text on the accent
+
+- refers-to: ui/themes.ts :: ThemeProfile (hidden, oled 'black'), THEMES (form-dark, amoled, paper, mist, sage, blossom; eight hidden), DEFAULT_THEME, EARLIER_THEME, accentInk, applyTheme (--accent-contrast, data-oled), registerSkins (base), themeSwatchesHtml; index.html (first-paint script: PROFILES, LIGHT, OLED, the earlier look kept, --accent-contrast); styles/tokens.css :: --text-on-accent, --text-on-danger, :root[data-oled="black"]; styles/{brush-studio,paint-ui15,popovers,shell,timeline-extras,w16-panels,panels}.css; ui/prefs.ts :: DEFAULT_PREFS.themeDark; ui/titlebar-tools.ts (the light or dark button); ui/settings-dialog.ts :: themeLightRow, themeDarkRow; ui/i18n/*.ts (four names)
+- kind: decision
+- logged: 2026-12-11
+- **The 26.** FormMorpheus keeps its own 13 (90s, Duck, Pro Dark, Pro Medium Gray, Pro Light Gray, Pro Light, Classic, Solarized Dark, Adwaita Light and Dark, Breeze Dark, Soft Light and Soft Dark) and takes 13 of the family set: FORM-DARK, Studio Dark, NodeMode Dark, Light, GitHub Dark, Midnight Blue, Forest, Sand, AMOLED Black, and the new light Paper, Mist, Sage and Blossom. Thirteen of the 26 are light. To make room, the family's dark themes were dropped from the end of its list: Ember, Violet Haze, Slate, Mono Ink, Deep Ocean, Rose Noir, Terminal Green and High Contrast stay in `THEMES` with `hidden`, so anyone who saved one still gets it (and sees its swatch, and finds it in the Light or Dark theme list while it is their choice); Graphite, Dusk, Fjord, Aurora and Cocoa, never offered here, are not added. User skins (`skin-*`) come on top as before and keep Studio Dark as their base.
+- **FORM-DARK** is FormPortal's AMOLED theme under that name (near-black fields, grey lines). **AMOLED Black** now takes the family's truer values with every surface `#000000` (`--bg-tertiary` too) and sets `data-oled="black"`, which also pins `--surface-raised` (menus, popovers), `--group-head` and `--bg-input` to black; FORM-DARK keeps `data-oled=""` and the shared OLED rules.
+- **Defaults.** New people start on FORM-DARK; the accent default stays `#857cf3`, the catalogue hue. Saved choices are read exactly as before and `APPEARANCE` stays 4. A profile that used FormMorpheus before without choosing a look (any `formmorpheus.` or `formmorpheus_` key, or a choice from before the redesign that was set aside) kept Studio Dark: the first-paint script writes that once as a generation-4 choice, before any module runs, so it never flashes and `themes.ts` reads it as theirs. `?no-skin` writes nothing. The Light or Dark button, and the Dark theme preference's default, go to FORM-DARK; a saved Dark theme is kept.
+- **Text on the accent.** `accentInk` (the family's: black or white by WCAG contrast) is written as `--accent-contrast` by `applyTheme` and by the first-paint script (`--accent-ink` already names accent-tinted text here). `--text-on-accent`, which every accent-filled control already uses (selected rail tabs, menu highlights, active layer rows, toggles, pills), is now `var(--accent-contrast, #fff)`, so the app's violet gets black text (6.2:1, where white gave 3.4:1). The seven danger fills that borrowed `--text-on-accent` use `--text-on-danger` (white) instead, and the two accent fills that used other text colours (`.cv-face-row.is-on`, `.cv-modkey.is-latched`) use `--text-on-accent`.
+- **Seen:** headless Chrome with an empty profile (FORM-DARK, nothing written), a profile with only `formmorpheus.prefs` (Studio Dark written once), AMOLED Black (`data-oled="black"`, black page) and Paper; the active Preferences tab's text computes to black on the violet.
+
+## 0.50.0 · Interface size in Preferences and the View menu
+
+- refers-to: ui/settings-dialog.ts :: scaleRow, scaleCustom, scaleCustomRow, syncScale, UI_SCALE_EVENT listener, Reset All Preferences; app/app.ts :: ui-zoom-in, ui-zoom-out, ui-zoom-reset, SCALE_MENU, View menu; ui/prefs.ts (UI_SCALES, uiScaleChoice, setUiScale removed); ../tests/unit/ui/prefs.test.ts (their block removed); ui/i18n/*.ts
+- kind: decision
+- logged: 2026-12-11
+- **Preferences, Interface.** "Interface size" offers the family's presets (75, 90, 100, 110, 125 and 150%) and Custom; "Custom size (%)" is always there beside it (50 to 200, steps of 5), so nothing appears or moves when Custom is picked. A typed value applies on `change`, not on each keystroke, so typing 150 never passes through 1% and 15%. Both rows follow `formai:ui-scale`, so a menu zoom shows in an open Preferences page. Picking Custom only moves the focus to the field.
+- **View, Interface Size.** Zoom In, Zoom Out (steps of 10%) and Actual Size, each disabled at its limit. They carry no keys: Ctrl/Cmd with `=`, `-` and `0` already zoom the Timeline (or the Stage under the pointer) and fit it, so `scaleChord` is not wired; the person can give these commands keys of their own in Keyboard Shortcuts.
+- **Reset All Preferences** also sets the size back to 100% (through the shell) before the page reloads.
+- **Removed.** `UI_SCALES` (80, 90, 100, 110, 125, 150%), `uiScaleChoice()` and `setUiScale()`, which kept `formmorpheus.uiZoom` and sent `formmorpheus:ui-zoom` with no listener left; the old key is carried over once by `carryOldScale`. The test block for them went with them. The "Interface scale" entry in each table became "Interface size".
+- **Seen:** the built window served by the engine in headless Chrome at 1400 by 860, at 75%, 100% and 150%: the Theater and Preferences, Interface draw without overlap. At 150% that view is 933 by 573 page pixels, and the Preferences rail starts a little left of the window's edge; that is the family's known limit (the minimum window size does not grow with the scale), not logged again.
+
+## 0.50.0 · the family's interface scale engine
+
+- refers-to: ui/ui-scale.ts (new, the family's file) :: UI_SCALE_PRESETS, clampScale, readScale, bootScale, setScale, syncScale, zoomIn, zoomOut, zoomReset, scaleChord; main.ts :: bootScale, carryOldScale, syncScale; ui/prefs.ts :: carryOldScale; ../src-tauri/src/ui_scale.rs
+- kind: decision
+- logged: 2026-12-11
+- **One size, kept by the shell.** In the desktop app the size is the web view's own page zoom: `ui_scale_set` writes `ui-scale.json` in the shell's config folder and zooms every window, and the shell's `on_page_load` applies it as each page loads, so the window never paints at another size and text stays sharp. In a browser tab (and on iPad) `bootScale()` sets CSS `zoom` on the root from `localStorage['formai.uiScale']`, first thing in `main.ts`, while `#app` is still hidden. `syncScale()` copies the shell's value into local storage so the zoom steps start from the right number.
+- **The old setting.** Preferences had an "Interface scale" choice kept in `formmorpheus.uiZoom` whose value nothing applied any more (its event had no listener). `carryOldScale()` reads it once at start: a value other than 100% becomes the family scale through `setScale` (unless a family scale is already saved), and the old key is removed either way, so the two can never both apply. When it carries a value, `syncScale` is skipped for that start so the shell's older answer cannot overwrite it.
+
+## 0.50.0 · the applications menu notice and switch
+
+- refers-to: ui/desktop-entry.ts (new) :: EntryStatus, entryStatus, onEntryStatus, setEntry, announceEntry; app/app.ts :: reveal (announceEntry after revealApp); ui/settings-dialog.ts :: entryRow, General, Applications Menu; ui/i18n/*.ts (four sentences)
+- kind: decision
+- logged: 2026-12-11
+- **Asked once.** After the app is revealed, `announceEntry` asks the shell for `desktop_entry_status` (nothing outside the desktop shell). Only when this start added the entry does it show one notice through the app's own `toast`, with a Remove action that calls `desktop_entry_set(false)`; `sessionStorage` keeps a reload of the page from showing it twice in one run. Nothing new is drawn over the window: the notice is the ordinary one, in its corner.
+- **The switch.** Preferences, General has an Applications Menu group with "Add to the applications menu (AppImage)" and a note. It is built once with the page and only hidden or shown (`setHidden`) by the status, which `onEntryStatus` hands over as soon as it is known and again after every change, so the box and the shell always agree. Outside an AppImage the group stays hidden.
+- **Words.** The notice, the group's name, the switch and the note are in all 27 tables; es-MX has its own forms of the switch and the notice. Each notice names Preferences the way its table does.
+
+## 0.50.0 · Install buttons and Install commands
+
+- refers-to: dock-adapter.ts :: install; app/app.ts :: INSTALLS, INSTALL_MENU, install-* commands, View menu; ui/i18n/*.ts (six labels)
+- kind: decision
+- logged: 2026-12-11
+- **Adapter.** `install(kind, {cols, rows})` posts to `/api/agents/install` and returns the tab's record; giving it is what makes the module draw its Install buttons and open the program when the install tab ends.
+- **Commands.** `install-claude`, `install-codex`, `install-cursor`, `install-antigravity` and `install-grok` call `dock.install(kind)`, which opens the dock when it is closed. They sit in View, Install Agent Program, after Claude Code, and in the command palette; like the other dock commands they exist only where the dock does (not on iPad). They are window commands, not engine commands, so `list_commands` never offers them to an agent.
+- **Words.** The six labels are fixed strings so the menus' `t()` finds them; each table's text follows its own `Install {program}` sentence, with Hungarian articles and Turkish case endings written out by name.
+
+## 0.50.0 · Grok in the dock adapter
+
+- refers-to: dock-adapter.ts :: OwnKind, KINDS, tabs, agentStatus; app/app.ts :: dock (Dock<OwnKind>); ui/settings-dialog.ts :: Agents page notes; ui/i18n/*.ts (the two notes)
+- kind: decision
+- logged: 2026-12-11
+- **A further kind, not a module program.** The module's `DockProgram` stays claude, codex and cursor, so Grok joins Antigravity as the adapter's own kind: `OwnKind` is `'antigravity' | 'grok'`, `tabs().builtin` and `KINDS` list it, and `agentStatus()` copies the engine's `grok` answer. Opening goes through the generic `/api/agent/{kind}/open`. `app.ts` names the dock `Dock<OwnKind>` so the next kind is one edit.
+- **Words.** The Agents page's two notes name five programs; each of the 27 tables gets the same change to its own list (the conjunction moves to Grok).
+
+## 0.50.0 · the shared dock is module 2.3.1
+
+- refers-to: dock/ (shared module 2.3.1, MANIFEST.json, CONTRACT.md); ui/i18n/*.ts (the dock's new and changed sentences); ../backend/app/routers/agents.py :: CONTRACT, TABS; ../agents/manifest.json; ../NOTICE.md
+- kind: decision
+- logged: 2026-12-11
+- **Copied whole.** `dock/` is the family's module 2.3.1, file for file with its `MANIFEST.json`, and `./formmorpheus agents sync --check` holds it there. 2.3.0 brings Grok as a fifth program, Install buttons for a missing program (the More agents row and Claude Code's not-installed note) when the adapter gives `install`, and Claude Code as the tab the dock opens on when it is installed; 2.3.1 gives the Install buttons the base button class too. Nothing in the app subclasses `Dock`, so the module's new private members meet nothing of ours.
+- **The engine's record.** `GET /api/agents` reports contract 2.3.1 and lists `grok` among the tabs; `agents/manifest.json` is written again from it.
+- **Words.** The dock's sentences go through `t(english)`. The four sentences 2.3.0 changes are replaced in place in every table that had them (keeping each entry's quote style), and the three new ones (`Install {program}`, `Installing {program} in a new tab...`, `{program} is installed. It may ask...`) are added to all 27 full tables; es-MX keeps its own forms of the three it already had. Each sentence names More agents as the table already names that menu.
 
 ## 0.49.0 · Clip spans: finite first spans, edge handles, Alt retime, Library clips, ripple drops
 

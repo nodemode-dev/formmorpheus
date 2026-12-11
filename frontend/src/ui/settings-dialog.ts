@@ -9,7 +9,8 @@ import { gesturePrefs, setFingerPaints } from './gestures';
 import { icon } from './icons';
 import { languages, onLanguage, setLanguage, t, type Lang } from './i18n';
 import { checkRow, colorRow, selectRow, sliderRow } from './panels/controls';
-import { SCRUB_SPEEDS, UI_FONT_SIZES, UI_SCALES, UNDO_CHOICES, loadPrefs, savePrefs, setUiScale, uiScaleChoice, type Prefs, type ScrubSpeed, type UiFontSize } from './prefs';
+import { SCRUB_SPEEDS, UI_FONT_SIZES, UNDO_CHOICES, loadPrefs, savePrefs, type Prefs, type ScrubSpeed, type UiFontSize } from './prefs';
+import { UI_SCALE_EVENT, UI_SCALE_PRESETS, readScale, setScale } from './ui-scale';
 import { LibraryFolderDialog } from './library-folder';
 import { THEATER_LAYOUTS, setTheaterLayout, theaterLayout } from './shell-opts';
 import { NEW_MOVIE_LAYOUTS, chooseNewMovieLayout, newMovieLayout } from './interface-pref';
@@ -18,6 +19,7 @@ import { PenSettingsPage } from './pen-settings';
 import { THEMES, readChoice, setAccent, setIntensity, setTheme, themeSwatchesHtml } from './themes';
 import { VIDEO_TOOLS, VideoToolsPage } from './video-tools';
 import { COMFY_SECTION, ComfySettingsPage } from './comfy-settings';
+import { onEntryStatus, setEntry } from './desktop-entry';
 
 const RAIL_KEY = 'formmorpheus.prefsRailCollapsed';
 const AUTOSAVE_CHOICES: ReadonlyArray<readonly [string, string]> = [['0', 'Off'], ['10', '10 s'], ['30', '30 s'], ['60', '1 min'], ['300', '5 min']];
@@ -57,11 +59,21 @@ export class SettingsDialog extends Dialog {
   private readonly accentRow = colorRow('Accent', (v) => { setAccent(v); this.sync(); });
   private readonly intensityRow = sliderRow('Accent intensity (%)', 0, 150, 5, (v) => setIntensity(v / 100));
   private readonly themeAutoRow = checkRow('Match System Appearance', (v) => this.change({ themeAuto: v }));
-  private readonly themeLightRow = selectRow('Light theme', Object.entries(THEMES).filter(([, th]) => th.light).map(([k, th]) => [k, th.label] as const), (v) => this.change({ themeLight: v }));
-  private readonly themeDarkRow = selectRow('Dark theme', Object.entries(THEMES).filter(([, th]) => !th.light).map(([k, th]) => [k, th.label] as const), (v) => this.change({ themeDark: v }));
+  private readonly themeLightRow = selectRow('Light theme', Object.entries(THEMES).filter(([k, th]) => th.light && (!th.hidden || k === this.prefs.themeLight)).map(([k, th]) => [k, th.label] as const), (v) => this.change({ themeLight: v }));
+  private readonly themeDarkRow = selectRow('Dark theme', Object.entries(THEMES).filter(([k, th]) => !th.light && (!th.hidden || k === this.prefs.themeDark)).map(([k, th]) => [k, th.label] as const), (v) => this.change({ themeDark: v }));
   private readonly languageRow = selectRow('Language', languages(), (v) => { this.change({ language: v as Lang }); void setLanguage(v as Lang); });
   private readonly fontSizeRow = selectRow('Text size', UI_FONT_SIZES, (v) => this.change({ uiFontSize: v as UiFontSize }));
-  private readonly scaleRow = selectRow('Interface scale', UI_SCALES, (v) => setUiScale(v));
+  private readonly scaleRow = selectRow('Interface size', [...UI_SCALE_PRESETS.map((p) => [String(p), `${Math.round(p * 100)}%`] as const), ['custom', 'Custom']], (v) => {
+    if (v === 'custom') this.scaleCustom.focus();
+    else void setScale(Number(v));
+  });
+  private readonly scaleCustom = el<HTMLInputElement>('<input class="cv-input" type="number" min="50" max="200" step="5" inputmode="numeric">');
+  private readonly scaleCustomRow = (() => {
+    const row = el('<label class="cv-field"><span>Custom size (%)</span></label>');
+    row.append(this.scaleCustom);
+    this.scaleCustom.addEventListener('change', () => { const v = this.scaleCustom.valueAsNumber; if (Number.isFinite(v)) void setScale(v / 100); else this.syncScale(readScale()); });
+    return row;
+  })();
   private readonly animationsRow = checkRow('Animations', (v) => this.change({ animations: v }));
   private readonly gpuRow = checkRow('GPU compositing', (v) => this.change({ gpu: v }));
   private readonly noticeRow = selectRow('Notice time', NOTICE_CHOICES, (v) => this.change({ noticeSeconds: Number(v) }));
@@ -82,6 +94,7 @@ export class SettingsDialog extends Dialog {
   private readonly snapAlwaysRow = checkRow('Snap Stage drags to the frame without Shift (otherwise only while Shift or a second finger is held)', (v) => this.change({ stageSnapAlways: v }));
   private readonly fingerPaintRow = checkRow('Paint with finger', (v) => setFingerPaints(v));
   private readonly confirmDeleteRow =checkRow('Ask before deleting content', (v) => this.change({ confirmDelete: v }));
+  private readonly entryRow = checkRow('Add to the applications menu (AppImage)', (v) => void setEntry(v));
   private readonly agentsRow = selectRow(t('Outside agents'), [['ask', t('Ask')], ['allowed', t('Allowed')], ['blocked', t('Blocked')]], (v) => {
     void outsideAgents.set(v as StoredChoice).then(() => setHidden(this.agentsChanged, true), () => { toast(t('The engine did not keep the Outside agents setting. Start it with ./formmorpheus, then try again.'), 'error'); void this.loadAgents(); });
   });
@@ -142,20 +155,23 @@ export class SettingsDialog extends Dialog {
         try {
           for (const k of Object.keys(localStorage)) if (k.startsWith('formmorpheus.') || k.startsWith('formmorpheus_') || k === 'nodemode_ui_settings') localStorage.removeItem(k);
         } catch { /* storage blocked */ }
-        location.reload();
+        void setScale(1).catch(() => 1).then(() => location.reload());
       });
     });
+    const entryGroup = grp('Applications Menu', this.entryRow.el, nt('On, FormMorpheus keeps an entry with its icon in your desktop\'s applications menu that opens this AppImage, and moves it with the file. Off removes the entry.'));
+    onEntryStatus((s) => { setHidden(entryGroup, !s?.appimage); this.entryRow.set(s?.enabled === true); });
     add('General',
       grp('Startup', this.homeRow.el, this.homeCloseRow.el, this.whatsNewRow.el, nt('The Theater, your wall of movies, covers the stage while no movie is open. What\'s New lists the recent additions and opens once after an update when the third choice is on.')),
       grp('Theater', this.layoutRow.el, nt('Gallery shows your movies as a wall of posters with their names. Library adds a standing sidebar, filter and sort, and each movie\'s kind and age.')),
       grp('New movies', this.newLayoutRow.el, nt('Dream puts the Stage over the Timeline of blocks. Frames adds a frame grid, a tools column, Properties and the Library. Each movie remembers the interface it was last open in.')),
       grp('Symbols', this.buttonsRow.el, nt('Adds Button to the symbol types. A button has Up, Over, Down and Hit frames; the HTML export makes it answer the pointer, and elsewhere it shows its Up frame.')),
       grp('Saving', this.autosaveRow.el, nt('A movie is in the Theater from the moment you make it, and every step you take is written to it within a moment. There is nothing to save. This interval is a safety net: it writes the open movie again if a write was ever missed.')),
+      entryGroup,
       grp('Settings Storage', pathRow('Settings folder', this.dataPath), pathRow('Library folder', this.libraryPath), this.libraryBtn, nt('The library is where your movies are kept: on this computer, in iCloud Drive or in a folder of your own. Window preferences such as this page, the theme and the interface scale stay in this window\'s own storage.')),
       grp('Reset', reset));
     add('Interface',
       grp('Theme', this.grid, nt('Right-click a theme to favorite it. Theme and accent are shared with the other Form apps on this device.'), this.accentRow.el, this.intensityRow.el, nt('Intensity sets how strongly the accent tints what it marks; 100% is the design\'s.'), this.themeAutoRow.el, cols(this.themeLightRow.el, this.themeDarkRow.el), nt('Match System Appearance switches between the light and dark theme chosen here when the appearance of the computer changes.')),
-      grp('Language, Text and Scale', this.languageRow.el, nt('The language of the whole interface. Names you give movies and layers stay as you wrote them.'), cols(this.fontSizeRow.el, this.scaleRow.el)),
+      grp('Language, Text and Scale', this.languageRow.el, nt('The language of the whole interface. Names you give movies and layers stay as you wrote them.'), cols(this.fontSizeRow.el, this.scaleRow.el), this.scaleCustomRow, nt('Interface size makes the whole window larger or smaller, from 50% to 200%. View, Interface Size has Zoom In, Zoom Out and Actual Size.')),
       grp('Motion and Notices', this.animationsRow.el, this.noticeRow.el),
       grp('Performance', this.gpuRow.el, nt('Draws the Stage and exports on the graphics card when it gives the same picture as the processor. Off, or without WebGL 2, everything is drawn on the processor.')));
     add('Timeline',
@@ -189,9 +205,9 @@ export class SettingsDialog extends Dialog {
     terminalRow.append(terminalBtn);
     if (platform.kind === 'ipad') terminalRow.hidden = true;
     if (platform.kind !== 'ipad') add('Agents',
-      grp('Outside Agents', this.agentsRow.el, this.agentsChanged, this.agentsNoKeyring, nt(t('Off by default. Ask: an outside agent such as Claude Code, Codex, Cursor or Antigravity asks you in this window before it changes a movie. Allowed: it works without asking. Blocked: every agent is refused, the ones in the terminal panel included.'))),
+      grp('Outside Agents', this.agentsRow.el, this.agentsChanged, this.agentsNoKeyring, nt(t('Off by default. Ask: an outside agent such as Claude Code, Codex, Cursor, Antigravity or Grok asks you in this window before it changes a movie. Allowed: it works without asking. Blocked: every agent is refused, the ones in the terminal panel included.'))),
       grp('Connect a Client', mcpRow('MCP address', `http://127.0.0.1:${mcpPort}/mcp`), mcpRow('Standard input and output', './formmorpheus mcp'), nt(t('Give an MCP client the address, or, for a client that starts its own server, the command, run in the FormMorpheus folder.'))),
-      grp('Terminal', terminalRow, nt(t('The terminal panel runs a shell, Claude Code, Codex, Cursor and Antigravity beside the Stage and the Timeline.'))));
+      grp('Terminal', terminalRow, nt(t('The terminal panel runs a shell, Claude Code, Codex, Cursor, Antigravity and Grok beside the Stage and the Timeline.'))));
     for (const name of SECTION_ORDER) {
       const tab = this.nav.querySelector<HTMLElement>(`[data-section="${name}"]`), card = this.sections.get(name);
       if (tab?.parentElement) tab.parentElement.appendChild(tab);
@@ -249,6 +265,14 @@ export class SettingsDialog extends Dialog {
       this.sync();
     });
     this.showSection('General');
+    document.addEventListener(UI_SCALE_EVENT, () => this.syncScale(readScale()));
+  }
+
+  private syncScale(scale: number): void {
+    const preset = UI_SCALE_PRESETS.find((p) => Math.abs(p - scale) < 0.001);
+    this.scaleRow.set(preset === undefined ? 'custom' : String(preset));
+    const pct = String(Math.round(scale * 100));
+    if (this.scaleCustom.value !== pct) this.scaleCustom.value = pct;
   }
 
   show(section?: string): void {
@@ -267,7 +291,7 @@ export class SettingsDialog extends Dialog {
     this.themeDarkRow.set(p.themeDark);
     this.languageRow.set(p.language);
     this.fontSizeRow.set(p.uiFontSize);
-    this.scaleRow.set(uiScaleChoice());
+    this.syncScale(readScale());
     this.animationsRow.set(p.animations);
     this.gpuRow.set(p.gpu);
     this.noticeRow.set(String(p.noticeSeconds));

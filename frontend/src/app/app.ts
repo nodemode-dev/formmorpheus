@@ -124,7 +124,9 @@ import { gestures } from '../ui/gestures';
 import { TrackMenu } from '../ui/track-menu';
 import { VERSION } from '../version';
 import { Dock } from '../dock/dock';
-import { formmorpheusDock, outsideAgents, reserveDock } from '../dock-adapter';
+import { formmorpheusDock, outsideAgents, reserveDock, type OwnKind } from '../dock-adapter';
+import { announceEntry } from '../ui/desktop-entry';
+import { UI_SCALE_MAX, UI_SCALE_MIN, readScale, zoomIn, zoomOut, zoomReset } from '../ui/ui-scale';
 import { startAgentBridge } from './agent-bridge';
 
 const SHELL = `<div class="cv-app fm-app">
@@ -148,6 +150,9 @@ const SHELL = `<div class="cv-app fm-app">
 /** Create > Flipbook frame rates: the submenu under Flipbook. */
 const FLIP_RATES = [6, 8, 12, 15, 24, 30];
 const FLIP_FPS_MENU = { label: 'Flipbook at frame rate', items: FLIP_RATES.map((n) => `add-flipbook-${n}`) };
+const INSTALLS = [['claude', 'Install Claude Code'], ['codex', 'Install Codex'], ['cursor', 'Install Cursor'], ['antigravity', 'Install Antigravity'], ['grok', 'Install Grok']] as const;
+const INSTALL_MENU = { label: 'Install Agent Program', items: INSTALLS.map(([kind]) => `install-${kind}`) };
+const SCALE_MENU = { label: 'Interface Size', items: ['ui-zoom-in', 'ui-zoom-out', 'ui-zoom-reset'] };
 /** The Create menu: what to make, then what to bring in. */
 /** Under the card's More row: what the four tiles and three rows leave out. */
 const CREATE_MORE: CreateItem[] = [FLIP_FPS_MENU, 'add-vector', ...SHAPE_CREATE_ITEMS, '-', 'import-audio', 'record-audio', 'ai-voice', 'subtitles', ...(platform.kind === 'ipad' ? [] : ['-', 'comfy-generate']), '-', 'create-opens-paint'];
@@ -890,7 +895,7 @@ export function startApp(): void {
     run: () => buildPanel.toggle(),
   });
   reserveDock(platform.kind === 'ipad');
-  const dock: Dock<'antigravity'> | null = platform.kind === 'ipad' ? null : new Dock(formmorpheusDock({
+  const dock: Dock<OwnKind> | null =platform.kind === 'ipad' ? null : new Dock(formmorpheusDock({
     context: () => {
       const m = engine.movie;
       if (!m) return 'FormMorpheus window: no movie open';
@@ -908,6 +913,7 @@ export function startApp(): void {
       { id: 'view-terminal', label: 'Terminal', icon: 'terminal', keys: ['Mod+`'], checked: () => dock.isOpen(), run: () => dock.toggle() },
       { id: 'new-terminal', label: 'New Terminal', icon: 'terminal', run: () => { void dock.newTerminal(); } },
       { id: 'claude-code', label: 'Claude Code', icon: 'agent', keys: ['Shift+Mod+`', 'Shift+Mod+~'], run: () => { void dock.show('claude'); } },
+      ...INSTALLS.map(([kind, label]) => ({ id: `install-${kind}`, label, icon: 'terminal', group: 'View', run: () => { void dock.install(kind); } })),
     );
     void outsideAgents.restore();
     startAgentBridge({
@@ -921,6 +927,11 @@ export function startApp(): void {
       speak: (req, frame) => speakAt(req, frame),
     });
   }
+  commands.add(
+    { id: 'ui-zoom-in', label: 'Zoom In', group: 'View', enabled: () => readScale() < UI_SCALE_MAX, run: () => { void zoomIn(); } },
+    { id: 'ui-zoom-out', label: 'Zoom Out', group: 'View', enabled: () => readScale() > UI_SCALE_MIN, run: () => { void zoomOut(); } },
+    { id: 'ui-zoom-reset', label: 'Actual Size', group: 'View', enabled: () => readScale() !== 1, run: () => { void zoomReset(); } },
+  );
   for (const [id, keys] of Object.entries(prefs.shortcuts)) if (commands.get(id)) commands.setKeys(id, keys);
   paint.useCommands(commands);
 
@@ -931,7 +942,7 @@ export function startApp(): void {
     { label: 'Edit', items: ['undo', 'redo', '-', 'cut', 'copy', 'paste', 'duplicate', 'duplicate-after', 'delete', '-', 'select-all', 'deselect', '-', 'recovery', 'recovery-points', 'recover-lost', '-', 'shortcuts', ...(platform.features.penLink ? ['pen-link'] : []), 'settings'] },
     { label: 'Movie', items: ['movie-settings', 'fit-to-content', '-', 'play', 'prev-frame', 'next-frame', 'go-start', 'go-end', '-', 'loop-in', 'loop-out', 'loop-clear'] },
     { label: 'Content', items: [{ label: 'Add', items: ['add-drawing', 'add-flipbook', FLIP_FPS_MENU, 'add-text', ...SHAPE_CREATE_ITEMS, 'add-track', 'add-starter-scene', '-', 'import-photo', 'import-video', 'import-audio', 'import-file', '-', 'record-audio', 'ai-voice', 'subtitles'] }, '-', 'split', 'fill-duration', 'push-content-left', 'push-content-right', 'flip-order', '-', { label: 'Size on Stage', items: ['size-fit', 'size-fill', 'size-original', '-', { label: 'Default on import', items: ['import-size-fit', 'import-size-fill', 'import-size-original'] }] }, { label: 'Speed', items: ['reverse-clip', 'freeze-frame', 'speed-reset'] }, { label: 'Keyframe tools', items: ['key-reverse', '-', 'keys-loop', 'keys-pingpong', 'keys-cycle', '-', 'keys-orient', 'keys-thin'] }, '-', 'group', 'ungroup', 'character.make', 'character.save', 'character.mouth', 'character.builder', 'character.builder-edit', { label: 'Actions', items: ACTION_MENU_ITEMS }] },
-    { label: 'View', items: ['home', '-', 'mode-compose', 'mode-perform', 'mode-keyframe', '-', 'multi-select', 'timeline-in', 'timeline-out', 'timeline-in-h', 'timeline-out-h', 'timeline-in-v', 'timeline-out-v', 'timeline-fit', 'timeline-zoom-selection', 'timeline-zoom-loop', 'timeline-headers', 'timeline-collapse', 'timeline-expand', 'track-lock', 'timeline-snap', 'snap-seconds', 'timeline-ruler-drag', 'preview-sounds', 'marker-add', 'marker-prev', 'marker-next', 'beat-markers', 'marker-clear', 'graph-editor', 'media-bin', 'characters-panel', 'build-panel', '-', 'stage-options', { label: 'Stage', items: ['stage-zoom-in', 'stage-zoom-out', 'stage-fit', 'stage-zoom-100', '-', 'stage-rotate-left', 'stage-rotate-right', 'stage-rotate-reset', '-', 'stage-background', 'stage-timecode'] }, 'stage-fullscreen', ...(dock ? ['-', 'view-terminal', 'new-terminal', 'claude-code'] : []), '-', 'search', ...(platform.kind === 'ipad' ? [] : ['-', 'chrome-hide-menu', 'chrome-hide-status', 'menus-in-window', 'custom-title-bar'])] },
+    { label: 'View', items: ['home', '-', 'mode-compose', 'mode-perform', 'mode-keyframe', '-', 'multi-select', 'timeline-in', 'timeline-out', 'timeline-in-h', 'timeline-out-h', 'timeline-in-v', 'timeline-out-v', 'timeline-fit', 'timeline-zoom-selection', 'timeline-zoom-loop', 'timeline-headers', 'timeline-collapse', 'timeline-expand', 'track-lock', 'timeline-snap', 'snap-seconds', 'timeline-ruler-drag', 'preview-sounds', 'marker-add', 'marker-prev', 'marker-next', 'beat-markers', 'marker-clear', 'graph-editor', 'media-bin', 'characters-panel', 'build-panel', '-', 'stage-options', { label: 'Stage', items: ['stage-zoom-in', 'stage-zoom-out', 'stage-fit', 'stage-zoom-100', '-', 'stage-rotate-left', 'stage-rotate-right', 'stage-rotate-reset', '-', 'stage-background', 'stage-timecode'] }, 'stage-fullscreen', SCALE_MENU, ...(dock ? ['-', 'view-terminal', 'new-terminal', 'claude-code', INSTALL_MENU] : []), '-', 'search', ...(platform.kind === 'ipad' ? [] : ['-', 'chrome-hide-menu', 'chrome-hide-status', 'menus-in-window', 'custom-title-bar'])] },
     { label: 'Help', items: ['help-center', 'help', 'help-tutorials', 'help-idea', 'help-web', 'whats-new', 'tour', '-', 'reset-examples', '-', 'about'] },
   );
   const syncRecentCommands = (): void => {
@@ -1153,5 +1164,5 @@ export function startApp(): void {
 
   applyShellPrefs(prefs);
   const faces = Promise.all(['400', '500', '600'].map((w) => document.fonts.load(`${w} 12px Inter`)));
-  void Promise.race([faces, new Promise((r) => window.setTimeout(r, 2500))]).then(() => requestAnimationFrame(() => revealApp()));
+  void Promise.race([faces, new Promise((r) => window.setTimeout(r, 2500))]).then(() => requestAnimationFrame(() => { revealApp(); void announceEntry(); }));
 }

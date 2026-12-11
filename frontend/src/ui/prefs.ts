@@ -1,5 +1,6 @@
 import { THEMES, readChoice, setTheme } from './themes';
 import { isLang, LANG_CODES, type Lang } from './i18n/langs';
+import { setScale } from './ui-scale';
 
 export type DialogValue = string | boolean;
 export type UiFontSize = 'small' | 'default' | 'large' | 'larger';
@@ -67,7 +68,7 @@ export interface Prefs {
 
 export const DEFAULT_PREFS: Prefs = {
   language: 'en', autoShowHome: true, homeOnLastClose: true, whatsNewAuto: true, whatsNewSeen: '', noticeSeconds: 0,
-  uiFontSize: 'default', animations: true, themeAuto: false, themeLight: 'light', themeDark: 'studio', favouriteThemes: [],
+  uiFontSize: 'default', animations: true, themeAuto: false, themeLight: 'light', themeDark: 'form-dark', favouriteThemes: [],
   shortcuts: {}, menuHidden: [], menuColors: {}, dialogValues: {}, recent: [], undoDepth: 250, recentUndo: 100, stageUndoButtons: true, autosaveSeconds: 30,
   stageShare: 0.56, scrubSpeed: 'medium', undoGestures: true, rotatePinch: true, secondFinger: true, touchHold: true, penHover: true, penRoll: true, penPlay: false, confirmDelete: false, multiFinger: false, showTips: true, tipsSeen: [], tourDone: false, gpu: true, stageSnapAlways: false, linkedSources: [],
 };
@@ -225,13 +226,15 @@ function scalePxFonts(k: number): void {
   pxFontSheet.textContent = css;
 }
 
-export const UI_SCALES: ReadonlyArray<readonly [string, string]> = [['0.8', '80%'], ['0.9', '90%'], ['1', '100%'], ['1.1', '110%'], ['1.25', '125%'], ['1.5', '150%']];
-export function uiScaleChoice(): string {
-  try { const v = localStorage.getItem('formmorpheus.uiZoom') ?? '1'; return UI_SCALES.some(([k]) => k === v) ? v : '1'; } catch { return '1'; }
-}
-export function setUiScale(v: string): void {
-  try { localStorage.setItem('formmorpheus.uiZoom', v); } catch { /* kept for this session only */ }
-  window.dispatchEvent(new Event('formmorpheus:ui-zoom'));
+export function carryOldScale(): boolean {
+  try {
+    const old = localStorage.getItem('formmorpheus.uiZoom');
+    if (old === null) return false;
+    localStorage.removeItem('formmorpheus.uiZoom');
+    if (localStorage.getItem('formai.uiScale') !== null || !Number.isFinite(Number(old)) || Number(old) === 1) return false;
+    void setScale(Number(old));
+    return true;
+  } catch { return false; }
 }
 
 let systemScheme: MediaQueryList | null = null;

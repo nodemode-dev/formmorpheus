@@ -134,6 +134,26 @@ async def agent_open(kind: str, body: AgentBody, request: Request) -> dict:
         raise HTTPException(status_code=500, detail=f"{agent_programs.PROGRAMS[kind]['title']} could not start: {exc}") from None
 
 
+class InstallBody(BaseModel):
+    kind: str = Field(max_length=40)
+    cols: int = Field(100, ge=10, le=500)
+    rows: int = Field(30, ge=4, le=200)
+
+
+@router.post("/agents/install")
+async def agents_install(body: InstallBody, request: Request) -> dict:
+    _mine(request)
+    terminal.bind(asyncio.get_running_loop())
+    try:
+        return agent_programs.install_tab(body.kind, body.cols, body.rows)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="There is no such agent program.") from None
+    except LookupError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"The install could not start: {exc}") from None
+
+
 @router.websocket("/terminal/{sid}/stream")
 async def attach(ws: WebSocket, sid: str) -> None:
     await ws.accept()

@@ -119,7 +119,8 @@
   --bg-input: var(--bg-tertiary);
   --bg-hover: rgba(255, 255, 255, 0.06);
   --bg-scrim: rgba(0, 0, 0, 0.6);
-  --text-on-accent: #fff;
+  --text-on-accent: var(--accent-contrast, #fff);
+  --text-on-danger: #fff;
   --text-on-cta: #000;          /* the homepage New Flow button: black on accent */
   --border-soft: rgba(255, 255, 255, 0.08);
   --accent-tint: color-mix(in srgb, var(--accent-color) 6%, transparent);
@@ -196,6 +197,11 @@
   --border-soft: rgba(255, 255, 255, 0.12);
   --surface-1: var(--bg-primary);
   --line-0: var(--border-color);
+}
+:root[data-oled="black"] {
+  --surface-raised: #000000;
+  --group-head: #000000;
+  --bg-input: #000000;
 }
 
 body.theme-light {

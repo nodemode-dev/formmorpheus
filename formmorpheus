@@ -23,7 +23,7 @@ usage: ./formmorpheus [command]
   doctor              check the toolchain, installs and ports
   lint               text lint: no em dash, emoji, attribution trailers or banned names
   test [layer]        run the tests: interface (vitest), engine (pytest), or both when no layer is given
-  agents install     set up Claude Code, Codex, Cursor and Antigravity for FormMorpheus (--dry-run shows what)
+  agents install     set up Claude Code, Codex, Cursor, Antigravity and Grok for FormMorpheus (--dry-run shows what)
   agents sync         mirror the skill pack and write agents/manifest.json (--check: exit 1 when stale)
   mcp                 FormMorpheus as an MCP server on standard input and output (for clients that start one)
   version             the version and build

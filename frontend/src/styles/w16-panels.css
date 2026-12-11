@@ -64,7 +64,7 @@
 .fm-lp-txt { height: 28px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-pill); background: var(--surface-raised); color: var(--text-primary); font: inherit; font-size: var(--fs-12); font-weight: 600; cursor: default; }
 .fm-lp-txt:hover { background: var(--accent-color); color: var(--text-on-accent); }
 .fm-lp-txt.is-danger { color: var(--danger-text); }
-.fm-lp-txt.is-danger:hover { background: var(--danger-fill); color: var(--text-on-accent); }
+.fm-lp-txt.is-danger:hover { background: var(--danger-fill); color: var(--text-on-danger); }
 .fm-lp-txt[hidden], .fm-lp-single[hidden] { display: none; }
 /* a row picked up to move lifts as a small card over the others */
 .fm-lp-row.is-lifted { scale: 0.94; border-radius: 14px; box-shadow: 0 10px 28px color-mix(in srgb, var(--shadow-color) 50%, transparent), 0 0 0 1px color-mix(in srgb, var(--text-on-accent) 30%, transparent); }
