@@ -184,6 +184,7 @@ More path tools:
 - **Knife** (Y): drag a line across paths to cut every path it crosses where it crosses.
 - **Path Eraser** (R): rub along paths to take out the parts under it; what is left stays as paths.
 - **To Path** in the bar turns the picked brush strokes into filled paths of their outline, and the picked fills into paths of their own outline, so you can edit them point by point.
+- **Fill** (K) outside a closed path also stops at path lines, so an area closed by several open paths fills like one closed by brush strokes.
 - **Add, Subtract, Intersect and Exclude** take closed paths too. When a path is among the picked items, the result is a path, not a fill.
 
 ## Symbols

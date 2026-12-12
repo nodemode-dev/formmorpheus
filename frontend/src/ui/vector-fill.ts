@@ -1,8 +1,9 @@
-// The Fill tool of a Vector drawing: the closed area under a click, bounded by the drawing's strokes, as an SVG path.
+// The Fill tool of a Vector drawing: the closed area under a click, bounded by the drawing's strokes and path lines, as an SVG path.
 // The strokes are drawn into a mask grown by the gap (so a small break in a line still closes the area), the area is
 // flooded from the click, grown again so it tucks under the lines, and its edges are traced into rings.
 import type { VecFrame } from '../engine/vector-types';
 import { pathOf } from '../engine/vector-draw';
+import { pathD } from '../engine/vector-paths';
 import { ringsToD, simplify, type Ring } from '../engine/vector-path';
 
 export type FillResult = { d: string } | { error: 'leak' | 'line' | 'tiny' };
@@ -102,6 +103,12 @@ export function fillAt(f: VecFrame, width: number, height: number, x: number, y:
     const p = pathOf(st);
     ctx.fill(p, 'nonzero');
     if (gap > 0) ctx.stroke(p);
+  }
+  for (const vp of f.paths ?? []) {
+    if (!vp.stroke || vp.pts.length < 2) continue;
+    const p = new Path2D(pathD(vp.pts, vp.closed));
+    ctx.lineWidth = Math.max(0.5, (vp.width ?? 1) + gap * 2);
+    ctx.stroke(p);
   }
   const img = ctx.getImageData(0, 0, w, h).data;
   const wall = new Uint8Array(w * h);

@@ -10,6 +10,7 @@ The rest of the path tools: draw paths freehand, smooth, join, cut and rub them 
 - Pencil (N), Smooth (M), Join (J), Scissors (C), Knife (Y) and Path Eraser (R) in the Vector drawing's bar.
 - To Path turns the picked brush strokes and fills into editable paths.
 - Add, Subtract, Intersect and Exclude work on closed paths; with a path among the picked items, the result stays a path.
+- Fill stops at path lines as well as brush strokes.
 
 ### Fixed
 - J and L no longer start the Timeline shuttle while the Vector drawing is open.

@@ -9,7 +9,7 @@ Last updated: 2026-12-12 · the rest of the path tools
 
 ## 0.57.0 · The rest of the path tools
 
-- refers-to: engine/vector-path-ops.ts; engine/vector.ts :: itemArea, combine (closed paths); ui/vector-path-tools.ts :: PathTool, PATH_TOOLS, TRAIL_TOOLS, replaceWithPieces, joinFrom, endHit, endTrail, down, move, up, draw, reset; ui/vector-editor.ts :: TOOLS, To Path, toPath, areaOp; app/shuttle-commands.ts :: keydown guard
+- refers-to: engine/vector-path-ops.ts; engine/vector.ts :: itemArea, combine (closed paths); ui/vector-path-tools.ts :: PathTool, PATH_TOOLS, TRAIL_TOOLS, replaceWithPieces, joinFrom, endHit, endTrail, down, move, up, draw, reset; ui/vector-editor.ts :: TOOLS, To Path, toPath, areaOp; ui/vector-fill.ts :: fillAt (path walls); app/shuttle-commands.ts :: keydown guard
 - kind: feature
 - logged: 2026-12-12
 
@@ -21,6 +21,7 @@ Last updated: 2026-12-12 · the rest of the path tools
 - **Keys go when the points change count.** A path cut, joined or replaced loses its point keys (0.58.0): keys are only valid for the same number of points.
 - **To Path.** A brush stroke's outline is `strokeRing`, thinned and smoothed into one closed filled path in the stroke's colour. A fill's SVG data is read segment by segment (M, L, C, Q, Z; quadratics as their equal cubics), so a fill becomes paths exactly.
 - **Combine with paths.** `itemArea` flattens a closed path into a ring for the clipping library, and `combine` orders paths between fills and strokes. When a path is among the picked items the editor turns the result fill back into paths, with the first picked path's line.
+- **Fill regions bounded by paths.** `fillAt` strokes each path that has a line into the wall mask at its width plus the gap, so open paths that meet close an area as brush strokes do. Paths with only a fill are not walls; a click inside a closed path is still taken by the path fill before `fillAt` runs.
 - **Shuttle guard.** The J/K/L shuttle listens in the capture phase ahead of the editor, so J (Join) also stepped the Playhead back. It now stands down while the vector bar is showing, as it already did for Draw and Paint.
 
 ## 0.56.0 · Editable vector paths and the pen tools
