@@ -11,8 +11,8 @@ export const RELEASES: readonly Release[] = [
       { title: 'A Timeline of channels', text: 'Channels shows the keys of the active layer and the pinned ones; Sequencer shows every block, sound and marker; Graph shows the curves. Hide a kind of channel from its right-click menu.', command: 'timeline-tab-channels' },
       { title: 'Frame by frame in the Timeline', text: 'A Frame-by-Frame layer starts a drawing open for drawing; New, Duplicate and Delete Frame and the frame interval sit in the Timeline bar while you draw.', command: 'frames-new-fbf-layer' },
       { title: 'Dream is the Studio', text: 'Dream lays out the same layers and Timeline for building and staging: the Build panel, the Stage, the Layers panel with Properties and the Library, and the Sequencer.', command: 'interface-dream' },
-      { title: 'Editable vector paths', text: 'Vector drawings hold paths with points and handles: Pen, Curvature, Direct Selection, Pencil, Smooth, Join, Scissors, Knife and Path Eraser, To Path, and Add, Subtract, Intersect and Exclude on paths.', command: 'frames-edit-drawing' },
-      { title: 'Point animation', text: 'With Animate Points on, a change to a path at another frame makes point keys; the points travel from key to key, and each animated path gets a Points row in the Timeline.', command: 'frames-edit-drawing' },
+      { title: 'Editable vector paths', text: 'Vector drawings hold paths with points and handles: Pen, Curvature, Direct Selection, Pencil, Smooth, Join, Scissors, Knife and Path Eraser, To Path, and Add, Subtract, Intersect and Exclude on paths.', command: 'add-vector' },
+      { title: 'Point animation', text: 'With Animate Points on, a change to a path at another frame makes point keys; the points travel from key to key, and each animated path gets a Points row in the Timeline.', command: 'add-vector' },
     ],
   },
   {

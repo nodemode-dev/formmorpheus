@@ -654,8 +654,9 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => {
         const on = !(main.classList.contains('fr-build') && main.classList.contains('has-build'));
         setClass(main, 'fr-build', on);
+        // closing it here only hides it in Frames: Dream keeps its own Build column as it was
         const panelOn = !!commands.get('build-panel')?.checked?.();
-        if (on !== panelOn) commands.run('build-panel');
+        if (on && !panelOn) commands.run('build-panel');
         try { localStorage.setItem('formmorpheus.frames.build', on ? '1' : '0'); } catch { /* not kept */ }
         window.dispatchEvent(new Event('resize'));
       },
