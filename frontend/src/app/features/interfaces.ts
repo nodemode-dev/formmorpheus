@@ -8,7 +8,7 @@ import * as keyOps from '../../engine/key-ops';
 import { evalLane, laneFrames } from '../../engine/keys';
 import { layoutOf, withLayout } from '../../engine/layout';
 import { groupCtx } from '../../engine/group-ctx';
-import type { Content, Ease, LibItem, Movie, UiLayout } from '../../engine/types';
+import type { Content, Ease, KeyKind, LibItem, Movie, UiLayout } from '../../engine/types';
 import { tf } from '../../ui/i18n-fill';
 import { holdTo, insertFrames, pullBack, removeFrames, removeKeyAt } from '../../engine/frame-ops';
 import { innerBase, updateAny, withinOwner } from '../../engine/group-inner-ops';
@@ -19,7 +19,7 @@ import { duplicateTrack } from '../../engine/track-ops';
 import { flipIndexAt, flipStartOf } from '../../engine/model';
 import { insertFrame, splitFrame } from '../../engine/flip-ops';
 import { srcFrame } from '../../engine/retime';
-import { FrameGrid } from '../../ui/frames-grid';
+import { FrameGrid, hiddenLanes, setLaneHidden } from '../../ui/frames-grid';
 import { FramesDock, type DockSymbols } from '../../ui/frames-dock';
 import { LayersTree } from '../../ui/layers-tree';
 import { addLayerAt, deleteLayer, renameLayer, dropLength, dropOnLayer, ensureLayer, layerBase, listOf, parseLibDrop, setLayerColor, setLayerPinned, trackById, withListOf, type LayerColor, type LibDrop } from '../../engine/layer-ops';
@@ -320,6 +320,10 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     return out;
   };
 
+  /** The channel a channel command works on: the right-clicked one. */
+  let menuChannel: KeyKind | null = null;
+  try { if (localStorage.getItem('formmorpheus.timeline.all') === '1') grid.setAll(true); } catch { /* the active and pinned layers */ }
+
   /** The Library item a Library command works on: the right-clicked one. */
   let menuItem: string | null = null;
   const libItem = (): LibItem | null => (menuItem ? engine.movie?.library?.find((x) => x.id === menuItem) ?? null : null);
@@ -512,6 +516,20 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => { const id = layerOf(); if (id) engine.view((m) => setLayerPinned(m, id, !trackById(m, id)?.pinned)); layers.schedule(); grid.schedule(); },
     },
     {
+      id: 'frames-all-layers', label: 'All Layers in the Timeline', enabled: has, checked: () => grid.showsAll, group: 'View',
+      description: 'Shows every layer in the Timeline, as a grid of layers, instead of the active layer and the pinned ones.',
+      run: () => { grid.setAll(!grid.showsAll); try { localStorage.setItem('formmorpheus.timeline.all', grid.showsAll ? '1' : '0'); } catch { /* not kept */ } },
+    },
+    {
+      id: 'frames-hide-channel', label: 'Hide Channel', enabled: () => !!menuChannel, group: 'View',
+      description: 'Takes this kind of channel out of the Timeline for every layer. It still animates; Show All Channels brings it back.',
+      run: () => { if (menuChannel) { setLaneHidden(menuChannel, true); grid.schedule(); } },
+    },
+    {
+      id: 'frames-show-channels', label: 'Show All Channels', enabled: () => hiddenLanes.size > 0, group: 'View',
+      run: () => { setLaneHidden(null, false); grid.schedule(); },
+    },
+    {
       id: 'frames-duplicate-layer', label: 'Duplicate Layer', enabled: () => !!layerOf(), mutates: true, group: 'Edit',
       run: () => { const id = layerOf(); if (id) engine.run('Duplicate Layer', (m) => duplicateTrack(m, id).movie); },
     },
@@ -599,6 +617,9 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   layerMenu.onClose = () => { setTimeout(() => { menuLayer = null; }, 0); };
   const keyMenu = new PopupMenu(commands, null, true);
   keyMenu.setItems([{ label: 'Easing', items: EASES_MENU.map(([e]) => `frames-key-${e}`) }, '-', 'frames-delete-key']);
+  const chanMenu = new PopupMenu(commands, null, true);
+  chanMenu.setItems(['lib-save-action', '-', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
+  chanMenu.onClose = () => { setTimeout(() => { menuChannel = null; }, 0); };
   const libMenu = new PopupMenu(commands, null, true);
   libMenu.setItems(['lib-use', 'lib-rename', '-', 'lib-delete']);
   libMenu.onClose = () => { setTimeout(() => { menuItem = null; }, 0); };
@@ -613,6 +634,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       layerMenu.openAt(x, y);
     },
     keyMenu: (_k, x, y) => keyMenu.openAt(x, y),
+    channelMenu: (kind, x, y) => { menuChannel = kind; chanMenu.openAt(x, y); },
     dropItem: (d) => {
       const m = engine.movie;
       const what = parseLibDrop(d.item);
