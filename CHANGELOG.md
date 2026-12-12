@@ -2,6 +2,21 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.58.0 · 2026-12-12
+
+Point animation: paths move point by point inside a drawing, with their keys on a Points row in the Timeline. The new words of 0.52.0 to 0.58.0 in every language.
+
+### New
+- Animate Points (Shift+K) in the Vector drawing's bar: changing a path at a frame past the drawing's first makes point keys, and the path's points and handles travel from key to key.
+- Points rows in the Timeline, one per animated path: drag a key in time, Delete it, or right-click for Linear, Smooth or Hold easing.
+- Onion skin shows an animated path's shape at the keys before and after the Playhead.
+- Remove the point keys at the Playhead from the vector bar or with Remove Keyframe (Shift+F6) on a picked point key.
+- Every string added from 0.52.0 to 0.58.0 is translated into all 27 languages.
+
+### Improved
+- Add Point and Delete Point on an animated path change every key, so the animation keeps working.
+- Drawing as SVG saves animated paths as they are at the Playhead.
+
 ## 0.57.0 · 2026-12-12
 
 The rest of the path tools: draw paths freehand, smooth, join, cut and rub them out, turn brush work into paths, and combine paths.

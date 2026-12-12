@@ -187,6 +187,17 @@ More path tools:
 - **Fill** (K) outside a closed path also stops at path lines, so an area closed by several open paths fills like one closed by brush strokes.
 - **Add, Subtract, Intersect and Exclude** take closed paths too. When a path is among the picked items, the result is a path, not a fill.
 
+### Point animation
+
+A path can move point by point inside one drawing, without new drawings: its points, and their handles, travel from one point key to the next.
+
+- Turn on **Animate Points** in the bar (Shift+K), move the Playhead past the drawing's first frame and change a path with any path tool. The path gets two point keys: its shape at the drawing's first frame and the new shape at the Playhead. Each later change at another frame adds a key there; a change at a frame with a key replaces it.
+- Once a path has keys, every change to it keys, whether Animate Points is on or not. Add Point and Delete Point change every key, so the path keeps the same number of points throughout. Tools that rebuild a path (Smooth, Scissors, Knife, Path Eraser, Join, To Path) take its keys away.
+- With Onion skin on, the path's shape at the key before the Playhead shows in red and at the key after in the accent color.
+- The button beside Animate Points removes the point keys at the Playhead of the picked paths (or of every path when none is picked).
+- In the Timeline, the Vector drawing's row opens into a **Points** row for each animated path, with a mark at each key: a diamond for Linear, a circle for Smooth, a square for Hold. Drag a mark to move the key in time, press Delete to remove it, or right-click it for its easing (Linear, Smooth, Hold) and Delete Point Key.
+- The Stage, export and Drawing as SVG show the path as it is at that frame.
+
 ## Symbols
 
 A symbol is a piece of animation you make once and place as often as you like. Each placed copy is an instance; change the symbol inside any instance and every instance changes with it.

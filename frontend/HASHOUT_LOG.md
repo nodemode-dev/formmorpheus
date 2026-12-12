@@ -2,10 +2,24 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.57.0
-Last updated: 2026-12-12 · the rest of the path tools
+Current build version: v0.58.0
+Last updated: 2026-12-12 · point animation and the translations
 
 ---
+
+## 0.58.0 · Point animation and the translations
+
+- refers-to: engine/vector-path-keys.ts; engine/vector-draw.ts :: drawVectorFrame (frame); engine/render.ts :: vector case; engine/vector.ts :: frameSvg (frame); app/features/vector.ts :: vector-export-svg; ui/vector-editor.ts :: animPts, pathPoints, writePath, drawLocal, toggleAnimPoints, removePointKeys, key (Shift+K), draw (key onion), hit, marquee; ui/vector-path-tools.ts :: addpt; ui/frames-points.ts; ui/frames-grid.ts :: Line 'points', point, pointDrag, pickedPoint, clearPoint, pointAt, blocksUnder, lines, blockOn, patchNames, nameClick, names contextmenu, cellMenu, cellDown, move, up, draw, Delete; app/features/interfaces.ts :: POINT_EASES, frames-point-*, pointMenu, frames-unkey; styles/vector.css (.fm-vec-txt.is-on); ui/i18n/layers/*.ts; ui/i18n.ts :: LAYERS, load
+- kind: feature
+- logged: 2026-12-12
+
+- **Keys live on the path.** `VecPath.keys` holds whole sets of points at frames counted from the start of the drawing (not the movie), so moving the block or retiming the drawing's neighbours keeps them in place. `pts` is kept equal to the first key (`settle`), so code that reads `pts` (combine, hit boxes when no Playhead frame is known) sees where the path starts.
+- **Evaluation.** Between two keys every point and both handles mix linearly by the eased time; Smooth is smoothstep, Hold stays on the earlier key. Two keys with different point counts hold the earlier one (normalize already drops keys that do not match the path).
+- **One write path.** All path tools write through `writePath`, which calls `writePoints`: a keyed path gets a key at the Playhead's drawing frame; an unkeyed one gets its first two keys only when Animate Points is on and the Playhead is past frame 0, else its own points change. A change in point count given as a function (Add Point, Pen and Curvature appending) is applied to every key; one given as a finished list (Smooth, the replacing tools) drops the keys, since there is no way to map them. The separate key pass that 0.56.0 left in Add Point is gone: `writePoints` covers it.
+- **The Stage and export.** `render.ts` passes the drawing frame (`srcFrame - vecStarts[i]`) to `drawVectorFrame`; without it (the Board, onion skins of other drawings) paths draw at their own points.
+- **Points rows.** A `points` Line per animated path under an opened Vector drawing; `pointRows` lists them with each key's block frame (`start of the drawing + key frame - offset`, unretimed). A drag moves the key one undo step per gesture and stops at a frame that already has a key (`pointFrameFree`, and `moveKey` refuses too). Picking a point key clears the lane-key pick and the other way round, so Delete knows which it means.
+- **Commands, not hooks.** Easing and deleting a point key are commands (`frames-point-linear|smooth|hold`, `frames-point-delete`) so the menu, the shortcuts and the command palette share them; the grid only reports which key is picked.
+- **Translations.** One new pack per language in `ui/i18n/layers/`, loaded beside the main and animation packs and lowest in priority, so an existing translation always wins. It holds the 79 strings added from 0.52.0 to 0.58.0 that no table had. `Dream` stays untranslated, as the interface names do. es-MX and fr-CA use their parents' packs.
 
 ## 0.57.0 · The rest of the path tools
 
