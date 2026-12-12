@@ -24,12 +24,39 @@ export interface VecFill {
   rule?: 'evenodd' | 'nonzero';
 }
 
+/** A point of an editable path: where it is and its two handles, all in movie pixels (a handle on the point: none). */
+export interface VecAnchor { x: number; y: number; ix: number; iy: number; ox: number; oy: number; smooth?: boolean }
+
+/** How a path's points travel from one key to the next. */
+export type PathEase = 'linear' | 'smooth' | 'hold';
+
+/** The points of a path at one frame of its block (the block's own frame, before any time remap). */
+export interface PathKey { frame: number; pts: VecAnchor[]; ease?: PathEase }
+
+/** An editable path: Bezier points with handles, open or closed, with a line and a fill of its own. */
+export interface VecPath {
+  id: string;
+  pts: VecAnchor[];
+  closed: boolean;
+  /** Line color; absent: no line. */
+  stroke?: string;
+  /** Line width in movie pixels. Absent: 4. */
+  width?: number;
+  /** Fill color of a closed path; absent: no fill. */
+  fill?: string;
+  alpha?: number;
+  /** Point animation: the path's points keyed at frames of its block. Absent or empty: the points stay as `pts`. */
+  keys?: PathKey[];
+}
+
 /** One drawing of the block, shown for `hold` frames; the last one stays until the block ends. */
 export interface VecFrame {
   id: string;
   hold: number;
   fills: VecFill[];
   strokes: VecStroke[];
+  /** Editable paths, drawn over the fills and under the strokes. Absent: none (drawings made before 0.56.0). */
+  paths?: VecPath[];
 }
 
 export interface VectorDoc {
@@ -37,4 +64,4 @@ export interface VectorDoc {
 }
 
 /** A picked stroke or fill of the open drawing. */
-export interface VecRef { kind: 'stroke' | 'fill'; id: string }
+export interface VecRef { kind: 'stroke' | 'fill' | 'path'; id: string }

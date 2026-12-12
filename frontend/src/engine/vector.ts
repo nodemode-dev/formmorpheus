@@ -7,6 +7,7 @@ import { updateAny } from './group-inner-ops';
 import type { Content, Movie } from './types';
 import type { VecFill, VecFrame, VecRef, VecStroke, VectorDoc } from './vector-types';
 import { boundsOfRings, flatten, mapSegs, parsePath, ringsToD, segsToD, simplify, type Ring } from './vector-path';
+import { movePaths, pathD } from './vector-paths';
 
 // the package's ES build exports one default object while its types declare named functions; this reads either
 const polygonClipping = (pcModule as unknown as { default?: typeof pcModule }).default ?? pcModule;
@@ -41,7 +42,7 @@ export function vecIndexAt(doc: VectorDoc | undefined, local: number): number {
 }
 
 export function isBlankFrame(f: VecFrame): boolean {
-  return !f.strokes.length && !f.fills.length;
+  return !f.strokes.length && !f.fills.length && !f.paths?.length;
 }
 
 /** Radius of a stroke at one pen sample. */
@@ -125,8 +126,11 @@ export function addFill(f: VecFrame, fill: VecFill): VecFrame {
 export function removeItems(f: VecFrame, refs: VecRef[]): VecFrame {
   const s = new Set(refs.filter((r) => r.kind === 'stroke').map((r) => r.id));
   const fl = new Set(refs.filter((r) => r.kind === 'fill').map((r) => r.id));
-  if (!s.size && !fl.size) return f;
-  return { ...f, strokes: f.strokes.filter((x) => !s.has(x.id)), fills: f.fills.filter((x) => !fl.has(x.id)) };
+  const ph = new Set(refs.filter((r) => r.kind === 'path').map((r) => r.id));
+  if (!s.size && !fl.size && !ph.size) return f;
+  const out: VecFrame = { ...f, strokes: f.strokes.filter((x) => !s.has(x.id)), fills: f.fills.filter((x) => !fl.has(x.id)) };
+  if (f.paths) out.paths = f.paths.filter((p) => !ph.has(p.id));
+  return out;
 }
 
 /** Moves the picked strokes and fills by dx, dy pixels. */
@@ -134,18 +138,23 @@ export function moveItems(f: VecFrame, refs: VecRef[], dx: number, dy: number): 
   if (!dx && !dy) return f;
   const s = new Set(refs.filter((r) => r.kind === 'stroke').map((r) => r.id));
   const fl = new Set(refs.filter((r) => r.kind === 'fill').map((r) => r.id));
-  return {
+  const ph = new Set(refs.filter((r) => r.kind === 'path').map((r) => r.id));
+  return movePaths({
     ...f,
     strokes: f.strokes.map((x) => (s.has(x.id) ? { ...x, pts: x.pts.map((v, i) => (i % 3 === 0 ? v + dx : i % 3 === 1 ? v + dy : v)) } : x)),
     fills: f.fills.map((x) => (fl.has(x.id) ? { ...x, d: segsToD(mapSegs(parsePath(x.d), (px, py) => [px + dx, py + dy])) } : x)),
-  };
+  }, ph, dx, dy);
 }
 
 /** Recolours the picked strokes and fills. */
 export function colorItems(f: VecFrame, refs: VecRef[], color: string): VecFrame {
   const s = new Set(refs.filter((r) => r.kind === 'stroke').map((r) => r.id));
   const fl = new Set(refs.filter((r) => r.kind === 'fill').map((r) => r.id));
-  return { ...f, strokes: f.strokes.map((x) => (s.has(x.id) ? { ...x, color } : x)), fills: f.fills.map((x) => (fl.has(x.id) ? { ...x, color } : x)) };
+  const ph = new Set(refs.filter((r) => r.kind === 'path').map((r) => r.id));
+  const out: VecFrame = { ...f, strokes: f.strokes.map((x) => (s.has(x.id) ? { ...x, color } : x)), fills: f.fills.map((x) => (fl.has(x.id) ? { ...x, color } : x)) };
+  // a path's line takes the colour; its fill is set with the Fill tool
+  if (f.paths) out.paths = f.paths.map((p) => (ph.has(p.id) ? { ...p, stroke: color } : p));
+  return out;
 }
 
 /**
@@ -238,7 +247,7 @@ export function insertDrawing(doc: VectorDoc, local: number, copy: boolean): { d
   const src = doc.frames[i];
   const last = i === doc.frames.length - 1;
   const fresh: VecFrame = copy
-    ? { ...src, id: uid('vf'), hold: last ? 1 : Math.max(1, src.hold - k), strokes: src.strokes.map((s) => ({ ...s, id: uid('vs') })), fills: src.fills.map((x) => ({ ...x, id: uid('vp') })) }
+    ? { ...src, id: uid('vf'), hold: last ? 1 : Math.max(1, src.hold - k), strokes: src.strokes.map((s) => ({ ...s, id: uid('vs') })), fills: src.fills.map((x) => ({ ...x, id: uid('vp') })), ...(src.paths ? { paths: src.paths.map(({ keys: _k, ...p }) => ({ ...p, id: uid('vh') })) } : {}) }
     : { ...emptyFrame(last ? 1 : Math.max(1, src.hold - k)) };
   const frames = doc.frames.slice();
   frames[i] = { ...src, hold: k };
@@ -248,7 +257,7 @@ export function insertDrawing(doc: VectorDoc, local: number, copy: boolean): { d
 
 /** Every drawing with its strokes and fills renumbered (a pasted or duplicated block must not share ids). */
 export function freshIds(doc: VectorDoc): VectorDoc {
-  return { frames: doc.frames.map((f) => ({ ...f, id: uid('vf'), strokes: f.strokes.map((s) => ({ ...s, id: uid('vs') })), fills: f.fills.map((x) => ({ ...x, id: uid('vp') })) })) };
+  return { frames: doc.frames.map((f) => ({ ...f, id: uid('vf'), strokes: f.strokes.map((s) => ({ ...s, id: uid('vs') })), fills: f.fills.map((x) => ({ ...x, id: uid('vp') })), ...(f.paths ? { paths: f.paths.map((p) => ({ ...p, id: uid('vh') })) } : {}) })) };
 }
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch] as string);
@@ -257,6 +266,7 @@ const esc = (s: string): string => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;',
 export function frameSvg(f: VecFrame, movie: Movie): string {
   const body: string[] = [];
   for (const x of f.fills) body.push(`<path d="${esc(x.d)}" fill="${esc(x.color)}"${x.alpha !== undefined && x.alpha < 1 ? ` fill-opacity="${x.alpha}"` : ''} fill-rule="${x.rule ?? 'evenodd'}"/>`);
+  for (const p of f.paths ?? []) body.push(`<path d="${esc(pathD(p.pts, p.closed))}" fill="${p.closed && p.fill ? esc(p.fill) : 'none'}"${p.stroke ? ` stroke="${esc(p.stroke)}" stroke-width="${p.width ?? 4}" stroke-linecap="round" stroke-linejoin="round"` : ''}${p.alpha !== undefined && p.alpha < 1 ? ` opacity="${p.alpha}"` : ''}/>`);
   for (const s of f.strokes) body.push(`<path d="${esc(strokeD(s))}" fill="${esc(s.color)}"${s.alpha !== undefined && s.alpha < 1 ? ` fill-opacity="${s.alpha}"` : ''}/>`);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${movie.width}" height="${movie.height}" viewBox="0 0 ${movie.width} ${movie.height}">\n${body.join('\n')}\n</svg>\n`;
 }
