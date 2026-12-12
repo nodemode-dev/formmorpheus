@@ -13,10 +13,22 @@ export class TimelineTabs {
   private readonly strips: HTMLElement[] = [];
   onChange: ((tab: TimelineTab, from: TimelineTab) => void) | null = null;
 
-  constructor(private readonly store: string, initial: TimelineTab = 'channels') {
+  constructor(private store: string, initial: TimelineTab = 'channels') {
+    this.current = TimelineTabs.read(store, initial);
+  }
+
+  private static read(store: string, fallback: TimelineTab): TimelineTab {
     let saved: string | null = null;
     try { saved = localStorage.getItem(store); } catch { /* the default */ }
-    this.current = saved === 'sequencer' || saved === 'channels' ? saved : initial;
+    return saved === 'sequencer' || saved === 'channels' ? saved : fallback;
+  }
+
+  /** Each arrangement keeps its own tab: switching to another reads its choice (without telling onChange). */
+  useStore(store: string, fallback: TimelineTab): void {
+    if (store === this.store) return;
+    this.store = store;
+    this.current = TimelineTabs.read(store, fallback);
+    for (const s of this.strips) this.patch(s);
   }
 
   get tab(): TimelineTab { return this.current; }

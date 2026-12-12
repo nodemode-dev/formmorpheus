@@ -57,10 +57,12 @@ The three modes change what dragging on the Stage does. They are a compact switc
 
 ## Interfaces: Dream and Frames
 
-The switch at the right of the title bar, or View > Interface, changes how the window is arranged for the open movie. Both arrange the same movie: what you make in one shows and plays in the other, and you can switch at any time (Ctrl+Alt+1 and Ctrl+Alt+2). Each movie remembers the interface it was last open in; Preferences > General > New movies sets the one new movies start in. On the iPad the window stays in Dream.
+The switch at the right of the title bar, or View > Interface, changes how the window is arranged for the open movie. Both arrange the same movie: what you make in one shows and plays in the other, and you can switch at any time (Ctrl+Alt+1, Ctrl+Alt+2 and Ctrl+Alt+3 for Board). Each movie remembers the interface it was last open in; Preferences > General > New movies sets the one new movies start in. On the iPad the window offers Dream and Board.
 
-- **Dream** is the window as it has always been: the Stage over the Timeline of blocks, with the Build panel beside the Stage.
-- **Frames** is for frame-by-frame work. A tools column runs down the left of the Stage (Selection, the shape tools, Pen, Brush and Text), Properties and the Library sit in a column on the right, and a frame grid takes the Timeline's place.
+- **Dream** is the Studio, for building and staging the movie: the Build panel (characters, actions, scenes, props, effects, Create and the camera) at the left, the Stage, and on the right the Layers panel over Properties, Objects and the Library. The Timeline under them opens on its **Sequencer** tab, every layer's blocks with sound, markers, scenes and the camera; its **Channels** tab shows the key channels of the active layer instead. The layers button at the right of the title bar hides or shows the right column; on a narrow window or the iPad the column opens over the Stage from that button.
+- **Frames** is for animating and frame-by-frame work. A tools column runs down the left of the Stage (Selection, the shape tools, Pen, Brush and Text, and Build at its foot), the Layers panel, Properties and the Library sit in a column on the right, and the Timeline opens on its **Channels** tab.
+
+Both use the same Layers panel and the same Timeline; each remembers its own Timeline tab.
 
 ### The Layers panel
 

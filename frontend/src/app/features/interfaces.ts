@@ -29,6 +29,7 @@ import { addLayerAt, deleteLayer, renameLayer, dropLength, dropOnLayer, ensureLa
 import { trackName } from '../../engine/model';
 import { addTrack } from '../../engine/ops';
 import '../../styles/layers-tree.css';
+import '../../styles/studio.css';
 import type { BoardView } from '../../ui/board-view';
 import type { ShapeTool } from '../../ui/shape-stage';
 import type { ShapeOp } from '../../ui/vector-editor';
@@ -117,9 +118,13 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   q(root, '.fm-tl-host .fm-transport-left').prepend(tabs.make());
   const graphShown = (): boolean => { const g = root.querySelector<HTMLElement>('.fm-tl-host .fm-graph'); return !!g && !g.hidden; };
   const showTab = (): void => {
-    const seq = shown() === 'frames' && tabs.tab !== 'channels';
-    if (main.classList.contains('is-seq') === seq) return;
+    // Frames shows Channels unless another tab is chosen; Dream (the Studio) shows the Sequencer unless Channels is
+    const l = shown();
+    const seq = l === 'frames' && tabs.tab !== 'channels';
+    const chan = l === 'dream' && tabs.tab === 'channels';
+    if (main.classList.contains('is-seq') === seq && main.classList.contains('is-chan') === chan) return;
     setClass(main, 'is-seq', seq);
+    setClass(main, 'is-chan', chan);
     // the Timeline that comes into view measures itself on resize
     window.dispatchEvent(new Event('resize'));
     grid.schedule();
@@ -177,7 +182,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   groupCtx.open = (id) => { if (main.classList.contains('is-frames')) grid.setScope(id); else dreamOpen(id); };
 
   const switcher = el(`<div class="fm-ui-switch" role="group" aria-label="${t('Interface')}">
-<button class="fm-ui-seg" type="button" data-ui="dream">${t('Dream')}</button>
+<button class="fm-ui-seg" type="button" data-ui="dream" title="${t('Dream: the Studio, to build and stage the movie')}">${t('Dream')}</button>
 <button class="fm-ui-seg" type="button" data-ui="frames">${t('Frames')}</button>
 <button class="fm-ui-seg" type="button" data-ui="board">${t('Board')}</button>
 </div>`);
@@ -186,6 +191,9 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   if (board) main.appendChild(board.root);
   // first in the title bar's trailing group, so the bar's four columns stay as they are
   q(root, '.cv-zoom').prepend(switcher);
+  // the Studio's right column on and off (over the Stage on a narrow window or the iPad)
+  const panelsBtn = el<HTMLButtonElement>(`<button class="fm-ui-panels" type="button" data-cmd="studio-panels" title="${t('Layers and Properties')}" aria-label="${t('Layers and Properties')}">${icon('layers', 15)}</button>`);
+  switcher.after(panelsBtn);
   switcher.addEventListener('click', (e) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-ui]')?.dataset.ui;
     if (id) commands.run(`interface-${id}`);
@@ -281,6 +289,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       if (b.getAttribute('aria-pressed') !== want) b.setAttribute('aria-pressed', want);
     }
     setClass(switcher, 'is-idle', !has());
+    setHidden(panelsBtn, !has());
     patchTools();
     patchShapes();
     engine.finiteSpans = l === 'frames';
@@ -300,8 +309,15 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     // (the mode tabs in its bar switch back at any time)
     if (l === 'frames' && applied !== null && engine.mode === 'compose') engine.setMode('keyframe');
     applied = l;
+    tabs.useStore(`formmorpheus.timeline.tab.${l}`, l === 'dream' ? 'sequencer' : 'channels');
     setClass(main, 'is-frames', l === 'frames');
     setClass(main, 'is-board', l === 'board');
+    setClass(main, 'is-dream', l === 'dream');
+    setClass(main, 'is-chan', l === 'dream' && tabs.tab === 'channels');
+    let dockOff = false;
+    try { dockOff = localStorage.getItem('formmorpheus.studio.dock') === '0'; } catch { /* shown */ }
+    setClass(main, 'dock-off', l === 'dream' && dockOff);
+    setClass(main, 'show-dock', false);
     // the Build column and the Timeline tab come back as they were left in Frames
     let fr = false;
     try { fr = localStorage.getItem('formmorpheus.frames.build') === '1'; } catch { /* closed */ }
@@ -465,7 +481,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   };
 
   commands.add(
-    { id: 'interface-dream', label: 'Dream', keys: ['Alt+Mod+1'], enabled: has, checked: () => shown() === 'dream', group: 'View', description: 'Shows the Stage over the Timeline of blocks.', run: () => use('dream') },
+    { id: 'interface-dream', label: 'Dream', keys: ['Alt+Mod+1'], enabled: has, checked: () => shown() === 'dream', group: 'View', description: 'The Studio: the Build panel, the Stage, the Layers panel with Properties and the Library, and the Timeline on its Sequencer.', run: () => use('dream') },
     { id: 'interface-frames', label: 'Frames', keys: ['Alt+Mod+2'], enabled: () => has() && desktop, checked: () => shown() === 'frames', group: 'View', description: 'Shows the frame grid, the tools column, Properties and the Library.', run: () => use('frames') },
     { id: 'interface-board', label: 'Board', keys: ['Alt+Mod+3'], enabled: () => has() && !!board, checked: () => shown() === 'board', group: 'View', description: 'Shows the story board: panels with a sketch, a note, dialogue and a length.', run: () => use('board') },
     {
@@ -634,9 +650,23 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
         window.dispatchEvent(new Event('resize'));
       },
     },
-    { id: 'timeline-tab-channels', label: 'Channels', keys: ['Alt+1'], enabled: () => shown() === 'frames', checked: () => tabs.tab === 'channels', group: 'View', run: () => tabs.set('channels') },
-    { id: 'timeline-tab-sequencer', label: 'Sequencer', keys: ['Alt+2'], enabled: () => shown() === 'frames', checked: () => tabs.tab === 'sequencer', group: 'View', run: () => tabs.set('sequencer') },
-    { id: 'timeline-tab-graph', label: 'Graph', keys: ['Alt+3'], enabled: () => shown() === 'frames', checked: () => tabs.tab === 'graph', group: 'View', run: () => tabs.set('graph') },
+    { id: 'timeline-tab-channels', label: 'Channels', keys: ['Alt+1'], enabled: () => has() && shown() !== 'board', checked: () => tabs.tab === 'channels', group: 'View', run: () => tabs.set('channels') },
+    { id: 'timeline-tab-sequencer', label: 'Sequencer', keys: ['Alt+2'], enabled: () => has() && shown() !== 'board', checked: () => tabs.tab === 'sequencer', group: 'View', run: () => tabs.set('sequencer') },
+    { id: 'timeline-tab-graph', label: 'Graph', keys: ['Alt+3'], enabled: () => has() && shown() !== 'board', checked: () => tabs.tab === 'graph', group: 'View', run: () => tabs.set('graph') },
+    {
+      id: 'studio-panels', label: 'Layers and Properties', enabled: () => has() && shown() === 'dream', checked: () => !main.classList.contains('dock-off'), group: 'View',
+      description: 'Shows or hides the right column of the Studio: the Layers panel, Properties, Objects and the Library. On a narrow window it opens over the Stage.',
+      run: () => {
+        const narrow = window.matchMedia('(max-width: 1100px)').matches;
+        if (narrow) setClass(main, 'show-dock', !main.classList.contains('show-dock'));
+        else {
+          setClass(main, 'dock-off', !main.classList.contains('dock-off'));
+          try { localStorage.setItem('formmorpheus.studio.dock', main.classList.contains('dock-off') ? '0' : '1'); } catch { /* not kept */ }
+        }
+        window.dispatchEvent(new Event('resize'));
+        layers.schedule(); dock.schedule();
+      },
+    },
     {
       id: 'frames-all-layers', label: 'All Layers in the Timeline', enabled: has, checked: () => grid.showsAll, group: 'View',
       description: 'Shows every layer in the Timeline, as a grid of layers, instead of the active layer and the pinned ones.',
