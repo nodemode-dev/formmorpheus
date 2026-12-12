@@ -53,7 +53,7 @@ const TOOLS: Array<[string, string, string]> = [
   ['polygon', 'tPolygon', 'Polygon'],
   ['star', 'tStar', 'Star'],
   ['line', 'tLine', 'Line'],
-  ['pen', 'tPen', 'Pen'],
+  ['pen', 'tPen', 'Pen: editable vector paths'],
   ['brush', 'tBrush', 'Brush'],
   ['text', 'tType', 'Text'],
 ];
@@ -219,6 +219,12 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       const c = engine.selected[0];
       if (c?.kind === 'vector') vector.editor.open(c.id, 'brush');
       else commands.run(c && (c.kind === 'drawing' || c.kind === 'flipbook') ? 'enter-content' : 'add-vector');
+    } else if (id === 'pen') {
+      // the Pen draws editable vector paths: in the picked Vector drawing, else in a new one
+      setShape(null);
+      const c = engine.selected[0];
+      if (c?.kind === 'vector') vector.editor.open(c.id, 'pen');
+      else { const nid = engine.insert('vector'); if (nid) vector.editor.open(nid, 'pen'); }
     } else if (id === 'text') { setShape(null); commands.run('add-text'); }
     else setShape(id as ShapeTool);
     patchTools();

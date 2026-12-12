@@ -8,17 +8,19 @@ import {
   addFill, addStroke, bendStroke, colorItems, combine, editFrame, fillBounds, insertDrawing, moveItems, removeItems, strokeBounds,
   strokeNodes, strokeRing, vecIndexAt, vecStarts, withDoc, type AreaOp,
 } from '../engine/vector';
-import type { VecFrame, VecRef, VecStroke } from '../engine/vector-types';
+import type { VecAnchor, VecFrame, VecPath, VecRef, VecStroke } from '../engine/vector-types';
 import { drawVectorFrame, pathOf } from '../engine/vector-draw';
 import { blendShapes, clipShapes, mergeShapes, restack, splitStroke, weldStrokes } from '../engine/vector-shape-ops';
 import type { Content, Track } from '../engine/types';
 import { fillAt } from './vector-fill';
+import { PathTools, type PathTool } from './vector-path-tools';
+import { pathsOf, tracePath, updatePath } from '../engine/vector-paths';
 import { el, q, setClass, setHidden, setText } from './dom';
 import { t } from './i18n';
 import { icon } from './icons';
 import { toast } from './toast';
 
-export type VecTool = 'brush' | 'eraser' | 'select' | 'points' | 'fill';
+export type VecTool = 'brush' | 'eraser' | 'select' | 'points' | 'fill' | PathTool;
 export type ShapeOp = AreaOp | 'clip' | 'merge' | 'blend' | 'weld' | 'split' | 'raise' | 'lower';
 
 export interface VectorEditorHooks {
@@ -33,6 +35,12 @@ const TOOLS: Array<[VecTool, string, string, string]> = [
   ['select', 'cursor', 'Select Strokes', 'V'],
   ['points', 'tDirectSelect', 'Edit Points', 'A'],
   ['fill', 'tBucket', 'Fill', 'K'],
+  ['pen', 'tPen', 'Pen', 'P'],
+  ['curve', 'tCurvaturePen', 'Curvature', 'U'],
+  ['direct', 'directSelectTool', 'Direct Selection: points and handles', 'D'],
+  ['addpt', 'add', 'Add Point', '='],
+  ['delpt', 'remove', 'Delete Point', '-'],
+  ['convert', 'tConvertPoint', 'Convert Point', 'X'],
 ];
 const OPS: Array<[AreaOp, string]> = [['union', 'Add'], ['subtract', 'Subtract'], ['intersect', 'Intersect'], ['exclude', 'Exclude']];
 const GAPS: Array<[number, string]> = [[0, 'No gap'], [3, 'Small gaps'], [8, 'Medium gaps'], [16, 'Large gaps']];
@@ -68,6 +76,8 @@ export class VectorEditor {
   private viewKey = '';
   private loop = 0;
   private sizeSet = false;
+  /** Pen, Curvature, Direct Selection and the point tools: they work on the drawing's editable paths. */
+  readonly paths: PathTools;
 
   constructor(private readonly host: HTMLElement, private readonly engine: Engine, private readonly hooks: VectorEditorHooks) {
     this.overlay = el<HTMLCanvasElement>('<canvas class="fm-vec-overlay" hidden></canvas>');
@@ -116,6 +126,25 @@ export class VectorEditor {
     window.addEventListener('pointercancel', (e) => this.up(e));
     window.addEventListener('keydown', (e) => this.key(e), true);
     for (const ev of ['movie', 'time', 'selection', 'projects'] as const) engine.on(ev, () => this.sync());
+    this.paths = new PathTools(engine, {
+      content: () => this.content(),
+      index: (c) => this.index(c),
+      local: (c, e) => this.local(c, e),
+      pixel: (c) => this.pixel(c),
+      style: () => ({ color: this.colorIn.value, width: Number(this.sizeIn.value) }),
+      schedule: () => { this.patchBar(); this.schedule(); },
+      setPicked: (refs) => { this.picked = refs; },
+      shown: (c, p) => this.pathPoints(c, p),
+      write: (label, c, i, id, pts, merge) => this.writePath(label, c, i, id, pts, merge),
+    });
+  }
+
+  /** The points of a path as the Stage shows them at the Playhead. */
+  pathPoints(_c: Content, p: VecPath): VecAnchor[] { return p.pts; }
+
+  /** New points for a path, one engine step (merged into a gesture with `merge`). */
+  writePath(label: string, c: Content, i: number, id: string, pts: VecAnchor[] | ((now: VecAnchor[]) => VecAnchor[]), merge: string | null): boolean {
+    return this.engine.run(label, (mv) => editFrame(mv, c.id, i, (fr) => updatePath(fr, id, (p) => ({ ...p, pts: typeof pts === 'function' ? pts(p.pts) : pts }))), merge);
   }
 
   get isOpen(): boolean { return this.id !== null; }
@@ -143,6 +172,7 @@ export class VectorEditor {
     if (!this.id) return;
     this.id = null;
     this.drag = null;
+    this.paths.reset();
     setHidden(this.overlay, true);
     setHidden(this.bar, true);
     setClass(this.host, 'fm-vec-editing', false);
@@ -196,6 +226,7 @@ export class VectorEditor {
   }
 
   setTool(tool: VecTool): void {
+    if (tool !== this.tool) this.paths.finish();
     this.tool = tool;
     if (tool !== 'points') this.pointsOf = null;
     this.patchBar();
@@ -273,7 +304,8 @@ export class VectorEditor {
     if (!c) { this.close(); return; }
     const f = this.frame(c);
     if (f) {
-      const keep = (r: VecRef): boolean => (r.kind === 'stroke' ? f.strokes.some((x) => x.id === r.id) : f.fills.some((x) => x.id === r.id));
+      const keep = (r: VecRef): boolean => (r.kind === 'stroke' ? f.strokes.some((x) => x.id === r.id) : r.kind === 'path' ? pathsOf(f).some((x) => x.id === r.id) : f.fills.some((x) => x.id === r.id));
+      if (this.paths.active && !pathsOf(f).some((x) => x.id === this.paths.active)) this.paths.reset();
       if (!this.picked.every(keep)) this.picked = this.picked.filter(keep);
       if (this.pointsOf && !f.strokes.some((x) => x.id === this.pointsOf)) this.pointsOf = null;
     }
@@ -353,7 +385,10 @@ export class VectorEditor {
     ctx.strokeStyle = accent;
     ctx.setLineDash([4 * px, 3 * px]);
     for (const r of this.picked) {
-      const b = r.kind === 'stroke' ? strokeBounds(f.strokes.find((x) => x.id === r.id) as VecStroke) : fillBounds(f.fills.find((x) => x.id === r.id) as never);
+      const ph = r.kind === 'path' ? pathsOf(f).find((x) => x.id === r.id) : null;
+      const st = r.kind === 'stroke' ? f.strokes.find((x) => x.id === r.id) : null;
+      const fl = r.kind === 'fill' ? f.fills.find((x) => x.id === r.id) : null;
+      const b = ph ? PathTools.box({ ...ph, pts: this.pathPoints(c, ph) }) : st ? strokeBounds(st) : fl ? fillBounds(fl) : null;
       if (b) ctx.strokeRect(b.x - 2 * px, b.y - 2 * px, b.w + 4 * px, b.h + 4 * px);
     }
     ctx.setLineDash([]);
@@ -384,6 +419,7 @@ export class VectorEditor {
         }
       }
     }
+    this.paths.draw(ctx, c, f, px, accent, cs.getPropertyValue('--bg-secondary').trim() || '#fff', this.tool);
   }
 
   /** The topmost stroke or fill under a point, strokes first as they are drawn over the fills. */
@@ -394,6 +430,14 @@ export class VectorEditor {
     for (let k = f.strokes.length - 1; k >= 0; k--) {
       const p = pathOf(f.strokes[k]);
       if (ctx.isPointInPath(p, x, y, 'nonzero') || ctx.isPointInStroke(p, x, y)) return { kind: 'stroke', id: f.strokes[k].id };
+    }
+    const ps = pathsOf(f);
+    for (let k = ps.length - 1; k >= 0; k--) {
+      const ph = ps[k];
+      const path = new Path2D();
+      tracePath(path, ph.pts, ph.closed);
+      ctx.lineWidth = Math.max(slop * 2, ph.width ?? 4);
+      if ((ph.closed && ph.fill && ctx.isPointInPath(path, x, y, 'nonzero')) || ctx.isPointInStroke(path, x, y)) return { kind: 'path', id: ph.id };
     }
     for (let k = f.fills.length - 1; k >= 0; k--) {
       const fl = f.fills[k];
@@ -414,6 +458,7 @@ export class VectorEditor {
     const f = c.vec.frames[i];
     const px = this.pixel(c);
     try { this.overlay.setPointerCapture(e.pointerId); } catch { /* a pointer the browser no longer tracks: the window listeners still see it */ }
+    if (this.paths.handles(this.tool)) { this.paths.down(this.tool, e, c, i, f, at); this.patchBar(); this.schedule(); return; }
     switch (this.tool) {
       case 'brush': {
         const p = e.pointerType === 'mouse' ? 1 : e.pressure || 0.5;
@@ -461,6 +506,14 @@ export class VectorEditor {
       case 'fill': {
         const m = this.engine.movie;
         if (!m) break;
+        // inside a closed path the path itself takes the fill
+        const pctx = probe();
+        const inPath = pctx ? [...pathsOf(f)].reverse().find((p) => { if (!p.closed) return false; const pp = new Path2D(); tracePath(pp, this.pathPoints(c, p), true); return pctx.isPointInPath(pp, at[0], at[1], 'nonzero'); }) : null;
+        if (inPath) {
+          const color = this.colorIn.value, pid = inPath.id;
+          this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => updatePath(fr, pid, (p) => ({ ...p, fill: color }))));
+          break;
+        }
         const r = fillAt(f, m.width, m.height, at[0], at[1], Number(this.gapIn.value));
         if ('d' in r) {
           const color = this.colorIn.value;
@@ -478,6 +531,7 @@ export class VectorEditor {
   }
 
   private moveEv(e: PointerEvent): void {
+    if (this.paths.move(e)) { this.schedule(); return; }
     const d = this.drag;
     if (!d || e.pointerId !== d.pointer) return;
     const c = this.content();
@@ -516,6 +570,7 @@ export class VectorEditor {
   }
 
   private up(e: PointerEvent): void {
+    if (this.paths.up(e)) { this.patchBar(); this.schedule(); return; }
     const d = this.drag;
     if (!d || e.pointerId !== d.pointer) return;
     this.drag = null;
@@ -533,7 +588,7 @@ export class VectorEditor {
       const f = c.vec.frames[i];
       const x0 = Math.min(d.from[0], d.to[0]), y0 = Math.min(d.from[1], d.to[1]), x1 = Math.max(d.from[0], d.to[0]), y1 = Math.max(d.from[1], d.to[1]);
       const inside = (b: { x: number; y: number; w: number; h: number } | null): boolean => !!b && b.x >= x0 && b.y >= y0 && b.x + b.w <= x1 && b.y + b.h <= y1;
-      const found: VecRef[] = [...f.fills.filter((x) => inside(fillBounds(x))).map((x): VecRef => ({ kind: 'fill', id: x.id })), ...f.strokes.filter((s) => inside(strokeBounds(s))).map((s): VecRef => ({ kind: 'stroke', id: s.id }))];
+      const found: VecRef[] = [...f.fills.filter((x) => inside(fillBounds(x))).map((x): VecRef => ({ kind: 'fill', id: x.id })), ...pathsOf(f).filter((p) => inside(PathTools.box(p))).map((p): VecRef => ({ kind: 'path', id: p.id })), ...f.strokes.filter((s) => inside(strokeBounds(s))).map((s): VecRef => ({ kind: 'stroke', id: s.id }))];
       this.picked = d.add ? [...this.picked, ...found.filter((r) => !this.picked.some((p) => p.id === r.id))] : found;
     } else if (d.kind === 'move' || d.kind === 'bend') this.engine.endGesture();
     this.patchBar();
@@ -612,6 +667,7 @@ export class VectorEditor {
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.paths.key(e, this.tool)) { e.preventDefault(); e.stopPropagation(); return; }
     const hit = TOOLS.find(([, , , k]) => k.toLowerCase() === e.key.toLowerCase());
     if (hit) { this.setTool(hit[0]); e.preventDefault(); e.stopPropagation(); return; }
     if (e.key === 'Escape' || e.key === 'Enter') { this.close(); e.preventDefault(); e.stopPropagation(); return; }

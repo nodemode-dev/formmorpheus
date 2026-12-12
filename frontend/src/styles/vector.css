@@ -28,7 +28,10 @@
   border-radius: var(--radius-lg);
   background: var(--glass-solid-bg, var(--surface-1));
   box-shadow: inset 0 0 0 1px var(--border-color), 0 6px 20px var(--shadow-color);
-  overflow-x: auto;
+  /* with the path tools the bar is wider than a small Stage: it wraps onto a second row rather than hide Done */
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: var(--space-1);
   white-space: nowrap;
 }
 .fm-vec-group { display: flex; gap: 2px; }
