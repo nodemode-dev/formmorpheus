@@ -2,10 +2,23 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.53.0
-Last updated: 2026-12-12 · the Timeline follows the active and pinned layers
+Current build version: v0.54.0
+Last updated: 2026-12-12 · Timeline tabs, frame by frame in the bar, Build in Frames
 
 ---
+
+## 0.54.0 · Sequencer and Graph tabs, frame by frame, Build in Frames
+
+- refers-to: ui/timeline-tabs.ts; app/features/interfaces.ts :: tabs, showTab, graphShown, fbf, fbfAt, patchFbf, fbfStep, fbf-new-frame, fbf-duplicate-frame, fbf-delete-frame, frames-build, timeline-tab-*, apply (fr-build, is-seq); styles/frames.css (is-seq, fr-build, fm-tlx-*, fm-fr-fbf*); ui/timeline.ts :: resize, revealSelected
+- kind: feature, fix
+- logged: 2026-12-12
+
+- **The Sequencer is the block Timeline.** The Dream Timeline already does every block action (move, trim, retime, split, transitions, sound, markers, scenes, Camera, Perform), so the Sequencer tab shows that same view in the frame grid's grid cell instead of writing a second one. `is-seq` on the main area swaps the two; a resize event makes the one coming into view measure itself.
+- **One tab state, two strips.** The frame grid's bar and the block Timeline's transport each carry a strip; `TimelineTabs` keeps them in step and stores Channels or Sequencer (Graph is stored as Sequencer, the view under it). The strip in the block Timeline hides outside Frames until Dream uses it.
+- **Graph** toggles the existing Graph Editor, which lives in the block Timeline; the tab opens it when it is shut and shuts it when leaving the tab. With nothing keyed picked the editor stays shut and a toast says why.
+- **The empty Sequencer.** Selecting a block while the block Timeline was hidden (its lanes 1 px tall) let `revealSelected` scroll every lane out of view, and nothing scrolled it back when it showed again; the same happened coming back to Dream after Frames. `resize` now clamps the scroll to the new height, and `revealSelected` does nothing while hidden.
+- **Frame by frame.** New and Duplicate Frame step one interval from the Playhead (not from the drawing's start), so twos stay twos when the person scrubs to a frame first; `insertDrawing` refuses where a drawing already starts, as before. A drawing too short is lengthened through the ordinary trim (top level) or `trimInner`, one history step before the drawing's own. The interval is a person's preference (localStorage).
+- **Build in Frames.** The Build panel is one element; the tools column's button adds `fr-build` and asks the panel to show, and the grid gains a column for it. It is never moved in the DOM. The button carries `data-cmd`, which the window's own handler runs, so it has no listener of its own (a second one ran the command twice and closed it again).
 
 ## 0.53.0 · The Timeline of the active and pinned layers
 

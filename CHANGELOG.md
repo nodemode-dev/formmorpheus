@@ -2,6 +2,18 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.54.0 · 2026-12-12
+
+The Timeline gets its Sequencer and Graph back in Frames, drawings are worked one interval at a time, and the Build panel opens in Frames.
+
+### New
+- Frames: Channels, Sequencer and Graph tabs at the start of the Timeline's bar (Alt+1, Alt+2, Alt+3). The Sequencer shows every layer's blocks with sound, markers, scenes, transitions, the Camera lane and Perform; Graph opens the curves of the picked block.
+- Frame by frame: while a drawing is open, the bar shows which drawing is under the Playhead, New Frame (Alt+F7), Duplicate Frame (Alt+F6), Delete Frame and the frame interval (ones, twos, threes or fours).
+- The Build panel opens in Frames from the person button at the foot of the tools column.
+
+### Fixed
+- After working in Frames, the Dream Timeline could come back scrolled past every track, showing an empty ruler until it was scrolled. It now holds its scroll to what fits whenever it is shown.
+
 ## 0.53.0 · 2026-12-12
 
 A clean Timeline: the frame grid shows the channels of the layer you are working on, and of the layers you pin, instead of every layer at once.
