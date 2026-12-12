@@ -460,6 +460,10 @@ export interface Track {
   /** Audio effects on the sum of this track's sound, and ducking under another track (engine/audio-fx.ts). Absent: none. */
   fx?: import('./audio-fx').AudioFx;
   duck?: import('./audio-fx').Duck;
+  /** The layer's color in the Layers panel and the Timeline. Absent: none. */
+  color?: Exclude<Highlight, 'none'>;
+  /** Pinned: its channels show in the Timeline whichever layer is active. Absent: only while it is active. */
+  pinned?: true;
   content: Content[];
 }
 

@@ -78,14 +78,19 @@ const BLOCK_ICON: Partial<Record<Content['kind'], string>> = { vector: 'paintbru
 export interface FrameGridHooks {
   layerMenu(trackId: string, x: number, y: number, inner?: boolean): void;
   keyMenu(key: { id: string; kind: KeyKind; frame: number }, x: number, y: number): void;
-  /** A Library item dropped on a layer at movie frame `frame`, with the block under it (and its own frame) if any. */
-  dropItem(drop: { item: string; track: string; frame: number; block: string | null; local: number; inner: boolean }): void;
+  /** A Library row dropped on a layer (null: on a new layer at the bottom) at frame `frame` of that layer, with the
+   *  block under it (and its own frame) if any. */
+  dropItem(drop: { item: string; track: string | null; frame: number; block: string | null; local: number; inner: boolean }): void;
+  /** How many frames a dragged Library row would run once dropped, for its outline; null when not known. */
+  dropLength?(raw: string): number | null;
   /** A block dragged out of the grid onto the Library: saved there as a clip. */
   toLibrary(id: string): void;
 }
 
 /** The drag type of a Library row (its item id), dropped on the frame grid. */
 export const LIB_DRAG = 'application/x-formmorpheus-lib';
+/** The Library row being dragged right now: a drag's data can not be read until the drop, and the outline needs its length. */
+export const libDrag: { raw: string | null } = { raw: null };
 
 /** The easing buttons of the bar: the stored ease, its label, and the curve it draws (rising left to right). */
 const EASE_BUTTONS: Array<[string, string, string]> = [
@@ -164,8 +169,6 @@ export class FrameGrid {
 <button class="fm-fr-txt" type="button" data-run="frames-blank" title="${t('Starts an empty drawing at the Playhead in the picked Vector drawing or Flipbook.')} (F7)">${t('Blank Keyframe')}</button>
 <button class="fm-fr-txt" type="button" data-run="frames-insert" title="${t('Adds a frame at the Playhead: the drawing there holds one frame longer, and the keys and blocks after it move one frame later.')} (F5)">${t('Insert Frame')}</button>
 <button class="fm-fr-txt" type="button" data-run="frames-remove" title="${t('Takes the frame at the Playhead out: the keys and blocks after it move one frame earlier.')} (${formatKeys('Shift+F5')})">${t('Remove Frame')}</button>
-<button class="fm-fr-btn" type="button" data-cmd="add-track" title="${t('New Layer')}">${icon('plus', 15)}</button>
-<button class="fm-fr-btn" type="button" data-run="frames-delete-layer" title="${t('Delete Layer')}">${icon('delete', 15)}</button>
 </div>
 <div class="fm-fr-body">
 <div class="fm-fr-names"><div class="fm-fr-names-head">${t('Layers')}</div><div class="fm-fr-rows"></div></div>
@@ -223,12 +226,12 @@ export class FrameGrid {
     });
     window.addEventListener('pointermove', (e) => this.move(e));
     window.addEventListener('pointerup', (e) => this.up(e));
-    this.body.addEventListener('dragover', (e) => {
-      if (!e.dataTransfer?.types.includes(LIB_DRAG) || this.scope) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'copy';
-    });
-    this.body.addEventListener('drop', (e) => this.dropLib(e));
+    // a Library row over the cells or the layer names: the row and the frames it would take light up as it moves
+    for (const target of [this.body, this.names]) {
+      target.addEventListener('dragover', (e) => this.dragOver(e, target === this.names));
+      target.addEventListener('dragleave', (e) => { if (!this.root.contains(e.relatedTarget as Node)) this.setHint(null); });
+      target.addEventListener('drop', (e) => this.dropLib(e, target === this.names));
+    }
     this.names.addEventListener('click', (e) => this.nameClick(e));
     this.names.addEventListener('dblclick', (e) => this.rename(e));
   }
@@ -604,8 +607,18 @@ export class FrameGrid {
     }
     const d = this.drag;
     if (!d || e.pointerId !== d.pointer) return;
-    // out of the grid toward the Library, the block stays put (let go there, it is saved as a clip)
-    if (!this.root.contains(document.elementFromPoint(e.clientX, e.clientY))) return;
+    // out of the grid toward the Library, the block goes back where it was at once (let go there, it is saved as a clip)
+    const over = document.elementFromPoint(e.clientX, e.clientY);
+    if (!this.root.contains(over)) {
+      if (d.moved && !d.inner) {
+        const back = this.engine.selected.map((c) => c.id);
+        if (this.engine.run('Move in Time', (mv) => ops.moveContent(mv, back, -d.moved, 0), `frames-move-${d.id}`)) d.moved = 0;
+      }
+      const lib = over?.closest('[data-pane="lib"], .fm-fr-tab[data-tab="lib"]') ?? null;
+      for (const x of Array.from(document.querySelectorAll('.fm-fr-tab[data-tab="lib"], [data-pane="lib"]'))) setClass(x, 'is-droptarget', !!lib);
+      return;
+    }
+    for (const x of Array.from(document.querySelectorAll('.is-droptarget'))) setClass(x, 'is-droptarget', false);
     const delta = this.frameAt(e.clientX) - d.from - d.moved;
     if (!delta) return;
     if (d.inner) {
@@ -621,15 +634,46 @@ export class FrameGrid {
     if (this.engine.run('Move in Time', () => res, `frames-move-${d.id}`)) d.moved += delta;
   }
 
-  /** A Library row dropped on a layer: the Frames interface puts it there (an action on the block under it). */
-  private dropLib(e: DragEvent): void {
-    const item = e.dataTransfer?.getData(LIB_DRAG);
-    if (!item || this.scope || !this.hooks) return;
-    e.preventDefault();
-    const line = this.lines()[this.rowAt(e.clientY)];
-    if (!line) return;
+  /** Where a drop lands: the row under the pointer (none: a new layer under the last), the movie frame, and the block there.
+   *  Over the layer names the frame is the Playhead's. */
+  private dropTarget(e: DragEvent, overNames: boolean): { row: number; line: Line | undefined; frame: number } {
+    const lines = this.lines();
+    const ri = this.rowAt(e.clientY);
     const r = this.body.getBoundingClientRect();
-    const frame = Math.max(0, Math.floor((e.clientX - r.left + this.scroller.scrollLeft) / CELL));
+    const frame = overNames ? this.engine.frame : Math.max(0, Math.floor((e.clientX - r.left + this.scroller.scrollLeft) / CELL));
+    return { row: ri < lines.length && ri >= 0 ? ri : lines.length, line: ri >= 0 ? lines[ri] : undefined, frame };
+  }
+
+  private hint: { row: number; frame: number; len: number; block: boolean } | null = null;
+
+  private setHint(h: FrameGrid['hint']): void {
+    const was = this.hint;
+    if (was === h || (was && h && was.row === h.row && was.frame === h.frame && was.len === h.len && was.block === h.block)) return;
+    this.hint = h;
+    this.schedule();
+  }
+
+  private dragOver(e: DragEvent, overNames: boolean): void {
+    if (!e.dataTransfer?.types.includes(LIB_DRAG) || !this.hooks) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    const d = this.dropTarget(e, overNames);
+    const raw = libDrag.raw;
+    const len = raw ? this.hooks.dropLength?.(raw) ?? 1 : 1;
+    // an action goes on the block under it; anything else takes its own span on the layer
+    const action = !!raw && !raw.includes(':') && this.engine.movie?.library?.find((x) => x.id === raw)?.kind === 'action';
+    this.setHint({ row: d.row, frame: d.frame, len: Math.max(1, len), block: action });
+  }
+
+  /** A Library row dropped on a layer: the interface puts it there (an action on the block under it); below the last
+   *  layer it goes on a new layer. */
+  private dropLib(e: DragEvent, overNames: boolean): void {
+    this.setHint(null);
+    const item = e.dataTransfer?.getData(LIB_DRAG);
+    if (!item || !this.hooks) return;
+    e.preventDefault();
+    const { line, frame } = this.dropTarget(e, overNames);
+    if (!line) { this.hooks.dropItem({ item, track: null, frame, block: null, local: 0, inner: false }); return; }
     const c = this.blockOn(line, frame);
     this.hooks.dropItem({ item, track: line.track.id, frame: frame - line.base, block: c?.id ?? null, local: c ? frame - line.base - c.start : 0, inner: line.inner });
   }
@@ -638,6 +682,7 @@ export class FrameGrid {
     const d0 = this.drag;
     // a block let go over the Library (its pane or its tab) goes back where it was and is saved there as a clip
     const over = e && d0 && !d0.inner && this.hooks ? document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-pane="lib"], .fm-fr-tab[data-tab="lib"]') : null;
+    if (d0) for (const x of Array.from(document.querySelectorAll('.is-droptarget'))) setClass(x, 'is-droptarget', false);
     if (over && d0 && this.hooks) {
       const ids = this.engine.selected.map((c) => c.id);
       if (d0.moved) this.engine.run('Move in Time', (mv) => ops.moveContent(mv, ids, -d0.moved, 0), `frames-move-${d0.id}`);
@@ -1030,6 +1075,17 @@ export class FrameGrid {
       const lx = Math.min(lz.x0, lz.x1) - x0, ly = Math.min(lz.y0, lz.y1) - y0, lw = Math.abs(lz.x1 - lz.x0), lh = Math.abs(lz.y1 - lz.y0);
       b.fillStyle = accent; b.globalAlpha = 0.12; b.fillRect(lx, ly, lw, lh);
       b.globalAlpha = 1; b.strokeStyle = accent; b.lineWidth = 1; b.setLineDash([4, 3]); b.strokeRect(lx + 0.5, ly + 0.5, lw, lh); b.setLineDash([]);
+    }
+    const hn = this.hint;
+    if (hn) {
+      // where a dragged Library row would land: its row lit, and the frames it would take outlined (a new layer under the last)
+      const hy = hn.row * ROW - y0;
+      b.fillStyle = accent; b.globalAlpha = 0.08; b.fillRect(0, hy, vw, ROW - 1);
+      const hx = hn.frame * CELL - x0, hw = (hn.block ? 1 : hn.len) * CELL;
+      b.globalAlpha = 0.25; b.fillRect(hx, hy + 2, hw - 1, ROW - 5);
+      b.globalAlpha = 1; b.strokeStyle = accent; b.lineWidth = 1.5; b.setLineDash(hn.row >= rows.length ? [4, 3] : []);
+      b.strokeRect(hx + 0.75, hy + 2.75, hw - 2.5, ROW - 6.5); b.setLineDash([]);
+      if (hn.row >= rows.length) { b.fillStyle = muted; b.fillText(t('New layer'), Math.max(4, hx + hw + 6), hy + ROW / 2); }
     }
     b.fillStyle = red; b.fillRect(px + CELL / 2 - 0.5, 0, 1, vh);
     if (this.engine.playing && (px < 0 || px > vw - CELL)) this.scroller.scrollLeft = Math.max(0, this.engine.frame * CELL - vw / 3);

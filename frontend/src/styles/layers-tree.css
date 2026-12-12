@@ -1,0 +1,92 @@
+/* The Layers panel (ui/layers-tree.ts): the top of the right column, over Properties, Objects and the Library. */
+.fm-lt {
+  --fm-lt-indent: 14px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  height: var(--fm-lt-h, 240px);
+  min-height: 96px;
+  border-block-end: 1px solid var(--border-color);
+}
+.fm-lt-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: calc(var(--ctl-md) + var(--space-2));
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border-block-end: 1px solid var(--border-color);
+}
+.fm-lt-title { color: var(--text-muted); font-size: var(--fs-11); text-transform: uppercase; letter-spacing: 0.04em; }
+.fm-lt-gap { flex: 1; }
+.fm-lt-hb, .fm-lt-ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--ctl-sm);
+  height: var(--ctl-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.fm-lt-hb:hover:not(:disabled), .fm-lt-ic:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
+.fm-lt-hb:disabled { opacity: 0.4; cursor: default; }
+.fm-lt-list { position: relative; flex: 1; min-height: 0; overflow: auto; padding: var(--space-1) 0; outline: none; }
+.fm-lt-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 28px;
+  margin: 0 var(--space-1);
+  padding-inline: calc(var(--space-1) + var(--depth, 0) * var(--fm-lt-indent)) var(--space-1);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: var(--fs-12);
+  cursor: default;
+  user-select: none;
+  outline: none;
+}
+.fm-lt-row:hover { background: var(--bg-hover); }
+.fm-lt-row.is-active { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.fm-lt-row.is-drop { box-shadow: inset 0 0 0 2px var(--accent-color); }
+.fm-lt-row.is-dragging { opacity: 0.5; }
+.fm-lt-row.is-hidden .fm-lt-name, .fm-lt-row.is-hidden .fm-lt-kind { opacity: 0.45; }
+.fm-lt-row:focus-visible { box-shadow: inset 0 0 0 1px var(--accent-color); }
+.fm-lt-fold { width: 16px; }
+.fm-lt-fold:disabled { cursor: default; background: transparent; }
+.fm-lt-kind { display: grid; place-items: center; flex: none; width: 18px; color: var(--text-muted); }
+.fm-lt-row.is-active .fm-lt-kind { color: var(--accent-color); }
+.fm-lt-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-lt-chip { flex: none; width: 8px; height: 8px; border-radius: var(--radius-pill); background: transparent; }
+.fm-lt-row[data-hl] .fm-lt-chip { background: var(--fm-hl, transparent); }
+.fm-lt-row [data-act="pin"], .fm-lt-row [data-act="lock"] { opacity: 0; }
+.fm-lt-row:hover [data-act], .fm-lt-row.is-active [data-act],
+.fm-lt-row [data-act][data-state="on"], .fm-lt-row [data-act="eye"][data-state="off"] { opacity: 1; }
+.fm-lt-row [data-act][data-state="on"]:not([data-act="eye"]) { color: var(--accent-color); }
+.fm-lt-row [data-act="fold"] { opacity: 1; }
+.fm-lt-line {
+  position: absolute;
+  inset-inline-start: calc(var(--space-2) + var(--depth, 0) * var(--fm-lt-indent));
+  inset-inline-end: var(--space-2);
+  height: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-color);
+  pointer-events: none;
+  z-index: var(--z-local-2);
+}
+.fm-lt-line[hidden], .fm-lt-empty[hidden] { display: none; }
+.fm-lt-empty { margin: 0; padding: var(--space-2) var(--space-3); color: var(--text-muted); font-size: var(--fs-11); line-height: 1.45; }
+.fm-lt-size { position: absolute; inset-inline: 0; inset-block-end: -3px; height: 6px; cursor: row-resize; z-index: var(--z-local-2); }
+.fm-lt-size:hover { background: var(--accent-line); }
+
+.fm-lt-row[data-hl="red"] { --fm-hl: var(--fm-hl-red); }
+.fm-lt-row[data-hl="orange"] { --fm-hl: var(--fm-hl-orange); }
+.fm-lt-row[data-hl="yellow"] { --fm-hl: var(--fm-hl-yellow); }
+.fm-lt-row[data-hl="green"] { --fm-hl: var(--fm-hl-green); }
+.fm-lt-row[data-hl="teal"] { --fm-hl: var(--fm-hl-teal); }
+.fm-lt-row[data-hl="blue"] { --fm-hl: var(--fm-hl-blue); }
+.fm-lt-row[data-hl="purple"] { --fm-hl: var(--fm-hl-purple); }
+.fm-lt-row[data-hl="pink"] { --fm-hl: var(--fm-hl-pink); }

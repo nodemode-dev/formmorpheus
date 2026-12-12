@@ -2,10 +2,29 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.51.0
-Last updated: 2026-12-11 · the window claims its key with a one-time code; Shift and Ctrl wheel on the Timeline; Compose moves keyed content as one; Frames track headers apart from the layer tree
+Current build version: v0.52.0
+Last updated: 2026-12-12 · the Layers panel; Library drops that land where aimed; a first layer in every Frames movie
 
 ---
+
+## 0.52.0 · The Layers panel and Library drops
+
+- refers-to: engine/layer-ops.ts; ui/layers-tree.ts; styles/layers-tree.css; ui/frames-grid.ts :: libDrag, dragOver, dropLib, dropTarget, setHint, draw (hint), move (Library); ui/frames-dock.ts :: libraryRows (drag), patchLib, dragstart; app/features/interfaces.ts :: layers, placeDrop, newLayer, frames-new-layer, frames-new-fbf-layer, frames-layer-color-*, frames-layer-pin, apply (ensureLayer)
+- kind: feature, fix
+- logged: 2026-12-12
+
+- **Why a panel apart from the grid.** The tree lived in the frame grid's own rows (header, block rows, channel rows), so opening one layer pushed every other row down, a drop target moved under the pointer while rows opened, and the names column and the cells had to agree row for row. The beta report asked for a vertical layer list and a Timeline apart from it. The panel reads the same tracks; nothing in the movie changes shape.
+- **Layer tree.** `layerTree` walks the movie's tracks and, under an opened group block, that group's own tracks, with the base frame (the starts of the groups around it). A track is a layer; a group or character block on a track opens into its tracks. A track with several group blocks opens them all with one arrow.
+- **Edits at any depth.** `withListOf` runs an op on the track list that holds a track, as if it were the movie's, the same idea as `viaGroup` in group-inner-ops but found by track id. Rename, color, pin, hide, lock, move and delete go through it, so a layer inside a group is edited like a top one.
+- **Pin is view state.** It is saved with the movie (Track.pinned) but goes through `engine.view`, never an undo step, as opening a lane does. Color is an edit (undoable), like a Flipbook's highlight.
+- **Kind glyph.** `layerKind` gives one kind per layer: the kind its blocks share, `fbf` for several vector drawings or a vector with more than one drawing or a Flipbook, else `mixed`.
+- **Library drag values.** A saved item keeps its bare id (files and older code read it as before); others carry a prefix: `sym:` a symbol, `use:` a block of the movie to copy, `asset:` a picture, video or sound file. `parseLibDrop` reads them. A symbol row also sets the old symbol drag type, so the Stage still takes it.
+- **Why libDrag.** A drag's data can only be read at the drop, but the outline needs the row's length while it moves, so the Library row puts its value in `libDrag.raw` at dragstart and clears it at dragend.
+- **Symbols on a layer.** `placeSymbol` puts the instance on a new top layer; `dropOnLayer` takes the instance it built and places it on the aimed layer instead, so the symbol code is not touched.
+- **First layer.** A movie shown in Frames with no track gets `Layer 1` through `engine.view` (not an undo step) and it is made current, so F6 and the Brush work at once. `trackName` now says Layer: the Dream words follow in a later release.
+- **Block to the Library.** The block went on moving in time while the pointer headed for the Library, then an extra Move in Time took it back on release. Now it goes back the moment the pointer leaves the grid (same history merge key, so it is one step), and release over the Library only saves the clip.
+- **Not a bug after all.** The plan listed `placeRipple` as not growing the movie; `withTrack` in frame-ops does grow it. Nothing changed there.
+- **Shortcut.** Stage at 100% moved to Shift+Alt+Mod+0, beside Fit Stage on Alt+Mod+0, so Alt+Mod+1 to 3 are the three interfaces.
 
 ## 0.51.0 · Compose moves keyed content as if it sat in a group of its own
 

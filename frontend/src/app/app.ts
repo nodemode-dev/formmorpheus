@@ -810,7 +810,7 @@ export function startApp(): void {
     { id: 'stage-zoom-in', label: 'Zoom Stage In', keys: ['Alt+Mod+='], enabled: has, run: () => stage?.nav.zoomBy(1.25) },
     { id: 'stage-zoom-out', label: 'Zoom Stage Out', keys: ['Alt+Mod+-'], enabled: has, run: () => stage?.nav.zoomBy(0.8) },
     { id: 'stage-fit', label: 'Fit Stage', keys: ['Alt+Mod+0'], enabled: has, run: () => stage?.nav.fit() },
-    { id: 'stage-zoom-100', label: 'Stage at 100%', keys: ['Alt+Mod+1'], enabled: has, run: () => stage?.nav.zoomTo(1) },
+    { id: 'stage-zoom-100', label: 'Stage at 100%', keys: ['Shift+Alt+Mod+0'], enabled: has, run: () => stage?.nav.zoomTo(1) },
     { id: 'stage-rotate-left', label: 'Rotate Stage Left', keys: ['Alt+Mod+Left'], enabled: has, run: () => stage?.nav.rotateStep(-1) },
     { id: 'stage-rotate-right', label: 'Rotate Stage Right', keys: ['Alt+Mod+Right'], enabled: has, run: () => stage?.nav.rotateStep(1) },
     { id: 'stage-rotate-reset', label: 'Reset Stage Rotation', enabled: has, run: () => stage?.nav.resetRotation() },

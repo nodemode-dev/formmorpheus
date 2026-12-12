@@ -1,0 +1,380 @@
+import type { Engine } from '../engine/engine';
+import type { Content, Movie, Track } from '../engine/types';
+import { groupCtx } from '../engine/group-ctx';
+import { ownerGroup } from '../engine/group-inner-ops';
+import { groupsOn, layerKind, layerTree, listOf, moveLayer, renameLayer, setLayerHidden, setLayerLocked, setLayerPinned, type LayerKind, type LayerNode } from '../engine/layer-ops';
+import { el, q, setClass, setHidden, setTitle } from './dom';
+import { promptName } from './dialogs';
+import { t } from './i18n';
+import { icon } from './icons';
+
+/** What the Layers panel asks of the window: a layer's right-click menu, and a Library row let go on it. */
+export interface LayersTreeHooks {
+  layerMenu(trackId: string, x: number, y: number, inner: boolean): void;
+  /** `raw` is the dragged row's value; `on` a layer to put it on at the Playhead, or `newAt` where a new layer goes first. */
+  drop(raw: string, target: { on: string } | { newAt: number; parent: string | null }): void;
+}
+
+/** The drag types the panel takes from the Library. */
+export const LT_DROP_TYPES = ['application/x-formmorpheus-lib', 'application/x-formmorpheus-symbol'];
+
+const KIND_ICON: Record<LayerKind, string> = {
+  empty: 'layers', vector: 'penTool', fbf: 'paintbrush', drawing: 'brush', image: 'image', video: 'film', sound: 'play',
+  text: 'typeTool', shape: 'shape', group: 'folder', character: 'folderOpen', symbol: 'smartObject', mixed: 'layers',
+};
+const KIND_LABEL: Record<LayerKind, string> = {
+  empty: 'Empty layer', vector: 'Vector layer', fbf: 'Frame-by-frame layer', drawing: 'Drawing layer', image: 'Picture layer', video: 'Video layer',
+  sound: 'Sound layer', text: 'Text layer', shape: 'Shape layer', group: 'Group', character: 'Character', symbol: 'Symbol', mixed: 'Layer of clips',
+};
+
+const STORE_H = 'formmorpheus.layers.height';
+
+/**
+ * The Layers panel: the movie's layers top to bottom (the top one draws over the others), and inside an opened group
+ * or character its own layers, indented. Each row has its fold, a glyph for what it holds, its name and color, and
+ * buttons to pin it to the Timeline, show or hide it and lock it. A click makes a layer the active one and picks its
+ * block at the Playhead; a drag re-orders layers among their neighbours; a Library row let go on a layer goes there at
+ * the Playhead, and between layers onto a new layer. Rows are built once per layer and patched in place.
+ */
+export class LayersTree {
+  readonly root: HTMLElement;
+  private readonly list: HTMLElement;
+  private readonly line: HTMLElement;
+  private readonly rows = new Map<string, HTMLElement>();
+  private readonly nodes = new Map<string, LayerNode>();
+  private readonly open = new Set<string>();
+  private queued = 0;
+  private drag: { id: string; y0: number; pointer: number; on: boolean; to: number | null } | null = null;
+  private dropAt: { on: string } | { newAt: number; parent: string | null } | null = null;
+  hooks: LayersTreeHooks | null = null;
+
+  constructor(private readonly engine: Engine, private readonly run: (id: string) => void) {
+    this.root = el(`<section class="fm-lt" aria-label="${t('Layers')}">
+<header class="fm-lt-head"><span class="fm-lt-title">${t('Layers')}</span><span class="fm-lt-gap"></span>
+<button class="fm-lt-hb" type="button" data-run="frames-new-fbf-layer" title="${t('New Frame-by-Frame Layer')}">${icon('paintbrush', 14)}</button>
+<button class="fm-lt-hb" type="button" data-run="frames-new-layer" title="${t('New Layer')}">${icon('plus', 15)}</button>
+<button class="fm-lt-hb" type="button" data-run="frames-delete-layer" title="${t('Delete Layer')}">${icon('delete', 15)}</button>
+</header>
+<div class="fm-lt-list" role="tree" aria-label="${t('Layers')}"><div class="fm-lt-line" hidden></div></div>
+<p class="fm-lt-empty" hidden>${t('No layers yet. Press New Layer, or drop something from the Library here.')}</p>
+<div class="fm-lt-size" role="separator" aria-orientation="horizontal" aria-label="${t('Resize the Layers panel')}"></div>
+</section>`);
+    this.list = q(this.root, '.fm-lt-list');
+    this.line = q(this.root, '.fm-lt-line');
+    try { const h = Number(localStorage.getItem(STORE_H)); if (h >= 96) this.root.style.setProperty('--fm-lt-h', `${Math.round(h)}px`); } catch { /* the default height */ }
+    q(this.root, '.fm-lt-head').addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-run]');
+      if (b && !b.disabled && b.dataset.run) this.run(b.dataset.run);
+    });
+    this.list.addEventListener('click', (e) => this.click(e));
+    this.list.addEventListener('dblclick', (e) => this.rename(e));
+    this.list.addEventListener('contextmenu', (e) => {
+      const n = this.nodeOf(e.target);
+      if (!n || !this.hooks) return;
+      e.preventDefault();
+      this.activate(n);
+      this.hooks.layerMenu(n.track.id, e.clientX, e.clientY, !!n.group);
+    });
+    this.list.addEventListener('pointerdown', (e) => this.down(e));
+    window.addEventListener('pointermove', (e) => this.move(e));
+    window.addEventListener('pointerup', (e) => this.up(e));
+    window.addEventListener('pointercancel', (e) => this.up(e));
+    this.list.addEventListener('dragover', (e) => this.dragOver(e));
+    this.list.addEventListener('dragleave', (e) => { if (!this.list.contains(e.relatedTarget as Node)) this.clearDrop(); });
+    this.list.addEventListener('drop', (e) => this.dropped(e));
+    this.list.addEventListener('keydown', (e) => this.key(e));
+    this.sizer();
+    for (const ev of ['movie', 'selection', 'time', 'projects'] as const) engine.on(ev, () => this.schedule());
+  }
+
+  schedule(): void {
+    if (this.queued || this.root.offsetParent === null) return;
+    this.queued = requestAnimationFrame(() => { this.queued = 0; this.patch(); });
+  }
+
+  isOpen(groupId: string): boolean { return this.open.has(groupId); }
+
+  /** Opens or closes a group's own layers. */
+  toggle(groupId: string): void {
+    if (this.open.has(groupId)) this.open.delete(groupId); else this.open.add(groupId);
+    this.schedule();
+  }
+
+  /** Opens every group around block `id`, so its layer shows. */
+  reveal(m: Movie, id: string): void {
+    let g = ownerGroup(m.tracks, id);
+    let changed = false;
+    while (g) { if (!this.open.has(g.id)) { this.open.add(g.id); changed = true; } g = ownerGroup(m.tracks, g.id); }
+    if (changed) this.schedule();
+  }
+
+  /** The layer that is active: the one holding the part picked inside a group, else the current layer. */
+  activeId(): string | null {
+    const m = this.engine.movie;
+    if (!m) return null;
+    const p = groupCtx.picked;
+    if (p) {
+      const g = ownerGroup(m.tracks, p);
+      const hit = g?.tracks.find((tr) => tr.content.some((c) => c.id === p));
+      if (hit) return hit.id;
+    }
+    return this.engine.selection.track;
+  }
+
+  private nodeOf(target: EventTarget | null): LayerNode | null {
+    const id = (target as HTMLElement | null)?.closest<HTMLElement>('.fm-lt-row')?.dataset.id;
+    return id ? this.nodes.get(id) ?? null : null;
+  }
+
+  /** The block on a layer at the Playhead (its own frames), else its first. */
+  private blockAt(n: LayerNode): Content | null {
+    const f = this.engine.frame - n.base;
+    return n.track.content.find((c) => f >= c.start && f < c.start + c.duration) ?? n.track.content[0] ?? null;
+  }
+
+  /** The layer and what is on it are one choice: its block at the Playhead is picked with it. */
+  private activate(n: LayerNode): void {
+    const c = this.blockAt(n);
+    if (n.group) {
+      if (c) this.engine.select([c.id]);
+      else this.engine.select([n.group.id]);
+      return;
+    }
+    if (c) this.engine.select([c.id], n.track.id);
+    else this.engine.select([], n.track.id);
+  }
+
+  private click(e: MouseEvent): void {
+    if (this.suppressClick) { this.suppressClick = false; return; }
+    const n = this.nodeOf(e.target);
+    if (!n) return;
+    const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
+    const tr = n.track;
+    if (act === 'fold') { const g = groupsOn(tr)[0]; if (g) { for (const x of groupsOn(tr)) this.toggleQuiet(x.id, !this.open.has(g.id)); this.schedule(); } return; }
+    if (act === 'eye') { this.engine.run(tr.hidden ? 'Show Layer' : 'Hide Layer', (m) => setLayerHidden(m, tr.id, !tr.hidden)); return; }
+    if (act === 'lock') { this.engine.run(tr.locked ? 'Unlock Layer' : 'Lock Layer', (m) => setLayerLocked(m, tr.id, !tr.locked)); return; }
+    if (act === 'pin') { this.engine.view((m) => setLayerPinned(m, tr.id, !tr.pinned)); this.schedule(); return; }
+    this.activate(n);
+  }
+
+  private toggleQuiet(id: string, on: boolean): void { if (on) this.open.add(id); else this.open.delete(id); }
+
+  private rename(e: MouseEvent): void {
+    const n = this.nodeOf(e.target);
+    if (!n || (e.target as HTMLElement).closest('[data-act]')) return;
+    const tr = n.track;
+    void promptName(t('Rename Layer'), tr.name).then((name) => { if (name) this.engine.run('Rename Layer', (m) => renameLayer(m, tr.id, name)); });
+  }
+
+  /** Up and Down make the layer above or below active; F2 renames it. */
+  private key(e: KeyboardEvent): void {
+    const id = this.activeId();
+    const order = Array.from(this.nodes.keys());
+    const i = id ? order.indexOf(id) : -1;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      const j = Math.max(0, Math.min(order.length - 1, i + (e.key === 'ArrowUp' ? -1 : 1)));
+      const n = this.nodes.get(order[j]);
+      if (n) { e.preventDefault(); this.activate(n); this.rows.get(n.track.id)?.focus(); }
+    } else if (e.key === 'F2' && id) {
+      const row = this.rows.get(id);
+      if (row) { e.preventDefault(); row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); }
+    }
+  }
+
+  // re-ordering by dragging a row among its neighbours
+
+  private suppressClick = false;
+
+  private down(e: PointerEvent): void {
+    if (e.button !== 0 || (e.target as HTMLElement).closest('[data-act]')) return;
+    const n = this.nodeOf(e.target);
+    if (!n || n.track.locked) return;
+    this.drag = { id: n.track.id, y0: e.clientY, pointer: e.pointerId, on: false, to: null };
+  }
+
+  /** Siblings of a layer: the rows that share its parent list, in order. */
+  private siblings(id: string): HTMLElement[] {
+    const n = this.nodes.get(id);
+    if (!n) return [];
+    const parent = n.group?.id ?? '';
+    return Array.from(this.list.querySelectorAll<HTMLElement>('.fm-lt-row')).filter((r) => (this.nodes.get(r.dataset.id ?? '')?.group?.id ?? '') === parent);
+  }
+
+  private move(e: PointerEvent): void {
+    const d = this.drag;
+    if (!d || e.pointerId !== d.pointer) return;
+    if (!d.on && Math.abs(e.clientY - d.y0) < 5) return;
+    d.on = true;
+    const sib = this.siblings(d.id);
+    let slot = sib.length;
+    for (let i = 0; i < sib.length; i++) {
+      const r = sib[i].getBoundingClientRect();
+      if (e.clientY < r.top + r.height / 2) { slot = i; break; }
+    }
+    const from = sib.findIndex((r) => r.dataset.id === d.id);
+    d.to = slot > from ? slot - 1 : slot;
+    const edge = slot < sib.length ? sib[slot].getBoundingClientRect().top : (sib[sib.length - 1]?.getBoundingClientRect().bottom ?? 0);
+    this.showLine(edge, sib[0]);
+    setClass(this.rows.get(d.id) ?? null, 'is-dragging', true);
+  }
+
+  private up(e: PointerEvent): void {
+    const d = this.drag;
+    if (!d || e.pointerId !== d.pointer) return;
+    this.drag = null;
+    setHidden(this.line, true);
+    setClass(this.rows.get(d.id) ?? null, 'is-dragging', false);
+    if (!d.on) return;
+    this.suppressClick = true;
+    setTimeout(() => { this.suppressClick = false; }, 0);
+    const m = this.engine.movie;
+    const at = m ? listOf(m.tracks, d.id)?.list.findIndex((x) => x.id === d.id) ?? -1 : -1;
+    if (d.to === null || d.to === at || e.type === 'pointercancel') return;
+    const to = d.to;
+    this.engine.run('Move Layer', (mv) => moveLayer(mv, d.id, to));
+  }
+
+  private showLine(clientY: number, indentFrom: HTMLElement | undefined): void {
+    const lr = this.list.getBoundingClientRect();
+    const indent = indentFrom ? Number(indentFrom.style.getPropertyValue('--depth') || '0') : 0;
+    this.line.style.top = `${Math.round(clientY - lr.top + this.list.scrollTop - 1)}px`;
+    this.line.style.setProperty('--depth', String(indent));
+    setHidden(this.line, false);
+  }
+
+  // Library rows dropped on the panel
+
+  private dragOver(e: DragEvent): void {
+    const types = e.dataTransfer?.types ?? [];
+    if (!LT_DROP_TYPES.some((x) => types.includes(x))) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    const row = (e.target as HTMLElement).closest<HTMLElement>('.fm-lt-row');
+    const n = row ? this.nodes.get(row.dataset.id ?? '') : null;
+    let target: { on: string } | { newAt: number; parent: string | null };
+    if (n && row) {
+      const r = row.getBoundingClientRect();
+      const band = Math.min(6, r.height / 4);
+      const sib = this.siblings(n.track.id);
+      const i = sib.indexOf(row);
+      if (e.clientY < r.top + band) { target = { newAt: i, parent: n.group?.id ?? null }; this.showLine(r.top, row); }
+      else if (e.clientY > r.bottom - band) { target = { newAt: i + 1, parent: n.group?.id ?? null }; this.showLine(r.bottom, row); }
+      else { target = { on: n.track.id }; setHidden(this.line, true); }
+    } else {
+      const top = Array.from(this.list.querySelectorAll<HTMLElement>('.fm-lt-row')).filter((r2) => !this.nodes.get(r2.dataset.id ?? '')?.group);
+      target = { newAt: top.length, parent: null };
+      const last = top[top.length - 1];
+      if (last) this.showLine(last.getBoundingClientRect().bottom, last); else setHidden(this.line, true);
+    }
+    this.dropAt = target;
+    for (const [id, r] of this.rows) setClass(r, 'is-drop', 'on' in target && target.on === id);
+  }
+
+  private clearDrop(): void {
+    this.dropAt = null;
+    setHidden(this.line, true);
+    for (const r of this.rows.values()) setClass(r, 'is-drop', false);
+  }
+
+  private dropped(e: DragEvent): void {
+    const dt = e.dataTransfer;
+    const at = this.dropAt;
+    this.clearDrop();
+    if (!dt || !at || !this.hooks) return;
+    const sym = dt.getData(LT_DROP_TYPES[1]);
+    const raw = sym ? `sym:${sym}` : dt.getData(LT_DROP_TYPES[0]);
+    if (!raw) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.hooks.drop(raw, at);
+  }
+
+  private sizer(): void {
+    const handle = q(this.root, '.fm-lt-size');
+    let start: { y: number; h: number; id: number } | null = null;
+    handle.addEventListener('pointerdown', (e) => {
+      start = { y: e.clientY, h: this.root.getBoundingClientRect().height, id: e.pointerId };
+      handle.setPointerCapture(e.pointerId);
+    });
+    handle.addEventListener('pointermove', (e) => {
+      if (!start || e.pointerId !== start.id) return;
+      const h = Math.max(96, Math.min(window.innerHeight * 0.75, start.h + e.clientY - start.y));
+      this.root.style.setProperty('--fm-lt-h', `${Math.round(h)}px`);
+    });
+    const end = (): void => {
+      if (!start) return;
+      start = null;
+      try { localStorage.setItem(STORE_H, String(Math.round(this.root.getBoundingClientRect().height))); } catch { /* not kept */ }
+    };
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  }
+
+  private patch(): void {
+    const m = this.engine.movie;
+    const nodes = m ? layerTree(m, (id) => this.open.has(id)) : [];
+    setHidden(q(this.root, '.fm-lt-empty'), !m || nodes.length > 0);
+    this.nodes.clear();
+    const seen = new Set<string>();
+    const active = this.activeId();
+    let prev: Element | null = null;
+    for (const n of nodes) {
+      const id = n.track.id;
+      seen.add(id);
+      this.nodes.set(id, n);
+      let row = this.rows.get(id);
+      if (!row) {
+        row = el(`<div class="fm-lt-row" role="treeitem" tabindex="-1"><button class="fm-lt-ic fm-lt-fold" type="button" data-act="fold"></button><span class="fm-lt-kind" aria-hidden="true"></span><span class="fm-lt-name"></span><span class="fm-lt-chip" aria-hidden="true"></span><button class="fm-lt-ic" type="button" data-act="pin"></button><button class="fm-lt-ic" type="button" data-act="eye"></button><button class="fm-lt-ic" type="button" data-act="lock"></button></div>`);
+        row.dataset.id = id;
+        this.rows.set(id, row);
+      }
+      const want: Element | null = prev ? prev.nextElementSibling : this.list.firstElementChild;
+      if (want !== row) this.list.insertBefore(row, want);
+      prev = row;
+      this.patchRow(row, n, active);
+    }
+    for (const [id, row] of this.rows) if (!seen.has(id)) { row.remove(); this.rows.delete(id); }
+    // the drop line stays the list's last child, after every row
+    if (this.list.lastElementChild !== this.line) this.list.appendChild(this.line);
+  }
+
+  private patchRow(row: HTMLElement, n: LayerNode, active: string | null): void {
+    const tr: Track = n.track;
+    const depth = String(n.depth);
+    if (row.style.getPropertyValue('--depth') !== depth) row.style.setProperty('--depth', depth);
+    const kind = layerKind(tr);
+    const k = q(row, '.fm-lt-kind');
+    if (k.dataset.kind !== kind) { k.dataset.kind = kind; k.innerHTML = icon(KIND_ICON[kind], 13); }
+    setTitle(k, t(KIND_LABEL[kind]));
+    const name = q(row, '.fm-lt-name');
+    if (name.textContent !== tr.name) name.textContent = tr.name;
+    setTitle(name, tr.name);
+    const groups = groupsOn(tr);
+    const fold = q<HTMLButtonElement>(row, '[data-act="fold"]');
+    const fstate = !groups.length ? 'none' : this.open.has(groups[0].id) ? 'open' : 'shut';
+    if (fold.dataset.state !== fstate) {
+      fold.dataset.state = fstate;
+      fold.innerHTML = fstate === 'none' ? '' : icon(fstate === 'open' ? 'chevronDown' : 'chevronRight', 12);
+      fold.disabled = fstate === 'none';
+    }
+    setTitle(fold, fstate === 'none' ? '' : t(fstate === 'open' ? 'Hide its layers' : 'Show its layers'));
+    const hl = tr.color ?? '';
+    if ((row.dataset.hl ?? '') !== hl) { if (hl) row.dataset.hl = hl; else delete row.dataset.hl; }
+    const btn = (act: string, state: string, ic: string, title: string): void => {
+      const b = q<HTMLButtonElement>(row, `[data-act="${act}"]`);
+      if (b.dataset.state !== state) { b.dataset.state = state; b.innerHTML = icon(ic, 13); }
+      setTitle(b, t(title));
+      b.setAttribute('aria-pressed', String(state === 'on'));
+    };
+    btn('pin', tr.pinned ? 'on' : 'off', 'pin', tr.pinned ? 'Unpin from the Timeline' : 'Pin to the Timeline: its channels show whichever layer is active');
+    btn('eye', tr.hidden ? 'off' : 'on', tr.hidden ? 'eyeOff' : 'eye', tr.hidden ? 'Show Layer' : 'Hide Layer');
+    btn('lock', tr.locked ? 'on' : 'off', tr.locked ? 'lock' : 'unlock', tr.locked ? 'Unlock Layer' : 'Lock Layer');
+    setClass(row, 'is-active', tr.id === active);
+    setClass(row, 'is-hidden', !!tr.hidden);
+    setClass(row, 'is-locked', !!tr.locked);
+    setClass(row, 'is-pinned', !!tr.pinned);
+    setClass(row, 'is-inner', !!n.group);
+    const sel = String(tr.id === active);
+    if (row.getAttribute('aria-selected') !== sel) row.setAttribute('aria-selected', sel);
+  }
+}

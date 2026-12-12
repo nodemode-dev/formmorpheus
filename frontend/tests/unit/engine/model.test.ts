@@ -123,11 +123,11 @@ describe('new movie', () => {
 
   it('names a new track with a number no track uses', () => {
     const m = newMovie();
-    expect(trackName(m)).toBe('Track 1');
-    m.tracks = [track('Track 2'), track('Track 3')];
-    expect(trackName(m)).toBe('Track 4');
-    m.tracks = [track('Other'), track('Track 3')];
-    expect(trackName(m)).toBe('Track 4');
+    expect(trackName(m)).toBe('Layer 1');
+    m.tracks = [track('Layer 2'), track('Layer 3')];
+    expect(trackName(m)).toBe('Layer 4');
+    m.tracks = [track('Other'), track('Layer 3')];
+    expect(trackName(m)).toBe('Layer 4');
   });
 });
 

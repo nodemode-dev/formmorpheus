@@ -2,6 +2,31 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.52.0 · 2026-12-12
+
+A Layers panel of its own in Frames, and dragging from the Library that lands where you aim.
+
+### New
+- Frames: the Layers panel heads the right column. Each layer shows what it holds, its name and color, and buttons to pin it to the Timeline, show or hide it and lock it. Click a layer to make it active, drag it to change the order, open a group or character into its own layers, and drop Library rows on it.
+- Layer Color, Pin to Timeline and New Frame-by-Frame Layer on a layer's right-click menu. A frame-by-frame layer starts with one Vector drawing from the Playhead to the end of the movie, open for drawing.
+- Every Library row can be dragged: saved items, symbols, the movie's drawings, groups and characters (as a copy), and its pictures, video and sound (as a new block).
+
+### Improved
+- While a Library row is dragged over the frame grid, the layer and the frames it would take light up, with the length it will have.
+- A block dragged from the frame grid toward the Library goes back where it was as soon as it leaves the grid, and the Library tab lights up to show it will be saved there.
+- Narrow windows keep every frame grid button in reach: the readout, then the mode names and the easing buttons step aside first.
+- New layers are called Layer 1, Layer 2 and so on.
+
+### Fixed
+- A new movie in Frames had no layer, so Insert Keyframe, Insert Frame, the Brush and every drop did nothing until a layer was added. It now starts with Layer 1.
+- New Layer and Delete Layer were cut off at the end of the frame grid's bar in a window 1600 pixels wide. They are now in the Layers panel.
+- A Library row dropped under the last layer showed the copy pointer and then did nothing. It now goes on a new layer.
+- The layer names in the frame grid did not take drops. A drop there goes on that layer at the Playhead.
+- Inside a group opened in place, drops were refused without a word. They now go on the group's own layers.
+- A symbol could be dropped only on the Stage, not on a layer.
+- A drop could land on a locked layer.
+- Ctrl+Alt+1 (Cmd+Option+1) was the key of both View > Interface > Dream and Stage at 100%. Stage at 100% is now Shift+Ctrl+Alt+0 (Shift+Cmd+Option+0).
+
 ## 0.51.0 · 2026-12-11
 
 Stronger boundaries between FormMorpheus and other programs on your computer, Compose that moves animated content as one, and a frame grid you can zoom.
