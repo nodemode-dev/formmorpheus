@@ -163,6 +163,18 @@ A vector block can hold a sequence of drawings, one after another in time. **New
 
 File > SVG as Vector Drawing brings in an SVG file as a new vector block: its filled shapes become fills (holes included) and its outlined shapes become strokes, fitted to the movie. Pictures and text in the file are left out. File > Drawing as SVG (also on the block's right-click menu) saves the drawing at the Playhead as an SVG file.
 
+### Editable paths
+
+Besides brush strokes, a drawing can hold paths: lines and shapes made of points with handles, which stay editable point by point. A path has a line in the editor's color and size, and a closed path can be filled. Paths draw over the drawing's fills and under its brush strokes. The Pen in the Frames tools column opens the picked Vector drawing (or a new one) with the Pen.
+
+- **Pen** (P): click to place a corner point, drag to pull out a smooth point's handles (Alt while dragging breaks the pair). A dashed line shows the next segment. Click the first point to close the path; Enter or Escape ends it open.
+- **Curvature** (U): click points and the path runs a smooth curve through them; Alt-click places a corner. Drag a point of the path being drawn to move it, and the curve follows. Click the first point to close it.
+- **Direct Selection** (D): click a point to pick it (Shift adds or removes), drag it to move it, or drag across empty Stage to box points in. The handles of the picked points show: drag one to bend the curve, and Alt breaks a smooth point's pair. Click a line to pick the whole path and drag it. The arrow keys move the picked points (Shift for 10 pixels), Delete takes them out.
+- **Add Point** (=) puts a point on a line where you click, without changing its curve. **Delete Point** (-) takes a point out; a path left with too few points goes.
+- **Convert Point** (X): a click turns a smooth point into a corner and a corner into a smooth point; a drag from a point pulls its handles out.
+- **Select Strokes** (V) picks, moves, recolors and deletes paths with the strokes and fills; the color sets a path's line. **Fill** (K) inside a closed path fills that path.
+- Paths go in SVG files saved with Drawing as SVG, and onion skins show them.
+
 ## Symbols
 
 A symbol is a piece of animation you make once and place as often as you like. Each placed copy is an instance; change the symbol inside any instance and every instance changes with it.

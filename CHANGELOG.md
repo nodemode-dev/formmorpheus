@@ -2,6 +2,20 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.56.0 · 2026-12-12
+
+Editable vector paths: points with handles, drawn and edited with the Pen, Curvature, Direct Selection and point tools.
+
+### New
+- Vector drawings hold paths as well as brush strokes: points with Bezier handles, open or closed, with a line and a fill, editable point by point.
+- Pen (P), Curvature (U), Direct Selection (D), Add Point (=), Delete Point (-) and Convert Point (X) in the Vector drawing's bar.
+- The Pen in the Frames tools column now opens a Vector drawing with the Pen, for paths you can edit later.
+- Select Strokes picks and moves paths, the color sets a path's line, and Fill inside a closed path fills it. Paths go in Drawing as SVG and in onion skins.
+
+### Improved
+- The Vector drawing's bar wraps onto a second row on a small Stage instead of hiding Done.
+- While drawing frame by frame, the frame grid's bar gives the easing buttons' room to the frame controls.
+
 ## 0.55.0 · 2026-12-12
 
 Dream becomes the Studio: the same Layers panel and Timeline as Frames, laid out for building and staging the movie.

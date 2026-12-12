@@ -2,10 +2,25 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.55.0
-Last updated: 2026-12-12 · Dream as the Studio
+Current build version: v0.56.0
+Last updated: 2026-12-12 · editable vector paths and the pen tools
 
 ---
+
+## 0.56.0 · Editable vector paths and the pen tools
+
+- refers-to: engine/vector-types.ts :: VecAnchor, VecPath, PathKey, PathEase, VecFrame.paths, VecRef.kind; engine/vector-paths.ts; engine/vector-draw.ts :: drawVectorFrame; engine/vector.ts :: isBlankFrame, removeItems, moveItems, colorItems, insertDrawing, freshIds, frameSvg; engine/normalize.ts :: vectorDef (paths); ui/vector-path-tools.ts; ui/vector-editor.ts :: TOOLS, paths, pathPoints, writePath, down, moveEv, up, draw, hit, sync, key, setTool, close, fill; styles/vector.css (wrap); app/features/interfaces.ts :: Pen in the tools column
+- kind: feature
+- logged: 2026-12-12
+
+- **Why a new item kind.** A brush stroke is pen samples with pressure; its outline is computed. That cannot be edited point by point, and the reference app animates vectors by their points. A path is Bezier points with absolute handles (the FormPath model), kept beside strokes and fills in the same drawing so nothing old changes. A frame without `paths` is exactly as before.
+- **Ported geometry.** `vector-paths.ts` carries the parts of FormPath's `engine/geometry.ts` a drawing needs (segments, point, split, nearest point, flatten, trace, SVG data), Apache-2.0 like this repo and from the same owner; NOTICE.md is unchanged because it is the owner's own code under the same licence.
+- **Draw order.** Fills, then paths, then strokes: a path's fill sits over painted fills and under ink lines, as an inked drawing over a flat.
+- **The editor stays one class.** `PathTools` owns the path tools' state (the active path, its picked points, the pen's open draft) and the editor hands it pointer events first when one of its tools is on. Writes go through `writePath` and reads through `pathPoints`, so point animation (0.58.0) changes those two and nothing in the tools.
+- **Pen points as steps.** Each click is its own undo step; dragging out the handles of that point merges into it (`path-pull-<id>-<index>`).
+- **Select picks paths.** `hit` tests paths between strokes and fills, by their line (width or the slop, whichever is wider) and, closed and filled, by their inside. The picked outline uses the path's box; `moveItems`, `removeItems` and `colorItems` know `path` refs (the colour goes to the line).
+- **Files.** `normalize` checks every point is six finite numbers, drops paths with no point, and drops keys whose point count does not match the path (0.58.0 keys).
+- **The Frames Pen.** It used to be the Shape pen; it now opens the picked Vector drawing (or a new one) with the vector Pen, as the Brush does with the brush. The Shape pen is still in the Stage's own tools in Dream.
 
 ## 0.55.0 · Dream as the Studio
 
