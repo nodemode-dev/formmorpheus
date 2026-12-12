@@ -394,7 +394,7 @@ export class TimelineView {
   private revealSelected(): void {
     const m = this.engine.movie, id = this.engine.selection.content[0];
     const at = m && id ? locate(m, id) : null;
-    if (!m || !at || this.height <= 0 || this.drag?.kind === 'move') return;
+    if (!m || !at || this.height <= 1 || this.root.offsetParent === null || this.drag?.kind === 'move') return;
     const clear = this.height - (this.zoomEl.offsetHeight || 28) - 20;
     const bottom = this.laneTop(at.trackIndex) + BLOCK_H;
     if (bottom > clear) { this.scrollY = this.clampScroll(this.scrollY + (bottom - clear), m); }
@@ -709,6 +709,9 @@ export class TimelineView {
       if (c.height !== ph) c.height = ph;
     }
     if (!this.fitted) this.autoFit();
+    // a scroll set while the Timeline was hidden (its height 1) is held to what fits now
+    const m = this.engine.movie;
+    if (m) this.scrollY = this.clampScroll(this.scrollY, m);
     this.draw();
   }
 

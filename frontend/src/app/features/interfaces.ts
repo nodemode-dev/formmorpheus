@@ -22,6 +22,9 @@ import { srcFrame } from '../../engine/retime';
 import { FrameGrid, hiddenLanes, setLaneHidden } from '../../ui/frames-grid';
 import { FramesDock, type DockSymbols } from '../../ui/frames-dock';
 import { LayersTree } from '../../ui/layers-tree';
+import { TimelineTabs } from '../../ui/timeline-tabs';
+import { vecIndexAt, vecStarts } from '../../engine/vector';
+import { trimInner } from '../../engine/group-inner-ops';
 import { addLayerAt, deleteLayer, renameLayer, dropLength, dropOnLayer, ensureLayer, layerBase, listOf, parseLibDrop, setLayerColor, setLayerPinned, trackById, withListOf, type LayerColor, type LibDrop } from '../../engine/layer-ops';
 import { trackName } from '../../engine/model';
 import { addTrack } from '../../engine/ops';
@@ -106,6 +109,68 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     q(shapeBar, `[data-g="${g}"]`).appendChild(b);
   }
   main.append(tools, dock.root, grid.root, shapeBar);
+
+  // the Timeline panel's tabs: Channels (the frame grid), Sequencer (the block Timeline) and Graph (its curves); one
+  // strip in each bar, kept in step
+  const tabs = new TimelineTabs('formmorpheus.timeline.tab.frames', 'channels');
+  q(grid.root, '.fm-fr-bar').prepend(tabs.make());
+  q(root, '.fm-tl-host .fm-transport-left').prepend(tabs.make());
+  const graphShown = (): boolean => { const g = root.querySelector<HTMLElement>('.fm-tl-host .fm-graph'); return !!g && !g.hidden; };
+  const showTab = (): void => {
+    const seq = shown() === 'frames' && tabs.tab !== 'channels';
+    if (main.classList.contains('is-seq') === seq) return;
+    setClass(main, 'is-seq', seq);
+    // the Timeline that comes into view measures itself on resize
+    window.dispatchEvent(new Event('resize'));
+    grid.schedule();
+  };
+  tabs.onChange = (tab, from) => {
+    showTab();
+    if (tab === 'graph' && !graphShown()) {
+      commands.run('graph-editor');
+      if (!graphShown()) toast(t('Pick a block with keys to see its curves in the Graph.'), 'info', { ms: 2400 });
+    }
+    if (from === 'graph' && tab !== 'graph' && graphShown()) commands.run('graph-editor');
+  };
+
+  // frame-by-frame: while a drawing is open its drawings are worked here, one interval apart
+  const fbf = el(`<span class="fm-fr-fbf" role="group" aria-label="${t('Frame by frame')}" hidden>
+<span class="fm-fr-fbfn"></span>
+<button class="fm-fr-txt" type="button" data-run="fbf-new-frame">${t('New Frame')}</button>
+<button class="fm-fr-txt" type="button" data-run="fbf-duplicate-frame">${t('Duplicate Frame')}</button>
+<button class="fm-fr-txt" type="button" data-run="fbf-delete-frame">${t('Delete Frame')}</button>
+<label class="fm-fr-fbfiv" title="${t('Frame interval: how many frames each new drawing holds (ones, twos, threes, fours)')}"><select data-f="interval"><option value="1">1s</option><option value="2">2s</option><option value="3">3s</option><option value="4">4s</option></select></label>
+</span>`);
+  q(grid.root, '.fm-fr-ease').after(fbf);
+  const ivSel = q<HTMLSelectElement>(fbf, '[data-f="interval"]');
+  let interval = 2;
+  try { const v = Number(localStorage.getItem('formmorpheus.fbf.interval')); if (v >= 1 && v <= 4) interval = v; } catch { /* twos */ }
+  ivSel.value = String(interval);
+  ivSel.addEventListener('change', () => { interval = Number(ivSel.value) || 2; try { localStorage.setItem('formmorpheus.fbf.interval', String(interval)); } catch { /* not kept */ } });
+  /** The Vector drawing open in the editor (or picked) under the Playhead, its drawing there and that drawing's start. */
+  const fbfAt = (): { c: Content; i: number; n: number; start: number } | null => {
+    const c = vector.target();
+    if (!c?.vec?.frames.length) return null;
+    const src = srcFrame(c, engine.frame - c.start);
+    const i = vecIndexAt(c.vec, src);
+    const starts = vecStarts(c.vec);
+    return { c, i, n: c.vec.frames.length, start: c.start + starts[Math.max(0, i)] - c.offset };
+  };
+  const patchFbf = (): void => {
+    const on = shown() === 'frames' && vector.editor.isOpen;
+    setHidden(fbf, !on);
+    if (!on) return;
+    const at = fbfAt();
+    setText(q(fbf, '.fm-fr-fbfn'), at ? tf('Drawing {i} of {n}', { i: at.i + 1, n: at.n }) : '');
+    for (const b of Array.from(fbf.querySelectorAll<HTMLButtonElement>('[data-run]'))) { const off = !can(b.dataset.run ?? ''); if (b.disabled !== off) b.disabled = off; }
+  };
+  vector.editor.onChange(patchFbf);
+  engine.on('time', patchFbf);
+  engine.on('movie', patchFbf);
+
+  // the Build panel (characters, props, scenes, effects, the camera) opens beside the tools in Frames too
+  const buildBtn = el<HTMLButtonElement>(`<button class="fm-fr-tool" type="button" data-cmd="frames-build" title="${t('Build: characters, props, scenes, effects and the camera')}" aria-label="${t('Build')}">${icon('character', 18)}</button>`);
+  q(tools, '.fm-fr-tools-gap').after(buildBtn);
   grid.editInner = (c) => { if (c.kind === 'vector') vector.editor.open(c.id); };
   // working inside a group: the frame grid shows its layers in Frames, the Timeline opens it in Dream
   const dreamOpen = groupCtx.open;
@@ -228,6 +293,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     }
     if (mv && groupCtx.picked) layers.reveal(mv, groupCtx.picked);
     layers.schedule();
+    showTab();
+    patchFbf();
     if (l === applied) return;
     // Frames is for animating: coming in from Compose it starts in Keyframe, so what is changed on the Stage is keyed
     // (the mode tabs in its bar switch back at any time)
@@ -235,6 +302,11 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     applied = l;
     setClass(main, 'is-frames', l === 'frames');
     setClass(main, 'is-board', l === 'board');
+    // the Build column and the Timeline tab come back as they were left in Frames
+    let fr = false;
+    try { fr = localStorage.getItem('formmorpheus.frames.build') === '1'; } catch { /* closed */ }
+    setClass(main, 'fr-build', l === 'frames' && fr);
+    setClass(main, 'is-seq', l === 'frames' && tabs.tab !== 'channels');
     root.dataset.ui = l;
     board?.schedule();
     // the Stage and the Timeline measure themselves on resize; one event refits both to the new arrangement
@@ -281,6 +353,20 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   };
 
   /** A new Vector drawing at the Playhead on the current layer, open for drawing; its span is the short first span of Frames. */
+  /** New Frame and Duplicate Frame: one Frame interval after the Playhead, the drawing lengthened to hold it a full interval. */
+  const fbfStep = (copy: boolean): void => {
+    const at = fbfAt();
+    if (!at) return;
+    const c = at.c, to = engine.frame + interval, end = c.start + c.duration;
+    if (to + interval > end) {
+      const delta = to + interval - end;
+      const inner = !engine.movie?.tracks.some((x) => x.content.some((y) => y.id === c.id));
+      if (!engine.run('Lengthen Drawing', (m) => (inner ? trimInner(m, c.id, 'end', delta) : ops.trimContent(m, c.id, 'end', delta, false)))) return;
+    }
+    engine.seek(to);
+    commands.run(copy ? 'vector-copy' : 'vector-blank');
+  };
+
   /** A new empty layer above the active one, among its neighbours (inside its group when it sits in one). */
   const newLayer = (): string | null => {
     const m = engine.movie;
@@ -515,6 +601,42 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       description: 'Keeps the layer\'s channels in the Timeline whichever layer is active, so several layers can be timed together.',
       run: () => { const id = layerOf(); if (id) engine.view((m) => setLayerPinned(m, id, !trackById(m, id)?.pinned)); layers.schedule(); grid.schedule(); },
     },
+    {
+      id: 'fbf-new-frame', label: 'New Frame', keys: ['Alt+F7'], enabled: () => !!fbfAt(), mutates: true, group: 'Animate',
+      description: 'Starts an empty drawing one Frame interval after the Playhead in the open Vector drawing, and moves the Playhead there; the drawing lengthens when it needs to.',
+      run: () => fbfStep(false),
+    },
+    {
+      id: 'fbf-duplicate-frame', label: 'Duplicate Frame', keys: ['Alt+F6'], enabled: () => !!fbfAt(), mutates: true, group: 'Animate',
+      description: 'Starts a copy of the drawing showing, one Frame interval after the Playhead, and moves the Playhead there.',
+      run: () => fbfStep(true),
+    },
+    {
+      id: 'fbf-delete-frame', label: 'Delete Frame', enabled: () => (fbfAt()?.n ?? 0) > 1, mutates: true, group: 'Animate',
+      description: 'Takes out the drawing showing at the Playhead; the drawing before it holds over its frames.',
+      run: () => {
+        const at = fbfAt();
+        if (!at || at.n < 2) return;
+        engine.seek(at.start);
+        const c = at.c, b0 = baseOf(c), f = at.start;
+        engine.run('Delete Frame', (m) => withinOwner(m, c.id, (mm) => removeKeyAt(mm, c.id, f - b0)));
+      },
+    },
+    {
+      id: 'frames-build', label: 'Build Panel in Frames', enabled: () => has() && shown() === 'frames', checked: () => main.classList.contains('fr-build') && main.classList.contains('has-build'), group: 'View',
+      description: 'Opens the Build panel (characters, props, scenes, effects and the camera) between the tools and the Stage.',
+      run: () => {
+        const on = !(main.classList.contains('fr-build') && main.classList.contains('has-build'));
+        setClass(main, 'fr-build', on);
+        const panelOn = !!commands.get('build-panel')?.checked?.();
+        if (on !== panelOn) commands.run('build-panel');
+        try { localStorage.setItem('formmorpheus.frames.build', on ? '1' : '0'); } catch { /* not kept */ }
+        window.dispatchEvent(new Event('resize'));
+      },
+    },
+    { id: 'timeline-tab-channels', label: 'Channels', keys: ['Alt+1'], enabled: () => shown() === 'frames', checked: () => tabs.tab === 'channels', group: 'View', run: () => tabs.set('channels') },
+    { id: 'timeline-tab-sequencer', label: 'Sequencer', keys: ['Alt+2'], enabled: () => shown() === 'frames', checked: () => tabs.tab === 'sequencer', group: 'View', run: () => tabs.set('sequencer') },
+    { id: 'timeline-tab-graph', label: 'Graph', keys: ['Alt+3'], enabled: () => shown() === 'frames', checked: () => tabs.tab === 'graph', group: 'View', run: () => tabs.set('graph') },
     {
       id: 'frames-all-layers', label: 'All Layers in the Timeline', enabled: has, checked: () => grid.showsAll, group: 'View',
       description: 'Shows every layer in the Timeline, as a grid of layers, instead of the active layer and the pinned ones.',

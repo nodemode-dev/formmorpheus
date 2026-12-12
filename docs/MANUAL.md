@@ -94,6 +94,28 @@ The frame grid is the Timeline of the active layer: it shows the layer you picke
 - **Blank Keyframe** (F7) starts an empty drawing at the Playhead in a Vector drawing or a Flipbook.
 - **Insert Frame** (F5) adds a frame at the Playhead: the drawing there holds one frame longer, and the keys and blocks after it on the layer move one frame later. The movie grows when the layer runs past its end. On an empty frame just after a block, that block holds one frame longer; on any other empty frame a new Vector drawing starts there as a short clip. **Remove Frame** (Shift+F5) takes the frame at the Playhead out, and what comes after moves one frame earlier.
 
+### The Timeline's tabs: Channels, Sequencer and Graph
+
+The tabs at the start of the Timeline's bar change what it shows; each bar has its own copy of them, and the choice is kept.
+
+- **Channels** (Alt+1) is the frame grid: the blocks and key channels of the active layer and the pinned ones.
+- **Sequencer** (Alt+2) shows every layer's blocks as spans on a time ruler, with the sound, markers, scenes, transitions, the Camera lane and the Perform recording, as the Dream Timeline did. Move, trim, split, retime and arrange whole blocks there.
+- **Graph** (Alt+3) opens the curves of the picked block over the Sequencer. With nothing keyed picked, it says so.
+
+### Frame by frame
+
+While a Vector drawing is open for drawing (double-click it, press Edit Drawing, or make a **New Frame-by-Frame Layer**), the Timeline's bar shows which drawing is under the Playhead and four controls:
+
+- **New Frame** (Alt+F7) starts an empty drawing one interval after the Playhead and moves the Playhead there; **Duplicate Frame** (Alt+F6) does the same with a copy of the drawing showing. When the drawing is too short for it, it is lengthened so the new drawing holds a full interval.
+- **Delete Frame** takes out the drawing under the Playhead; the one before holds over its frames.
+- The interval (1s, 2s, 3s or 4s) is how many frames each new drawing holds: on ones, twos, threes or fours. It is kept for next time.
+
+Each drawing shows in the Channels tab as its own cel, and Onion skin shows the drawings before and after it.
+
+### Build in Frames
+
+The person button at the foot of the tools column opens the Build panel (characters, actions, starter scenes, props, effects, Create and the camera) between the tools and the Stage, so a character can be added without leaving Frames. The button again closes it; Frames remembers which you chose.
+
 ### The shape bar
 
 While a block of the current layer is picked, a bar sits over the top of the Stage. With a Vector drawing open (double-click it, or press **Edit Drawing**) and shapes picked with Select Strokes, it combines them:
