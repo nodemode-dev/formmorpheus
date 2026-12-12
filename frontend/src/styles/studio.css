@@ -1,0 +1,60 @@
+/* Dream, the Studio (app/features/interfaces.ts): the Build panel at the inline start, the Stage, and the right column
+   (the Layers panel over Properties, Objects and the Library) beside it; the Timeline under them shows the Sequencer, or
+   Channels when that tab is chosen. One grid change on the main area; the Stage refits once. */
+.cv-app .cv-main.fm-main.is-dream { grid-template-columns: minmax(0, 1fr) var(--fm-fr-dock-w); }
+.cv-app .cv-main.fm-main.is-dream.has-build { grid-template-columns: var(--fm-build-w) minmax(0, 1fr) var(--fm-fr-dock-w); }
+.cv-app .cv-main.fm-main.is-dream > .fm-fr-dock { display: flex; grid-row: 1 / 4; grid-column: -2 / -1; }
+.cv-app .cv-main.fm-main.is-dream > .fm-split,
+.cv-app .cv-main.fm-main.is-dream > .fm-tl-host,
+.cv-app .cv-main.fm-main.is-dream > .fm-fr-grid,
+.cv-app .cv-main.fm-main.is-dream > .cv-drop { grid-column: 1 / -2; }
+.cv-app .cv-main.fm-main.is-dream > .cv-drop { grid-column: 1 / -1; }
+.cv-app .cv-main.fm-main.is-dream.is-chan > .fm-tl-host { display: none; }
+.cv-app .cv-main.fm-main.is-dream.is-chan > .fm-fr-grid { display: flex; grid-row: 3; }
+
+/* the right column off: the Stage and the Timeline take the width */
+.cv-app .cv-main.fm-main.is-dream.dock-off { grid-template-columns: minmax(0, 1fr); }
+.cv-app .cv-main.fm-main.is-dream.dock-off.has-build { grid-template-columns: var(--fm-build-w) minmax(0, 1fr); }
+.cv-app .cv-main.fm-main.is-dream.dock-off > .fm-fr-dock { display: none; }
+.cv-app .cv-main.fm-main.is-dream.dock-off > .fm-split,
+.cv-app .cv-main.fm-main.is-dream.dock-off > .fm-tl-host,
+.cv-app .cv-main.fm-main.is-dream.dock-off > .fm-fr-grid { grid-column: 1 / -1; }
+
+/* a narrow window or the iPad: the right column opens over the Stage from the title bar's panels button */
+@media (max-width: 1100px) {
+  .cv-app .cv-main.fm-main.is-dream,
+  .cv-app .cv-main.fm-main.is-dream.dock-off { grid-template-columns: minmax(0, 1fr); }
+  .cv-app .cv-main.fm-main.is-dream.has-build,
+  .cv-app .cv-main.fm-main.is-dream.dock-off.has-build { grid-template-columns: var(--fm-build-w) minmax(0, 1fr); }
+  .cv-app .cv-main.fm-main.is-dream > .fm-split,
+  .cv-app .cv-main.fm-main.is-dream > .fm-tl-host,
+  .cv-app .cv-main.fm-main.is-dream > .fm-fr-grid { grid-column: 1 / -1; }
+  .cv-app .cv-main.fm-main.is-dream > .fm-fr-dock {
+    display: none;
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: min(340px, 86vw);
+    z-index: var(--z-local-4);
+    box-shadow: 0 8px 32px var(--shadow-color, rgba(0, 0, 0, 0.5));
+  }
+  .cv-app .cv-main.fm-main.is-dream.show-dock > .fm-fr-dock { display: flex; }
+}
+
+/* the title bar's panels button shows in the Studio only */
+.fm-ui-panels {
+  display: none;
+  place-items: center;
+  width: var(--ctl-sm);
+  height: var(--ctl-sm);
+  margin-inline-end: var(--space-2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+.fm-ui-panels:hover { background: var(--bg-hover); color: var(--text-primary); }
+.cv-app[data-ui="dream"] .fm-ui-panels { display: inline-grid; }

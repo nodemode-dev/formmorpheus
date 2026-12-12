@@ -40,7 +40,7 @@
 .fm-tlx-tab { height: calc(var(--ctl-sm) - 4px); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); font: inherit; font-size: var(--fs-11); white-space: nowrap; cursor: pointer; }
 .fm-tlx-tab:hover { color: var(--text-primary); }
 .fm-tlx-tab.is-on { background: var(--surface-2); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--border-light); }
-.cv-main.fm-main:not(.is-frames) .fm-tlx-tabs { display: none; }
+.cv-main.fm-main:not(.is-frames):not(.is-dream) .fm-tlx-tabs { display: none; }
 .fm-transport-left > .fm-tlx-tabs { margin-inline-end: var(--space-2); }
 
 /* frame-by-frame editing in the Timeline's bar, while a drawing is open */
