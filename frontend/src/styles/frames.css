@@ -277,7 +277,10 @@
 /* a narrow window keeps every button in reach: the readout goes first, then the mode words (their icons stay) */
 .fm-fr-grid { container-type: inline-size; }
 .fm-fr-txt { white-space: nowrap; }
-@container (max-width: 1420px) { .fm-fr-readout { display: none; } }
+@container (max-width: 1420px) { .fm-fr-readout { display: none; } .fm-fr-bar { gap: var(--space-1); } .fm-fr-txt { padding-inline: 6px; } }
+/* while drawing frame by frame the bar holds its controls in place of the easing buttons and the mode names */
+.fm-fr-bar:has(.fm-fr-fbf:not([hidden])) .fm-fr-ease,
+.fm-fr-bar:has(.fm-fr-fbf:not([hidden])) .fm-fr-mode span { display: none; }
 @container (max-width: 1160px) { .fm-fr-mode span { display: none; } .fm-fr-ease { display: none; } }
 .fm-fr-modes { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-md); background: var(--surface-2); }
 .fm-fr-mode {

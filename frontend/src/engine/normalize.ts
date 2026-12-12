@@ -147,9 +147,28 @@ function vectorDef(c: Obj, kind: string): void {
       alpha(x);
       return x;
     });
+    // editable paths (0.56.0): points with finite numbers only; a path with no point is dropped
+    const anchors = (v: unknown): Obj[] => arr(v).filter(isObj).filter((a) => ['x', 'y', 'ix', 'iy', 'ox', 'oy'].every((k) => typeof a[k] === 'number' && Number.isFinite(a[k] as number)));
+    if (f.paths !== undefined) {
+      f.paths = arr(f.paths).filter(isObj).map((p) => {
+        fillId(p, 'vh');
+        p.pts = anchors(p.pts);
+        p.closed = bool(p.closed, false);
+        if (p.stroke !== undefined) p.stroke = color(p.stroke);
+        if (p.fill !== undefined) p.fill = color(p.fill);
+        if (p.width !== undefined) p.width = Math.max(0.1, num(p.width, 4));
+        alpha(p);
+        if (p.keys !== undefined) {
+          const n = (p.pts as Obj[]).length;
+          p.keys = arr(p.keys).filter(isObj).map((k) => ({ ...k, frame: Math.max(0, Math.round(num(k.frame, 0))), pts: anchors(k.pts) })).filter((k) => (k.pts as Obj[]).length === n);
+          if (!(p.keys as Obj[]).length) delete p.keys;
+        }
+        return p;
+      }).filter((p) => (p.pts as Obj[]).length > 0);
+    }
     return f;
   });
-  c.vec = { frames: frames.length ? frames : [{ id: 'vf-0', hold: 1, fills: [], strokes: [] }] };
+  c.vec ={ frames: frames.length ? frames : [{ id: 'vf-0', hold: 1, fills: [], strokes: [] }] };
 }
 
 /** A character's own fields are checked; fields a newer build added stay as they are and are written back. */

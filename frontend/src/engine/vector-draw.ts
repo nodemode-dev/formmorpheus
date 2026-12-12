@@ -2,6 +2,7 @@
 // per stroke or fill object (the model is immutable, so a changed item is a new object and gets a new path).
 import type { VecFill, VecFrame, VecStroke } from './vector-types';
 import { strokeD } from './vector';
+import { drawPaths } from './vector-paths';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -24,6 +25,8 @@ export function drawVectorFrame(ctx: Ctx, f: VecFrame, tint?: string): void {
     ctx.fillStyle = tint ?? x.color;
     ctx.fill(pathOf(x), x.rule ?? 'evenodd');
   }
+  ctx.globalAlpha = base;
+  if (f.paths?.length) drawPaths(ctx, f.paths, tint);
   for (const s of f.strokes) {
     ctx.globalAlpha = base * (s.alpha ?? 1);
     ctx.fillStyle = tint ?? s.color;
