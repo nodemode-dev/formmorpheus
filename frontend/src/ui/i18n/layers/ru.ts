@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "В контур",
   "Turns the picked brush strokes and fills into editable paths": "Превращает выбранные мазки кистью и заливки в редактируемые контуры",
   "frame {n}": "кадр {n}",
+  "The Layers panel": "Панель «Слои»",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "Ваши слои сверху вниз. Щёлкните слой, чтобы сделать его активным, перетащите, чтобы изменить порядок или поместить в группу, и бросайте на него элементы из Библиотеки. Булавка оставляет слой на шкале времени.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "Каждый рисунок, флипбук, текст, изображение, видео и звук является блоком на слое. «Каналы» показывают ключи активного и закреплённых слоёв, «Секвенсор» показывает каждый блок. Перетаскивайте указатель воспроизведения, чтобы двигаться во времени.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "Добавьте рисунок, флипбук или текст, начните новый слой или импортируйте изображение, видео или звук.",
+  "A layer can not go inside a group of its own.": "Слой нельзя поместить в его собственную группу.",
+  "A block on that layer would start before the group does.": "Блок этого слоя начинался бы раньше группы.",
+  "A block on that layer would run past the end of the group.": "Блок этого слоя выходил бы за конец группы.",
 };

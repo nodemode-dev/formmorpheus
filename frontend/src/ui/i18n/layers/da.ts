@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "Til sti",
   "Turns the picked brush strokes and fills into editable paths": "Laver de valgte penselstrøg og udfyldninger til redigerbare stier",
   "frame {n}": "billede {n}",
+  "The Layers panel": "Lag-panelet",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "Dine lag fra top til bund. Klik på et for at gøre det aktivt, træk det for at flytte det eller ind i en gruppe, og slip ting fra Biblioteket på det. Nålen holder et lag på tidslinjen.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "Hver tegning, flipbog, tekst, billede, video og lyd er en blok på et lag. Kanaler viser nøglerne for det aktive og de fastgjorte lag, Sequencer hver blok. Træk afspilningshovedet for at bevæge dig gennem tiden.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "Tilføj en tegning, en flipbog eller tekst, start et nyt lag, eller importér et billede, en video eller en lyd.",
+  "A layer can not go inside a group of its own.": "Et lag kan ikke komme ind i sin egen gruppe.",
+  "A block on that layer would start before the group does.": "En blok på det lag ville starte før gruppen.",
+  "A block on that layer would run past the end of the group.": "En blok på det lag ville gå forbi gruppens slutning.",
 };

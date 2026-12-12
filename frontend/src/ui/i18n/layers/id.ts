@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "Ke jalur",
   "Turns the picked brush strokes and fills into editable paths": "Mengubah goresan kuas dan isian yang dipilih menjadi jalur yang dapat diedit",
   "frame {n}": "bingkai {n}",
+  "The Layers panel": "Panel Lapisan",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "Lapisan Anda dari atas ke bawah. Klik satu untuk menjadikannya aktif, seret untuk mengubah urutan atau memasukkannya ke grup, dan lepaskan sesuatu dari Pustaka di atasnya. Pin menjaga lapisan tetap di linimasa.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "Setiap gambar, flipbook, teks, foto, video, dan suara adalah blok pada lapisan. Kanal menampilkan kunci lapisan aktif dan yang disematkan, Sequencer setiap blok. Seret kepala putar untuk bergerak melintasi waktu.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "Tambahkan gambar, flipbook, atau teks, mulai lapisan baru, atau impor foto, video, atau suara.",
+  "A layer can not go inside a group of its own.": "Lapisan tidak bisa masuk ke grupnya sendiri.",
+  "A block on that layer would start before the group does.": "Blok di lapisan itu akan dimulai sebelum grup.",
+  "A block on that layer would run past the end of the group.": "Blok di lapisan itu akan melewati akhir grup.",
 };

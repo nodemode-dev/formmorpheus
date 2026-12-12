@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "У контур",
   "Turns the picked brush strokes and fills into editable paths": "Перетворює вибрані мазки пензлем і заливки на редаговані контури",
   "frame {n}": "кадр {n}",
+  "The Layers panel": "Панель «Шари»",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "Ваші шари згори донизу. Клацніть шар, щоб зробити його активним, перетягніть, щоб змінити порядок або вкласти в групу, і кидайте на нього елементи з Бібліотеки. Шпилька залишає шар на шкалі часу.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "Кожен малюнок, фліпбук, текст, зображення, відео й звук є блоком на шарі. «Канали» показують ключі активного й закріплених шарів, «Секвенсор» показує кожен блок. Перетягуйте вказівник відтворення, щоб рухатися в часі.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "Додайте малюнок, фліпбук або текст, почніть новий шар чи імпортуйте зображення, відео або звук.",
+  "A layer can not go inside a group of its own.": "Шар не можна вкласти в його власну групу.",
+  "A block on that layer would start before the group does.": "Блок цього шару починався б раніше за групу.",
+  "A block on that layer would run past the end of the group.": "Блок цього шару виходив би за кінець групи.",
 };

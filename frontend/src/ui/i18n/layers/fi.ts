@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "Poluksi",
   "Turns the picked brush strokes and fills into editable paths": "Muuttaa valitut siveltimenvedot ja täytöt muokattaviksi poluiksi",
   "frame {n}": "kuva {n}",
+  "The Layers panel": "Tasot-paneeli",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "Tasosi ylhäältä alas. Napsauta tasoa tehdäksesi siitä aktiivisen, vedä sitä järjestyksen muuttamiseksi tai ryhmään, ja pudota sille asioita Kirjastosta. Nasta pitää tason aikajanalla.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "Jokainen piirros, lehtiö, teksti, kuva, video ja ääni on lohko tasolla. Kanavat näyttää aktiivisen ja kiinnitettyjen tasojen avaimet, Sekvensseri jokaisen lohkon. Vedä toistopäätä liikkuaksesi ajassa.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "Lisää piirros, lehtiö tai tekstiä, aloita uusi taso tai tuo kuva, video tai ääni.",
+  "A layer can not go inside a group of its own.": "Tasoa ei voi siirtää omaan ryhmäänsä.",
+  "A block on that layer would start before the group does.": "Tason lohko alkaisi ennen ryhmää.",
+  "A block on that layer would run past the end of the group.": "Tason lohko jatkuisi ryhmän lopun yli.",
 };

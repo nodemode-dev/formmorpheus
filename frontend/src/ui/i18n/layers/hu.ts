@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "Útvonallá",
   "Turns the picked brush strokes and fills into editable paths": "A kiválasztott ecsetvonásokat és kitöltéseket szerkeszthető útvonalakká alakítja",
   "frame {n}": "{n}. képkocka",
+  "The Layers panel": "A Rétegek panel",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "A rétegei fentről lefelé. Kattintson egyre, hogy aktív legyen, húzza az átrendezéshez vagy egy csoportba, és ejtsen rá dolgokat a Könyvtárból. A gombostű az idővonalon tartja a réteget.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "Minden rajz, lapozókönyv, szöveg, kép, videó és hang egy blokk egy rétegen. A Csatornák az aktív és a rögzített rétegek kulcsait mutatja, a Szekvenszer minden blokkot. Húzza a lejátszófejet az időben való mozgáshoz.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "Adjon hozzá rajzot, lapozókönyvet vagy szöveget, kezdjen új réteget, vagy importáljon képet, videót vagy hangot.",
+  "A layer can not go inside a group of its own.": "Egy réteg nem kerülhet a saját csoportjába.",
+  "A block on that layer would start before the group does.": "A réteg egy blokkja a csoport előtt kezdődne.",
+  "A block on that layer would run past the end of the group.": "A réteg egy blokkja túlnyúlna a csoport végén.",
 };

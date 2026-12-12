@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "In tracciato",
   "Turns the picked brush strokes and fills into editable paths": "Trasforma pennellate e riempimenti scelti in tracciati modificabili",
   "frame {n}": "fotogramma {n}",
+  "The Layers panel": "Il pannello Livelli",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "I tuoi livelli, dall'alto in basso. Fai clic su uno per renderlo attivo, trascinalo per riordinarlo o metterlo in un gruppo, e rilascia su di esso elementi della Libreria. La puntina tiene un livello nella timeline.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "Ogni disegno, flipbook, testo, immagine, video e suono è un blocco su un livello. Canali mostra le chiavi del livello attivo e di quelli fissati, Sequencer ogni blocco. Trascina la testina per muoverti nel tempo.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "Aggiungi un disegno, un flipbook o del testo, inizia un nuovo livello, o importa un'immagine, un video o un suono.",
+  "A layer can not go inside a group of its own.": "Un livello non può entrare in un proprio gruppo.",
+  "A block on that layer would start before the group does.": "Un blocco di quel livello inizierebbe prima del gruppo.",
+  "A block on that layer would run past the end of the group.": "Un blocco di quel livello andrebbe oltre la fine del gruppo.",
 };

@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "U putanju",
   "Turns the picked brush strokes and fills into editable paths": "Pretvara izabrane poteze četkom i ispune u putanje koje se mogu uređivati",
   "frame {n}": "kadar {n}",
+  "The Layers panel": "Panel Slojevi",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "Tvoji slojevi odozgo nadole. Klikni na jedan da postane aktivan, prevuci ga da promeniš redosled ili ga staviš u grupu, i spuštaj na njega stvari iz Biblioteke. Čioda drži sloj na vremenskoj liniji.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "Svaki crtež, flipbuk, tekst, slika, video i zvuk je blok na sloju. Kanali prikazuju ključeve aktivnog i zakačenih slojeva, Sekvencer svaki blok. Prevuci glavu za reprodukciju da se krećeš kroz vreme.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "Dodaj crtež, flipbuk ili tekst, započni novi sloj, ili uvezi sliku, video ili zvuk.",
+  "A layer can not go inside a group of its own.": "Sloj ne može u sopstvenu grupu.",
+  "A block on that layer would start before the group does.": "Blok na tom sloju bi počeo pre grupe.",
+  "A block on that layer would run past the end of the group.": "Blok na tom sloju bi prešao kraj grupe.",
 };

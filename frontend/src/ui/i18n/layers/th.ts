@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "เป็นพาธ",
   "Turns the picked brush strokes and fills into editable paths": "แปลงเส้นพู่กันและการเติมสีที่เลือกเป็นพาธที่แก้ไขได้",
   "frame {n}": "เฟรม {n}",
+  "The Layers panel": "แผงเลเยอร์",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "เลเยอร์ของคุณจากบนลงล่าง คลิกเลเยอร์เพื่อให้ใช้งาน ลากเพื่อเรียงลำดับใหม่หรือใส่ลงในกลุ่ม และวางสิ่งต่าง ๆ จากคลังลงบนเลเยอร์ได้ หมุดจะคงเลเยอร์ไว้ในไทม์ไลน์",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "ภาพวาด ฟลิปบุ๊ก ข้อความ รูปภาพ วิดีโอ และเสียงแต่ละอย่างคือบล็อกบนเลเยอร์ ช่องแสดงคีย์ของเลเยอร์ที่ใช้งานและที่ปักหมุด ซีเควนเซอร์แสดงทุกบล็อก ลากหัวเล่นเพื่อเคลื่อนไปตามเวลา",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "เพิ่มภาพวาด ฟลิปบุ๊ก หรือข้อความ เริ่มเลเยอร์ใหม่ หรือนำเข้ารูปภาพ วิดีโอ หรือเสียง",
+  "A layer can not go inside a group of its own.": "เลเยอร์ไม่สามารถเข้าไปในกลุ่มของตัวเองได้",
+  "A block on that layer would start before the group does.": "บล็อกบนเลเยอร์นั้นจะเริ่มก่อนกลุ่ม",
+  "A block on that layer would run past the end of the group.": "บล็อกบนเลเยอร์นั้นจะเลยจุดสิ้นสุดของกลุ่ม",
 };

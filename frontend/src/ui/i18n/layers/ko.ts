@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "패스로",
   "Turns the picked brush strokes and fills into editable paths": "선택한 브러시 획과 채우기를 편집 가능한 패스로 바꿉니다",
   "frame {n}": "프레임 {n}",
+  "The Layers panel": "레이어 패널",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "위에서 아래로 놓인 레이어입니다. 클릭하면 활성이 되고, 끌어서 순서를 바꾸거나 그룹에 넣을 수 있으며, 라이브러리에서 무엇이든 놓을 수 있습니다. 핀은 레이어를 타임라인에 유지합니다.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "드로잉, 플립북, 텍스트, 그림, 비디오, 사운드는 모두 레이어 위의 블록입니다. 채널은 활성 레이어와 고정된 레이어의 키를, 시퀀서는 모든 블록을 보여 줍니다. 재생 헤드를 끌어 시간을 이동하세요.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "드로잉, 플립북, 텍스트를 추가하거나 새 레이어를 시작하거나 그림, 비디오, 사운드를 가져오세요.",
+  "A layer can not go inside a group of its own.": "레이어를 자신의 그룹 안에 넣을 수 없습니다.",
+  "A block on that layer would start before the group does.": "그 레이어의 블록이 그룹보다 먼저 시작하게 됩니다.",
+  "A block on that layer would run past the end of the group.": "그 레이어의 블록이 그룹 끝을 넘어가게 됩니다.",
 };

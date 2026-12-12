@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "Yola dönüştür",
   "Turns the picked brush strokes and fills into editable paths": "Seçili fırça darbelerini ve dolguları düzenlenebilir yollara dönüştürür",
   "frame {n}": "kare {n}",
+  "The Layers panel": "Katmanlar paneli",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "Katmanlarınız yukarıdan aşağıya. Etkin yapmak için birine tıklayın, sırasını değiştirmek veya bir gruba koymak için sürükleyin ve üzerine Kitaplık'tan bir şeyler bırakın. Raptiye bir katmanı zaman çizelgesinde tutar.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "Her çizim, çevirmeli kitap, metin, resim, video ve ses bir katmandaki bir bloktur. Kanallar etkin ve sabitlenmiş katmanların anahtarlarını, Sıralayıcı her bloğu gösterir. Zamanda ilerlemek için oynatma kafasını sürükleyin.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "Bir çizim, çevirmeli kitap veya metin ekleyin, yeni bir katman başlatın ya da bir resim, video veya ses içe aktarın.",
+  "A layer can not go inside a group of its own.": "Bir katman kendi grubunun içine giremez.",
+  "A block on that layer would start before the group does.": "O katmandaki bir blok gruptan önce başlardı.",
+  "A block on that layer would run past the end of the group.": "O katmandaki bir blok grubun sonunu aşardı.",
 };

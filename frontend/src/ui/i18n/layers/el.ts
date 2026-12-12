@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "Σε διαδρομή",
   "Turns the picked brush strokes and fills into editable paths": "Μετατρέπει τις επιλεγμένες πινελιές και γεμίσματα σε επεξεργάσιμες διαδρομές",
   "frame {n}": "καρέ {n}",
+  "The Layers panel": "Το πλαίσιο Επίπεδα",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "Τα επίπεδά σας από πάνω προς τα κάτω. Κάντε κλικ σε ένα για να γίνει ενεργό, σύρετέ το για αλλαγή σειράς ή μέσα σε ομάδα, και αφήστε πάνω του στοιχεία από τη Βιβλιοθήκη. Η πινέζα κρατά ένα επίπεδο στη λωρίδα χρόνου.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "Κάθε σχέδιο, flipbook, κείμενο, εικόνα, βίντεο και ήχος είναι ένα μπλοκ σε ένα επίπεδο. Τα Κανάλια δείχνουν τα κλειδιά του ενεργού και των καρφιτσωμένων επιπέδων, το Sequencer κάθε μπλοκ. Σύρετε την κεφαλή αναπαραγωγής για να κινηθείτε στον χρόνο.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "Προσθέστε ένα σχέδιο, ένα flipbook ή κείμενο, ξεκινήστε νέο επίπεδο, ή εισαγάγετε εικόνα, βίντεο ή ήχο.",
+  "A layer can not go inside a group of its own.": "Ένα επίπεδο δεν μπορεί να μπει σε δική του ομάδα.",
+  "A block on that layer would start before the group does.": "Ένα μπλοκ αυτού του επιπέδου θα ξεκινούσε πριν από την ομάδα.",
+  "A block on that layer would run past the end of the group.": "Ένα μπλοκ αυτού του επιπέδου θα ξεπερνούσε το τέλος της ομάδας.",
 };

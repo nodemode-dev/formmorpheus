@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "Thành đường dẫn",
   "Turns the picked brush strokes and fills into editable paths": "Chuyển các nét cọ và vùng tô được chọn thành đường dẫn có thể chỉnh sửa",
   "frame {n}": "khung {n}",
+  "The Layers panel": "Bảng Lớp",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "Các lớp của bạn, từ trên xuống dưới. Nhấp vào một lớp để đặt làm lớp hoạt động, kéo để đổi thứ tự hoặc đưa vào nhóm, và thả thứ từ Thư viện lên nó. Ghim giữ một lớp trong dòng thời gian.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "Mỗi bản vẽ, flipbook, văn bản, hình ảnh, video và âm thanh là một khối trên một lớp. Kênh hiện các khóa của lớp hoạt động và các lớp đã ghim, Trình sắp xếp hiện mọi khối. Kéo đầu phát để di chuyển theo thời gian.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "Thêm một bản vẽ, một flipbook hoặc văn bản, bắt đầu một lớp mới, hoặc nhập hình ảnh, video hay âm thanh.",
+  "A layer can not go inside a group of its own.": "Một lớp không thể nằm trong nhóm của chính nó.",
+  "A block on that layer would start before the group does.": "Một khối trên lớp đó sẽ bắt đầu trước nhóm.",
+  "A block on that layer would run past the end of the group.": "Một khối trên lớp đó sẽ vượt quá cuối nhóm.",
 };

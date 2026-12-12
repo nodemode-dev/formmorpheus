@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "In Pfad umwandeln",
   "Turns the picked brush strokes and fills into editable paths": "Wandelt die gewählten Pinselstriche und Füllungen in bearbeitbare Pfade um",
   "frame {n}": "Bild {n}",
+  "The Layers panel": "Der Ebenenbereich",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "Deine Ebenen von oben nach unten. Klicke eine an, um sie aktiv zu machen, ziehe sie zum Umordnen oder in eine Gruppe, und lege Dinge aus der Bibliothek darauf ab. Die Nadel hält eine Ebene in der Zeitleiste.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "Jede Zeichnung, jedes Daumenkino, jeder Text, jedes Bild, Video und jeder Ton ist ein Block auf einer Ebene. Kanäle zeigt die Keys der aktiven und angehefteten Ebenen, Sequenzer jeden Block. Ziehe den Abspielkopf, um dich durch die Zeit zu bewegen.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "Füge eine Zeichnung, ein Daumenkino oder Text hinzu, beginne eine neue Ebene oder importiere ein Bild, ein Video oder einen Ton.",
+  "A layer can not go inside a group of its own.": "Eine Ebene kann nicht in eine eigene Gruppe.",
+  "A block on that layer would start before the group does.": "Ein Block dieser Ebene würde vor der Gruppe beginnen.",
+  "A block on that layer would run past the end of the group.": "Ein Block dieser Ebene würde über das Ende der Gruppe hinausgehen.",
 };

@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "パスに変換",
   "Turns the picked brush strokes and fills into editable paths": "選択したブラシストロークと塗りを編集できるパスに変換します",
   "frame {n}": "フレーム {n}",
+  "The Layers panel": "レイヤーパネル",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "上から下へ並んだレイヤーです。クリックでアクティブにし、ドラッグで並べ替えやグループへの移動ができ、ライブラリから何でもドロップできます。ピンでレイヤーをタイムラインに残せます。",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "絵、パラパラ漫画、テキスト、画像、ビデオ、サウンドはそれぞれレイヤー上のブロックです。チャンネルはアクティブとピン留めしたレイヤーのキーを、シーケンサーはすべてのブロックを表示します。再生ヘッドをドラッグして時間を移動します。",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "絵、パラパラ漫画、テキストを追加したり、新しいレイヤーを始めたり、画像、ビデオ、サウンドを読み込んだりできます。",
+  "A layer can not go inside a group of its own.": "レイヤーを自分自身のグループに入れることはできません。",
+  "A block on that layer would start before the group does.": "そのレイヤーのブロックがグループより前に始まってしまいます。",
+  "A block on that layer would run past the end of the group.": "そのレイヤーのブロックがグループの終わりを越えてしまいます。",
 };

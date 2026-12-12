@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "Convertir en tracé",
   "Turns the picked brush strokes and fills into editable paths": "Convertit les traits de pinceau et remplissages choisis en tracés modifiables",
   "frame {n}": "image {n}",
+  "The Layers panel": "Le panneau Calques",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "Vos calques, de haut en bas. Cliquez sur un calque pour le rendre actif, faites-le glisser pour le réordonner ou le placer dans un groupe, et déposez-y des éléments de la Bibliothèque. L'épingle garde un calque dans le scénario.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "Chaque dessin, folioscope, texte, image, vidéo et son est un bloc sur un calque. Canaux montre les clés des calques actif et épinglés, Séquenceur chaque bloc. Faites glisser la tête de lecture pour parcourir le temps.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "Ajoutez un dessin, un folioscope ou du texte, commencez un nouveau calque, ou importez une image, une vidéo ou un son.",
+  "A layer can not go inside a group of its own.": "Un calque ne peut pas aller dans l'un de ses propres groupes.",
+  "A block on that layer would start before the group does.": "Un bloc de ce calque commencerait avant le groupe.",
+  "A block on that layer would run past the end of the group.": "Un bloc de ce calque dépasserait la fin du groupe.",
 };

@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "Naar pad",
   "Turns the picked brush strokes and fills into editable paths": "Zet de gekozen penseelstreken en vullingen om in bewerkbare paden",
   "frame {n}": "frame {n}",
+  "The Layers panel": "Het Lagenpaneel",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "Je lagen, van boven naar beneden. Klik op een laag om haar actief te maken, sleep haar om de volgorde te wijzigen of in een groep te zetten, en zet er dingen uit de Bibliotheek op neer. De punaise houdt een laag in de tijdlijn.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "Elke tekening, flipbook, tekst, afbeelding, video en geluid is een blok op een laag. Kanalen toont de sleutels van de actieve en vastgezette lagen, Sequencer elk blok. Sleep de afspeelkop om door de tijd te gaan.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "Voeg een tekening, een flipbook of tekst toe, begin een nieuwe laag, of importeer een afbeelding, video of geluid.",
+  "A layer can not go inside a group of its own.": "Een laag kan niet in een eigen groep.",
+  "A block on that layer would start before the group does.": "Een blok op die laag zou eerder beginnen dan de groep.",
+  "A block on that layer would run past the end of the group.": "Een blok op die laag zou voorbij het einde van de groep lopen.",
 };

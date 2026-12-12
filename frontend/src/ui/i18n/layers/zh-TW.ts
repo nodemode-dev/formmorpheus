@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "轉為路徑",
   "Turns the picked brush strokes and fills into editable paths": "將所選筆刷筆觸和填色轉換為可編輯的路徑",
   "frame {n}": "第 {n} 格",
+  "The Layers panel": "圖層面板",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "你的圖層，由上到下。按一下圖層使其成為作用中圖層，拖曳可重新排序或放入群組，也可以把資料庫中的內容拖放到圖層上。圖釘會讓圖層保留在時間軸中。",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "每個繪圖、翻頁動畫、文字、圖片、影片和聲音都是圖層上的一個區塊。通道顯示作用中與已釘選圖層的關鍵影格，序列器顯示每個區塊。拖曳播放頭可在時間中移動。",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "新增繪圖、翻頁動畫或文字，開始新圖層，或匯入圖片、影片或聲音。",
+  "A layer can not go inside a group of its own.": "圖層不能放入它自己的群組中。",
+  "A block on that layer would start before the group does.": "該圖層上的區塊會早於群組開始。",
+  "A block on that layer would run past the end of the group.": "該圖層上的區塊會超出群組的結尾。",
 };

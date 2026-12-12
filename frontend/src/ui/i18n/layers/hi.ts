@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "पथ में बदलें",
   "Turns the picked brush strokes and fills into editable paths": "चुने गए ब्रश स्ट्रोक और फ़िल को संपादन योग्य पथों में बदलता है",
   "frame {n}": "फ़्रेम {n}",
+  "The Layers panel": "परत पैनल",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "आपकी परतें, ऊपर से नीचे। किसी परत को सक्रिय करने के लिए क्लिक करें, क्रम बदलने या समूह में डालने के लिए खींचें, और लाइब्रेरी से चीज़ें उस पर छोड़ें। पिन परत को टाइमलाइन में रखता है।",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "हर ड्रॉइंग, फ़्लिपबुक, टेक्स्ट, चित्र, वीडियो और ध्वनि किसी परत पर एक ब्लॉक है। चैनल सक्रिय और पिन की गई परतों की कुंजियाँ दिखाता है, सीक्वेंसर हर ब्लॉक। समय में आगे-पीछे जाने के लिए प्लेहेड खींचें।",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "ड्रॉइंग, फ़्लिपबुक या टेक्स्ट जोड़ें, नई परत शुरू करें, या चित्र, वीडियो या ध्वनि आयात करें।",
+  "A layer can not go inside a group of its own.": "कोई परत अपने ही समूह के अंदर नहीं जा सकती।",
+  "A block on that layer would start before the group does.": "उस परत का एक ब्लॉक समूह से पहले शुरू हो जाएगा।",
+  "A block on that layer would run past the end of the group.": "उस परत का एक ब्लॉक समूह के अंत से आगे चला जाएगा।",
 };

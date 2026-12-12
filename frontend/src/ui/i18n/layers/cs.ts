@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "Na cestu",
   "Turns the picked brush strokes and fills into editable paths": "Změní vybrané tahy štětcem a výplně na upravitelné cesty",
   "frame {n}": "snímek {n}",
+  "The Layers panel": "Panel Vrstvy",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "Vaše vrstvy shora dolů. Klepnutím vrstvu aktivujete, tažením ji přeřadíte nebo vložíte do skupiny a můžete na ni pouštět věci z Knihovny. Špendlík drží vrstvu na časové ose.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "Každá kresba, flipbook, text, obrázek, video a zvuk je blok na vrstvě. Kanály ukazují klíče aktivní a připnutých vrstev, Sekvencer každý blok. Tažením přehrávací hlavy se pohybujete v čase.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "Přidejte kresbu, flipbook nebo text, začněte novou vrstvu, nebo importujte obrázek, video či zvuk.",
+  "A layer can not go inside a group of its own.": "Vrstva nemůže do své vlastní skupiny.",
+  "A block on that layer would start before the group does.": "Blok na té vrstvě by začínal před skupinou.",
+  "A block on that layer would run past the end of the group.": "Blok na té vrstvě by přesahoval konec skupiny.",
 };

@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "إلى مسار",
   "Turns the picked brush strokes and fills into editable paths": "يحوّل ضربات الفرشاة والتعبئات المختارة إلى مسارات قابلة للتحرير",
   "frame {n}": "الإطار {n}",
+  "The Layers panel": "لوحة الطبقات",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "طبقاتك من الأعلى إلى الأسفل. انقر طبقة لتجعلها نشطة، واسحبها لتغيير ترتيبها أو لإدخالها في مجموعة، وأفلت عليها أشياء من المكتبة. الدبوس يُبقي الطبقة في المخطط الزمني.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "كل رسم وكتاب تقليب ونص وصورة وفيديو وصوت هو كتلة على طبقة. تعرض القنوات مفاتيح الطبقة النشطة والمثبتة، ويعرض المُسلسِل كل كتلة. اسحب رأس التشغيل للتنقل عبر الزمن.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "أضف رسمًا أو كتاب تقليب أو نصًا، أو ابدأ طبقة جديدة، أو استورد صورة أو فيديو أو صوتًا.",
+  "A layer can not go inside a group of its own.": "لا يمكن وضع طبقة داخل مجموعة تخصها.",
+  "A block on that layer would start before the group does.": "ستبدأ كتلة على تلك الطبقة قبل المجموعة.",
+  "A block on that layer would run past the end of the group.": "ستتجاوز كتلة على تلك الطبقة نهاية المجموعة.",
 };

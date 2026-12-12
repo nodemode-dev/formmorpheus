@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "Na ścieżkę",
   "Turns the picked brush strokes and fills into editable paths": "Zamienia wybrane pociągnięcia pędzla i wypełnienia na edytowalne ścieżki",
   "frame {n}": "klatka {n}",
+  "The Layers panel": "Panel Warstwy",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "Twoje warstwy od góry do dołu. Kliknij jedną, aby była aktywna, przeciągnij, aby zmienić kolejność lub włożyć ją do grupy, i upuszczaj na nią elementy z Biblioteki. Pinezka trzyma warstwę na osi czasu.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "Każdy rysunek, flipbook, tekst, obraz, wideo i dźwięk to blok na warstwie. Kanały pokazują klucze aktywnej i przypiętych warstw, Sekwencer każdy blok. Przeciągnij głowicę, aby poruszać się w czasie.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "Dodaj rysunek, flipbook lub tekst, zacznij nową warstwę albo zaimportuj obraz, wideo lub dźwięk.",
+  "A layer can not go inside a group of its own.": "Warstwa nie może trafić do własnej grupy.",
+  "A block on that layer would start before the group does.": "Blok na tej warstwie zaczynałby się przed grupą.",
+  "A block on that layer would run past the end of the group.": "Blok na tej warstwie wychodziłby poza koniec grupy.",
 };

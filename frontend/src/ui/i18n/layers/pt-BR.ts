@@ -79,4 +79,11 @@ export const table: Record<string, string> = {
   "To Path": "Para traçado",
   "Turns the picked brush strokes and fills into editable paths": "Transforma as pinceladas e preenchimentos escolhidos em traçados editáveis",
   "frame {n}": "quadro {n}",
+  "The Layers panel": "O painel Camadas",
+  "Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.": "Suas camadas, de cima para baixo. Clique em uma para torná-la ativa, arraste-a para reordenar ou colocar em um grupo, e solte nela itens da Biblioteca. O alfinete mantém uma camada na linha do tempo.",
+  "Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.": "Cada desenho, flipbook, texto, imagem, vídeo e som é um bloco em uma camada. Canais mostra as chaves da camada ativa e das fixadas, Sequenciador cada bloco. Arraste o cursor de reprodução para andar no tempo.",
+  "Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.": "Adicione um desenho, um flipbook ou texto, comece uma nova camada, ou importe uma imagem, um vídeo ou um som.",
+  "A layer can not go inside a group of its own.": "Uma camada não pode entrar em um grupo dela mesma.",
+  "A block on that layer would start before the group does.": "Um bloco dessa camada começaria antes do grupo.",
+  "A block on that layer would run past the end of the group.": "Um bloco dessa camada passaria do fim do grupo.",
 };
