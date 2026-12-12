@@ -174,8 +174,8 @@ export function setNewMovieLayout(layout: UiLayout): void {
 export function trackName(movie: Movie): string {
   const used = new Set(movie.tracks.map((t) => t.name));
   let n = movie.tracks.length + 1;
-  while (used.has(`Track ${n}`)) n++;
-  return `Track ${n}`;
+  while (used.has(`Layer ${n}`)) n++;
+  return `Layer ${n}`;
 }
 
 export function end(c: Content): number {
