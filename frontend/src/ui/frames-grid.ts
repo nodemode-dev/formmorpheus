@@ -16,6 +16,8 @@ import { formatKeys } from './commands';
 import { t } from './i18n';
 import { icon } from './icons';
 import { wheelAlong, wheelPixels } from './wheel-delta';
+import { movePointKey, pointFrameFree, pointRows, type PointKeyRef, type PointRow } from './frames-points';
+import { tf } from './i18n-fill';
 
 /** Width of one frame cell, in CSS pixels (the canvas draws at the device ratio). Ctrl or Cmd and the wheel change it
  *  between CELL_MIN and CELL_MAX; one Frames grid shows at a time, so the width is the module's. */
@@ -79,7 +81,8 @@ type Where = { depth: number; base: number; inner: boolean };
 type Line =
   | ({ kind: 'track'; track: Track } & Where)
   | ({ kind: 'group'; track: Track; group: Content } & Where)
-  | ({ kind: 'lane'; track: Track; lane: KeyKind; owner: Content } & Where);
+  | ({ kind: 'lane'; track: Track; lane: KeyKind; owner: Content } & Where)
+  | ({ kind: 'points'; track: Track; owner: Content; row: PointRow } & Where);
 
 /** The icon of a block row in the layer tree, by what the block is. */
 const BLOCK_ICON: Partial<Record<Content['kind'], string>> = { vector: 'paintbrush', flipbook: 'paintbrush', image: 'image', video: 'film', shape: 'shape', text: 'typeTool' };
@@ -95,6 +98,8 @@ export interface FrameGridHooks {
   dropLength?(raw: string): number | null;
   /** The right-click menu of a channel's name. */
   channelMenu?(kind: KeyKind, x: number, y: number): void;
+  /** The right-click menu of a point key on a Points row. */
+  pointMenu?(key: PointKeyRef, x: number, y: number): void;
   /** A block dragged out of the grid onto the Library: saved there as a clip. */
   toLibrary(id: string): void;
 }
@@ -157,6 +162,9 @@ export class FrameGrid {
   private lasso: { x0: number; y0: number; x1: number; y1: number; pointer: number; add: KeyRef[] } | null = null;
   /** The grid had the last press, so Delete means the picked key, not the picked block. */
   private armed = false;
+  /** The point key picked on a Points row, and a drag of it in time. */
+  private point: PointKeyRef | null = null;
+  private pointDrag: { from: number; moved: number; pointer: number } | null = null;
   private readonly modes: HTMLElement;
 
   constructor(private readonly engine: Engine, private readonly run: (id: string) => void, private readonly can: (id: string) => boolean = () => true, private readonly isOn: (id: string) => boolean = () => false) {
@@ -210,6 +218,7 @@ export class FrameGrid {
       if (!line || this.scope || !this.hooks) return;
       e.preventDefault();
       if (line.kind === 'lane') { this.pickBlock(line, line.owner); this.hooks.channelMenu?.(line.lane, e.clientX, e.clientY); return; }
+      if (line.kind === 'points') { this.pickBlock(line, line.owner); return; }
       if (line.kind === 'group') this.pickBlock(line, line.group);
       else if (!line.inner) {
         const c = this.blockOn({ ...line, kind: 'track' } as Line, this.engine.frame);
@@ -220,12 +229,12 @@ export class FrameGrid {
     // Delete after a press in the grid takes out the picked key; the window's own Delete would take the picked block
     window.addEventListener('pointerdown', (e) => { this.armed = this.root.contains(e.target as Node); }, true);
     window.addEventListener('keydown', (e) => {
-      if (!this.armed || !this.keys.length || (e.key !== 'Delete' && e.key !== 'Backspace') || this.root.offsetParent === null) return;
+      if (!this.armed || (!this.keys.length && !this.point) || (e.key !== 'Delete' && e.key !== 'Backspace') || this.root.offsetParent === null) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       e.preventDefault();
       e.stopPropagation();
-      this.run('frames-delete-key');
+      this.run(this.point ? 'frames-point-delete' : 'frames-delete-key');
     }, true);
     this.scroller.addEventListener('scroll', () => { this.names.scrollTop = this.scroller.scrollTop; this.schedule(); }, { passive: true });
     this.names.addEventListener('wheel', (e) => this.wheel(e, true), { passive: false });
@@ -281,7 +290,25 @@ export class FrameGrid {
 
   /** The blocks that get a row under a layer's header: groups and characters, and any block with keys, in time order. */
   private blocksUnder(track: Track): Content[] {
-    return [...track.content].filter((c) => c.kind === 'group' || this.blockLanes(c).length > 0).sort((a, b) => a.start - b.start);
+    return [...track.content].filter((c) => c.kind === 'group' || this.blockLanes(c).length > 0 || pointRows(c).length > 0).sort((a, b) => a.start - b.start);
+  }
+
+  /** The point key picked on a Points row, or null. */
+  get pickedPoint(): PointKeyRef | null { return this.point; }
+
+  clearPoint(): void { this.point = null; this.schedule(); }
+
+  /** The point key on a Points row under the pointer. */
+  private pointAt(line: Line | undefined, clientX: number): PointKeyRef | null {
+    if (!line || line.kind !== 'points') return null;
+    const r = this.body.getBoundingClientRect();
+    const x = clientX - r.left + this.scroller.scrollLeft;
+    let best: PointKeyRef | null = null, bestD = KEY_R + 3;
+    for (const k of line.row.keys) {
+      const d = Math.abs((line.base + line.owner.start + k.at) * CELL + CELL / 2 - x);
+      if (d < bestD) { bestD = d; best = { block: line.owner.id, drawing: line.row.drawing, path: line.row.path, frame: k.frame }; }
+    }
+    return best;
   }
 
   /** What opens under a layer: the groups, characters and keyed blocks on it. */
@@ -305,6 +332,7 @@ export class FrameGrid {
           out.push({ kind: 'group', track, group: c, depth: depth + 1, base, inner });
           if (!this.blockOpen(c.id)) continue;
           for (const lane of this.blockLanes(c)) if (!hiddenLanes.has(lane)) out.push({ kind: 'lane', track, lane, owner: c, depth: depth + 2, base, inner });
+          for (const row of pointRows(c)) out.push({ kind: 'points', track, owner: c, row, depth: depth + 2, base, inner });
           if (c.kind === 'group' && deep) walk(c.tracks, depth + 2, base + c.start, true, deep);
         }
       }
@@ -394,7 +422,7 @@ export class FrameGrid {
   private blockOn(line: Line | undefined, f: number): Content | null {
     if (!line) return null;
     // a block's row and its channels are that block only; the header finds whichever block is at the frame
-    const own = line.kind === 'group' ? line.group : line.kind === 'lane' ? line.owner : null;
+    const own = line.kind === 'group' ? line.group : line.kind === 'lane' || line.kind === 'points' ? line.owner : null;
     if (own) return f >= line.base + own.start && f <= line.base + blockEnd(own) ? own : null;
     return line.track.content.find((x) => f - line.base >= x.start && f - line.base <= blockEnd(x)) ?? null;
   }
@@ -497,6 +525,18 @@ export class FrameGrid {
     e.preventDefault();
     const line = this.lines()[this.rowAt(e.clientY)];
     if (!line) return;
+    const pk = this.pointAt(line, e.clientX);
+    if (pk && line.kind === 'points') {
+      this.point = pk;
+      this.keys = [];
+      this.pickBlock(line, line.owner);
+      this.engine.seek(line.base + line.owner.start + (line.row.keys.find((k) => k.frame === pk.frame)?.at ?? 0));
+      this.schedule();
+      this.hooks.pointMenu?.(pk, e.clientX, e.clientY);
+      return;
+    }
+    if (line.kind === 'points') return;
+    this.point = null;
     const key = this.keyAt(line, e.clientX);
     if (key) {
       // a right-click on a picked key keeps the whole pick, so the menu's easing goes on all of them
@@ -552,6 +592,20 @@ export class FrameGrid {
     const line = this.lines()[this.rowAt(e.clientY)];
     const track = line?.track;
     this.engine.stop();
+    if (line?.kind === 'points') {
+      // a Points row: a press on a key picks it, goes to it, and a drag moves it in time; elsewhere it only seeks
+      const pk = this.scope ? null : this.pointAt(line, e.clientX);
+      this.point = pk;
+      this.keys = [];
+      this.pickBlock(line, line.owner);
+      if (pk) {
+        this.engine.seek(line.base + line.owner.start + (line.row.keys.find((k) => k.frame === pk.frame)?.at ?? 0));
+        if (!line.track.locked) this.pointDrag = { from: f, moved: 0, pointer: e.pointerId };
+      } else this.engine.seek(f);
+      this.schedule();
+      return;
+    }
+    this.point = null;
     const key = this.scope ? null : this.keyAt(line, e.clientX);
     if (key && track && line) {
       // a key in a channel row: Shift adds it to the pick or takes it out; a plain press picks it (or keeps the pick
@@ -601,6 +655,19 @@ export class FrameGrid {
 
   private move(e: PointerEvent): void {
     if (this.scrubbing) { this.scrubAt(e.clientX); return; }
+    const pd = this.pointDrag, pk = this.point;
+    if (pd && pk && e.pointerId === pd.pointer) {
+      const delta = this.frameAt(e.clientX) - pd.from - pd.moved;
+      const m = this.engine.movie;
+      if (!delta || !m || !pointFrameFree(findContent(m, pk.block), pk, pk.frame + delta)) return;
+      const ref = pk;
+      if (this.engine.run('Move Point Key', (m) => movePointKey(m, ref, delta), `frames-point-${pd.pointer}`)) {
+        pd.moved += delta;
+        this.point = { ...pk, frame: pk.frame + delta };
+        this.engine.seek(this.engine.frame + delta);
+      }
+      return;
+    }
     const sp = this.span;
     if (sp && e.pointerId === sp.pointer) {
       const m = this.engine.movie;
@@ -749,6 +816,8 @@ export class FrameGrid {
     if (this.drag?.moved) this.engine.endGesture();
     if (this.keyDrag?.moved) this.engine.endGesture();
     this.keyDrag = null;
+    if (this.pointDrag?.moved) this.engine.endGesture();
+    this.pointDrag = null;
     if (this.span?.done) this.engine.endGesture();
     this.span = null;
     if (this.lasso) { this.lasso = null; this.schedule(); }
@@ -830,6 +899,7 @@ export class FrameGrid {
       else { this.keys = []; this.pickBlock(line, line.group); }
       return;
     }
+    if (line.kind === 'points') { this.keys = []; this.pickBlock(line, line.owner); this.schedule(); return; }
     if (line.kind === 'lane') {
       // a channel's name picks all its keys (Shift adds them to the pick): that property, ready to move, ease or save
       const all: KeyRef[] = [];
@@ -884,12 +954,12 @@ export class FrameGrid {
     this.byKey.clear();
     for (const line of lines) {
       const track = line.track;
-      const key = line.kind === 'lane' ? `l:${line.owner.id}:${line.lane}` : line.kind === 'group' ? `g:${line.group.id}` : `t:${track.id}`;
+      const key = line.kind === 'lane' ? `l:${line.owner.id}:${line.lane}` : line.kind === 'points' ? `p:${line.owner.id}:${line.row.path}` : line.kind === 'group' ? `g:${line.group.id}` : `t:${track.id}`;
       seen.add(key);
       this.byKey.set(key, line);
       let row = this.rows.get(key);
       if (!row) {
-        row = line.kind === 'lane'
+        row = line.kind === 'lane' || line.kind === 'points'
           ? el(`<div class="fm-fr-row is-lane"><span class="fm-fr-diamond" aria-hidden="true"></span><span class="fm-fr-name"></span></div>`)
           : line.kind === 'group'
             ? el(`<div class="fm-fr-row is-group"><button class="fm-fr-ic fm-fr-fold" type="button" data-act="fold"></button><span class="fm-fr-gicon" aria-hidden="true"></span><span class="fm-fr-name"></span></div>`)
@@ -910,9 +980,16 @@ export class FrameGrid {
         row.classList.toggle('is-current', onTrack);
         continue;
       }
+      if (line.kind === 'points') {
+        // one row per animated path: its number in the drawing, and the drawing when the block has more than one
+        const many = (line.owner.vec?.frames.length ?? 0) > 1;
+        setText(q(row, '.fm-fr-name'), many ? tf('Points {n}, drawing {d}', { n: line.row.label, d: line.row.drawing + 1 }) : tf('Points {n}', { n: line.row.label }));
+        row.classList.toggle('is-current', onTrack);
+        continue;
+      }
       if (line.kind === 'group') {
         const g = line.group, isGroup = g.kind === 'group';
-        const kids = (isGroup && g.tracks.length > 0 && (this.all || !!this.scope)) || this.blockLanes(g).length > 0, shown = this.blockOpen(g.id);
+        const kids = (isGroup && g.tracks.length > 0 && (this.all || !!this.scope)) || this.blockLanes(g).length > 0 || pointRows(g).length > 0, shown = this.blockOpen(g.id);
         this.setFold(row, kids ? (shown ? 'open' : 'shut') : 'none', !kids ? '' : isGroup ? t(shown ? 'Hide its layers' : 'Show its layers') : t(shown ? 'Hide its key channels' : 'Show its key channels'));
         const gi = q(row, '.fm-fr-gicon');
         const gk = !isGroup ? g.kind : g.character ? 'character' : g.symbol ? 'symbol' : 'group';
@@ -1025,8 +1102,36 @@ export class FrameGrid {
       b.globalAlpha = track.hidden ? 0.45 : 1;
       for (let f = first; f <= lastVis; f++) {
         const x = f * CELL - x0;
-        b.fillStyle = row.kind === 'lane' ? lane : (f + 1) % step === 0 ? lane : alt;
+        b.fillStyle = row.kind === 'lane' || row.kind === 'points' ? lane : (f + 1) % step === 0 ? lane : alt;
         b.fillRect(x, y, CELL - 1, ROW - 1);
+      }
+      if (row.kind === 'points') {
+        // an animated path: its keys as marks (diamond linear, circle smooth, square hold), joined where it moves
+        const c = row.owner, cy = y + ROW / 2, at0 = row.base + c.start;
+        const ks = row.row.keys.filter((k) => k.at >= 0 && k.at < c.duration);
+        const xs = ks.map((k) => (at0 + k.at) * CELL - x0 + CELL / 2);
+        const tone = picked.has(c.id) ? accent : muted;
+        b.strokeStyle = tone; b.lineWidth = 1.2;
+        for (let i = 0; i + 1 < ks.length; i++) {
+          b.globalAlpha = (track.hidden ? 0.45 : 1) * 0.7;
+          b.beginPath();
+          if (ks[i].ease === 'hold') b.setLineDash([3, 3]);
+          b.moveTo(xs[i], cy); b.lineTo(xs[i + 1], cy); b.stroke();
+          b.setLineDash([]);
+        }
+        b.globalAlpha = track.hidden ? 0.45 : 1;
+        const pk = this.point;
+        ks.forEach((k, i) => {
+          if (at0 + k.at < first - 1 || at0 + k.at > lastVis + 1) return;
+          const on = !!pk && pk.block === c.id && pk.path === row.row.path && pk.drawing === row.row.drawing && pk.frame === k.frame;
+          const fill = on ? accent : picked.has(c.id) ? ink : muted;
+          const r = on ? KEY_R + 1 : KEY_R;
+          if (k.ease === 'hold') { b.fillStyle = fill; b.fillRect(xs[i] - r + 1, cy - r + 1, 2 * r - 2, 2 * r - 2); }
+          else if (k.ease === 'linear') diamond(xs[i], cy, r, fill);
+          else { b.beginPath(); b.arc(xs[i], cy, r - 0.5, 0, Math.PI * 2); b.fillStyle = fill; b.fill(); }
+          if (on) { b.strokeStyle = ink; b.lineWidth = 1; b.beginPath(); b.arc(xs[i], cy, r + 2, 0, Math.PI * 2); b.stroke(); }
+        });
+        continue;
       }
       if (row.kind === 'lane') {
         // a channel row: its block's keys of this lane, joined by a line where the value moves between them
