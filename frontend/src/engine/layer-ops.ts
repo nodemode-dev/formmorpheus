@@ -200,6 +200,66 @@ export function moveLayer(movie: Movie, id: string, to: number): Movie {
   });
 }
 
+/** Whether group `gid` sits on layer `t` or inside one of its groups (a layer can not go into itself). */
+function holdsGroup(t: Track, gid: string): boolean {
+  return t.content.some((c) => c.kind === 'group' && (c.id === gid || c.tracks.some((x) => holdsGroup(x, gid))));
+}
+
+/** Where group `gid` starts in movie frames: its own start plus the starts of the groups it sits in. */
+function groupBase(m: Movie, gid: string): number {
+  const holder = (tracks: Track[]): Track | null => {
+    for (const t of tracks) {
+      if (t.content.some((c) => c.id === gid)) return t;
+      for (const c of t.content) if (c.kind === 'group') { const h = holder(c.tracks); if (h) return h; }
+    }
+    return null;
+  };
+  const h = holder(m.tracks);
+  const g = h?.content.find((c) => c.id === gid);
+  if (!h || !g) throw new OpError('That group no longer exists.');
+  return layerBase(m, h.id) + g.start;
+}
+
+/**
+ * Moves a layer into another list: the movie's own layers (`parent` null) or group `parent`'s, at place `at`. Its
+ * blocks keep the frames they play at, so their starts shift by the difference between the two groups' starts.
+ */
+export function moveLayerTo(movie: Movie, id: string, parent: string | null, at: number): Movie {
+  const t = trackById(movie, id);
+  if (!t) throw new OpError('That layer no longer exists.');
+  if (parent && holdsGroup(t, parent)) throw new OpError('A layer can not go inside a group of its own.');
+  const own = listOf(movie.tracks, id)?.group?.id ?? null;
+  if (own === parent) return moveLayer(movie, id, at);
+  const from = layerBase(movie, id);
+  const without = deleteLayer(movie, id);
+  const to = parent ? groupBase(without, parent) : 0;
+  const shift = from - to;
+  if (t.content.some((c) => c.start + shift < 0)) throw new OpError('A block on that layer would start before the group does.');
+  const moved: Track = shift ? { ...t, content: t.content.map((c) => ({ ...c, start: c.start + shift })) } : t;
+  const put = (tracks: Track[]): Track[] => { const out = [...tracks]; out.splice(Math.max(0, Math.min(at, out.length)), 0, moved); return out; };
+  if (!parent) return { ...without, tracks: put(without.tracks) };
+  let hit = false;
+  const walk = (tracks: Track[]): Track[] => tracks.map((tr) => {
+    let changed = false;
+    const content = tr.content.map((c) => {
+      if (c.kind !== 'group') return c;
+      if (c.id === parent) {
+        if (moved.content.some((x) => x.start + x.duration > c.duration)) throw new OpError('A block on that layer would run past the end of the group.');
+        hit = true; changed = true;
+        return { ...c, tracks: put(c.tracks) };
+      }
+      const inner = walk(c.tracks);
+      if (inner === c.tracks) return c;
+      changed = true;
+      return { ...c, tracks: inner };
+    });
+    return changed ? { ...tr, content } : tr;
+  });
+  const tracks = walk(without.tracks);
+  if (!hit) throw new OpError('That group no longer exists.');
+  return { ...without, tracks };
+}
+
 /** A copy of `c` dropped on layer `trackId` at its own frame `frame`; the blocks after it make room. */
 export function dropCopy(movie: Movie, c: Content, trackId: string, frame: number): { movie: Movie; id: string } {
   const copy = cloneContent(c, Math.max(0, frame));
