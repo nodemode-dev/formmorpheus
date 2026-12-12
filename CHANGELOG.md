@@ -2,6 +2,19 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.55.0 · 2026-12-12
+
+Dream becomes the Studio: the same Layers panel and Timeline as Frames, laid out for building and staging the movie.
+
+### New
+- Dream: the Layers panel, Properties, Objects and the Library sit in a column at the right of the Stage, beside the Build panel at the left.
+- Dream: the Timeline has the Channels, Sequencer and Graph tabs and opens on the Sequencer, where the blocks are edited as before; Channels shows the key channels of the active layer.
+- The layers button in the title bar shows or hides Dream's right column. On a window narrower than 1100 pixels, and on the iPad, the column opens over the Stage from that button.
+
+### Changed
+- Dream and Frames each remember their own Timeline tab.
+- The Dream Timeline of blocks is no longer a view of its own: it is the Sequencer tab of the Timeline, in Dream and in Frames.
+
 ## 0.54.0 · 2026-12-12
 
 The Timeline gets its Sequencer and Graph back in Frames, drawings are worked one interval at a time, and the Build panel opens in Frames.

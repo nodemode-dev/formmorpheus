@@ -2,10 +2,23 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.54.0
-Last updated: 2026-12-12 · Timeline tabs, frame by frame in the bar, Build in Frames
+Current build version: v0.55.0
+Last updated: 2026-12-12 · Dream as the Studio
 
 ---
+
+## 0.55.0 · Dream as the Studio
+
+- refers-to: styles/studio.css; ui/timeline-tabs.ts :: useStore; app/features/interfaces.ts :: showTab (is-chan), apply (is-dream, useStore, dock-off, show-dock), studio-panels, panelsBtn, timeline-tab-* (Dream too); styles/frames.css (tabs hidden only outside Frames and Dream)
+- kind: feature
+- logged: 2026-12-12
+
+- **The owner's answer.** Keep a Dream area as the Studio, but not as it was. Dream keeps its Build panel and its block Timeline (now the Sequencer tab) and gains the Layers panel and the right column, so both interfaces share one way of seeing layers; Frames stays the place for drawing and keys.
+- **One dock, two places.** The right column (`FramesDock` with the Layers panel at its top) is one element: Dream places it in the last grid column with `is-dream`; it is never moved in the DOM.
+- **Tabs per arrangement.** Dream opens on the Sequencer and Frames on Channels; `useStore` swaps which key the one `TimelineTabs` reads and writes, without firing `onChange`, and `apply` sets the classes the same pass.
+- **Specificity.** build-panel.css gives `.has-build > .fm-split` and friends `grid-column: 1 / -1`; studio.css must win whatever the stylesheet order, so its selectors start at `.cv-app`.
+- **Narrow and iPad.** Under 1100 px the dock leaves the grid and becomes an overlay on `--z-local-4`, opened by `show-dock` from the title bar's layers button; `show-dock` resets on every arrangement change so it never comes back open by surprise. `dock-off` (wide windows) is kept in localStorage.
+- **Not changed.** Frames stays desktop only; Movie.layout values and files are the same (`dream` absent from the file), so movies open where they were left.
 
 ## 0.54.0 · Sequencer and Graph tabs, frame by frame, Build in Frames
 
