@@ -28,7 +28,7 @@ import { transitionAt, tracksHaveTransition } from './transitions';
 import { mixTransition } from './transition-draw';
 import { visibleMovie } from './hide-ops';
 import { drawSubtitles } from './subtitles';
-import { vecIndexAt } from './vector';
+import { vecIndexAt, vecStarts } from './vector';
 import { drawVectorFrame } from './vector-draw';
 import { drawSceneFx } from './scene-fx';
 import { paintAdjustGlyph, paintShape } from './shape-draw';
@@ -838,7 +838,11 @@ export class Renderer {
       case 'video': this.drawVideoContent(ctx, c, local, movie); break;
       case 'drawing': this.drawLayers(ctx, c.layers, movie, canvasOf(c, movie)); break;
       case 'flipbook': this.drawFlipbook(ctx, c, srcFrame(c, local), movie); break;
-      case 'vector': { const i = vecIndexAt(c.vec, srcFrame(c, local)); if (c.vec && i >= 0) drawVectorFrame(ctx, c.vec.frames[i]); break; }
+      case 'vector': {
+        const src = srcFrame(c, local), i = vecIndexAt(c.vec, src);
+        if (c.vec && i >= 0) drawVectorFrame(ctx, c.vec.frames[i], undefined, src - vecStarts(c.vec)[i]);
+        break;
+      }
       case 'text': this.drawText(ctx, c, movie, textPhase(c, local, t, movie)); break;
       case 'group': this.drawGroup(ctx, c, srcFrame(c, local), movie); break;
       case 'shape': case 'solid': if (c.shape) paintShape(ctx, c.shape, resolveShape(c.shape, t.shape), movie, false, c.kind === 'solid'); break;

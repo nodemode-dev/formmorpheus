@@ -54,7 +54,7 @@
 .fm-vec-btn { padding: 0; }
 .fm-vec-txt { box-shadow: inset 0 0 0 1px var(--border-color); }
 .fm-vec-btn:hover:not(:disabled), .fm-vec-txt:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
-.fm-vec-btn.is-on { background: var(--accent-soft); color: var(--accent-color); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.fm-vec-btn.is-on, .fm-vec-txt.is-on { background: var(--accent-soft); color: var(--accent-color); box-shadow: inset 0 0 0 1px var(--accent-line); }
 .fm-vec-btn:disabled, .fm-vec-txt:disabled { opacity: 0.4; cursor: default; }
 .fm-vec-done { background: var(--accent-color); color: var(--text-on-accent); }
 .fm-vec-color { display: inline-grid; place-items: center; width: var(--ctl-sm); height: var(--ctl-sm); flex: none; }

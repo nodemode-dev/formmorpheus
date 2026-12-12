@@ -1,7 +1,7 @@
 // Vector drawings (#44 part 2): Create > Vector Drawing, drawing on the Stage with the Vector editor, a new blank or
 // copied drawing at the Playhead (F7 and F6 while it is open, or the commands), and SVG in and out.
 import type { FeatureKit } from '../feature-kit';
-import { frameSvg, insertDrawing, vecIndexAt, withDoc } from '../../engine/vector';
+import { frameSvg, insertDrawing, vecIndexAt, vecStarts, withDoc } from '../../engine/vector';
 import { srcFrame } from '../../engine/retime';
 import type { Content } from '../../engine/types';
 import { svgToVectorFrame } from '../../io/vector-svg';
@@ -87,9 +87,9 @@ export function installVector(kit: FeatureKit): VectorKit {
       run: () => {
         const c = target(), m = engine.movie;
         if (!c || !c.vec || !m) return;
-        const i = vecIndexAt(c.vec, srcFrame(c, engine.frame - c.start));
+        const src = srcFrame(c, engine.frame - c.start), i = vecIndexAt(c.vec, src);
         if (i < 0) return;
-        const blob = new Blob([frameSvg(c.vec.frames[i], m)], { type: 'image/svg+xml' });
+        const blob = new Blob([frameSvg(c.vec.frames[i], m, src - vecStarts(c.vec)[i])], { type: 'image/svg+xml' });
         const name = `${c.name || 'Drawing'} ${i + 1}.svg`;
         platform.files.download(blob, name);
         toast(t('{file} saved.').replace('{file}', name), 'info', { ms: 2000 });

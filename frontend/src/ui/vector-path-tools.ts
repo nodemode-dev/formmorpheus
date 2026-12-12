@@ -233,8 +233,6 @@ export class PathTools {
         if (!p) return;
         let at2 = -1;
         this.host.write('Add Point', c, i, l.id, (now) => { const r = splitAt(now, p.closed, l.seg, l.t); at2 = r.index; return r.pts; }, null);
-        // an animated path gets the point in every key, at the same place along its line
-        if (p.keys?.length) this.engine.run('Add Point', (mv) => editFrame(mv, c.id, i, (fr) => updatePath(fr, l.id, (q) => ({ ...q, keys: q.keys?.map((k) => ({ ...k, pts: k.pts.length === q.pts.length ? k.pts : splitAt(k.pts, q.closed, l.seg, l.t).pts })) }))), 'add-point-keys');
         this.active = l.id;
         this.sel.clear();
         if (at2 >= 0) this.sel.add(at2);
