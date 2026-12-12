@@ -15,9 +15,10 @@ const first = (...sel: string[]): HTMLElement | null => {
 
 const STEPS: readonly Step[] = [
   { title: 'The Stage', text: 'This is your picture. Click a block to select it and drag it to move it. Hold Ctrl and turn the wheel to zoom.', target: () => first('.fm-stage') },
-  { title: 'The Timeline', text: 'Every drawing, Flipbook, text, picture, video and sound is a block on a track. Drag the Playhead to move through time and drag a block to move it.', target: () => first('.fm-tl-host') },
+  { title: 'The Layers panel', text: 'Your layers, top to bottom. Click one to make it active, drag it to re-order it or into a group, and drop things from the Library on it. The pin keeps a layer in the Timeline.', target: () => first('.fm-lt') },
+  { title: 'The Timeline', text: 'Every drawing, Flipbook, text, picture, video and sound is a block on a layer. Channels shows the keys of the active and pinned layers, Sequencer every block. Drag the Playhead to move through time.', target: () => first('.fm-fr-grid', '.fm-tl-host') },
   { title: 'Three modes', text: 'Compose arranges blocks. Perform records a drag on the Stage as motion. Keyframe sets values at the frames you choose.', target: () => first('.fm-mode')?.parentElement ?? null },
-  { title: 'The Create menu', text: 'Add a Drawing, a Flipbook or text, start a new track, or import a picture, video or sound.', target: () => first('[data-act="create"]') },
+  { title: 'The Create menu', text: 'Add a Drawing, a Flipbook or text, start a new layer, or import a picture, video or sound.', target: () => first('[data-act="create"]') },
   { title: 'Stage Options', text: 'Open View, then Stage Options, or right-click the Stage, to set the background color, transparency, the timecode and Onion skins. Help, then Take the Tour, shows this again.', target: () => first('.cv-menubar .cv-menu-btn:nth-child(5)', '.fm-stage') },
 ];
 

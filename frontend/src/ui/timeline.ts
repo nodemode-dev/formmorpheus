@@ -778,7 +778,7 @@ export class TimelineView {
     const row = Math.min(tgt.index, m.tracks.length);
     const room = !!tgt.track && fits(tgt.track, tgt.frame, len) && !tgt.track.locked;
     const y = room ? this.laneTop(row) : this.insertLineY(m, row);
-    this.cue = { x: this.fx(tgt.frame), y: (room ? y : (y ?? 0) - BLOCK_H / 2) as number, w: len * this.ppf, insertY: room ? null : y, label: t('New track') };
+    this.cue = { x: this.fx(tgt.frame), y: (room ? y : (y ?? 0) - BLOCK_H / 2) as number, w: len * this.ppf, insertY: room ? null : y, label: t('New layer') };
     this.schedule();
   }
 
@@ -1035,7 +1035,7 @@ export class TimelineView {
     const ghost = { x: d.px - d.gx, y: d.py - d.gy, w, h: BLOCK_H };
     const blocked = d.blocked ? { x: this.fx(d.s0 + d.want), y: this.laneTop(Math.max(0, Math.min(m.tracks.length - 1, d.wantLane))), w, h: BLOCK_H } : null;
     const insertY = this.insertLineY(m, d.insert);
-    drawLift(c, { origin, ghost, blocked, insertY }, this.width, p.accent, FREE_RED, item.highlight === 'none' ? p.block : p.hl[item.highlight], t('New track'));
+    drawLift(c, { origin, ghost, blocked, insertY }, this.width, p.accent, FREE_RED, item.highlight === 'none' ? p.block : p.hl[item.highlight], t('New layer'));
   }
 
   /** The y of the line that marks a new track made at lane `insert` (null for no insert). */
@@ -2056,7 +2056,7 @@ export class TimelineView {
         if (outside) {
           const tgt = this.moveTarget(m, py);
           d.out = { lane: tgt.lane, insert: tgt.insert };
-          this.cue = { x: px - d.gx, y: py - BLOCK_H / 2, w: d.w, insertY: this.insertLineY(m, tgt.insert), label: t('New track') };
+          this.cue = { x: px - d.gx, y: py - BLOCK_H / 2, w: d.w, insertY: this.insertLineY(m, tgt.insert), label: t('New layer') };
           this.schedule();
           return;
         }

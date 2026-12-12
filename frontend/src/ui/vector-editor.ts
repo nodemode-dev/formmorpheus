@@ -14,8 +14,9 @@ import { blendShapes, clipShapes, mergeShapes, restack, splitStroke, weldStrokes
 import type { Content, Track } from '../engine/types';
 import { fillAt } from './vector-fill';
 import { PathTools, type PathTool } from './vector-path-tools';
-import { addPath, newPath, pathsOf, tracePath, updatePath } from '../engine/vector-paths';
+import { addPath, drawPaths, newPath, pathsOf, tracePath, updatePath } from '../engine/vector-paths';
 import { fillToPaths, strokeToPath } from '../engine/vector-path-ops';
+import { keyAt, pathAt, removeKey, sortedKeys, writePoints } from '../engine/vector-path-keys';
 import { el, q, setClass, setHidden, setText } from './dom';
 import { t } from './i18n';
 import { icon } from './icons';
@@ -79,6 +80,8 @@ export class VectorEditor {
   private pointsOf: string | null = null;
   private drag: Drag | null = null;
   private onion = true;
+  /** Edits of paths that are not yet animated make their first point keys (paths with keys always key). */
+  private animPts = false;
   private queued = 0;
   private viewKey = '';
   private loop = 0;
@@ -105,6 +108,8 @@ export class VectorEditor {
 <button class="fm-vec-txt" type="button" data-act="blank" title="F7">${t('New Drawing')}</button>
 <button class="fm-vec-txt" type="button" data-act="copy" title="F6">${t('Copy Drawing')}</button>
 <button class="fm-vec-btn" type="button" data-act="onion" title="${t('Onion skin')}">${icon('layers', 16)}</button>
+<button class="fm-vec-txt" type="button" data-act="animpts" aria-pressed="false" title="${t('Edits of paths make point keys at the Playhead (Shift+K)')}">${t('Animate Points')}</button>
+<button class="fm-vec-btn" type="button" data-act="unkey" title="${t('Removes the point keys of the picked paths at the Playhead')}">${icon('remove', 16)}</button>
 <button class="fm-vec-done" type="button" data-act="done">${t('Done')}</button>
 </div>`);
     const tools = q(this.bar, '[data-g="tools"]');
@@ -148,11 +153,34 @@ export class VectorEditor {
   }
 
   /** The points of a path as the Stage shows them at the Playhead. */
-  pathPoints(_c: Content, p: VecPath): VecAnchor[] { return p.pts; }
+  pathPoints(c: Content, p: VecPath): VecAnchor[] { return pathAt(p, this.drawLocal(c, this.index(c))); }
 
-  /** New points for a path, one engine step (merged into a gesture with `merge`). */
+  /** New points for a path, one engine step (merged into a gesture with `merge`): a point key at the Playhead when it is animated. */
   writePath(label: string, c: Content, i: number, id: string, pts: VecAnchor[] | ((now: VecAnchor[]) => VecAnchor[]), merge: string | null): boolean {
-    return this.engine.run(label, (mv) => editFrame(mv, c.id, i, (fr) => updatePath(fr, id, (p) => ({ ...p, pts: typeof pts === 'function' ? pts(p.pts) : pts }))), merge);
+    const at = this.drawLocal(c, i);
+    return this.engine.run(label, (mv) => editFrame(mv, c.id, i, (fr) => updatePath(fr, id, (p) => writePoints(p, pts, at, this.animPts))), merge);
+  }
+
+  /** The frame of drawing `i` at the Playhead, counted from the drawing's start; -1 outside it. */
+  drawLocal(c: Content, i: number): number {
+    const local = this.localOf(c);
+    if (!c.vec || i < 0 || local < 0 || local >= c.duration) return -1;
+    return Math.max(0, Math.floor(srcFrame(c, local)) - (vecStarts(c.vec)[i] ?? 0));
+  }
+
+  /** Animate Points on or off. */
+  toggleAnimPoints(): void { this.animPts = !this.animPts; this.patchBar(); }
+
+  /** Takes out the point keys at the Playhead of the picked paths (or of every path in the drawing when none is picked). */
+  removePointKeys(): void {
+    const c = this.content();
+    const i = c ? this.index(c) : -1;
+    if (!c || !c.vec || i < 0) return;
+    const at = this.drawLocal(c, i);
+    const ids = new Set(this.picked.filter((r) => r.kind === 'path').map((r) => r.id));
+    const hit = pathsOf(c.vec.frames[i]).filter((p) => (!ids.size || ids.has(p.id)) && keyAt(p, at));
+    if (!hit.length) { toast(t('No point key here.'), 'info', { ms: 1400 }); return; }
+    this.engine.run('Remove Point Key', (mv) => editFrame(mv, c.id, i, (fr) => hit.reduce((acc, p) => updatePath(acc, p.id, (q) => removeKey(q, at)), fr)));
   }
 
   get isOpen(): boolean { return this.id !== null; }
@@ -334,6 +362,9 @@ export class VectorEditor {
     const del = q<HTMLButtonElement>(this.bar, '[data-act="delete"]');
     if (del.disabled === this.picked.length > 0) del.disabled = this.picked.length === 0;
     setClass(q(this.bar, '[data-act="onion"]'), 'is-on', this.onion);
+    const ap = q(this.bar, '[data-act="animpts"]');
+    setClass(ap, 'is-on', this.animPts);
+    if (ap.getAttribute('aria-pressed') !== String(this.animPts)) ap.setAttribute('aria-pressed', String(this.animPts));
     if (!c || !c.vec) return;
     const i = this.index(c);
     setText(this.readout, i < 0 ? t('Outside the block') : t('Drawing {n} of {count}').replace('{n}', String(i + 1)).replace('{count}', String(c.vec.frames.length)));
@@ -382,6 +413,20 @@ export class VectorEditor {
       ctx.globalAlpha = 1;
     }
     const f = i >= 0 ? c.vec.frames[i] : null;
+    if (this.onion && f?.paths?.some((p) => p.keys?.length)) {
+      // animated paths: their pose at the key before the Playhead and at the key after it, faintly
+      const at = this.drawLocal(c, i);
+      const before = cs.getPropertyValue('--danger').trim() || '#ef4444';
+      ctx.globalAlpha = 0.28;
+      for (const p of f.paths) {
+        if (!p.keys?.length) continue;
+        const ks = sortedKeys(p);
+        const prev = [...ks].reverse().find((k) => k.frame < at), next = ks.find((k) => k.frame > at);
+        if (prev) drawPaths(ctx, [p], before, () => prev.pts);
+        if (next) drawPaths(ctx, [p], accent, () => next.pts);
+      }
+      ctx.globalAlpha = 1;
+    }
     const d = this.drag;
     if (d?.kind === 'stroke' && d.pts.length) {
       const live: VecStroke = { id: 'live', pts: d.pts, color: this.colorIn.value, size: Number(this.sizeIn.value) };
@@ -440,10 +485,11 @@ export class VectorEditor {
       if (ctx.isPointInPath(p, x, y, 'nonzero') || ctx.isPointInStroke(p, x, y)) return { kind: 'stroke', id: f.strokes[k].id };
     }
     const ps = pathsOf(f);
+    const c = this.content();
     for (let k = ps.length - 1; k >= 0; k--) {
       const ph = ps[k];
       const path = new Path2D();
-      tracePath(path, ph.pts, ph.closed);
+      tracePath(path, c ? this.pathPoints(c, ph) : ph.pts, ph.closed);
       ctx.lineWidth = Math.max(slop * 2, ph.width ?? 4);
       if ((ph.closed && ph.fill && ctx.isPointInPath(path, x, y, 'nonzero')) || ctx.isPointInStroke(path, x, y)) return { kind: 'path', id: ph.id };
     }
@@ -596,7 +642,7 @@ export class VectorEditor {
       const f = c.vec.frames[i];
       const x0 = Math.min(d.from[0], d.to[0]), y0 = Math.min(d.from[1], d.to[1]), x1 = Math.max(d.from[0], d.to[0]), y1 = Math.max(d.from[1], d.to[1]);
       const inside = (b: { x: number; y: number; w: number; h: number } | null): boolean => !!b && b.x >= x0 && b.y >= y0 && b.x + b.w <= x1 && b.y + b.h <= y1;
-      const found: VecRef[] = [...f.fills.filter((x) => inside(fillBounds(x))).map((x): VecRef => ({ kind: 'fill', id: x.id })), ...pathsOf(f).filter((p) => inside(PathTools.box(p))).map((p): VecRef => ({ kind: 'path', id: p.id })), ...f.strokes.filter((s) => inside(strokeBounds(s))).map((s): VecRef => ({ kind: 'stroke', id: s.id }))];
+      const found: VecRef[] = [...f.fills.filter((x) => inside(fillBounds(x))).map((x): VecRef => ({ kind: 'fill', id: x.id })), ...pathsOf(f).filter((p) => inside(PathTools.box({ ...p, pts: this.pathPoints(c, p) }))).map((p): VecRef => ({ kind: 'path', id: p.id })), ...f.strokes.filter((s) => inside(strokeBounds(s))).map((s): VecRef => ({ kind: 'stroke', id: s.id }))];
       this.picked = d.add ? [...this.picked, ...found.filter((r) => !this.picked.some((p) => p.id === r.id))] : found;
     } else if (d.kind === 'move' || d.kind === 'bend') this.engine.endGesture();
     this.patchBar();
@@ -623,6 +669,8 @@ export class VectorEditor {
     else if (act === 'delete') this.deletePicked();
     else if (act === 'topath') this.toPath();
     else if (act === 'onion') { this.onion = !this.onion; this.patchBar(); this.schedule(); }
+    else if (act === 'animpts') this.toggleAnimPoints();
+    else if (act === 'unkey') this.removePointKeys();
     else if (act === 'prev' || act === 'next') this.step(act === 'prev' ? -1 : 1);
     else if (act === 'blank' || act === 'copy') this.newDrawing(act === 'copy');
   }
@@ -713,6 +761,7 @@ export class VectorEditor {
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (this.paths.key(e, this.tool)) { e.preventDefault(); e.stopPropagation(); return; }
+    if (e.shiftKey && e.key.toLowerCase() === 'k') { this.toggleAnimPoints(); e.preventDefault(); e.stopPropagation(); return; }
     const hit = TOOLS.find(([, , , k]) => k.toLowerCase() === e.key.toLowerCase());
     if (hit) { this.setTool(hit[0]); e.preventDefault(); e.stopPropagation(); return; }
     if (e.key === 'Escape' || e.key === 'Enter') { this.close(); e.preventDefault(); e.stopPropagation(); return; }

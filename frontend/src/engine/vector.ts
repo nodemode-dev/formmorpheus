@@ -8,6 +8,7 @@ import type { Content, Movie } from './types';
 import type { VecFill, VecFrame, VecRef, VecStroke, VectorDoc } from './vector-types';
 import { boundsOfRings, flatten, mapSegs, parsePath, ringsToD, segsToD, simplify, type Ring } from './vector-path';
 import { flattenPath, movePaths, pathD } from './vector-paths';
+import { pathAt } from './vector-path-keys';
 
 // the package's ES build exports one default object while its types declare named functions; this reads either
 const polygonClipping = (pcModule as unknown as { default?: typeof pcModule }).default ?? pcModule;
@@ -273,10 +274,10 @@ export function freshIds(doc: VectorDoc): VectorDoc {
 const esc = (s: string): string => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch] as string);
 
 /** One drawing of the block as an SVG file of the movie's size: its fills, then its strokes as filled outlines. */
-export function frameSvg(f: VecFrame, movie: Movie): string {
+export function frameSvg(f: VecFrame, movie: Movie, frame = -1): string {
   const body: string[] = [];
   for (const x of f.fills) body.push(`<path d="${esc(x.d)}" fill="${esc(x.color)}"${x.alpha !== undefined && x.alpha < 1 ? ` fill-opacity="${x.alpha}"` : ''} fill-rule="${x.rule ?? 'evenodd'}"/>`);
-  for (const p of f.paths ?? []) body.push(`<path d="${esc(pathD(p.pts, p.closed))}" fill="${p.closed && p.fill ? esc(p.fill) : 'none'}"${p.stroke ? ` stroke="${esc(p.stroke)}" stroke-width="${p.width ?? 4}" stroke-linecap="round" stroke-linejoin="round"` : ''}${p.alpha !== undefined && p.alpha < 1 ? ` opacity="${p.alpha}"` : ''}/>`);
+  for (const p of f.paths ?? []) body.push(`<path d="${esc(pathD(pathAt(p, frame), p.closed))}" fill="${p.closed && p.fill ? esc(p.fill) : 'none'}"${p.stroke ? ` stroke="${esc(p.stroke)}" stroke-width="${p.width ?? 4}" stroke-linecap="round" stroke-linejoin="round"` : ''}${p.alpha !== undefined && p.alpha < 1 ? ` opacity="${p.alpha}"` : ''}/>`);
   for (const s of f.strokes) body.push(`<path d="${esc(strokeD(s))}" fill="${esc(s.color)}"${s.alpha !== undefined && s.alpha < 1 ? ` fill-opacity="${s.alpha}"` : ''}/>`);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${movie.width}" height="${movie.height}" viewBox="0 0 ${movie.width} ${movie.height}">\n${body.join('\n')}\n</svg>\n`;
 }

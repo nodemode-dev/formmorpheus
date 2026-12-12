@@ -2,7 +2,7 @@ import type { Engine } from '../engine/engine';
 import type { Content, Movie, Track } from '../engine/types';
 import { groupCtx } from '../engine/group-ctx';
 import { ownerGroup } from '../engine/group-inner-ops';
-import { groupsOn, layerKind, layerTree, listOf, moveLayer, renameLayer, setLayerHidden, setLayerLocked, setLayerPinned, type LayerKind, type LayerNode } from '../engine/layer-ops';
+import { groupsOn, layerKind, layerTree, listOf, moveLayer, moveLayerTo, renameLayer, setLayerHidden, setLayerLocked, setLayerPinned, type LayerKind, type LayerNode } from '../engine/layer-ops';
 import { el, q, setClass, setHidden, setTitle } from './dom';
 import { promptName } from './dialogs';
 import { t } from './i18n';
@@ -44,7 +44,7 @@ export class LayersTree {
   private readonly nodes = new Map<string, LayerNode>();
   private readonly open = new Set<string>();
   private queued = 0;
-  private drag: { id: string; y0: number; pointer: number; on: boolean; to: number | null } | null = null;
+  private drag: { id: string; y0: number; pointer: number; on: boolean; to: { parent: string | null; at: number } | null } | null = null;
   private dropAt: { on: string } | { newAt: number; parent: string | null } | null = null;
   hooks: LayersTreeHooks | null = null;
 
@@ -205,17 +205,52 @@ export class LayersTree {
     if (!d || e.pointerId !== d.pointer) return;
     if (!d.on && Math.abs(e.clientY - d.y0) < 5) return;
     d.on = true;
-    const sib = this.siblings(d.id);
-    let slot = sib.length;
-    for (let i = 0; i < sib.length; i++) {
-      const r = sib[i].getBoundingClientRect();
-      if (e.clientY < r.top + r.height / 2) { slot = i; break; }
-    }
-    const from = sib.findIndex((r) => r.dataset.id === d.id);
-    d.to = slot > from ? slot - 1 : slot;
-    const edge = slot < sib.length ? sib[slot].getBoundingClientRect().top : (sib[sib.length - 1]?.getBoundingClientRect().bottom ?? 0);
-    this.showLine(edge, sib[0]);
     setClass(this.rows.get(d.id) ?? null, 'is-dragging', true);
+    // the row under the pointer: its middle on a layer that holds a group puts the layer inside that group (at its
+    // top); above or below the middle puts it before or after that row, among that row's own neighbours
+    const rows = Array.from(this.list.querySelectorAll<HTMLElement>('.fm-lt-row')).filter((r) => r.dataset.id !== d.id && !this.inside(r.dataset.id ?? '', d.id));
+    let into: string | null = null;
+    let hit: HTMLElement | null = null, after = false;
+    for (const r of rows) {
+      const b = r.getBoundingClientRect();
+      if (e.clientY < b.top || e.clientY > b.bottom) continue;
+      hit = r;
+      const n = this.nodes.get(r.dataset.id ?? '');
+      const g = n ? groupsOn(n.track)[0] : undefined;
+      if (g && e.clientY > b.top + b.height / 4 && e.clientY < b.bottom - b.height / 4) into = g.id;
+      else after = e.clientY > b.top + b.height / 2;
+      break;
+    }
+    for (const [id, r] of this.rows) setClass(r, 'is-drop', !!into && id === hit?.dataset.id);
+    if (into) { d.to = { parent: into, at: 0 }; setHidden(this.line, true); return; }
+    const top = rows.filter((r) => !this.nodes.get(r.dataset.id ?? '')?.group);
+    if (!hit) {
+      // past the last row: the bottom of the movie's own layers
+      d.to = { parent: null, at: top.length };
+      const last = rows[rows.length - 1];
+      if (last) this.showLine(last.getBoundingClientRect().bottom, top[top.length - 1] ?? last);
+      return;
+    }
+    const n = this.nodes.get(hit.dataset.id ?? '');
+    const parent = n?.group?.id ?? null;
+    const sib = rows.filter((r) => (this.nodes.get(r.dataset.id ?? '')?.group?.id ?? null) === parent);
+    const i = sib.indexOf(hit);
+    d.to = { parent, at: after ? i + 1 : i };
+    const b = hit.getBoundingClientRect();
+    this.showLine(after ? b.bottom : b.top, hit);
+  }
+
+  /** Whether row `id` is a layer inside one of layer `of`'s groups (shown under it). */
+  private inside(id: string, of: string): boolean {
+    let n = this.nodes.get(id);
+    while (n?.group) {
+      const gid = n.group.id;
+      const holder = [...this.nodes.values()].find((x) => x.track.content.some((c) => c.id === gid));
+      if (!holder) return false;
+      if (holder.track.id === of) return true;
+      n = holder;
+    }
+    return false;
   }
 
   private up(e: PointerEvent): void {
@@ -224,14 +259,21 @@ export class LayersTree {
     this.drag = null;
     setHidden(this.line, true);
     setClass(this.rows.get(d.id) ?? null, 'is-dragging', false);
+    for (const r of this.rows.values()) setClass(r, 'is-drop', false);
     if (!d.on) return;
     this.suppressClick = true;
     setTimeout(() => { this.suppressClick = false; }, 0);
     const m = this.engine.movie;
-    const at = m ? listOf(m.tracks, d.id)?.list.findIndex((x) => x.id === d.id) ?? -1 : -1;
-    if (d.to === null || d.to === at || e.type === 'pointercancel') return;
+    const own = m ? listOf(m.tracks, d.id) : null;
     const to = d.to;
-    this.engine.run('Move Layer', (mv) => moveLayer(mv, d.id, to));
+    if (!m || !own || !to || e.type === 'pointercancel') return;
+    const from = own.list.findIndex((x) => x.id === d.id);
+    const same = (own.group?.id ?? null) === to.parent;
+    // within one list the place counts the layer itself, so a slot below it is one less once it is lifted out
+    const at = same && to.at > from ? to.at - 1 : to.at;
+    if (same && at === from) return;
+    if (to.parent && to.parent !== own.group?.id) this.open.add(to.parent);
+    this.engine.run('Move Layer', (mv) => (same ? moveLayer(mv, d.id, at) : moveLayerTo(mv, d.id, to.parent, at)));
   }
 
   private showLine(clientY: number, indentFrom: HTMLElement | undefined): void {

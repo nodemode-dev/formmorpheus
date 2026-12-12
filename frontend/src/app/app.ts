@@ -789,7 +789,7 @@ export function startApp(): void {
       afterCreate(engine.insert('flipbook', { flip: [track], duration: n * hold }));
     } })),
     { id: 'add-text', label: 'Text', icon: 'text', enabled: has, run: () => { const id = engine.insert('text', { name: 'Text', text: { text: 'Text', font: 'Inter', size: 160, weight: 600, color: textColorFor(engine.movie?.background ?? '#ffffff'), align: 'center' } }); if (id) stage.editText(id); } },
-    { id: 'add-track', label: 'Track', icon: 'track', keys: ['Shift+Mod+T'], enabled: has, run: () => { const m = engine.movie; if (!m) return; const gid = groupCtx.target(); if (gid) { engine.run('Add Track', (mv) => groupInner.addInnerTrack(mv, gid)); return; } const at = engine.selection.track ? Math.max(0, m.tracks.findIndex((tr) => tr.id === engine.selection.track)) : 0; engine.run('Add Track', (mv) => ops.addTrack(mv, at).movie); } },
+    { id: 'add-track', label: 'Layer', icon: 'track', keys: ['Shift+Mod+T'], enabled: has, run: () => { const m = engine.movie; if (!m) return; const gid = groupCtx.target(); if (gid) { engine.run('Add Track', (mv) => groupInner.addInnerTrack(mv, gid)); return; } const at = engine.selection.track ? Math.max(0, m.tracks.findIndex((tr) => tr.id === engine.selection.track)) : 0; engine.run('Add Track', (mv) => ops.addTrack(mv, at).movie); } },
     { id: 'play', label: () => (engine.playing ? 'Pause' : 'Play'), keys: ['Space'], enabled: has, run: () => engine.togglePlay() },
     { id: 'prev-frame', label: 'Previous Frame', keys: ['Left', ','], enabled: has, run: () => engine.step(-1) },
     { id: 'next-frame', label: 'Next Frame', keys: ['Right', '.'], enabled: has, run: () => engine.step(1) },

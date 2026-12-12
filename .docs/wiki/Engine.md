@@ -22,6 +22,10 @@
 | `camera-moves.ts` | the ready-made camera moves, each written as camera keys from a frame for a length |
 | `walk-to.ts` | Walk To Here, Walk In and Walk Off: move keys for the stretch plus the walk action over the same frames |
 | `cast/views.ts` | the front, three-quarter, side and back views of a built character, and the flip (`CastSpec.view`, `CastSpec.flip`) |
+| `layer-ops.ts` | the Layers panel's model: the layer tree, kinds, colour labels, pins, adding, moving and deleting layers, and Library drops on a layer |
+| `vector-paths.ts` | editable paths in a Vector drawing (`VecFrame.paths`): Bezier points with handles, their geometry (ported from FormPath) and point edits |
+| `vector-path-ops.ts` | cutting, joining, fitting and converting paths: Scissors, Knife, Path Eraser, Join, Pencil, Smooth, Stroke and Fill to Path |
+| `vector-path-keys.ts` | point animation: a path's keys (its points at frames of its drawing, with Linear, Smooth or Hold easing), their evaluation and edits |
 | `time.ts` | frame rates and timecode |
 | `events.ts` | a small typed emitter |
 
@@ -77,5 +81,7 @@ The rule: the engine process never imports the Kokoro packages (`kokoro_onnx`, `
 | `DELETE /api/scenes/{name}` | move the scene to Recently Deleted |
 
 ## Fields the movie file gains
+
+`Track.color` (a colour label) and `Track.pinned` (kept in the Timeline whichever layer is active) are optional. A Vector drawing's `VecFrame.paths` is an optional list of editable paths: points of six numbers (the point, its in handle and its out handle, absolute), `closed`, a line colour and width, a fill and an opacity, and `keys` for point animation (a frame counted from the start of the drawing, a full set of points, and an easing). `engine/normalize.ts` drops points that are not numbers and keys whose point count differs from the path's.
 
 `Movie.sceneFx` is the list of scene effects (`id`, `kind`, `start` and `end` frame, `amount` from 0 to 1 as the strength, and a `seed` for the drawing) and `Movie.scenes` is the list of scenes (id, name, start frame; a scene runs to the next one's start). Both are optional, read back through `engine/normalize.ts`, and saved in the `.fmo` like any other field of the movie. A scene saved with Save as Scene keeps neither, and keeps its size, length, background, floor guide and the ticked tracks.

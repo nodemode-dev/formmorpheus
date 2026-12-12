@@ -14,6 +14,8 @@ import { holdTo, insertFrames, pullBack, removeFrames, removeKeyAt } from '../..
 import { innerBase, updateAny, withinOwner } from '../../engine/group-inner-ops';
 import { deleteKeys, easeKeys, keyEase } from '../../engine/key-select-ops';
 import { findContent } from '../../engine/transform';
+import type { PathEase } from '../../engine/vector-types';
+import { deletePointKey, easePointKey, pointEase } from '../../ui/frames-points';
 import { applyLibAction, deleteLibItem, DRAWING_KINDS, dropLibItem, placeDrawing, renameLibItem, saveAction, saveClip, saveDrawing } from '../../engine/library-ops';
 import { duplicateTrack } from '../../engine/track-ops';
 import { flipIndexAt, flipStartOf } from '../../engine/model';
@@ -45,6 +47,7 @@ import '../../styles/frames.css';
 
 /** The easings a key's right-click menu offers (the full set is in the Dream Timeline's key card). */
 const EASES_MENU: Array<[Ease, string]> = [['linear', 'Linear'], ['out', 'Ease in'], ['in', 'Ease out'], ['inout', 'Ease in & out'], ['hold', 'Hold']];
+const POINT_EASES: Array<[PathEase, string]> = [['linear', 'Linear'], ['smooth', 'Smooth'], ['hold', 'Hold']];
 
 const TOOLS: Array<[string, string, string]> = [
   ['select', 'cursor', 'Selection'],
@@ -518,6 +521,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => {
         const k = grid.pickedKey;
         if (k) { commands.run('frames-delete-key'); return; }
+        if (grid.pickedPoint) { commands.run('frames-point-delete'); return; }
         const c = target();
         if (!c) return;
         const b0 = baseOf(c), f = engine.frame;
@@ -650,8 +654,9 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => {
         const on = !(main.classList.contains('fr-build') && main.classList.contains('has-build'));
         setClass(main, 'fr-build', on);
+        // closing it here only hides it in Frames: Dream keeps its own Build column as it was
         const panelOn = !!commands.get('build-panel')?.checked?.();
-        if (on !== panelOn) commands.run('build-panel');
+        if (on && !panelOn) commands.run('build-panel');
         try { localStorage.setItem('formmorpheus.frames.build', on ? '1' : '0'); } catch { /* not kept */ }
         window.dispatchEvent(new Event('resize'));
       },
@@ -711,6 +716,17 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
         if (keys.length && engine.run(keys.length > 1 ? 'Delete Keys' : 'Delete Key', (m) => deleteKeys(m, keys))) grid.clearKey();
       },
     },
+    {
+      id: 'frames-point-delete', label: 'Delete Point Key', enabled: () => !!grid.pickedPoint, mutates: true, group: 'Animate',
+      description: 'Takes out the point key picked on a Points row. A path left with one key stops being animated and keeps that pose.',
+      run: () => { const k = grid.pickedPoint; if (k && engine.run('Delete Point Key', (m) => deletePointKey(m, k))) grid.clearPoint(); },
+    },
+    ...POINT_EASES.map(([ease, label]) => ({
+      id: `frames-point-${ease}`, label, enabled: () => !!grid.pickedPoint, mutates: true, group: 'Animate',
+      checked: () => { const k = grid.pickedPoint; return !!k && pointEase(engine.movie ? findContent(engine.movie, k.block) : null, k) === ease; },
+      description: 'Sets how the picked point key moves to the next one: in a straight run, easing in and out, or holding until it.',
+      run: () => { const k = grid.pickedPoint; if (k) engine.run('Point Key Easing', (m) => easePointKey(m, k, ease)); },
+    })),
     ...EASES_MENU.map(([ease, label]) => ({
       id: `frames-key-${ease}`, label, enabled: () => grid.pickedKeys.length > 0, checked: () => pickedEase() === ease, mutates: true, group: 'Animate',
       description: 'Sets the easing of every picked key: how the value travels from it to the next key.',
@@ -777,6 +793,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   keyMenu.setItems([{ label: 'Easing', items: EASES_MENU.map(([e]) => `frames-key-${e}`) }, '-', 'frames-delete-key']);
   const chanMenu = new PopupMenu(commands, null, true);
   chanMenu.setItems(['lib-save-action', '-', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
+  const pointMenu = new PopupMenu(commands, null, true);
+  pointMenu.setItems([{ label: 'Easing', items: POINT_EASES.map(([e]) => `frames-point-${e}`) }, '-', 'frames-point-delete']);
   chanMenu.onClose = () => { setTimeout(() => { menuChannel = null; }, 0); };
   const libMenu = new PopupMenu(commands, null, true);
   libMenu.setItems(['lib-use', 'lib-rename', '-', 'lib-delete']);
@@ -793,6 +811,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     },
     keyMenu: (_k, x, y) => keyMenu.openAt(x, y),
     channelMenu: (kind, x, y) => { menuChannel = kind; chanMenu.openAt(x, y); },
+    pointMenu: (_k, x, y) => pointMenu.openAt(x, y),
     dropItem: (d) => {
       const m = engine.movie;
       const what = parseLibDrop(d.item);

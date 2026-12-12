@@ -71,7 +71,7 @@ The Layers panel heads the right column, over Properties, Objects and the Librar
 - Each row shows what the layer holds (a vector drawing, frame-by-frame drawings, a picture, video, sound, text, a shape, a group, a character, a symbol, or a mix of clips), its name and its color, and three buttons: **Pin** keeps the layer's channels in the Timeline whichever layer is active, the **eye** shows or hides it, and the **lock** stops it being changed. Pin and lock show on the active row and when you point at a row; a pinned or locked layer always shows its button.
 - Click a layer to make it the active one; its block at the Playhead (or its first block) is picked with it, so the Stage, the Timeline and Properties agree. Up and Down move to the layer above or below, F2 or a double-click renames it.
 - A layer that holds a group or a character has an arrow: it opens the group's own layers, indented under it. Picking a part on the Stage opens the tree down to it.
-- Drag a layer up or down to change the order; a line shows where it will go. A layer moves among the layers it sits with: at the top, or inside its own group.
+- Drag a layer up or down to change the order; a line shows where it will go. Drop it between the layers of a group to move it into that group, or onto the middle of a layer that holds a group (the row lights up) to put it at the top of that group; drop it between top-level layers to take it out. Its blocks keep the frames they play at. A layer that would start before its new group, or run past its end, stays where it was.
 - Drop a Library row on a layer to put it there at the Playhead; the blocks after it on the layer move along to make room. Drop it on the line between two layers, or under the last one, to put it on a new layer there. An action goes on the layer's block at the Playhead.
 - **Layer Color** (right-click a layer) gives it one of eight colors, shown as a dot in the panel. **New Frame-by-Frame Layer** (the brush button) adds a layer with one Vector drawing from the Playhead to the end of the movie, open for drawing.
 - Drag the bottom edge of the panel to make it taller or shorter.
@@ -186,6 +186,17 @@ More path tools:
 - **To Path** in the bar turns the picked brush strokes into filled paths of their outline, and the picked fills into paths of their own outline, so you can edit them point by point.
 - **Fill** (K) outside a closed path also stops at path lines, so an area closed by several open paths fills like one closed by brush strokes.
 - **Add, Subtract, Intersect and Exclude** take closed paths too. When a path is among the picked items, the result is a path, not a fill.
+
+### Point animation
+
+A path can move point by point inside one drawing, without new drawings: its points, and their handles, travel from one point key to the next.
+
+- Turn on **Animate Points** in the bar (Shift+K), move the Playhead past the drawing's first frame and change a path with any path tool. The path gets two point keys: its shape at the drawing's first frame and the new shape at the Playhead. Each later change at another frame adds a key there; a change at a frame with a key replaces it.
+- Once a path has keys, every change to it keys, whether Animate Points is on or not. Add Point and Delete Point change every key, so the path keeps the same number of points throughout. Tools that rebuild a path (Smooth, Scissors, Knife, Path Eraser, Join, To Path) take its keys away.
+- With Onion skin on, the path's shape at the key before the Playhead shows in red and at the key after in the accent color.
+- The button beside Animate Points removes the point keys at the Playhead of the picked paths (or of every path when none is picked).
+- In the Timeline, the Vector drawing's row opens into a **Points** row for each animated path, with a mark at each key: a diamond for Linear, a circle for Smooth, a square for Hold. Drag a mark to move the key in time, press Delete to remove it, or right-click it for its easing (Linear, Smooth, Hold) and Delete Point Key.
+- The Stage, export and Drawing as SVG show the path as it is at that frame.
 
 ## Symbols
 
