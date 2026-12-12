@@ -46,14 +46,14 @@ export function shuttleCommands(engine: Engine): Command[] {
   engine.on('playing', (on) => { if (on) halt(); });
 
   // J, K and L are bare keys another command may also use (K adds a key, L opens the layers panel in Draw & Paint), so the shuttle
-  // answers them only on the Timeline side: never in a text field, never with a modifier, never while Draw & Paint is open, and K only while shuttling.
+  // answers them only on the Timeline side: never in a text field, never with a modifier, never while Draw & Paint or the vector editor is open, and K only while shuttling.
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || !engine.movie) return;
     const key = e.key.toLowerCase();
     if (key !== 'j' && key !== 'k' && key !== 'l') return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
-    if (document.querySelector('.fm-paint:not([hidden])')) return;
+    if (document.querySelector('.fm-paint:not([hidden])') || document.querySelector('.fm-vec-bar:not([hidden])')) return;
     if (key === 'k') { if (!rate) return; halt(); }
     else go(key === 'l' ? 1 : -1);
     e.preventDefault();

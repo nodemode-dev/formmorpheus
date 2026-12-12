@@ -2,6 +2,19 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.57.0 · 2026-12-12
+
+The rest of the path tools: draw paths freehand, smooth, join, cut and rub them out, turn brush work into paths, and combine paths.
+
+### New
+- Pencil (N), Smooth (M), Join (J), Scissors (C), Knife (Y) and Path Eraser (R) in the Vector drawing's bar.
+- To Path turns the picked brush strokes and fills into editable paths.
+- Add, Subtract, Intersect and Exclude work on closed paths; with a path among the picked items, the result stays a path.
+- Fill stops at path lines as well as brush strokes.
+
+### Fixed
+- J and L no longer start the Timeline shuttle while the Vector drawing is open.
+
 ## 0.56.0 · 2026-12-12
 
 Editable vector paths: points with handles, drawn and edited with the Pen, Curvature, Direct Selection and point tools.

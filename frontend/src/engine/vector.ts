@@ -7,7 +7,7 @@ import { updateAny } from './group-inner-ops';
 import type { Content, Movie } from './types';
 import type { VecFill, VecFrame, VecRef, VecStroke, VectorDoc } from './vector-types';
 import { boundsOfRings, flatten, mapSegs, parsePath, ringsToD, segsToD, simplify, type Ring } from './vector-path';
-import { movePaths, pathD } from './vector-paths';
+import { flattenPath, movePaths, pathD } from './vector-paths';
 
 // the package's ES build exports one default object while its types declare named functions; this reads either
 const polygonClipping = (pcModule as unknown as { default?: typeof pcModule }).default ?? pcModule;
@@ -201,6 +201,13 @@ export function itemArea(f: VecFrame, r: VecRef): MultiPolygon | null {
     const ring = s ? strokeRing(s) : [];
     return ring.length >= 3 ? polygonClipping.union([[ring]]) : null;
   }
+  if (r.kind === 'path') {
+    // a closed path is its inside; an open one has no area to combine
+    const p = f.paths?.find((x) => x.id === r.id);
+    if (!p || !p.closed || p.pts.length < 3) return null;
+    const ring = flattenPath(p.pts, true, 1).map((q): [number, number] => [q.x, q.y]);
+    return ring.length >= 3 ? polygonClipping.union([[ring]]) : null;
+  }
   const fill = f.fills.find((x) => x.id === r.id);
   if (!fill) return null;
   const rings = flatten(parsePath(fill.d), 1.5);
@@ -215,8 +222,10 @@ export function itemArea(f: VecFrame, r: VecRef): MultiPolygon | null {
  * the lowest one's colour and its place among the fills; the picked items go. Null when there is nothing left.
  */
 export function combine(f: VecFrame, refs: VecRef[], op: AreaOp): { frame: VecFrame; id: string } | null {
-  const order = (r: VecRef): number => (r.kind === 'fill' ? f.fills.findIndex((x) => x.id === r.id) : f.fills.length + f.strokes.findIndex((x) => x.id === r.id));
-  const picked = refs.filter((r) => order(r) >= 0 && (r.kind === 'fill' ? f.fills.some((x) => x.id === r.id) : f.strokes.some((x) => x.id === r.id))).sort((a, b) => order(a) - order(b));
+  const paths = f.paths ?? [];
+  const order = (r: VecRef): number => (r.kind === 'fill' ? f.fills.findIndex((x) => x.id === r.id) : r.kind === 'path' ? f.fills.length + paths.findIndex((x) => x.id === r.id) : f.fills.length + paths.length + f.strokes.findIndex((x) => x.id === r.id));
+  const has = (r: VecRef): boolean => (r.kind === 'fill' ? f.fills.some((x) => x.id === r.id) : r.kind === 'path' ? paths.some((x) => x.id === r.id && x.closed) : f.strokes.some((x) => x.id === r.id));
+  const picked = refs.filter((r) => order(r) >= 0 && has(r)).sort((a, b) => order(a) - order(b));
   if (picked.length < 2) return null;
   const areas = picked.map((r) => itemArea(f, r)).filter((a): a is MultiPolygon => !!a && a.length > 0);
   if (areas.length < 2) return null;
@@ -226,7 +235,8 @@ export function combine(f: VecFrame, refs: VecRef[], op: AreaOp): { frame: VecFr
       : op === 'intersect' ? polygonClipping.intersection(first, ...rest)
         : polygonClipping.xor(first, ...rest);
   const low = picked[0];
-  const src = low.kind === 'fill' ? f.fills.find((x) => x.id === low.id) : f.strokes.find((x) => x.id === low.id);
+  const lowPath = low.kind === 'path' ? paths.find((x) => x.id === low.id) : null;
+  const src = lowPath ? { color: lowPath.fill ?? lowPath.stroke ?? '#000000', alpha: lowPath.alpha } : low.kind === 'fill' ? f.fills.find((x) => x.id === low.id) : f.strokes.find((x) => x.id === low.id);
   const rings: Ring[] = out.flatMap((poly) => poly.map((ring) => simplify(ring as Ring, 0.25, true)));
   const fill: VecFill = { id: uid('vp'), d: ringsToD(rings), color: src?.color ?? '#000000', ...(src?.alpha !== undefined && src.alpha < 1 ? { alpha: src.alpha } : {}) };
   const without = removeItems(f, picked);
