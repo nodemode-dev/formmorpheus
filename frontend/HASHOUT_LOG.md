@@ -2,10 +2,26 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.56.0
-Last updated: 2026-12-12 · editable vector paths and the pen tools
+Current build version: v0.57.0
+Last updated: 2026-12-12 · the rest of the path tools
 
 ---
+
+## 0.57.0 · The rest of the path tools
+
+- refers-to: engine/vector-path-ops.ts; engine/vector.ts :: itemArea, combine (closed paths); ui/vector-path-tools.ts :: PathTool, PATH_TOOLS, TRAIL_TOOLS, replaceWithPieces, joinFrom, endHit, endTrail, down, move, up, draw, reset; ui/vector-editor.ts :: TOOLS, To Path, toPath, areaOp; app/shuttle-commands.ts :: keydown guard
+- kind: feature
+- logged: 2026-12-12
+
+- **Separate module.** Cutting, joining, fitting and converting live in `vector-path-ops.ts` so `vector-paths.ts` stays the ported FormPath geometry and nothing else.
+- **Cuts from the back.** `pointsAt` splits at every place from the last to the first so each earlier place keeps its segment number; the indices already placed move up by one per split. A piece's end handles are taken in so it ends cleanly at the cut.
+- **Knife and eraser by sampling.** Both walk each segment in fixed steps (48 and 40) rather than solving the cubic: the error is far below a pixel at drawing sizes and the code stays small. The eraser cuts where "under the trail" flips and keeps the pieces whose middle is not under it.
+- **Pencil fit.** The freehand samples are thinned with the existing `simplify` (Ramer-Douglas-Peucker) at 2.5 screen pixels, then `smoothThrough` sets handles. Ending within 10 screen pixels of the start, with more than 8 samples, closes it.
+- **Smooth.** The path is flattened (12 steps a segment) and refitted at 4 screen pixels; the path the trail ran nearest the most is the one smoothed.
+- **Keys go when the points change count.** A path cut, joined or replaced loses its point keys (0.58.0): keys are only valid for the same number of points.
+- **To Path.** A brush stroke's outline is `strokeRing`, thinned and smoothed into one closed filled path in the stroke's colour. A fill's SVG data is read segment by segment (M, L, C, Q, Z; quadratics as their equal cubics), so a fill becomes paths exactly.
+- **Combine with paths.** `itemArea` flattens a closed path into a ring for the clipping library, and `combine` orders paths between fills and strokes. When a path is among the picked items the editor turns the result fill back into paths, with the first picked path's line.
+- **Shuttle guard.** The J/K/L shuttle listens in the capture phase ahead of the editor, so J (Join) also stepped the Playhead back. It now stands down while the vector bar is showing, as it already did for Draw and Paint.
 
 ## 0.56.0 · Editable vector paths and the pen tools
 

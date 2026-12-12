@@ -175,6 +175,17 @@ Besides brush strokes, a drawing can hold paths: lines and shapes made of points
 - **Select Strokes** (V) picks, moves, recolors and deletes paths with the strokes and fills; the color sets a path's line. **Fill** (K) inside a closed path fills that path.
 - Paths go in SVG files saved with Drawing as SVG, and onion skins show them.
 
+More path tools:
+
+- **Pencil** (N): draw freehand and the line becomes a smooth path with as few points as it needs. End near where you started and it closes.
+- **Smooth** (M): run it along a path and the path is refitted with fewer, smoother points.
+- **Join** (J): click the end of an open path, then the end of another: they become one path. Click both ends of one path to close it.
+- **Scissors** (C): click a line to cut the path there. A closed path opens at the cut; an open path becomes two.
+- **Knife** (Y): drag a line across paths to cut every path it crosses where it crosses.
+- **Path Eraser** (R): rub along paths to take out the parts under it; what is left stays as paths.
+- **To Path** in the bar turns the picked brush strokes into filled paths of their outline, and the picked fills into paths of their own outline, so you can edit them point by point.
+- **Add, Subtract, Intersect and Exclude** take closed paths too. When a path is among the picked items, the result is a path, not a fill.
+
 ## Symbols
 
 A symbol is a piece of animation you make once and place as often as you like. Each placed copy is an instance; change the symbol inside any instance and every instance changes with it.

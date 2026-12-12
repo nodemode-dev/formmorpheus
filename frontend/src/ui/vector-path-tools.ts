@@ -4,12 +4,27 @@ import type { VecAnchor, VecFrame, VecPath, VecRef } from '../engine/vector-type
 import { editFrame } from '../engine/vector';
 import {
   addPath, anchorAt, autoSmooth, dist, moveAnchor, moveHandle, nearestOnPath, newPath, pathBox, pathsOf, pullHandles,
-  removeAnchor, smoothThrough, splitAt, toggleCorner, tracePath, updatePath,
+  removeAnchor, smoothThrough, splitAt, toggleCorner, tracePath, updatePath, type P,
 } from '../engine/vector-paths';
+import { crossings, cutPath, eraseNear, fitFreehand, joinEnds, smoothPath } from '../engine/vector-path-ops';
+import { uid } from '../engine/model';
+
+/** A frame with path `id` replaced by `pieces` (the first keeps the id; keys go, as the points no longer match). */
+function replaceWithPieces(f: VecFrame, id: string, pieces: Array<{ pts: VecAnchor[]; closed: boolean }>): VecFrame {
+  const list = pathsOf(f);
+  const at = list.findIndex((p) => p.id === id);
+  if (at < 0) return f;
+  const { keys: _k, ...src } = list[at];
+  const made: VecPath[] = pieces.map((pc, k) => ({ ...src, id: k ? uid('vh') : src.id, pts: pc.pts, closed: pc.closed }));
+  const paths = list.slice();
+  paths.splice(at, 1, ...made);
+  return { ...f, paths };
+}
 
 /** The path tools: drawing paths point by point and editing their points and handles. */
-export type PathTool = 'pen' | 'curve' | 'direct' | 'addpt' | 'delpt' | 'convert';
-export const PATH_TOOLS: ReadonlySet<string> = new Set<PathTool>(['pen', 'curve', 'direct', 'addpt', 'delpt', 'convert']);
+export type PathTool = 'pen' | 'curve' | 'direct' | 'addpt' | 'delpt' | 'convert' | 'pencil' | 'smooth' | 'join' | 'scissors' | 'knife' | 'patherase';
+export const PATH_TOOLS: ReadonlySet<string> = new Set<PathTool>(['pen', 'curve', 'direct', 'addpt', 'delpt', 'convert', 'pencil', 'smooth', 'join', 'scissors', 'knife', 'patherase']);
+const TRAIL_TOOLS = new Set(['pencil', 'smooth', 'knife', 'patherase']);
 
 /** What the path tools ask of the Vector editor. */
 export interface PathHost {
@@ -31,7 +46,8 @@ type Drag =
   | { kind: 'anchors'; id: string; from: [number, number]; moved: [number, number]; pointer: number; on: boolean; base: VecAnchor[] }
   | { kind: 'handle'; id: string; index: number; which: 'in' | 'out'; pointer: number }
   | { kind: 'curve'; id: string; index: number; from: [number, number]; pointer: number; on: boolean; base: VecAnchor[] }
-  | { kind: 'marquee'; id: string | null; from: [number, number]; to: [number, number]; pointer: number; add: boolean };
+  | { kind: 'marquee'; id: string | null; from: [number, number]; to: [number, number]; pointer: number; add: boolean }
+  | { kind: 'trail'; tool: string; pts: P[]; pointer: number; c: string; i: number };
 
 /**
  * Pen draws a path point by point (a click a corner, a drag a smooth point with its handles; click the first point to
@@ -67,7 +83,7 @@ export class PathTools {
     this.host.schedule();
   }
 
-  reset(): void { this.finish(); this.active = null; this.sel.clear(); this.drag = null; }
+  reset(): void { this.finish(); this.active = null; this.sel.clear(); this.drag = null; this.joinFrom = null; }
 
   private path(f: VecFrame | null, id: string | null): VecPath | null {
     return f && id ? pathsOf(f).find((p) => p.id === id) ?? null : null;
@@ -106,6 +122,36 @@ export class PathTools {
   down(tool: string, e: PointerEvent, c: Content, i: number, f: VecFrame, at: [number, number]): void {
     const px = this.host.pixel(c);
     const slop = 8 * px;
+    if (TRAIL_TOOLS.has(tool)) { this.drag = { kind: 'trail', tool, pts: [{ x: at[0], y: at[1] }], pointer: e.pointerId, c: c.id, i }; return; }
+    if (tool === 'scissors') {
+      const l = this.lineHit(c, f, at, slop);
+      const p = l ? this.path(f, l.id) : null;
+      if (!l || !p) return;
+      const pieces = cutPath(this.host.shown(c, p), p.closed, [{ seg: l.seg, t: l.t }]).map((pts) => ({ pts, closed: false }));
+      if (pieces.length) this.engine.run('Cut Path', (mv) => editFrame(mv, c.id, i, (fr) => replaceWithPieces(fr, l.id, pieces)));
+      this.reset();
+      return;
+    }
+    if (tool === 'join') {
+      // the first click picks the end of an open path, the second the end it joins (the same path's other end closes it)
+      const end = this.endHit(c, f, at, slop * 1.5);
+      if (!end) { this.joinFrom = null; this.host.schedule(); return; }
+      const from = this.joinFrom;
+      if (!from) { this.joinFrom = end; this.active = end.id; this.host.schedule(); return; }
+      const a = this.path(f, from.id), b = this.path(f, end.id);
+      this.joinFrom = null;
+      if (!a || !b) return;
+      const r = joinEnds({ ...a, pts: this.host.shown(c, a) }, from.pt, { ...b, pts: this.host.shown(c, b) }, end.pt);
+      if (!r) return;
+      const bid = b.id;
+      this.engine.run(a.id === b.id ? 'Close Path' : 'Join Paths', (mv) => editFrame(mv, c.id, i, (fr) => {
+        const done = replaceWithPieces(fr, a.id, [r]);
+        return a.id === bid ? done : updatePath(done, bid, () => null);
+      }));
+      this.active = a.id;
+      this.host.schedule();
+      return;
+    }
     switch (tool as PathTool) {
       case 'pen': case 'curve': {
         const cur = this.draft ? this.path(f, this.active) : null;
@@ -222,6 +268,73 @@ export class PathTools {
     }
   }
 
+  /** The first click of Join: an end of an open path. */
+  private joinFrom: { id: string; pt: P } | null = null;
+
+  /** An end of an open path under `at`. */
+  private endHit(c: Content, f: VecFrame, at: [number, number], slop: number): { id: string; pt: P } | null {
+    let best: { id: string; pt: P } | null = null, bestD = slop;
+    for (const p of pathsOf(f)) {
+      if (p.closed || !p.pts.length) continue;
+      const pts = this.host.shown(c, p);
+      for (const a of [pts[0], pts[pts.length - 1]]) {
+        const d = Math.hypot(a.x - at[0], a.y - at[1]);
+        if (d < bestD) { bestD = d; best = { id: p.id, pt: { x: a.x, y: a.y } }; }
+      }
+    }
+    return best;
+  }
+
+  /** What a finished trail does: Pencil makes a path, Smooth refits the one it ran along, Knife cuts across, Path Eraser rubs out. */
+  private endTrail(d: Extract<Drag, { kind: 'trail' }>): void {
+    const c = this.host.content();
+    if (!c || c.id !== d.c || !c.vec?.frames[d.i] || d.pts.length < 2) return;
+    const f = c.vec.frames[d.i], px = this.host.pixel(c), i = d.i;
+    if (d.tool === 'pencil') {
+      const first = d.pts[0], last = d.pts[d.pts.length - 1];
+      const closed = d.pts.length > 8 && dist(first, last) <= 10 * px;
+      const pts = fitFreehand(d.pts, 2.5 * px, closed);
+      if (pts.length < 2) return;
+      const st = this.host.style();
+      const p = newPath(pts, closed, { stroke: st.color, width: st.width });
+      if (this.engine.run('Pencil', (mv) => editFrame(mv, c.id, i, (fr) => addPath(fr, p)))) { this.active = p.id; this.sel.clear(); this.host.setPicked([{ kind: 'path', id: p.id }]); }
+      return;
+    }
+    if (d.tool === 'smooth') {
+      // the path the trail ran along most closely
+      let best: { p: VecPath; n: number } | null = null;
+      for (const p of pathsOf(f)) {
+        const pts = this.host.shown(c, p);
+        let n = 0;
+        for (const q of d.pts) { const r = nearestOnPath(pts, p.closed, q); if (r && r.d <= 12 * px) n++; }
+        if (n && (!best || n > best.n)) best = { p, n };
+      }
+      if (!best) return;
+      const p = best.p, pts = smoothPath(this.host.shown(c, p), p.closed, 4 * px);
+      this.host.write('Smooth Path', c, i, p.id, pts, null);
+      this.active = p.id;
+      return;
+    }
+    const pieces = new Map<string, Array<{ pts: VecAnchor[]; closed: boolean }>>();
+    for (const p of pathsOf(f)) {
+      const pts = this.host.shown(c, p);
+      if (d.tool === 'knife') {
+        const at = crossings(pts, p.closed, d.pts[0], d.pts[d.pts.length - 1]);
+        if (at.length) pieces.set(p.id, cutPath(pts, p.closed, at).map((q) => ({ pts: q, closed: false })));
+      } else {
+        const left = eraseNear(pts, p.closed, d.pts, Math.max(8 * px, this.host.style().width / 2));
+        if (left) pieces.set(p.id, left.map((q) => ({ pts: q, closed: false })));
+      }
+    }
+    if (!pieces.size) return;
+    this.engine.run(d.tool === 'knife' ? 'Knife' : 'Erase Path', (mv) => editFrame(mv, c.id, i, (fr) => {
+      let out = fr;
+      for (const [id, list] of pieces) out = list.length ? replaceWithPieces(out, id, list) : updatePath(out, id, () => null);
+      return out;
+    }));
+    this.reset();
+  }
+
   private frameNow(c: Content): VecFrame | null {
     const i = this.host.index(c);
     return i >= 0 && c.vec ? c.vec.frames[i] : null;
@@ -236,6 +349,12 @@ export class PathTools {
     const at = this.host.local(c, e);
     if (!at || i < 0) return true;
     const px = this.host.pixel(c);
+    if (d.kind === 'trail') {
+      const last = d.pts[d.pts.length - 1];
+      if (Math.hypot(at[0] - last.x, at[1] - last.y) >= 1.5 * px) { if (d.tool === 'knife') d.pts[1] = { x: at[0], y: at[1] }; else d.pts.push({ x: at[0], y: at[1] }); }
+      this.host.schedule();
+      return true;
+    }
     if (d.kind === 'marquee') { d.to = at; this.host.schedule(); return true; }
     if (d.kind === 'handle') {
       this.host.write('Move Handle', c, i, d.id, (now) => now.map((a, k) => (k === d.index ? moveHandle(a, d.which, at[0], at[1], e.altKey) : a)), `path-handle-${d.id}`);
@@ -271,6 +390,7 @@ export class PathTools {
     const d = this.drag;
     if (!d || e.pointerId !== d.pointer) return false;
     this.drag = null;
+    if (d.kind === 'trail') { this.endTrail(d); this.host.schedule(); return true; }
     const c = this.host.content();
     if (d.kind === 'marquee' && c) {
       const f = this.frameNow(c);
@@ -377,6 +497,19 @@ export class PathTools {
       }
     }
     const d = this.drag;
+    if (d?.kind === 'trail' && d.pts.length > 1) {
+      // the line being drawn: the Pencil's in the line colour, the others dashed in the accent
+      ctx.strokeStyle = d.tool === 'pencil' ? this.host.style().color : accent;
+      ctx.lineWidth = d.tool === 'pencil' ? Math.max(px, this.host.style().width) : (d.tool === 'patherase' ? Math.max(16 * px, this.host.style().width) : 1.5 * px);
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      if (d.tool === 'knife' || d.tool === 'smooth') ctx.setLineDash([4 * px, 3 * px]);
+      ctx.globalAlpha = d.tool === 'patherase' ? 0.35 : 1;
+      ctx.beginPath(); ctx.moveTo(d.pts[0].x, d.pts[0].y);
+      for (const q of d.pts.slice(1)) ctx.lineTo(q.x, q.y);
+      ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1; ctx.lineWidth = px;
+    }
+    if (this.joinFrom) { ctx.strokeStyle = accent; ctx.beginPath(); ctx.arc(this.joinFrom.pt.x, this.joinFrom.pt.y, 7 * px, 0, Math.PI * 2); ctx.stroke(); }
     if (d?.kind === 'marquee') {
       ctx.strokeStyle = accent;
       ctx.setLineDash([3 * px, 3 * px]);

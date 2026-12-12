@@ -14,7 +14,8 @@ import { blendShapes, clipShapes, mergeShapes, restack, splitStroke, weldStrokes
 import type { Content, Track } from '../engine/types';
 import { fillAt } from './vector-fill';
 import { PathTools, type PathTool } from './vector-path-tools';
-import { pathsOf, tracePath, updatePath } from '../engine/vector-paths';
+import { addPath, newPath, pathsOf, tracePath, updatePath } from '../engine/vector-paths';
+import { fillToPaths, strokeToPath } from '../engine/vector-path-ops';
 import { el, q, setClass, setHidden, setText } from './dom';
 import { t } from './i18n';
 import { icon } from './icons';
@@ -41,6 +42,12 @@ const TOOLS: Array<[VecTool, string, string, string]> = [
   ['addpt', 'add', 'Add Point', '='],
   ['delpt', 'remove', 'Delete Point', '-'],
   ['convert', 'tConvertPoint', 'Convert Point', 'X'],
+  ['pencil', 'tPencil', 'Pencil: a freehand path', 'N'],
+  ['smooth', 'tBlur', 'Smooth Path', 'M'],
+  ['join', 'link', 'Join: two ends into one path', 'J'],
+  ['scissors', 'unlink', 'Scissors: cut a path', 'C'],
+  ['knife', 'tRuler', 'Knife: cut across paths', 'Y'],
+  ['patherase', 'tMagicEraser', 'Path Eraser', 'R'],
 ];
 const OPS: Array<[AreaOp, string]> = [['union', 'Add'], ['subtract', 'Subtract'], ['intersect', 'Intersect'], ['exclude', 'Exclude']];
 const GAPS: Array<[number, string]> = [[0, 'No gap'], [3, 'Small gaps'], [8, 'Medium gaps'], [16, 'Large gaps']];
@@ -89,6 +96,7 @@ export class VectorEditor {
 <select class="fm-vec-gap" title="${t('Fill gaps')}"></select>
 <span class="fm-vec-sep"></span>
 <div class="fm-vec-group" data-g="ops"></div>
+<button class="fm-vec-txt" type="button" data-act="topath" title="${t('Turns the picked brush strokes and fills into editable paths')}">${t('To Path')}</button>
 <button class="fm-vec-btn" type="button" data-act="delete" title="${t('Delete')}">${icon('delete', 16)}</button>
 <span class="fm-vec-sep"></span>
 <button class="fm-vec-btn" type="button" data-act="prev" title="${t('Previous drawing')}">${icon('chevronLeft', 16)}</button>
@@ -613,6 +621,7 @@ export class VectorEditor {
     const act = tgt.closest<HTMLElement>('[data-act]')?.dataset.act;
     if (act === 'done') this.close();
     else if (act === 'delete') this.deletePicked();
+    else if (act === 'topath') this.toPath();
     else if (act === 'onion') { this.onion = !this.onion; this.patchBar(); this.schedule(); }
     else if (act === 'prev' || act === 'next') this.step(act === 'prev' ? -1 : 1);
     else if (act === 'blank' || act === 'copy') this.newDrawing(act === 'copy');
@@ -626,8 +635,44 @@ export class VectorEditor {
     const res = combine(c.vec.frames[i], this.picked, op);
     if (!res) return;
     const label = OPS.find(([o]) => o === op)?.[1] ?? 'Combine';
-    if (this.engine.run(label, (mv) => editFrame(mv, c.id, i, () => res.frame))) this.picked = res.id ? [{ kind: 'fill', id: res.id }] : [];
+    // paths combined stay paths, so the result can still be edited point by point
+    const asPaths = this.picked.some((r) => r.kind === 'path') && res.id;
+    const fl = asPaths ? res.frame.fills.find((x) => x.id === res.id) : null;
+    const line = pathsOf(c.vec.frames[i]).find((p) => this.picked.some((r) => r.kind === 'path' && r.id === p.id) && p.stroke);
+    const made = fl ? fillToPaths(fl).map((pc) => {
+      const p = newPath(pc.pts, pc.closed, { fill: fl.color, ...(line?.stroke ? { stroke: line.stroke, width: line.width } : {}) });
+      if (fl.alpha !== undefined) p.alpha = fl.alpha;
+      return p;
+    }) : [];
+    const frame = fl ? made.reduce((acc, p) => addPath(acc, p), removeItems(res.frame, [{ kind: 'fill', id: fl.id }])) : res.frame;
+    if (this.engine.run(label, (mv) => editFrame(mv, c.id, i, () => frame))) this.picked = fl ? made.map((p) => ({ kind: 'path' as const, id: p.id })) : res.id ? [{ kind: 'fill', id: res.id }] : [];
     this.patchBar();
+  }
+
+  /** The picked brush strokes become closed paths of their outline, and the picked fills paths of their own outlines. */
+  toPath(): void {
+    const c = this.content();
+    const i = c ? this.index(c) : -1;
+    if (!c || !c.vec || i < 0 || !this.picked.length) return;
+    const f = c.vec.frames[i], px = this.pixel(c);
+    const made: VecPath[] = [], gone: VecRef[] = [];
+    for (const r of this.picked) {
+      if (r.kind === 'stroke') {
+        const s = f.strokes.find((x) => x.id === r.id);
+        const p = s ? strokeToPath(s, 1.5 * px) : null;
+        if (p) { const np = newPath(p.pts, true, { fill: p.fill }); if (p.alpha !== undefined) np.alpha = p.alpha; made.push(np); gone.push(r); }
+      } else if (r.kind === 'fill') {
+        const fl = f.fills.find((x) => x.id === r.id);
+        if (!fl) continue;
+        for (const piece of fillToPaths(fl)) made.push(newPath(piece.pts, piece.closed, { fill: fl.color }));
+        gone.push(r);
+      }
+    }
+    if (!made.length) { toast(t('Pick brush strokes or fills to turn into paths.'), 'info', { ms: 2200 }); return; }
+    if (this.engine.run('To Path', (mv) => editFrame(mv, c.id, i, (fr) => made.reduce((acc, p) => addPath(acc, p), removeItems(fr, gone))))) {
+      this.picked = made.map((p) => ({ kind: 'path' as const, id: p.id }));
+      this.setTool('direct');
+    }
   }
 
   private deletePicked(): void {
