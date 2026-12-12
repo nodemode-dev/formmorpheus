@@ -8,7 +8,7 @@ import * as keyOps from '../../engine/key-ops';
 import { evalLane, laneFrames } from '../../engine/keys';
 import { layoutOf, withLayout } from '../../engine/layout';
 import { groupCtx } from '../../engine/group-ctx';
-import type { Content, Ease, LibItem, UiLayout } from '../../engine/types';
+import type { Content, Ease, LibItem, Movie, UiLayout } from '../../engine/types';
 import { tf } from '../../ui/i18n-fill';
 import { holdTo, insertFrames, pullBack, removeFrames, removeKeyAt } from '../../engine/frame-ops';
 import { innerBase, updateAny, withinOwner } from '../../engine/group-inner-ops';
@@ -21,6 +21,11 @@ import { insertFrame, splitFrame } from '../../engine/flip-ops';
 import { srcFrame } from '../../engine/retime';
 import { FrameGrid } from '../../ui/frames-grid';
 import { FramesDock, type DockSymbols } from '../../ui/frames-dock';
+import { LayersTree } from '../../ui/layers-tree';
+import { addLayerAt, deleteLayer, renameLayer, dropLength, dropOnLayer, ensureLayer, layerBase, listOf, parseLibDrop, setLayerColor, setLayerPinned, trackById, withListOf, type LayerColor, type LibDrop } from '../../engine/layer-ops';
+import { trackName } from '../../engine/model';
+import { addTrack } from '../../engine/ops';
+import '../../styles/layers-tree.css';
 import type { BoardView } from '../../ui/board-view';
 import type { ShapeTool } from '../../ui/shape-stage';
 import type { ShapeOp } from '../../ui/vector-editor';
@@ -73,6 +78,9 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   const can = (id: string): boolean => { const c = commands.get(id); return !!c && commands.enabled(c); };
   const grid = new FrameGrid(engine, (id) => commands.run(id), can, (id) => { const c = commands.get(id); return !!c?.checked?.(); });
   const dock = new FramesDock(engine, symbols);
+  // the Layers panel heads the right column, over Properties, Objects and the Library
+  const layers = new LayersTree(engine, (id) => commands.run(id));
+  dock.root.prepend(layers.root);
   // the shape bar: over the top of the Stage while a drawing or a block of the current layer is active
   const shapeBar = el(`<div class="fm-fr-shapebar" role="toolbar" aria-label="${t('Shapes')}" hidden>
 <span class="fm-fr-shapewhat"></span>
@@ -211,6 +219,15 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     patchTools();
     patchShapes();
     engine.finiteSpans = l === 'frames';
+    // there is always a layer to draw on and drop on; a movie with none gets one, made current
+    const mv = engine.movie;
+    if (l === 'frames' && mv && !mv.tracks.length) {
+      engine.view((m) => ensureLayer(m, 'Layer 1'));
+      const first = engine.movie?.tracks[0];
+      if (first) engine.select([], first.id);
+    }
+    if (mv && groupCtx.picked) layers.reveal(mv, groupCtx.picked);
+    layers.schedule();
     if (l === applied) return;
     // Frames is for animating: coming in from Compose it starts in Keyframe, so what is changed on the Stage is keyed
     // (the mode tabs in its bar switch back at any time)
@@ -257,14 +274,27 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
 
   /** The current layer when nothing is on it at the Playhead (Insert and Remove Frame then work on the empty frame). */
   const emptyLayer = (): string | null => {
-    const m = engine.movie, id = engine.selection.track;
+    const m = engine.movie, id = engine.selection.track ?? m?.tracks[0]?.id;
     const tr = m?.tracks.find((x) => x.id === id);
     if (!tr || target()) return null;
     return tr.id;
   };
 
   /** A new Vector drawing at the Playhead on the current layer, open for drawing; its span is the short first span of Frames. */
+  /** A new empty layer above the active one, among its neighbours (inside its group when it sits in one). */
+  const newLayer = (): string | null => {
+    const m = engine.movie;
+    if (!m) return null;
+    const act = layers.activeId();
+    let id: string | null = null;
+    const add = (mm: Movie): Movie => { const i = mm.tracks.findIndex((x) => x.id === act); const r = addTrack(mm, Math.max(0, i)); id = r.track.id; return r.movie; };
+    const ok = engine.run('New Layer', (mv) => (act && listOf(mv.tracks, act) ? withListOf(mv, act, add) : add(mv)));
+    return ok ? id : null;
+  };
+
   const startClip = (): void => {
+    const layer = engine.selection.track ?? engine.movie?.tracks[0]?.id ?? null;
+    if (layer && engine.selection.track !== layer) engine.select([], layer);
     const id = engine.insert('vector');
     if (id) vector.editor.open(id, 'brush');
   };
@@ -273,8 +303,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   let menuLayer: string | null = null;
   const layerOf = (): string | null => {
     const m = engine.movie;
-    const id = menuLayer ?? engine.selection.track;
-    return m && id && m.tracks.some((x) => x.id === id) ? id : null;
+    const id = menuLayer ?? layers.activeId();
+    return m && id && trackById(m, id) ? id : null;
   };
 
   /** The easing the picked keys share, or null when they differ or none is picked. */
@@ -298,6 +328,27 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     void promptName(t('Save Clip'), fallback).then((name) => {
       if (name && engine.run('Save Clip', (m) => saveClip(m, id, name).movie)) dock.showTab('lib');
     });
+  };
+
+  /** A Library row (not an action) let go on a layer, or between layers onto a new one, at movie frame `frame`. */
+  const placeDrop = (what: LibDrop, at: { on: string } | { newAt: number; parent: string | null }, frame: number): void => {
+    const m0 = engine.movie;
+    if (!m0) return;
+    const onTr = 'on' in at ? trackById(m0, at.on) : null;
+    if (onTr?.locked) { toast(t('That layer is locked. Unlock it in the Layers panel to drop on it.'), 'info', { ms: 2400 }); return; }
+    let placed: string | null = null, tid: string | null = 'on' in at ? at.on : null;
+    const label = what.kind === 'symbol' ? 'Place Symbol' : what.kind === 'asset' ? 'Place File' : 'Place Clip';
+    const ok = engine.run(label, (mv) => {
+      let m = mv;
+      if (!('on' in at)) { const r = addLayerAt(m, at.parent, at.newAt, trackName(m)); m = r.movie; tid = r.id; }
+      const local = frame - layerBase(m, tid!);
+      const r = dropOnLayer(m, what, tid!, Math.max(0, local));
+      placed = r.id;
+      return r.movie;
+    });
+    if (!ok || !placed) return;
+    const m = engine.movie;
+    if (m && tid && m.tracks.some((x) => x.id === tid)) engine.select([placed], tid); else engine.select([placed]);
   };
 
   /** An action goes on the picked block at the Playhead; a drawing is placed at the Playhead on the current layer. */
@@ -425,10 +476,41 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => {
         const id = layerOf();
         if (!id) return;
-        if (engine.run('Delete Layer', (m) => ops.deleteTrack(m, id))) engine.select([]);
+        if (engine.run('Delete Layer', (m) => deleteLayer(m, id))) engine.select([]);
       },
     },
-    { id: 'frames-new-layer', label: 'New Layer', enabled: has, group: 'Edit', run: () => commands.run('add-track') },
+    {
+      id: 'frames-new-layer', label: 'New Layer', enabled: has, mutates: true, group: 'Edit',
+      description: 'Adds an empty layer above the active one (inside its group when it sits in one) and makes it active.',
+      run: () => { const id = newLayer(); if (id) engine.select([], engine.movie?.tracks.some((x) => x.id === id) ? id : engine.selection.track); },
+    },
+    {
+      id: 'frames-new-fbf-layer', label: 'New Frame-by-Frame Layer', enabled: has, mutates: true, group: 'Edit',
+      description: 'Adds a layer with one Vector drawing from the Playhead to the end of the movie, open for drawing: each new drawing (Blank Keyframe, F7) holds for the Frame interval.',
+      run: () => {
+        const m = engine.movie;
+        if (!m) return;
+        const at = m.tracks.findIndex((x) => x.id === engine.selection.track);
+        let tid: string | null = null;
+        if (!engine.run('New Frame-by-Frame Layer', (mv) => { const r = addTrack(mv, Math.max(0, at)); tid = r.track.id; return r.movie; }) || !tid) return;
+        engine.select([], tid);
+        const id = engine.insert('vector', { name: t('Frames'), duration: Math.max(1, m.duration - engine.frame) });
+        if (id) { engine.endGesture(); vector.editor.open(id, 'brush'); }
+      },
+    },
+    ...(['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'] as LayerColor[]).map((c) => ({
+      id: `frames-layer-color-${c}`, label: c[0].toUpperCase() + c.slice(1), enabled: () => !!layerOf(), checked: () => { const id = layerOf(); return !!id && trackById(engine.movie!, id)?.color === c; }, group: 'Edit',
+      run: () => { const id = layerOf(); if (id) engine.run('Layer Color', (m) => setLayerColor(m, id, trackById(m, id)?.color === c ? null : c)); },
+    })),
+    {
+      id: 'frames-layer-color-none', label: 'No Color', enabled: () => !!layerOf(), group: 'Edit',
+      run: () => { const id = layerOf(); if (id) engine.run('Layer Color', (m) => setLayerColor(m, id, null)); },
+    },
+    {
+      id: 'frames-layer-pin', label: 'Pin to Timeline', enabled: () => !!layerOf(), checked: () => { const id = layerOf(); return !!id && !!trackById(engine.movie!, id)?.pinned; }, group: 'View',
+      description: 'Keeps the layer\'s channels in the Timeline whichever layer is active, so several layers can be timed together.',
+      run: () => { const id = layerOf(); if (id) engine.view((m) => setLayerPinned(m, id, !trackById(m, id)?.pinned)); layers.schedule(); grid.schedule(); },
+    },
     {
       id: 'frames-duplicate-layer', label: 'Duplicate Layer', enabled: () => !!layerOf(), mutates: true, group: 'Edit',
       run: () => { const id = layerOf(); if (id) engine.run('Duplicate Layer', (m) => duplicateTrack(m, id).movie); },
@@ -436,8 +518,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     {
       id: 'frames-rename-layer', label: 'Rename Layer...', enabled: () => !!layerOf(), group: 'Edit',
       run: () => {
-        const id = layerOf(), tr = engine.movie?.tracks.find((x) => x.id === id);
-        if (tr) void promptName(t('Rename Layer'), tr.name).then((name) => { if (name) engine.run('Rename Layer', (m) => ops.renameTrack(m, tr.id, name)); });
+        const id = layerOf(), m0 = engine.movie, tr = id && m0 ? trackById(m0, id) : null;
+        if (tr) void promptName(t('Rename Layer'), tr.name).then((name) => { if (name) engine.run('Rename Layer', (m) => renameLayer(m, tr.id, name)); });
       },
     },
     {
@@ -511,7 +593,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
 
   // the right-click menus of the frame grid (a layer, a key) and of a saved Library item
   const layerMenu = new PopupMenu(commands, null, true);
-  const LAYER_ITEMS: MenuItem[] = ['frames-rename-layer', 'frames-duplicate-layer', 'frames-layer-channels', 'lib-save-clip', '-', 'frames-new-layer', 'frames-delete-layer'];
+  const COLOR_MENU: MenuItem = { label: 'Layer Color', items: ['frames-layer-color-red', 'frames-layer-color-orange', 'frames-layer-color-yellow', 'frames-layer-color-green', 'frames-layer-color-teal', 'frames-layer-color-blue', 'frames-layer-color-purple', 'frames-layer-color-pink', '-', 'frames-layer-color-none'] };
+  const LAYER_ITEMS: MenuItem[] = ['frames-rename-layer', 'frames-duplicate-layer', COLOR_MENU, 'frames-layer-pin', 'frames-layer-channels', 'lib-save-clip', '-', 'frames-new-layer', 'frames-new-fbf-layer', 'frames-delete-layer'];
   layerMenu.setItems(LAYER_ITEMS);
   layerMenu.onClose = () => { setTimeout(() => { menuLayer = null; }, 0); };
   const keyMenu = new PopupMenu(commands, null, true);
@@ -531,21 +614,23 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     },
     keyMenu: (_k, x, y) => keyMenu.openAt(x, y),
     dropItem: (d) => {
-      const it = engine.movie?.library?.find((x) => x.id === d.item);
-      if (!it) return;
-      if (it.kind === 'action') {
-        if (!d.block) { toast(t('Drop an action on a block: its keys start at the frame you drop it on.'), 'info', { ms: 2400 }); return; }
-        const id = d.block;
+      const m = engine.movie;
+      const what = parseLibDrop(d.item);
+      if (!m || !what) return;
+      const it = what.kind === 'saved' ? m.library?.find((x) => x.id === what.id) : null;
+      if (what.kind === 'saved' && !it) return;
+      if (it?.kind === 'action') {
+        if (!d.block || !d.track) { toast(t('Drop an action on a block: its keys start at the frame you drop it on.'), 'info', { ms: 2400 }); return; }
+        const id = d.block, tr = d.track;
         if (engine.run('Apply Action', (mv) => applyLibAction(mv, it.id, id, d.local))) {
-          if (d.inner) engine.select([id]); else engine.select([id], d.track);
+          if (d.inner) engine.select([id]); else engine.select([id], tr);
           if (engine.mode === 'compose') engine.setMode('keyframe');
         }
         return;
       }
-      if (d.inner) { toast(t('Drop a clip or a drawing on a layer of the movie, not on a layer inside a group.'), 'info', { ms: 2400 }); return; }
-      let placed: string | null = null;
-      if (engine.run(it.kind === 'clip' ? 'Place Clip' : 'Place Drawing', (mv) => { const r = dropLibItem(mv, it.id, d.track, d.frame); placed = r.id; return r.movie; }) && placed) engine.select([placed], d.track);
+      placeDrop(what, d.track ? { on: d.track } : { newAt: m.tracks.length, parent: null }, d.track ? d.frame + layerBase(m, d.track) : d.frame);
     },
+    dropLength: (raw) => { const m = engine.movie, w = parseLibDrop(raw); return m && w ? dropLength(m, w) : null; },
     toLibrary: (id) => {
       const c = engine.movie ? findContent(engine.movie, id) : null;
       if (c) saveClipOf(c.id, c.name);
@@ -554,6 +639,31 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   dock.hooks = {
     libMenu: (id, x, y) => { menuItem = id; libMenu.openAt(x, y); },
     useItem: (id) => useItem(id),
+  };
+  layers.hooks = {
+    layerMenu: (id, x, y, inner) => {
+      const c = engine.selected[0];
+      const head: MenuItem[] = groupCtx.picked ? [] : c?.kind === 'flipbook' ? ['frames-edit-flipbook', '-'] : c?.kind === 'vector' ? ['frames-edit-drawing', '-'] : [];
+      layerMenu.setItems(inner ? [...head, 'frames-rename-layer', COLOR_MENU, 'frames-layer-pin', '-', 'frames-new-layer', 'frames-delete-layer'] : [...head, ...LAYER_ITEMS]);
+      menuLayer = id;
+      layerMenu.openAt(x, y);
+    },
+    drop: (raw, at) => {
+      const what = parseLibDrop(raw);
+      if (!what) return;
+      if (what.kind === 'saved' && engine.movie?.library?.find((x) => x.id === what.id)?.kind === 'action') {
+        // an action goes on the layer's block at the Playhead
+        const tid = 'on' in at ? at.on : null;
+        const m = engine.movie, tr = m && tid ? trackById(m, tid) : null;
+        const base = m && tid ? layerBase(m, tid) : 0;
+        const c = tr?.content.find((x) => engine.frame - base >= x.start && engine.frame - base < x.start + x.duration);
+        if (!c) { toast(t('Drop an action on a layer with a block at the Playhead: its keys start there.'), 'info', { ms: 2400 }); return; }
+        const local = engine.frame - base - c.start;
+        if (engine.run('Apply Action', (mv) => applyLibAction(mv, what.id, c.id, local)) && engine.mode === 'compose') engine.setMode('keyframe');
+        return;
+      }
+      placeDrop(what, at, engine.frame);
+    },
   };
   apply();
 }

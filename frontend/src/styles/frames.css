@@ -102,6 +102,7 @@
 }
 .fm-fr-tab:hover { color: var(--text-primary); }
 .fm-fr-tab.is-on { background: var(--surface-2); color: var(--text-primary); }
+.fm-fr-tab.is-droptarget, .fm-fr-pane.is-droptarget { box-shadow: inset 0 0 0 2px var(--accent-color); }
 .fm-fr-pane { flex: 1; min-height: 0; overflow: auto; padding: var(--space-3); }
 .fm-fr-pane[hidden], .fm-fr-empty[hidden], .fm-fr-block[hidden] { display: none; }
 .fm-fr-k { margin: 0 0 var(--space-2); color: var(--text-muted); font-size: var(--fs-11); text-transform: uppercase; letter-spacing: 0.04em; }
@@ -234,6 +235,11 @@
 /* the mode tabs in the frame grid's bar (Compose, Perform, Keyframe), the same modes as the Dream Timeline's */
 .fm-fr-bar { overflow-x: auto; scrollbar-width: none; }
 .fm-fr-bar > * { flex: none; }
+/* a narrow window keeps every button in reach: the readout goes first, then the mode words (their icons stay) */
+.fm-fr-grid { container-type: inline-size; }
+.fm-fr-txt { white-space: nowrap; }
+@container (max-width: 1180px) { .fm-fr-readout { display: none; } }
+@container (max-width: 1020px) { .fm-fr-mode span { display: none; } .fm-fr-ease { display: none; } }
 .fm-fr-modes { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-md); background: var(--surface-2); }
 .fm-fr-mode {
   display: inline-flex;

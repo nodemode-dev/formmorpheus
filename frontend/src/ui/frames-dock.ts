@@ -11,7 +11,7 @@ import { markersOf } from '../engine/marker-ops';
 import { stateFrames } from '../io/html-export';
 import { tf } from './i18n-fill';
 import { el, q, setClass, setHidden, setText } from './dom';
-import { exposures, LIB_DRAG } from './frames-grid';
+import { exposures, LIB_DRAG, libDrag } from './frames-grid';
 import { t } from './i18n';
 import { icon } from './icons';
 
@@ -22,7 +22,7 @@ const KIND_LABEL: Record<string, string> = {
 
 type Field = 'x' | 'y' | 'scale' | 'rotation' | 'opacity';
 
-interface LibRow { key: string; kind: string; name: string; detail: string; target: string | null; img?: string | null; lib?: string }
+interface LibRow { key: string; kind: string; name: string; detail: string; target: string | null; img?: string | null; lib?: string; drag?: string }
 
 /** What the Library and Objects tabs ask of the Frames interface: a saved item's menu, and using one. */
 export interface DockHooks {
@@ -62,7 +62,7 @@ export function libraryRows(m: Movie): { title: string; rows: LibRow[] }[] {
     let parts = 0;
     eachContent(c.tracks, () => { parts++; });
     const what = c.character ? t('Character') : t('Group');
-    groups.push({ key: c.id, kind: c.character ? 'character' : 'group', name: c.name, detail: `${what} · ${t('{n} parts').replace('{n}', String(parts))}`, target: c.id });
+    groups.push({ key: c.id, kind: c.character ? 'character' : 'group', name: c.name, detail: `${what} · ${t('{n} parts').replace('{n}', String(parts))} · ${tf('frame {n}', { n: c.start + 1 })}`, target: c.id, drag: `use:${c.id}` });
   }
   const drawings: LibRow[] = [];
   const media: LibRow[] = [];
@@ -73,10 +73,12 @@ export function libraryRows(m: Movie): { title: string; rows: LibRow[] }[] {
   outsideSymbols(m.tracks, (c) => {
     if (c.kind !== 'vector' || !c.vec) return;
     const n = c.vec.frames.length;
-    drawings.push({ key: c.id, kind: 'vector', name: c.name, detail: n === 1 ? t('1 drawing') : t('{n} drawings').replace('{n}', String(n)), target: c.id });
+    drawings.push({ key: c.id, kind: 'vector', name: c.name, detail: `${n === 1 ? t('1 drawing') : t('{n} drawings').replace('{n}', String(n))} · ${tf('frame {n}', { n: c.start + 1 })}`, target: c.id, drag: `use:${c.id}` });
   });
   for (const e of binEntries(m)) {
-    const row: LibRow = { key: e.key, kind: e.kind, name: e.name, detail: e.uses.length === 1 ? t('1 use') : t('{n} uses').replace('{n}', String(e.uses.length)), target: e.uses[0]?.id ?? null };
+    // a picture, video or sound file drops as a new block of it; a painted drawing as a copy of its block
+    const drag = e.kind === 'drawing' ? (e.uses[0] ? `use:${e.uses[0].id}` : undefined) : e.kind === 'font' ? undefined : `asset:${e.key}`;
+    const row: LibRow = { key: e.key, kind: e.kind, name: e.name, detail: e.uses.length === 1 ? t('1 use') : t('{n} uses').replace('{n}', String(e.uses.length)), target: e.uses[0]?.id ?? null, drag };
     (e.kind === 'drawing' ? drawings : media).push(row);
   }
   const saved = m.library ?? [];
@@ -224,18 +226,23 @@ export class FramesDock {
       e.preventDefault();
       this.symbols.menu(r.dataset.sid, e.clientX, e.clientY);
     });
+    // every row can be dragged: a saved item, a symbol (onto the Stage or a layer), a block of the movie (a copy) or a file
     this.lib.addEventListener('dragstart', (e) => {
       const l = libRow(e);
-      if (l?.dataset.lib && e.dataTransfer) {
-        e.dataTransfer.setData(LIB_DRAG, l.dataset.lib);
-        e.dataTransfer.effectAllowed = 'copy';
-        return;
-      }
+      const raw = l?.dataset.lib ?? (e.target as HTMLElement).closest<HTMLElement>('[data-drag]')?.dataset.drag ?? null;
       const r = symRow(e);
-      if (!r?.dataset.sid || !e.dataTransfer) return;
-      e.dataTransfer.setData(SYMBOL_DRAG, r.dataset.sid);
+      if (!e.dataTransfer) return;
+      if (r?.dataset.sid) {
+        e.dataTransfer.setData(SYMBOL_DRAG, r.dataset.sid);
+        e.dataTransfer.setData(LIB_DRAG, `sym:${r.dataset.sid}`);
+        libDrag.raw = `sym:${r.dataset.sid}`;
+      } else if (raw) {
+        e.dataTransfer.setData(LIB_DRAG, raw);
+        libDrag.raw = raw;
+      } else return;
       e.dataTransfer.effectAllowed = 'copy';
     });
+    this.lib.addEventListener('dragend', () => { libDrag.raw = null; });
     this.symbols?.onPreview(() => this.schedule());
     const playSel = q<HTMLSelectElement>(this.root, '[data-f="play"]');
     const firstIn = q<HTMLInputElement>(this.root, '[data-f="first"]');
@@ -467,7 +474,13 @@ export class FramesDock {
           if (r.img) { const img = document.createElement('img'); img.alt = ''; img.src = r.img; pic.appendChild(img); }
           row.firstElementChild?.replaceWith(pic);
         }
+        if (!r.lib && r.kind !== 'symbol' && r.drag) {
+          row.dataset.drag = r.drag;
+          row.draggable = true;
+          row.title = t('Click: pick the block that uses it. Drag it onto a layer in the Layers panel or the Timeline to place a copy there.');
+        }
         setText(q(row, '.fm-fr-libname'), r.name);
+        q(row, '.fm-fr-libname').title = r.name;
         setText(q(row, '.fm-fr-libdet'), r.detail);
         box.appendChild(row);
       }
