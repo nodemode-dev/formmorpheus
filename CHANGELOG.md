@@ -12,6 +12,11 @@ Point animation: paths move point by point inside a drawing, with their keys on 
 - Onion skin shows an animated path's shape at the keys before and after the Playhead.
 - Remove the point keys at the Playhead from the vector bar or with Remove Keyframe (Shift+F6) on a picked point key.
 - Every string added from 0.52.0 to 0.58.0 is translated into all 27 languages.
+- Drag a layer in the Layers panel into a group, or out of one; its blocks keep their timing.
+- What's New lists the layers, channels, Studio, vector path and point animation work.
+
+### Changed
+- The tour shows the Layers panel and describes blocks on layers, Channels and the Sequencer; Create offers a new Layer, and a drag in the Sequencer that would make a new row says New layer.
 
 ### Improved
 - Add Point and Delete Point on an animated path change every key, so the animation keeps working.
