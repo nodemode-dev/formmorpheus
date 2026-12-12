@@ -15,6 +15,9 @@ Point animation: paths move point by point inside a drawing, with their keys on 
 - Drag a layer in the Layers panel into a group, or out of one; its blocks keep their timing.
 - What's New lists the layers, channels, Studio, vector path and point animation work.
 
+### Fixed
+- Closing the Build panel in Frames no longer hides it in Dream.
+
 ### Changed
 - The tour shows the Layers panel and describes blocks on layers, Channels and the Sequencer; Create offers a new Layer, and a drag in the Sequencer that would make a new row says New layer.
 
