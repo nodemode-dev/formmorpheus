@@ -32,6 +32,16 @@ const HEAD = 22;
 
 const blockEnd = (c: Content): number => c.start + c.duration - 1;
 
+/** Channels hidden from the Timeline (they still animate), kept for the next start. */
+const HIDDEN_STORE = 'formmorpheus.timeline.hiddenChannels';
+export const hiddenLanes = new Set<KeyKind>(((): KeyKind[] => {
+  try { const v = JSON.parse(localStorage.getItem(HIDDEN_STORE) ?? '[]') as unknown; return Array.isArray(v) ? v.filter((x): x is KeyKind => typeof x === 'string') : []; } catch { return []; }
+})());
+export function setLaneHidden(kind: KeyKind | null, hidden: boolean): void {
+  if (kind === null) hiddenLanes.clear(); else if (hidden) hiddenLanes.add(kind); else hiddenLanes.delete(kind);
+  try { localStorage.setItem(HIDDEN_STORE, JSON.stringify([...hiddenLanes])); } catch { /* not kept */ }
+}
+
 /** One drawing on screen: movie frames `from` to `to` (inclusive), its number in the block (1 up) and whether it is empty. */
 export interface Exposure { from: number; to: number; n: number; blank: boolean }
 
@@ -83,6 +93,8 @@ export interface FrameGridHooks {
   dropItem(drop: { item: string; track: string | null; frame: number; block: string | null; local: number; inner: boolean }): void;
   /** How many frames a dragged Library row would run once dropped, for its outline; null when not known. */
   dropLength?(raw: string): number | null;
+  /** The right-click menu of a channel's name. */
+  channelMenu?(kind: KeyKind, x: number, y: number): void;
   /** A block dragged out of the grid onto the Library: saved there as a clip. */
   toLibrary(id: string): void;
 }
@@ -162,6 +174,7 @@ export class FrameGrid {
 </div>
 <div class="fm-fr-ease" role="group" aria-label="${t('Easing')}">${EASE_BUTTONS.map(([ease, label, d]) => `<button class="fm-fr-btn" type="button" data-run="frames-key-${ease}" title="${t(label)}: ${t('the easing of the picked keys')}"><svg viewBox="0 0 16 14" width="16" height="14" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`).join('')}</div>
 <span class="fm-fr-readout"></span>
+<button class="fm-fr-btn" type="button" data-run="frames-all-layers" title="${t('All Layers: show every layer here, not only the active and pinned ones')}">${icon('layers', 15)}</button>
 <span class="fm-fr-crumb" hidden><button class="fm-fr-txt" type="button" data-act="out">${icon('chevronLeft', 13)}${t('Movie')}</button><span class="fm-fr-scope"></span></span>
 <span class="fm-fr-gap"></span>
 <button class="fm-fr-txt" type="button" data-run="frames-key" title="${t('Sets a key at the Playhead for the picked block (place, size, turn and its other lanes); a Vector drawing gets a new drawing copied from the one showing.')} (F6)">${t('Insert Keyframe')}</button>
@@ -171,7 +184,7 @@ export class FrameGrid {
 <button class="fm-fr-txt" type="button" data-run="frames-remove" title="${t('Takes the frame at the Playhead out: the keys and blocks after it move one frame earlier.')} (${formatKeys('Shift+F5')})">${t('Remove Frame')}</button>
 </div>
 <div class="fm-fr-body">
-<div class="fm-fr-names"><div class="fm-fr-names-head">${t('Layers')}</div><div class="fm-fr-rows"></div></div>
+<div class="fm-fr-names"><div class="fm-fr-names-head">${t('Channels')}</div><div class="fm-fr-rows"></div></div>
 <div class="fm-fr-scroll"><div class="fm-fr-spacer"></div><canvas class="fm-fr-head"></canvas><canvas class="fm-fr-cells"></canvas></div>
 </div>
 </section>`);
@@ -196,6 +209,7 @@ export class FrameGrid {
       const line = this.lineOfRow(e.target);
       if (!line || this.scope || !this.hooks) return;
       e.preventDefault();
+      if (line.kind === 'lane') { this.pickBlock(line, line.owner); this.hooks.channelMenu?.(line.lane, e.clientX, e.clientY); return; }
       if (line.kind === 'group') this.pickBlock(line, line.group);
       else if (!line.inner) {
         const c = this.blockOn({ ...line, kind: 'track' } as Line, this.engine.frame);
@@ -282,29 +296,65 @@ export class FrameGrid {
    */
   private lines(): Line[] {
     const out: Line[] = [];
-    const walk = (tracks: Track[], depth: number, base: number, inner: boolean): void => {
+    const walk = (tracks: Track[], depth: number, base: number, inner: boolean, deep: boolean): void => {
       for (const track of tracks) {
         const at: Where = { depth, base, inner };
         out.push({ kind: 'track', track, ...at });
-        if (!this.open.has(track.id) || out.length > 4000) continue;
+        if (!this.layerOpen(track.id) || out.length > 4000) continue;
         for (const c of this.blocksUnder(track)) {
           out.push({ kind: 'group', track, group: c, depth: depth + 1, base, inner });
-          if (!this.tree.has(c.id)) continue;
-          for (const lane of this.blockLanes(c)) out.push({ kind: 'lane', track, lane, owner: c, depth: depth + 2, base, inner });
-          if (c.kind === 'group') walk(c.tracks, depth + 2, base + c.start, true);
+          if (!this.blockOpen(c.id)) continue;
+          for (const lane of this.blockLanes(c)) if (!hiddenLanes.has(lane)) out.push({ kind: 'lane', track, lane, owner: c, depth: depth + 2, base, inner });
+          if (c.kind === 'group' && deep) walk(c.tracks, depth + 2, base + c.start, true, deep);
         }
       }
     };
     const scope = this.scoped();
-    walk(this.tracks(), 0, scope?.start ?? 0, !!scope);
+    const m = this.engine.movie;
+    if (scope || this.all || !m) { walk(this.tracks(), 0, scope?.start ?? 0, !!scope, true); return out; }
+    // the Timeline shows the active layer and every pinned one, in the order of the Layers panel; a group's own
+    // layers show when one of them is active or pinned (the Layers panel is where the tree is opened)
+    const active = this.activeLayer(m);
+    const order: Array<{ track: Track; base: number; inner: boolean }> = [];
+    const visit = (tracks: Track[], base: number, inner: boolean): void => {
+      for (const track of tracks) {
+        if (track.id === active || track.pinned) order.push({ track, base, inner });
+        for (const c of track.content) if (c.kind === 'group' && c.tracks.length) visit(c.tracks, base + c.start, true);
+      }
+    };
+    visit(m.tracks, 0, false);
+    for (const o of order) walk([o.track], 0, o.base, o.inner, false);
     return out;
   }
+
+  /** The layer the Timeline follows: the one holding the part picked inside a group, else the current layer, else the top one. */
+  private activeLayer(m: Movie): string | null {
+    const p = groupCtx.picked;
+    if (p) { const t = this.trackHolding(m.tracks, p); if (t) return t.id; }
+    return this.engine.selection.track ?? m.tracks[0]?.id ?? null;
+  }
+
+  /** Every layer (the frame grid as it was) instead of the active and pinned ones. */
+  private all = false;
+  get showsAll(): boolean { return this.all; }
+  setAll(on: boolean): void { if (this.all !== on) { this.all = on; this.schedule(); } }
+
+  /** With every layer shown, a layer opens when asked; with the active and pinned ones, it is open unless shut. */
+  private readonly shut = new Set<string>();
+  private readonly shutBlocks = new Set<string>();
+  private layerOpen(id: string): boolean { return this.all || this.scope ? this.open.has(id) : !this.shut.has(id); }
+  private blockOpen(id: string): boolean { return this.all || this.scope ? this.tree.has(id) : !this.shutBlocks.has(id); }
 
   /** Groups opened in the layer tree. */
   private readonly tree = new Set<string>();
 
   /** Opens or closes a group's own layers in the tree (opening its layer too, so it shows). */
   toggleTree(groupId: string): void {
+    if (!this.all && !this.scope) {
+      if (this.shutBlocks.has(groupId)) this.shutBlocks.delete(groupId); else this.shutBlocks.add(groupId);
+      this.schedule();
+      return;
+    }
     if (this.tree.has(groupId)) this.tree.delete(groupId);
     else {
       this.tree.add(groupId);
@@ -315,7 +365,7 @@ export class FrameGrid {
     this.schedule();
   }
 
-  isTreeOpen(groupId: string): boolean { return this.tree.has(groupId); }
+  isTreeOpen(groupId: string): boolean { return this.blockOpen(groupId); }
 
   /** The part last revealed, so a pick made on the Stage opens its place in the tree once. */
   private revealed: string | null = null;
@@ -391,10 +441,15 @@ export class FrameGrid {
     return out;
   }
 
-  isOpen(trackId: string): boolean { return this.open.has(trackId); }
+  isOpen(trackId: string): boolean { return this.layerOpen(trackId); }
 
   /** Opens or closes a layer's blocks; opening shows the key channels of its drawings too (groups stay shut). */
   toggleOpen(trackId: string): void {
+    if (!this.all && !this.scope) {
+      if (this.shut.has(trackId)) this.shut.delete(trackId); else this.shut.add(trackId);
+      this.schedule();
+      return;
+    }
     if (this.open.has(trackId)) this.open.delete(trackId);
     else {
       this.open.add(trackId);
@@ -857,7 +912,7 @@ export class FrameGrid {
       }
       if (line.kind === 'group') {
         const g = line.group, isGroup = g.kind === 'group';
-        const kids = (isGroup && g.tracks.length > 0) || this.blockLanes(g).length > 0, shown = this.tree.has(g.id);
+        const kids = (isGroup && g.tracks.length > 0 && (this.all || !!this.scope)) || this.blockLanes(g).length > 0, shown = this.blockOpen(g.id);
         this.setFold(row, kids ? (shown ? 'open' : 'shut') : 'none', !kids ? '' : isGroup ? t(shown ? 'Hide its layers' : 'Show its layers') : t(shown ? 'Hide its key channels' : 'Show its key channels'));
         const gi = q(row, '.fm-fr-gicon');
         const gk = !isGroup ? g.kind : g.character ? 'character' : g.symbol ? 'symbol' : 'group';
@@ -867,7 +922,10 @@ export class FrameGrid {
         continue;
       }
       const kids = this.hasChildren(track);
-      this.setFold(row, kids ? (this.open.has(track.id) ? 'open' : 'shut') : 'none', kids ? t(this.open.has(track.id) ? 'Hide its groups and keyed blocks' : 'Show its groups and keyed blocks') : '');
+      this.setFold(row, kids ? (this.layerOpen(track.id) ? 'open' : 'shut') : 'none', kids ? t(this.layerOpen(track.id) ? 'Hide its groups and keyed blocks' : 'Show its groups and keyed blocks') : '');
+      const hl = track.color ?? '';
+      if ((row.dataset.hl ?? '') !== hl) { if (hl) row.dataset.hl = hl; else delete row.dataset.hl; }
+      setClass(row, 'is-pinned', !!track.pinned && !this.all);
       setHidden(q(row, '[data-act="eye"]'), line.inner);
       setHidden(q(row, '[data-act="lock"]'), line.inner);
       setText(q(row, '.fm-fr-name'), track.name);
@@ -920,6 +978,7 @@ export class FrameGrid {
     setHidden(this.crumb, !open);
     if (open) setText(q(this.crumb, '.fm-fr-scope'), open.name);
     this.root.classList.toggle('is-scoped', !!open);
+    this.root.classList.toggle('is-focus', !open && !this.all);
     setText(this.readout, `${timecode(this.engine.frame, m.fps)} · ${this.engine.frame + 1} / ${m.duration} · ${m.fps} ${t('fps')}`);
     const cs = getComputedStyle(this.root);
     const col = (name: string): string => cs.getPropertyValue(name).trim() || '#888';

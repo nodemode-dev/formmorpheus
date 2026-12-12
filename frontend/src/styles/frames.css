@@ -235,11 +235,24 @@
 /* the mode tabs in the frame grid's bar (Compose, Perform, Keyframe), the same modes as the Dream Timeline's */
 .fm-fr-bar { overflow-x: auto; scrollbar-width: none; }
 .fm-fr-bar > * { flex: none; }
+/* the Timeline of the active and pinned layers: show, hide and lock live in the Layers panel; a layer's color is a stripe */
+.fm-fr-grid.is-focus .fm-fr-row.is-head [data-act="eye"],
+.fm-fr-grid.is-focus .fm-fr-row.is-head [data-act="lock"] { display: none; }
+.fm-fr-row.is-head[data-hl] { box-shadow: inset 3px 0 0 var(--fm-hl); }
+.fm-fr-row.is-head[data-hl="red"] { --fm-hl: var(--fm-hl-red); }
+.fm-fr-row.is-head[data-hl="orange"] { --fm-hl: var(--fm-hl-orange); }
+.fm-fr-row.is-head[data-hl="yellow"] { --fm-hl: var(--fm-hl-yellow); }
+.fm-fr-row.is-head[data-hl="green"] { --fm-hl: var(--fm-hl-green); }
+.fm-fr-row.is-head[data-hl="teal"] { --fm-hl: var(--fm-hl-teal); }
+.fm-fr-row.is-head[data-hl="blue"] { --fm-hl: var(--fm-hl-blue); }
+.fm-fr-row.is-head[data-hl="purple"] { --fm-hl: var(--fm-hl-purple); }
+.fm-fr-row.is-head[data-hl="pink"] { --fm-hl: var(--fm-hl-pink); }
+.fm-fr-row.is-head.is-pinned .fm-fr-name::after { content: ''; display: inline-block; width: 5px; height: 5px; margin-inline-start: var(--space-1); border-radius: var(--radius-pill); background: var(--accent-color); vertical-align: middle; }
 /* a narrow window keeps every button in reach: the readout goes first, then the mode words (their icons stay) */
 .fm-fr-grid { container-type: inline-size; }
 .fm-fr-txt { white-space: nowrap; }
-@container (max-width: 1180px) { .fm-fr-readout { display: none; } }
-@container (max-width: 1020px) { .fm-fr-mode span { display: none; } .fm-fr-ease { display: none; } }
+@container (max-width: 1420px) { .fm-fr-readout { display: none; } }
+@container (max-width: 1160px) { .fm-fr-mode span { display: none; } .fm-fr-ease { display: none; } }
 .fm-fr-modes { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-md); background: var(--surface-2); }
 .fm-fr-mode {
   display: inline-flex;

@@ -2,6 +2,19 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.53.0 · 2026-12-12
+
+A clean Timeline: the frame grid shows the channels of the layer you are working on, and of the layers you pin, instead of every layer at once.
+
+### New
+- Frames: the frame grid follows the active layer. Pick a layer in the Layers panel or on the Stage and its blocks and key channels show, already open; pin other layers (the pin in the Layers panel, or Pin to Timeline on a layer's menu) to keep their channels beside it.
+- All Layers in the Timeline (the layers button in the bar) shows every layer, as before.
+- Hide Channel and Show All Channels on a channel's right-click menu take a kind of channel out of the Timeline, for every layer, while it keeps animating.
+
+### Improved
+- A layer's color shows as a stripe on its row in the Timeline, and a pinned layer has a dot after its name.
+- The names column is headed Channels; showing, hiding and locking a layer happen in the Layers panel.
+
 ## 0.52.0 · 2026-12-12
 
 A Layers panel of its own in Frames, and dragging from the Library that lands where you aim.

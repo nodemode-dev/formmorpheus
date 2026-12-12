@@ -2,10 +2,23 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.52.0
-Last updated: 2026-12-12 · the Layers panel; Library drops that land where aimed; a first layer in every Frames movie
+Current build version: v0.53.0
+Last updated: 2026-12-12 · the Timeline follows the active and pinned layers
 
 ---
+
+## 0.53.0 · The Timeline of the active and pinned layers
+
+- refers-to: ui/frames-grid.ts :: lines, activeLayer, all, setAll, shut, shutBlocks, layerOpen, blockOpen, toggleOpen, toggleTree, hiddenLanes, setLaneHidden, channelMenu; styles/frames.css (is-focus, data-hl stripes, container thresholds); app/features/interfaces.ts :: frames-all-layers, frames-hide-channel, frames-show-channels, chanMenu
+- kind: feature
+- logged: 2026-12-12
+
+- **What is shown.** Outside an in-place group edit and with All Layers off, `lines()` walks the whole tree once (groups' own tracks included) and keeps the active layer and the pinned ones, in tree order. Each kept layer is walked alone, one level deep: its group and keyed block rows and their channels, but not a group's own layers (the Layers panel opens those; pin or activate one of them to see it here).
+- **Open by default.** With few layers shown, their channels are what the person came for, so a shown layer and its blocks are open unless shut (`shut`, `shutBlocks`). With All Layers on, or inside a group, the old rule holds: open when asked (`open`, `tree`). `layerOpen` and `blockOpen` pick the rule, and every place that read the sets directly now asks them.
+- **The active layer.** The same rule as the Layers panel: the layer holding the part picked inside a group, else `selection.track`, else the top layer, so the panel and the Timeline never disagree.
+- **Hidden channels** are a per-person preference (localStorage), not a movie setting: they are about what one person wants to look at. A hidden kind is skipped in `lines()` only; the keys are untouched and play.
+- **All Layers** is kept in localStorage too and read once at start.
+- **Bar width.** The extra layers button pushed the bar past 1336 px at a 1600 px window; the readout now steps aside under 1420 px of grid width (the Stage still shows the timecode), the mode names and easing buttons under 1160 px.
 
 ## 0.52.0 · The Layers panel and Library drops
 
