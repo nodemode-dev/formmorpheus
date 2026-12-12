@@ -11,13 +11,13 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.53.0" src="https://img.shields.io/badge/version-v0.53.0-eef0f4?style=flat-square">
+  <img alt="version 0.54.0" src="https://img.shields.io/badge/version-v0.54.0-eef0f4?style=flat-square">
   <img alt="TypeScript and Vite" src="https://img.shields.io/badge/TypeScript-Vite-3178c6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Python and FastAPI" src="https://img.shields.io/badge/Python-FastAPI-3776ab?style=flat-square">
   <img alt="macOS, Linux and Windows" src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-native-2f7bf5?style=flat-square">
   <img alt="iPad: build it yourself" src="https://img.shields.io/badge/iPad-build%20it%20yourself-6b6b6b?style=flat-square">
   <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: Live - v0.53.0" src="https://img.shields.io/badge/status-Live%20--%20v0.53.0-2ea043?style=flat-square">
+  <img alt="Status: Live - v0.54.0" src="https://img.shields.io/badge/status-Live%20--%20v0.54.0-2ea043?style=flat-square">
 </p>
 
 <p align="center">
