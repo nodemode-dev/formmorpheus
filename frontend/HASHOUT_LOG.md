@@ -2,10 +2,29 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.63.0
-Last updated: 2026-12-13 · FX Schematic and the translations of 0.59.0 to 0.63.0
+Current build version: v0.64.0
+Last updated: 2026-12-13 · Vector brush
 
 ---
+
+## 0.64.0 · Vector brush
+
+- refers-to: engine/vector-brush.ts (new); engine/vector-types.ts :: VecStroke.taper, closed; engine/vector.ts :: strokeRing, strokeD, strokeBounds, itemArea, VEC_THIN; engine/normalize.ts :: stroke taper, closed; ui/vector-editor.ts :: bar (brush group), presetIn, steadyIn, taperIn, brushOpt, loadBrush, saveBrush, brushStyle, Drag stroke, down (brush), moveEv (stroke), draw (live stroke), up (stroke), barClick (data-opt), patchBar (brush group); styles/vector.css :: .fm-vec-brush, .fm-vec-sel
+- kind: feature
+- logged: 2026-12-13
+
+- **Sources.** Each tool is checked against one or more references:
+  - Harmony's pencil and brush offer centreline and contour smoothing, auto-close gap, auto-fill of closed shapes and draw behind (docs.toonboom.com, harmony-15 and harmony-24 pencil tool properties, harmony-24 brush tool properties).
+  - Rope and Window stabilisation and Auto Close: Affinity's pencil (affinity.help, draw pencil lines).
+  - Auto-close and auto-weld when freehand drawing: Moho's draw tools (lostmarble.com/moho/manual/draw_tools.html, forum p=168304).
+  - Speed thinning a mouse line: tldraw's draw shape notes it simulates pressure from velocity (tldraw.dev/sdk-features/draw-shape).
+- **Outline.** The old outline offset each raw sample, so a quick stroke (few samples far apart) showed corners. The centre line is now a Catmull-Rom curve through the samples, cut into steps of a fifth of the width, with pressure interpolated linearly. Only the outline changes and the samples are kept as drawn, so old drawings load the same and simply draw smoother.
+- **Closed.** A closed stroke is two rings, outside and inside, the inside reversed so nonzero leaves it open. `strokeRing` (used by To Path) keeps the outside only. `itemArea` subtracts the inside, so area operations treat a loop as a ring.
+- **Taper.** Width times a sine ease over each tapered fraction of the arc length. It is stored per stroke, so changing the preset later does not change old lines. A closed stroke has no ends, so it drops its taper.
+- **Point drop.** Ramer-Douglas-Peucker with pressure as a third axis scaled by the width, so a swell in a straight line survives. Tolerance: the larger of a third of a screen pixel and 4% of the width.
+- **Auto Close.** The ends must be closer than 1.5 widths (or 6% of the length), on a line longer than 6 widths. A final sample sitting on the start is dropped so the loop has no kink.
+- **Speed pressure.** It applies only to a mouse, or a pen reporting zero pressure. Speed is measured in screen pixels per ms, so zoom does not change it, and eased by a quarter per sample so the width does not flicker.
+- **Rope.** Rope length is up to 36 screen pixels at full Smooth. The line point moves only by the amount the pen is past the rope.
 
 ## 0.63.0 · FX Schematic and the translations of 0.59.0 to 0.63.0
 

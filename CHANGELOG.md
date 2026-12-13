@@ -2,6 +2,24 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.64.0 · 2026-12-13
+
+The vector brush, first of the vector releases.
+
+### New
+- Brush presets: Ink, Brush, Pencil and Marker, each with its own response to pressure and tapers.
+- A Taper slider: how far each end of a line narrows to a point.
+- Steadying: Smooth (as before), Rope (the line moves only once the pen is a rope length away, then follows it) or Off.
+- With a mouse, line width follows speed: a quick movement draws thinner, a slow one full width.
+- Shift as you press draws a straight line of even width.
+- Behind: new lines go under the lines already drawn.
+- Auto Close: a line that ends near its start becomes a closed loop. Auto Fill fills a closed loop with the color, under the lines.
+- The brush settings are kept for the next session.
+
+### Changed
+- A line's outline is a smooth curve through its samples, so quick strokes no longer show corners. This also smooths lines drawn before.
+- A finished line keeps fewer samples: the straight, even stretches lose theirs, while swells of pressure are kept.
+
 ## 0.63.0 · 2026-12-13
 
 The FX Schematic, and the new words of 0.59.0 to 0.63.0 in every language.

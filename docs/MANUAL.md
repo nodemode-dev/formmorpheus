@@ -156,7 +156,15 @@ A Vector Drawing (Content > Vector Drawing, or the Brush in the Frames tools col
 
 Double-click a vector block, or use Content > Draw on Vector Drawing, to open it. A bar along the top of the Stage holds its tools; Done (or Escape) closes it.
 
-- **Vector Brush** (B) draws a stroke whose width follows pen pressure. Size sets its width and Smooth evens the line out when you lift the pen.
+- **Vector Brush** (B) draws a stroke whose width follows pen pressure. With a mouse, a quick movement draws thinner and a slow one draws full width. Size sets the width. With the brush, the bar also shows:
+  - **Preset.** **Ink** (pressure-sensitive, short tapers), **Brush** (strongly pressure-sensitive, long tapers), **Pencil** (light pressure, barely tapered) or **Marker** (even width, blunt ends).
+  - **Taper.** How far each end narrows to a point. Choosing a preset sets it.
+  - **Steadying.** **Smooth** eases the line after the pen, and the Smooth slider sets how far it trails. **Rope** keeps the line still until the pen is a rope length away, then pulls it along behind; the slider sets the rope's length. **Off** follows the pen exactly.
+  - **Behind.** New lines go under the lines already drawn.
+  - **Auto Close.** A line that ends near where it began becomes a closed loop with no ends. On by default.
+  - **Auto Fill.** A closed loop also fills its inside with the color, under the lines.
+
+  Hold Shift as you press to draw a straight line of even width. A finished line keeps only the points it needs, and its outline is a smooth curve through them. The brush settings are kept for the next session.
 - **Stroke Eraser** (E) removes each whole stroke or fill you drag across.
 - **Select Strokes** (V) picks strokes and fills (Shift adds to the pick); drag to move them, Delete to remove them. The color well recolors what is picked.
 - **Edit Points** (A) shows the points of the stroke you click; drag one to bend the stroke.
