@@ -48,6 +48,73 @@ function fillStyle(ctx: Ctx, d: ShapeDef, v: ShapeVals, box: [number, number, nu
   return g;
 }
 
+/** A fill that covers fully: a solid or gradient whose every color is opaque. */
+function opaqueFill(d: ShapeDef, v: ShapeVals): boolean {
+  const f = d.fill;
+  if (!f || v.fillA < 1) return false;
+  return f.kind === 'solid' || paintStops(f).every((s) => (s.alpha ?? 1) >= 1);
+}
+
+/**
+ * An inside or outside stroke drawn in a layer the size of what it covers on screen, then copied onto `ctx`. The layer
+ * gets `ctx`'s transform and stroke settings; `line` is stroked at the width already set (twice the stroke), `shape`
+ * is the closed outline. With an opaque `fill`, the fill is painted in the same layer: inside, the stroke goes over the
+ * fill only where the fill is (source-atop), so its outer edge takes the fill's smooth edge; outside, the fill goes
+ * over the stroke, so its edge blends into the stroke and not into what is behind.
+ */
+function edgeStroke(ctx: Ctx, align: 'inside' | 'outside', shape: Path2D, line: Path2D, box: [number, number, number, number], w: number, fill: string | CanvasGradient | null): void {
+  const m = ctx.getTransform();
+  const pad = (align === 'outside' ? w * 2 : 0) + 4;
+  const xs: number[] = [], ys: number[] = [];
+  for (const [x, y] of [[box[0] - pad, box[1] - pad], [box[2] + pad, box[1] - pad], [box[0] - pad, box[3] + pad], [box[2] + pad, box[3] + pad]]) {
+    xs.push(m.a * x + m.c * y + m.e);
+    ys.push(m.b * x + m.d * y + m.f);
+  }
+  const cw = ctx.canvas.width, ch = ctx.canvas.height;
+  const x0 = Math.max(0, Math.floor(Math.min(...xs))), y0 = Math.max(0, Math.floor(Math.min(...ys)));
+  const x1 = Math.min(cw, Math.ceil(Math.max(...xs))), y1 = Math.min(ch, Math.ceil(Math.max(...ys)));
+  if (x1 <= x0 || y1 <= y0) return;
+  const layer: OffscreenCanvas | HTMLCanvasElement = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(x1 - x0, y1 - y0) : Object.assign(document.createElement('canvas'), { width: x1 - x0, height: y1 - y0 });
+  const g = layer.getContext('2d') as Ctx | null;
+  if (!g) return;
+  g.setTransform(m.a, m.b, m.c, m.d, m.e - x0, m.f - y0);
+  g.strokeStyle = ctx.strokeStyle;
+  g.lineWidth = ctx.lineWidth;
+  g.lineCap = ctx.lineCap;
+  g.lineJoin = ctx.lineJoin;
+  g.miterLimit = ctx.miterLimit;
+  g.setLineDash(ctx.getLineDash());
+  g.lineDashOffset = ctx.lineDashOffset;
+  if (align === 'inside') {
+    if (fill) {
+      g.fillStyle = fill;
+      g.fill(shape);
+      g.globalCompositeOperation = 'source-atop';
+      g.stroke(line);
+    } else {
+      g.stroke(line);
+      g.globalCompositeOperation = 'destination-in';
+      g.fillStyle = '#000';
+      g.fill(shape);
+    }
+  } else if (fill) {
+    g.stroke(line);
+    g.fillStyle = ctx.strokeStyle;
+    g.fill(shape);
+    g.fillStyle = fill;
+    g.fill(shape);
+  } else {
+    g.stroke(line);
+    g.globalCompositeOperation = 'destination-out';
+    g.fillStyle = '#000';
+    g.fill(shape);
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(layer, x0, y0);
+  ctx.restore();
+}
+
 /**
  * Draws the shape centred on the movie centre. `ctx` already carries the content's transform in movie pixels.
  * `maskOnly` paints the closed shape in opaque white (an Adjustment's mask) and nothing else.
@@ -67,13 +134,18 @@ export function paintShape(ctx: Ctx, d: ShapeDef, v: ShapeVals, movie: { width: 
     return;
   }
   const fs = closed.length ? fillStyle(ctx, d, v, box) : null;
-  if (fs) { ctx.fillStyle = fs; ctx.fill(pathOf(closed)); }
   const st = d.stroke;
-  if (st && v.strokeW > 0 && v.strokeA > 0) {
-    const cut = trimmed(v);
-    const runs = cut ? trimOutline(subs, v) : subs;
+  const stroking = !!st && v.strokeW > 0 && v.strokeA > 0;
+  const cutAt = stroking && trimmed(v);
+  const lines = stroking ? (cutAt ? trimOutline(subs, v) : subs) : [];
+  const edge = st && lines.length && !cutAt && closed.length === subs.length ? st.align ?? 'center' : 'center';
+  // an opaque fill under an inside or outside stroke is painted with the stroke, in one layer, so no seam shows between them
+  const fillWithStroke = edge !== 'center' && !!fs && opaqueFill(d, v);
+  if (fs && !fillWithStroke) { ctx.fillStyle = fs; ctx.fill(pathOf(closed)); }
+  if (st && stroking) {
+    const runs = lines;
     if (runs.length) {
-      const align = !cut && closed.length === subs.length ? st.align ?? 'center' : 'center';
+      const align = edge;
       ctx.strokeStyle = css(v.strokeR, v.strokeG, v.strokeB, v.strokeA);
       ctx.lineCap = st.cap ?? 'butt';
       ctx.lineJoin = st.join ?? 'miter';
@@ -84,19 +156,10 @@ export function paintShape(ctx: Ctx, d: ShapeDef, v: ShapeVals, movie: { width: 
         ctx.lineWidth = v.strokeW;
         ctx.stroke(p);
       } else {
-        // inside / outside: stroke twice as wide and keep the half that lies on the wanted side of the outline
+        // inside / outside: stroke twice as wide and keep the half on the wanted side of the outline, by compositing
+        // with the filled outline in a layer (smooth edges), not by clipping (a clip's edge is not always smoothed)
         ctx.lineWidth = v.strokeW * 2;
-        ctx.save();
-        if (align === 'inside') ctx.clip(pathOf(subs));
-        else {
-          const big = new Path2D();
-          const pad = v.strokeW * 2 + 8;
-          big.rect(box[0] - pad - 1e4, box[1] - pad - 1e4, box[2] - box[0] + 2 * pad + 2e4, box[3] - box[1] + 2 * pad + 2e4);
-          big.addPath(pathOf(subs));
-          ctx.clip(big, 'evenodd');
-        }
-        ctx.stroke(p);
-        ctx.restore();
+        edgeStroke(ctx, align, pathOf(subs), p, box, v.strokeW, fillWithStroke ? fs : null);
       }
       if (v.dash > 0) ctx.setLineDash([]);
     }
