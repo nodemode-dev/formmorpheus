@@ -790,7 +790,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   layerMenu.setItems(LAYER_ITEMS);
   layerMenu.onClose = () => { setTimeout(() => { menuLayer = null; }, 0); };
   const keyMenu = new PopupMenu(commands, null, true);
-  keyMenu.setItems([{ label: 'Easing', items: EASES_MENU.map(([e]) => `frames-key-${e}`) }, '-', 'frames-delete-key']);
+  keyMenu.setItems([{ label: 'Easing', items: EASES_MENU.map(([e]) => `frames-key-${e}`) }, '-', 'lib-save-action', '-', 'frames-delete-key']);
   const chanMenu = new PopupMenu(commands, null, true);
   chanMenu.setItems(['lib-save-action', '-', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
   const pointMenu = new PopupMenu(commands, null, true);
@@ -804,6 +804,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       // what is picked decides the first items: a Flipbook or a Vector drawing opens for editing, a group shows its layers
       const c = engine.selected[0];
       const head: MenuItem[] = groupCtx.picked ? [] : c?.kind === 'flipbook' ? ['frames-edit-flipbook', '-'] : c?.kind === 'vector' ? ['frames-edit-drawing', '-'] : c?.kind === 'group' ? ['frames-show-inside', '-'] : [];
+      // a picked block can be split at the Playhead from here (Mod+B)
+      if (c && !groupCtx.picked) head.push('split', '-');
       const tail: MenuItem[] = inner ? ['frames-key', 'frames-unkey'] : LAYER_ITEMS;
       layerMenu.setItems([...head, ...tail]);
       menuLayer = inner ? null : id;

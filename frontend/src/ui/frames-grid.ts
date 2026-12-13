@@ -118,6 +118,16 @@ const EASE_BUTTONS: Array<[string, string, string]> = [
   ['hold', 'Hold', 'M2 12 H12 V2 H14'],
 ];
 
+/** Glyphs of the frame buttons, shown alone when the bar is too narrow for their words. */
+const GLYPH = (body: string): string => `<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+const FRAME_GLYPH = {
+  key: GLYPH('<path d="M6 2.5 9.5 6 6 9.5 2.5 6Z" fill="currentColor"/><path d="M12 9v5M9.5 11.5h5"/>'),
+  unkey: GLYPH('<path d="M6 2.5 9.5 6 6 9.5 2.5 6Z" fill="currentColor"/><path d="M9.5 11.5h5"/>'),
+  blank: GLYPH('<path d="M8 2.5 13.5 8 8 13.5 2.5 8Z"/>'),
+  insert: GLYPH('<rect x="2" y="3" width="6" height="10" rx="1"/><path d="M12 5v6M9 8h6"/>'),
+  remove: GLYPH('<rect x="2" y="3" width="6" height="10" rx="1"/><path d="M9 8h6"/>'),
+};
+
 /** Half the width of a key diamond, in CSS pixels. */
 const KEY_R = 4.5;
 /** How far inside a block's right edge a press takes the edge (to trim or retime) rather than the block, in CSS pixels. */
@@ -159,7 +169,7 @@ export class FrameGrid {
   /** A drag of a block's right edge: its span (trim) or, with Alt, its timing (retime), from the block as it was. */
   private span: { id: string; from: number; orig: Content; retime: boolean; inner: boolean; pointer: number; done: boolean } | null = null;
   /** A lasso over the key channels: where it started and where the pointer is, in grid pixels. */
-  private lasso: { x0: number; y0: number; x1: number; y1: number; pointer: number; add: KeyRef[] } | null = null;
+  private lasso: { x0: number; y0: number; x1: number; y1: number; pointer: number; add: KeyRef[]; click: { frame: number; line: Line | null; shift: boolean } } | null = null;
   /** The grid had the last press, so Delete means the picked key, not the picked block. */
   private armed = false;
   /** The point key picked on a Points row, and a drag of it in time. */
@@ -185,11 +195,14 @@ export class FrameGrid {
 <button class="fm-fr-btn" type="button" data-run="frames-all-layers" title="${t('All Layers: show every layer here, not only the active and pinned ones')}">${icon('layers', 15)}</button>
 <span class="fm-fr-crumb" hidden><button class="fm-fr-txt" type="button" data-act="out">${icon('chevronLeft', 13)}${t('Movie')}</button><span class="fm-fr-scope"></span></span>
 <span class="fm-fr-gap"></span>
-<button class="fm-fr-txt" type="button" data-run="frames-key" title="${t('Sets a key at the Playhead for the picked block (place, size, turn and its other lanes); a Vector drawing gets a new drawing copied from the one showing.')} (F6)">${t('Insert Keyframe')}</button>
-<button class="fm-fr-txt" type="button" data-run="frames-unkey" title="${t('Takes out the picked key, or the keys and the drawing that start at the Playhead on the picked block; the block keeps its span.')} (${formatKeys('Shift+F6')})">${t('Remove Keyframe')}</button>
-<button class="fm-fr-txt" type="button" data-run="frames-blank" title="${t('Starts an empty drawing at the Playhead in the picked Vector drawing or Flipbook.')} (F7)">${t('Blank Keyframe')}</button>
-<button class="fm-fr-txt" type="button" data-run="frames-insert" title="${t('Adds a frame at the Playhead: the drawing there holds one frame longer, and the keys and blocks after it move one frame later.')} (F5)">${t('Insert Frame')}</button>
-<button class="fm-fr-txt" type="button" data-run="frames-remove" title="${t('Takes the frame at the Playhead out: the keys and blocks after it move one frame earlier.')} (${formatKeys('Shift+F5')})">${t('Remove Frame')}</button>
+<button class="fm-fr-btn" type="button" data-run="split" title="${t('Split at the Playhead: the picked block becomes two')} (${formatKeys('Mod+B')})">${icon('split', 15)}</button>
+<span class="fm-fr-frameops">
+<button class="fm-fr-txt" type="button" data-run="frames-key" aria-label="${t('Insert Keyframe')}" title="${t('Sets a key at the Playhead for the picked block (place, size, turn and its other lanes); a Vector drawing gets a new drawing copied from the one showing.')} (F6)">${FRAME_GLYPH.key}<span>${t('Insert Keyframe')}</span></button>
+<button class="fm-fr-txt" type="button" data-run="frames-unkey" aria-label="${t('Remove Keyframe')}" title="${t('Takes out the picked key, or the keys and the drawing that start at the Playhead on the picked block; the block keeps its span.')} (${formatKeys('Shift+F6')})">${FRAME_GLYPH.unkey}<span>${t('Remove Keyframe')}</span></button>
+<button class="fm-fr-txt" type="button" data-run="frames-blank" aria-label="${t('Blank Keyframe')}" title="${t('Starts an empty drawing at the Playhead in the picked Vector drawing or Flipbook.')} (F7)">${FRAME_GLYPH.blank}<span>${t('Blank Keyframe')}</span></button>
+<button class="fm-fr-txt" type="button" data-run="frames-insert" aria-label="${t('Insert Frame')}" title="${t('Adds a frame at the Playhead: the drawing there holds one frame longer, and the keys and blocks after it move one frame later.')} (F5)">${FRAME_GLYPH.insert}<span>${t('Insert Frame')}</span></button>
+<button class="fm-fr-txt" type="button" data-run="frames-remove" aria-label="${t('Remove Frame')}" title="${t('Takes the frame at the Playhead out: the keys and blocks after it move one frame earlier.')} (${formatKeys('Shift+F5')})">${FRAME_GLYPH.remove}<span>${t('Remove Frame')}</span></button>
+</span>
 </div>
 <div class="fm-fr-body">
 <div class="fm-fr-names"><div class="fm-fr-names-head">${t('Channels')}</div><div class="fm-fr-rows"></div></div>
@@ -212,6 +225,16 @@ export class FrameGrid {
       else if (b.dataset.run) this.run(b.dataset.run);
     });
     for (const ev of ['movie', 'selection', 'time', 'projects', 'mode'] as const) engine.on(ev, () => this.schedule());
+    // the play button shows what a press does now: pause while playing, play while stopped
+    const play = q<HTMLButtonElement>(this.root, '.fm-fr-play');
+    engine.on('playing', (on) => {
+      const state = on ? 'pause' : 'play';
+      if (play.dataset.state === state) return;
+      play.dataset.state = state;
+      play.innerHTML = icon(on ? 'pause' : 'play', 15);
+      setTitle(play, t(on ? 'Pause' : 'Play'));
+      play.setAttribute('aria-pressed', String(on));
+    });
     this.body.addEventListener('contextmenu', (e) => this.cellMenu(e));
     this.names.addEventListener('contextmenu', (e) => {
       const line = this.lineOfRow(e.target);
@@ -456,6 +479,18 @@ export class FrameGrid {
     const lo = Math.min(x0, x1), hi = Math.max(x0, x1);
     for (let r = r0; r <= r1; r++) {
       const line = lines[r];
+      if (line.kind === 'group') {
+        // a block's own row shows its keys together: the lasso takes every lane's key under it
+        const c = line.group;
+        for (const lane of c.keys) {
+          if (lane.kind === 'time') continue;
+          for (const f of laneFrames(lane)) {
+            const cx = (line.base + c.start + f) * CELL + CELL / 2;
+            if (cx >= lo - KEY_R && cx <= hi + KEY_R) out.push({ id: c.id, kind: lane.kind, frame: f });
+          }
+        }
+        continue;
+      }
       if (line.kind !== 'lane') continue;
       for (const c of [line.owner]) {
         const lane = c.keys.find((l) => l.kind === line.lane);
@@ -466,7 +501,9 @@ export class FrameGrid {
         }
       }
     }
-    return out;
+    // a block's row and its channel rows can both be under the lasso: each key once
+    const seen = new Set<string>();
+    return out.filter((k) => { const id = `${k.id}|${k.kind}|${k.frame}`; if (seen.has(id)) return false; seen.add(id); return true; });
   }
 
   isOpen(trackId: string): boolean { return this.layerOpen(trackId); }
@@ -524,6 +561,11 @@ export class FrameGrid {
     if (this.scope || !this.hooks) return;
     e.preventDefault();
     const line = this.lines()[this.rowAt(e.clientY)];
+    // with keys picked (a lasso, say), a right-click on an empty spot offers what can be done with them
+    if (this.keys.length && (!line || (line.kind !== 'points' && !this.keyAt(line, e.clientX) && !this.blockOn(line, this.frameAt(e.clientX))))) {
+      this.hooks.keyMenu(this.keys[0], e.clientX, e.clientY);
+      return;
+    }
     if (!line) return;
     const pk = this.pointAt(line, e.clientX);
     if (pk && line.kind === 'points') {
@@ -619,13 +661,14 @@ export class FrameGrid {
       this.schedule();
       return;
     }
-    // a lasso: from an empty spot of a key channel, or anywhere with Ctrl (Cmd on a Mac) held
-    if (!this.scope && line && (line.kind === 'lane' || e.ctrlKey || e.metaKey)) {
+    // a lasso: from an empty spot of a key channel, from any spot with no block under it (below the rows too), or
+    // anywhere with Ctrl (Cmd on a Mac) held. It leaves the Playhead alone; a press that never moves is a click there
+    const empty = !line || (line.kind !== 'lane' && !this.blockOn(line, f));
+    if (!this.scope && (line?.kind === 'lane' || empty || e.ctrlKey || e.metaKey)) {
       const r = this.body.getBoundingClientRect();
       const x = e.clientX - r.left + this.scroller.scrollLeft, y = e.clientY - r.top + this.scroller.scrollTop;
-      this.lasso = { x0: x, y0: y, x1: x, y1: y, pointer: e.pointerId, add: e.shiftKey ? this.keys : [] };
+      this.lasso = { x0: x, y0: y, x1: x, y1: y, pointer: e.pointerId, add: e.shiftKey ? this.keys : [], click: { frame: f, line: line ?? null, shift: e.shiftKey } };
       if (!e.shiftKey) this.keys = [];
-      this.engine.seek(f);
       this.schedule();
       return;
     }
@@ -820,7 +863,20 @@ export class FrameGrid {
     this.pointDrag = null;
     if (this.span?.done) this.engine.endGesture();
     this.span = null;
-    if (this.lasso) { this.lasso = null; this.schedule(); }
+    const lz = this.lasso;
+    if (lz) {
+      this.lasso = null;
+      // a press that did not travel is a click: the Playhead goes there, and on an empty spot nothing stays picked
+      if (Math.abs(lz.x1 - lz.x0) < 4 && Math.abs(lz.y1 - lz.y0) < 4) {
+        const { frame, line, shift } = lz.click;
+        this.engine.seek(frame);
+        if (!shift && line?.kind !== 'lane') {
+          if (!line) this.engine.select([]);
+          else if (!line.inner) this.engine.select([], line.track.id);
+        }
+      }
+      this.schedule();
+    }
     this.drag = null;
     this.scrubbing = false;
     if (this.edgeLoop) cancelAnimationFrame(this.edgeLoop);
@@ -1215,10 +1271,10 @@ export class FrameGrid {
           }
           nextMark = c.start;
           // keys of a drawing block sit under its exposures
-          for (const f of keyFrames) if (f >= first && f <= lastVis) diamond(f * CELL - x0 + CELL / 2, y + ROW - 6, 3, accent);
+          for (const f of keyFrames) if (f >= first && f <= lastVis) diamond(f * CELL - x0 + CELL / 2, y + ROW - 6, this.keys.some((k) => k.id === raw.id && c.start + k.frame === f) ? 4 : 3, accent);
         } else {
           if (!keyFrames.includes(c.start) && c.start >= first) { b.beginPath(); b.arc(c.start * CELL - x0 + CELL / 2, cy, 3.2, 0, Math.PI * 2); b.fillStyle = ink; b.fill(); }
-          for (const f of keyFrames) if (f >= first - 1 && f <= lastVis + 1) diamond(f * CELL - x0 + CELL / 2, cy, KEY_R, ink);
+          for (const f of keyFrames) if (f >= first - 1 && f <= lastVis + 1) diamond(f * CELL - x0 + CELL / 2, cy, KEY_R, this.keys.some((k) => k.id === raw.id && c.start + k.frame === f) ? accent : ink);
           nextMark = keyFrames.find((f) => f > c.start) ?? last;
         }
         b.fillStyle = ink;

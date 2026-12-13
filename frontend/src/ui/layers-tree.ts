@@ -154,6 +154,19 @@ export class LayersTree {
     if (act === 'eye') { this.engine.run(tr.hidden ? 'Show Layer' : 'Hide Layer', (m) => setLayerHidden(m, tr.id, !tr.hidden)); return; }
     if (act === 'lock') { this.engine.run(tr.locked ? 'Unlock Layer' : 'Lock Layer', (m) => setLayerLocked(m, tr.id, !tr.locked)); return; }
     if (act === 'pin') { this.engine.view((m) => setLayerPinned(m, tr.id, !tr.pinned)); this.schedule(); return; }
+    // Ctrl or Cmd adds a layer to the Timeline (or takes it out) without moving the active one; Shift adds every
+    // layer from the active one to this one, so several layers' channels show together
+    if (e.ctrlKey || e.metaKey) { this.engine.view((m) => setLayerPinned(m, tr.id, !tr.pinned)); this.schedule(); return; }
+    if (e.shiftKey) {
+      const order = Array.from(this.nodes.keys());
+      const a = order.indexOf(this.activeId() ?? ''), b = order.indexOf(tr.id);
+      if (a >= 0 && b >= 0) {
+        const ids = order.slice(Math.min(a, b), Math.max(a, b) + 1);
+        this.engine.view((m) => ids.reduce((acc, id) => setLayerPinned(acc, id, true), m));
+        this.schedule();
+        return;
+      }
+    }
     this.activate(n);
   }
 
@@ -366,7 +379,7 @@ export class LayersTree {
       this.nodes.set(id, n);
       let row = this.rows.get(id);
       if (!row) {
-        row = el(`<div class="fm-lt-row" role="treeitem" tabindex="-1"><button class="fm-lt-ic fm-lt-fold" type="button" data-act="fold"></button><span class="fm-lt-kind" aria-hidden="true"></span><span class="fm-lt-name"></span><span class="fm-lt-chip" aria-hidden="true"></span><button class="fm-lt-ic" type="button" data-act="pin"></button><button class="fm-lt-ic" type="button" data-act="eye"></button><button class="fm-lt-ic" type="button" data-act="lock"></button></div>`);
+        row = el(`<div class="fm-lt-row" role="treeitem" tabindex="-1"><button class="fm-lt-ic fm-lt-fold" type="button" data-act="fold"></button><button class="fm-lt-ic fm-lt-tl" type="button" role="checkbox" data-act="pin"></button><span class="fm-lt-kind" aria-hidden="true"></span><span class="fm-lt-name"></span><span class="fm-lt-chip" aria-hidden="true"></span><button class="fm-lt-ic" type="button" data-act="eye"></button><button class="fm-lt-ic" type="button" data-act="lock"></button></div>`);
         row.dataset.id = id;
         this.rows.set(id, row);
       }
@@ -408,7 +421,16 @@ export class LayersTree {
       setTitle(b, t(title));
       b.setAttribute('aria-pressed', String(state === 'on'));
     };
-    btn('pin', tr.pinned ? 'on' : 'off', 'pin', tr.pinned ? 'Unpin from the Timeline' : 'Pin to the Timeline: its channels show whichever layer is active');
+    // the Timeline box before the name: ticked, the layer's channels show in the Timeline whichever layer is active
+    const tl = q<HTMLButtonElement>(row, '[data-act="pin"]');
+    const shown = tr.pinned || tr.id === active ? 'on' : 'off';
+    const tlState = `${tr.pinned ? 'pin' : 'free'}-${shown}`;
+    if (tl.dataset.state !== tlState) {
+      tl.dataset.state = tlState;
+      tl.innerHTML = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/>${tr.pinned ? '<path d="M5 8.2l2 2 4-4.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>' : tr.id === active ? '<rect x="6" y="6" width="4" height="4" rx="1" fill="currentColor"/>' : ''}</svg>`;
+    }
+    setTitle(tl, t(tr.pinned ? 'Shown in the Timeline: click to show it only while it is active' : 'Show in the Timeline: its channels stay in the Timeline whichever layer is active'));
+    if (tl.getAttribute('aria-checked') !== String(!!tr.pinned)) tl.setAttribute('aria-checked', String(!!tr.pinned));
     btn('eye', tr.hidden ? 'off' : 'on', tr.hidden ? 'eyeOff' : 'eye', tr.hidden ? 'Show Layer' : 'Hide Layer');
     btn('lock', tr.locked ? 'on' : 'off', tr.locked ? 'lock' : 'unlock', tr.locked ? 'Unlock Layer' : 'Lock Layer');
     setClass(row, 'is-active', tr.id === active);

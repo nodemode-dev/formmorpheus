@@ -62,7 +62,11 @@
 .fm-lt-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fm-lt-chip { flex: none; width: 8px; height: 8px; border-radius: var(--radius-pill); background: transparent; }
 .fm-lt-row[data-hl] .fm-lt-chip { background: var(--fm-hl, transparent); }
-.fm-lt-row [data-act="pin"], .fm-lt-row [data-act="lock"] { opacity: 0; }
+.fm-lt-row [data-act="lock"] { opacity: 0; }
+/* the Timeline box before the name is always there: ticked (accent) when the layer stays in the Timeline, a dot when it shows because it is active */
+.fm-lt-tl { width: 20px; color: var(--text-muted); }
+.fm-lt-row .fm-lt-tl[data-state^="pin"] { color: var(--accent-color); }
+.fm-lt-row .fm-lt-tl[data-state="free-on"] { color: var(--text-secondary); }
 .fm-lt-row:hover [data-act], .fm-lt-row.is-active [data-act],
 .fm-lt-row [data-act][data-state="on"], .fm-lt-row [data-act="eye"][data-state="off"] { opacity: 1; }
 .fm-lt-row [data-act][data-state="on"]:not([data-act="eye"]) { color: var(--accent-color); }

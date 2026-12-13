@@ -259,8 +259,19 @@
 .fm-fr-cells { position: sticky; inset-block-start: 22px; inset-inline-start: 0; display: block; cursor: default; }
 
 /* the mode tabs in the frame grid's bar (Compose, Perform, Keyframe), the same modes as the Dream Timeline's */
-.fm-fr-bar { overflow-x: auto; scrollbar-width: none; }
+/* nothing in the bar is ever cut off or slid under the Layers panel: when the row is full, the frame buttons wrap to a second row */
+.fm-fr-bar { flex-wrap: wrap; row-gap: var(--space-1); min-width: 0; }
 .fm-fr-bar > * { flex: none; }
+.fm-fr-bar > .fm-fr-gap { flex: 1 1 0; min-width: 0; }
+.fm-fr-frameops { display: inline-flex; gap: var(--space-1); }
+.fm-fr-frameops .fm-fr-txt { display: inline-flex; align-items: center; gap: var(--space-1); }
+.fm-fr-frameops .fm-fr-txt > svg { flex: none; }
+/* below 1700 px the frame buttons keep their glyphs and drop their words (the names stay in aria-label and title) */
+@container (max-width: 1700px) {
+  .fm-fr-frameops .fm-fr-txt { padding-inline: 6px; }
+  .fm-fr-frameops .fm-fr-txt > span { display: none; }
+}
+.fm-fr-grid { min-width: 0; }
 /* the Timeline of the active and pinned layers: show, hide and lock live in the Layers panel; a layer's color is a stripe */
 .fm-fr-grid.is-focus .fm-fr-row.is-head [data-act="eye"],
 .fm-fr-grid.is-focus .fm-fr-row.is-head [data-act="lock"] { display: none; }
@@ -280,8 +291,9 @@
 @container (max-width: 1420px) { .fm-fr-readout { display: none; } .fm-fr-bar { gap: var(--space-1); } .fm-fr-txt { padding-inline: 6px; } }
 /* while drawing frame by frame the bar holds its controls in place of the easing buttons and the mode names */
 .fm-fr-bar:has(.fm-fr-fbf:not([hidden])) .fm-fr-ease,
-.fm-fr-bar:has(.fm-fr-fbf:not([hidden])) .fm-fr-mode span { display: none; }
-@container (max-width: 1160px) { .fm-fr-mode span { display: none; } .fm-fr-ease { display: none; } }
+.fm-fr-bar:has(.fm-fr-fbf:not([hidden])) .fm-fr-mode > span:not(.icon) { display: none; }
+/* only the words go: the glyph is a span too */
+@container (max-width: 1160px) { .fm-fr-mode > span:not(.icon) { display: none; } .fm-fr-ease { display: none; } }
 .fm-fr-modes { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-md); background: var(--surface-2); }
 .fm-fr-mode {
   display: inline-flex;
