@@ -2,10 +2,20 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.68.0
-Last updated: 2026-12-13 · Vector in-betweens
+Current build version: v0.69.0
+Last updated: 2026-12-13 · Vector speed and words
 
 ---
+
+## 0.69.0 · Vector speed and words
+
+- refers-to: ui/vector-skin-cache.ts (new); ui/vector-editor.ts :: skinCache, draw (onion), close; engine/vector-draw.ts :: pathOf, ringsPath; ui/i18n.ts :: vectorPack, VECTOR, load; ui/i18n/vector/*.ts (new, 27 languages)
+- **Measured first.** In Chromium in the build machine (software raster, no GPU), from the dev server: a stroke's outline (`strokeRings`) costs 0.1 to 0.5 ms even at 800 samples, so the outline maths was not the problem. Ten onion skins of 100 lines each cost about 145 ms to fill every redraw; copying ten ready bitmaps of the same skins cost about 25 ms (300 lines: 430 ms against 52 to 73 ms). The overlay redraws on every pointer move, so the skins were the cost.
+- **Skin cache.** One canvas per skin, the size of the overlay, keyed by the drawing object (the model is immutable, so an edited drawing is a new object), the tint, the full transform and the canvas size. Skins not drawn in a redraw are let go at its end and their canvases kept in a pool of up to 12 for reuse, so the memory is bounded by the skins on screen (at most 10, about 5 to 6 MB each at 1600 by 900). A pan or zoom redraws each skin once. Drawing a skin at full strength and copying it at the skin's alpha also stops overlapping lines of one skin from darkening each other, which matches how a bitmap onion skin looks.
+- **Paths without strings.** A stroke's Path2D was made by writing its rings to an SVG path string and having the browser parse it. Building it with moveTo and lineTo from the rings is about four times faster on first show (cold draw of 1000 lines: 250 ms to 64 ms). Fills still come from their stored `d`.
+- **Not cached: the Stage.** The Stage draws vector blocks through each block's own transform, effects and export resolution; a bitmap there would blur on zoom and in export. The Path2D cache per item already covers repeated frames.
+- **Words.** A new pack `ui/i18n/vector/<code>.ts`, loaded like the earlier packs and last in priority, so an earlier table wins on a shared key. 74 strings: the bar labels and tips, notices, undo step names, and six older strings found untranslated in the browser check (the four Fill gaps choices, Intersect, Exclude). The strings were collected from every `t()` and `tf()` call and label table added since the 0.63.0 merge, minus those already in any table. Japanese uses animation terms of the trade: 中割り for in-between, 入り抜き for taper, コマ for frames.
+
 
 ## 0.68.0 · Vector in-betweens
 
