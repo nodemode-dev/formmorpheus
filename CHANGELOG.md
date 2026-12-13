@@ -2,6 +2,24 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.59.0 · 2026-12-13
+
+Fixes from the Discord bug report for the Channels, Sequencer and Graph Timeline and the Layers panel.
+
+### Fixed
+- In Sequencer and Graph, the Previous Frame button no longer sits over the Keyframe mode button.
+- The play button in Channels shows pause while playing and play when stopped.
+- A lasso over key channels no longer moves the Playhead in Compose, Perform or Keyframe mode; a click without a drag still does.
+- A lasso can start from any empty part of the Channels Timeline, including below the last row and stretches of a layer with no block.
+- Remove Frame and the other frame buttons no longer hide behind the Layers panel: in a narrower window they keep their glyphs and drop their words, and the bar wraps before anything is cut off.
+- The mode buttons keep their glyphs when a narrow window drops their names.
+
+### New
+- Each layer in the Layers panel starts with a Timeline box: tick several to show their channels in the Timeline together. Ctrl-click (Cmd-click) or Shift-click layer names to tick them.
+- A Split button in the Channels bar, and Split Content in a block's right-click menu.
+- Save Action in the right-click menu of picked keys, including keys picked with a lasso; right-click an empty spot while keys are picked to get it.
+- A lasso over a block's own row picks all of that block's keys under it.
+
 ## 0.58.0 · 2026-12-12
 
 Point animation: paths move point by point inside a drawing, with their keys on a Points row in the Timeline. The new words of 0.52.0 to 0.58.0 in every language.

@@ -2,10 +2,24 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.58.0
-Last updated: 2026-12-12 · point animation and the translations
+Current build version: v0.59.0
+Last updated: 2026-12-13 · Discord timeline bug fixes
 
 ---
+
+## 0.59.0 · Discord timeline bug fixes
+
+- refers-to: styles/morpheus.css :: .fm-transport, @container fm-head 1420; ui/frames-grid.ts :: playing listener, lasso (click), cellDown, up, keysIn, cellMenu, FRAME_GLYPH, bar markup (split, frameops); styles/frames.css :: .fm-fr-bar wrap, .fm-fr-frameops, .fm-fr-mode glyph rules; ui/layers-tree.ts :: row markup (Timeline box), patchRow, click (Ctrl/Shift); styles/layers-tree.css :: .fm-lt-tl; app/features/interfaces.ts :: keyMenu items, layerMenu head (split)
+- kind: fix
+- logged: 2026-12-13
+
+- **Bug 1, transport overlap.** The head row is a three-column grid with the play group centred. The Channels, Sequencer and Graph tabs (0.53.0) widened the left group past its column, and `1fr` lets a column shrink below its content, so the left buttons ran under the play group. The left column is now `minmax(min-content, 1fr)`: it never gets narrower than its buttons and the centre group moves over. The mode words also drop sooner (1420 px) in Frames and Dream, where the tabs sit.
+- **Bug 2, play icon.** The frame grid's play button was static markup. It now listens to the engine's `playing` event and swaps play and pause, with its title and `aria-pressed`.
+- **Bug 3, Timeline box.** The pin moved from a hover-only button at the right to an always-visible checkbox before the name (Moho's timeline visibility box). It is still `Track.pinned`. A dot in the box marks the active layer, which shows anyway. Ctrl/Cmd-click ticks a layer without activating it; Shift-click ticks the range from the active layer.
+- **Bugs 4 and 7, lasso.** A lasso began only on a key channel, and seeked the Playhead to the press point, so every lasso moved the Playhead. Now a lasso starts on any empty spot (no row, or a layer row with no block at that frame) and never seeks; the press is remembered and, when the pointer has not travelled 4 px by release, it acts as the old click: seek there and clear the pick on an empty spot. `keysIn` also takes a block row's keys (all lanes but time) and de-duplicates keys reached through both the block row and its channel rows.
+- **Bug 5, split.** Split Content (Mod+B) existed but the Channels view had no way in. The bar has a Split button and a block's right-click menu starts with Split Content.
+- **Bug 6, save lasso as action.** `lib-save-action` already saved the picked keys; the key menu did not offer it. It is in the key menu now, and a right-click on an empty spot while keys are picked opens the key menu.
+- **Bug 8, Remove Frame hidden.** The bar scrolled sideways with its scrollbar hidden, so the last buttons ran off under the Layers panel. The bar now wraps instead of scrolling. The five frame buttons have glyphs and drop their words below 1700 px of grid width, which keeps them on one row at common sizes. The old 1160 px rule hid every span in a mode button, its glyph included; it now hides only the words.
 
 ## 0.58.0 · Point animation and the translations
 
