@@ -16,6 +16,10 @@ import { blendShapes, clipShapes, mergeShapes, restack, splitStroke, weldStrokes
 import type { Content, Track } from '../engine/types';
 import { fillAllIn, fillAt } from './vector-fill';
 import { eraseFrame, gapLine, type EraseMode } from '../engine/vector-erase';
+import { affineAbout, bendWidth, copyItems, lassoPick, pasteItems, scaleWidth, smoothStrokes, transformItems, widthReady, type Affine, type VecClip } from '../engine/vector-xform';
+
+/** What Copy or Cut last kept from a drawing; Paste lays it into whichever drawing is open. */
+let vecClip: VecClip | null = null;
 import { PathTools, type PathTool } from './vector-path-tools';
 import { addPath, drawPaths, newPath, pathsOf, tracePath, updatePath } from '../engine/vector-paths';
 import { fillToPaths, strokeToPath } from '../engine/vector-path-ops';
@@ -25,7 +29,7 @@ import { t } from './i18n';
 import { icon } from './icons';
 import { toast } from './toast';
 
-export type VecTool = 'brush' | 'eraser' | 'select' | 'points' | 'fill' | 'gap' | PathTool;
+export type VecTool = 'brush' | 'eraser' | 'select' | 'points' | 'width' | 'fill' | 'gap' | PathTool;
 export type ShapeOp = AreaOp | 'clip' | 'merge' | 'blend' | 'weld' | 'split' | 'raise' | 'lower';
 
 export interface VectorEditorHooks {
@@ -39,6 +43,7 @@ const TOOLS: Array<[VecTool, string, string, string]> = [
   ['eraser', 'tEraser', 'Eraser', 'E'],
   ['select', 'cursor', 'Select Strokes', 'V'],
   ['points', 'tDirectSelect', 'Edit Points', 'A'],
+  ['width', 'sliders', 'Line Width: drag along a line up to widen it there, down to narrow it', 'W'],
   ['fill', 'tBucket', 'Fill: click an area, Shift-drag a lasso to fill every closed area in it', 'K'],
   ['gap', 'shLine', 'Close Gap: an invisible line across an opening, so Fill can close it', 'G'],
   ['pen', 'tPen', 'Pen', 'P'],
@@ -68,6 +73,10 @@ type Drag =
   /** A Close Gap line being drawn, and a Fill lasso. */
   | { kind: 'gap'; from: [number, number]; to: [number, number]; pointer: number }
   | { kind: 'lasso'; pts: number[]; pointer: number }
+  /** A lasso pick, a drag of the transform box (handle 0 to 7 scales, 8 turns) from the drawing as it was, and the width tool. */
+  | { kind: 'lassoPick'; pts: number[]; pointer: number; add: boolean }
+  | { kind: 'xform'; handle: number; box: { x: number; y: number; w: number; h: number }; orig: VecFrame; refs: VecRef[]; from: [number, number]; pointer: number }
+  | { kind: 'width'; stroke: VecStroke; at: number; from: [number, number]; reach: number; pointer: number }
   | { kind: 'move'; from: [number, number]; moved: [number, number]; pointer: number }
   | { kind: 'marquee'; from: [number, number]; to: [number, number]; pointer: number; add: boolean }
   | { kind: 'bend'; stroke: VecStroke; at: number; reach: number; from: [number, number]; pointer: number };
@@ -122,7 +131,15 @@ export class VectorEditor {
 <button class="fm-vec-txt" type="button" data-opt="close" aria-pressed="true" title="${t('Auto Close: a line that ends near where it began closes into a loop')}">${t('Auto Close')}</button>
 <button class="fm-vec-txt" type="button" data-opt="autofill" aria-pressed="false" title="${t('Auto Fill: a closed loop is filled with the color')}">${t('Auto Fill')}</button>
 </div>
-<select class="fm-vec-sel" data-v="erase" data-g="erase" title="${t('What the eraser cuts')}"><option value="all">${t('Cut Everything')}</option><option value="lines">${t('Cut Lines')}</option><option value="fills">${t('Cut Fills')}</option><option value="picked">${t('Cut Picked')}</option><option value="whole">${t('Whole Lines')}</option></select>
+<div class="fm-vec-group fm-vec-brush" data-g="select">
+<select class="fm-vec-sel" data-v="pick" title="${t('How a drag on an empty spot picks: a box, or a lasso drawn around the items')}"><option value="box">${t('Box')}</option><option value="lasso">${t('Lasso')}</option></select>
+<button class="fm-vec-txt" type="button" data-xact="fliph" title="${t('Flip the picked items left to right')}">${t('Flip H')}</button>
+<button class="fm-vec-txt" type="button" data-xact="flipv" title="${t('Flip the picked items top to bottom')}">${t('Flip V')}</button>
+<button class="fm-vec-txt" type="button" data-xact="smooth" title="${t('Smooth Lines: takes the wobble out of the picked lines')}">${t('Smooth Lines')}</button>
+<button class="fm-vec-txt" type="button" data-xact="thicker" title="${t('Thicker: the picked lines a quarter wider')}">${t('Thicker')}</button>
+<button class="fm-vec-txt" type="button" data-xact="thinner" title="${t('Thinner: the picked lines a fifth narrower')}">${t('Thinner')}</button>
+</div>
+<div class="fm-vec-group fm-vec-brush" data-g="erase"><select class="fm-vec-sel" data-v="erase" title="${t('What the eraser cuts')}"><option value="all">${t('Cut Everything')}</option><option value="lines">${t('Cut Lines')}</option><option value="fills">${t('Cut Fills')}</option><option value="picked">${t('Cut Picked')}</option><option value="whole">${t('Whole Lines')}</option></select></div>
 <select class="fm-vec-gap" title="${t('Fill gaps')}"></select>
 <span class="fm-vec-sep"></span>
 <div class="fm-vec-group" data-g="ops"></div>
@@ -205,6 +222,90 @@ export class VectorEditor {
 
   /** Animate Points on or off. */
   toggleAnimPoints(): void { this.animPts = !this.animPts; this.patchBar(); }
+
+  /** The bounds of everything picked, in movie pixels, or null. */
+  private pickBox(c: Content, f: VecFrame): { x: number; y: number; w: number; h: number } | null {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const r of this.picked) {
+      const ph = r.kind === 'path' ? pathsOf(f).find((x) => x.id === r.id) : null;
+      const st = r.kind === 'stroke' ? f.strokes.find((x) => x.id === r.id) : null;
+      const fl = r.kind === 'fill' ? f.fills.find((x) => x.id === r.id) : null;
+      const b = ph ? PathTools.box({ ...ph, pts: this.pathPoints(c, ph) }) : st ? strokeBounds(st) : fl ? fillBounds(fl) : null;
+      if (!b) continue;
+      x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h);
+    }
+    return x1 >= x0 ? { x: x0, y: y0, w: Math.max(1e-3, x1 - x0), h: Math.max(1e-3, y1 - y0) } : null;
+  }
+
+  /** The transform box's handles: four corners, four edge middles, and the turn knob above the top. */
+  private boxHandles(b: { x: number; y: number; w: number; h: number }, px: number): Array<[number, number]> {
+    const { x, y, w, h } = b;
+    return [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x + w / 2, y], [x + w, y + h / 2], [x + w / 2, y + h], [x, y + h / 2], [x + w / 2, y - 24 * px]];
+  }
+
+  /** The transform from a drag of handle `k` of box `b` from `from` to `at`: Shift keeps the proportions, or snaps a turn to 15 degrees. */
+  private boxAffine(k: number, b: { x: number; y: number; w: number; h: number }, from: [number, number], at: [number, number], shift: boolean): Affine {
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    if (k === 8) {
+      let turn = Math.atan2(at[1] - cy, at[0] - cx) - Math.atan2(from[1] - cy, from[0] - cx);
+      if (shift) turn = Math.round(turn / (Math.PI / 12)) * (Math.PI / 12);
+      return affineAbout(cx, cy, 1, 1, turn);
+    }
+    const hs = this.boxHandles(b, 1);
+    const opp = hs[k < 4 ? (k + 2) % 4 : 4 + ((k - 4 + 2) % 4)];
+    const horiz = k !== 4 && k !== 6, vert = k !== 5 && k !== 7;
+    const span = (v: number, o: number, f: number): number => (Math.abs(f - o) < 1e-6 ? 1 : (v - o) / (f - o));
+    let sx = horiz ? span(at[0], opp[0], from[0]) : 1, sy = vert ? span(at[1], opp[1], from[1]) : 1;
+    if (shift && horiz && vert) { const s = Math.abs(sx) > Math.abs(sy) ? sx : sy; sx = s; sy = s; }
+    if (Math.abs(sx) < 0.01) sx = 0.01 * Math.sign(sx || 1);
+    if (Math.abs(sy) < 0.01) sy = 0.01 * Math.sign(sy || 1);
+    return affineAbout(opp[0], opp[1], sx, sy, 0);
+  }
+
+  /** The picked items' actions in the bar: flip, smooth, thicker, thinner. */
+  itemAction(act: string): void {
+    const c = this.content();
+    const i = c ? this.index(c) : -1;
+    if (!c || !c.vec || i < 0 || !this.picked.length) return;
+    const f = c.vec.frames[i], refs = this.picked, ids = new Set(refs.map((r) => r.id));
+    const b = this.pickBox(c, f);
+    if ((act === 'fliph' || act === 'flipv') && b) {
+      const m = affineAbout(b.x + b.w / 2, b.y + b.h / 2, act === 'fliph' ? -1 : 1, act === 'flipv' ? -1 : 1, 0);
+      this.engine.run(act === 'fliph' ? 'Flip Horizontal' : 'Flip Vertical', (mv) => editFrame(mv, c.id, i, (fr) => transformItems(fr, refs, m)));
+    } else if (act === 'smooth') this.engine.run('Smooth Lines', (mv) => editFrame(mv, c.id, i, (fr) => smoothStrokes(fr, ids, 1)));
+    else if (act === 'thicker' || act === 'thinner') this.engine.run(act === 'thicker' ? 'Thicker Lines' : 'Thinner Lines', (mv) => editFrame(mv, c.id, i, (fr) => scaleWidth(fr, ids, act === 'thicker' ? 1.25 : 0.8)));
+    this.patchBar();
+    this.schedule();
+  }
+
+  /** Copy, Cut, Paste (in place) and Duplicate of picked items; the clip outlives the drawing, so it pastes into another. */
+  private clipAction(key: string): boolean {
+    const c = this.content();
+    const i = c ? this.index(c) : -1;
+    if (!c || !c.vec || i < 0) return false;
+    const f = c.vec.frames[i];
+    if (key === 'c' || key === 'x' || key === 'd') {
+      const clip = copyItems(f, this.picked);
+      if (!clip) return false;
+      if (key === 'd') {
+        // a duplicate lands a little down and to the right, picked, so it can be dragged off at once
+        const px = this.pixel(c), res = pasteItems(f, clip);
+        const off = transformItems(res.frame, res.refs, [1, 0, 0, 1, 12 * px, 12 * px]);
+        if (this.engine.run('Duplicate', (mv) => editFrame(mv, c.id, i, () => off))) this.picked = res.refs;
+        return true;
+      }
+      vecClip = clip;
+      if (key === 'x') { const refs = this.picked; this.picked = []; this.engine.run('Cut', (mv) => editFrame(mv, c.id, i, (fr) => removeItems(fr, refs))); }
+      else toast(t('Copied. Paste puts it back in place, in this drawing or another.'), 'info', { ms: 1400 });
+      return true;
+    }
+    if (key === 'v' && vecClip) {
+      const res = pasteItems(f, vecClip);
+      if (this.engine.run('Paste', (mv) => editFrame(mv, c.id, i, () => res.frame))) { this.picked = res.refs; this.setTool('select'); }
+      return true;
+    }
+    return false;
+  }
 
   /** The brush settings kept between sessions. */
   private loadBrush(): void {
@@ -429,7 +530,14 @@ export class VectorEditor {
     if (ap.getAttribute('aria-pressed') !== String(this.animPts)) ap.setAttribute('aria-pressed', String(this.animPts));
     // the brush's own settings show while the brush is the tool, the eraser's while the eraser is
     setHidden(q(this.bar, '[data-g="brush"]'), this.tool !== 'brush');
-    setHidden(this.eraseIn, this.tool !== 'eraser');
+    // the menu is a group: the app dresses a select in a dropdown of its own beside it, which hides with the group
+    setHidden(q(this.bar, '[data-g="erase"]'), this.tool !== 'eraser');
+    setHidden(q(this.bar, '[data-g="select"]'), this.tool !== 'select');
+    const lines = this.picked.some((r) => r.kind === 'stroke' || r.kind === 'path');
+    for (const b of Array.from(this.bar.querySelectorAll<HTMLButtonElement>('[data-xact]'))) {
+      const off = b.dataset.xact === 'fliph' || b.dataset.xact === 'flipv' ? !this.picked.length : !lines;
+      if (b.disabled !== off) b.disabled = off;
+    }
     for (const b of Array.from(this.bar.querySelectorAll<HTMLElement>('[data-opt]'))) {
       const on = !!this.brushOpt[b.dataset.opt as keyof typeof this.brushOpt];
       setClass(b, 'is-on', on);
@@ -520,14 +628,14 @@ export class VectorEditor {
     if (!f) return;
     // gap lines: invisible on the Stage, shown here dashed so they can be seen, picked and erased
     const gaps = f.strokes.filter((s) => s.guide);
-    if (gaps.length || d?.kind === 'gap' || d?.kind === 'lasso') {
+    if (gaps.length || d?.kind === 'gap' || d?.kind === 'lasso' || d?.kind === 'lassoPick') {
       ctx.strokeStyle = accent;
       ctx.lineWidth = 1.5 * px;
       ctx.setLineDash([5 * px, 4 * px]);
       ctx.beginPath();
       for (const s of gaps) { ctx.moveTo(s.pts[0], s.pts[1]); for (let k = 3; k + 1 < s.pts.length; k += 3) ctx.lineTo(s.pts[k], s.pts[k + 1]); }
       if (d?.kind === 'gap') { ctx.moveTo(d.from[0], d.from[1]); ctx.lineTo(d.to[0], d.to[1]); }
-      if (d?.kind === 'lasso') { for (let k = 0; k + 1 < d.pts.length; k += 2) { if (k) ctx.lineTo(d.pts[k], d.pts[k + 1]); else ctx.moveTo(d.pts[k], d.pts[k + 1]); } ctx.closePath(); }
+      if (d?.kind === 'lasso' || d?.kind === 'lassoPick') { for (let k = 0; k + 1 < d.pts.length; k += 2) { if (k) ctx.lineTo(d.pts[k], d.pts[k + 1]); else ctx.moveTo(d.pts[k], d.pts[k + 1]); } ctx.closePath(); }
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -542,6 +650,21 @@ export class VectorEditor {
       if (b) ctx.strokeRect(b.x - 2 * px, b.y - 2 * px, b.w + 4 * px, b.h + 4 * px);
     }
     ctx.setLineDash([]);
+    // the transform box: its frame, eight handles to scale and a knob above to turn
+    const tb = this.tool === 'select' && this.picked.length && d?.kind !== 'move' ? this.pickBox(c, f) : null;
+    if (tb) {
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1 * px;
+      ctx.strokeRect(tb.x, tb.y, tb.w, tb.h);
+      const hs = this.boxHandles(tb, px);
+      ctx.beginPath(); ctx.moveTo(tb.x + tb.w / 2, tb.y); ctx.lineTo(hs[8][0], hs[8][1]); ctx.stroke();
+      ctx.fillStyle = cs.getPropertyValue('--bg-secondary').trim() || '#fff';
+      hs.forEach(([hx, hy], k) => {
+        ctx.beginPath();
+        if (k === 8) ctx.arc(hx, hy, 4.5 * px, 0, Math.PI * 2); else ctx.rect(hx - 4 * px, hy - 4 * px, 8 * px, 8 * px);
+        ctx.fill(); ctx.stroke();
+      });
+    }
     if (d?.kind === 'erase') {
       ctx.fillStyle = accent;
       ctx.globalAlpha = 0.45;
@@ -621,6 +744,16 @@ export class VectorEditor {
         this.drag = { kind: 'gap', from: at, to: at, pointer: e.pointerId };
         break;
       }
+      case 'width': {
+        const r = this.hit(f, at[0], at[1], 6 * px);
+        const s = r?.kind === 'stroke' ? f.strokes.find((x) => x.id === r.id) : null;
+        if (!s || s.guide) { toast(t('Press on a brush line, then drag up to widen it there or down to narrow it.'), 'info', { ms: 2000 }); break; }
+        const ready = widthReady(s);
+        let best = 0, bestD = Infinity;
+        for (let k = 0; k + 2 < ready.pts.length; k += 3) { const dd = Math.hypot(ready.pts[k] - at[0], ready.pts[k + 1] - at[1]); if (dd < bestD) { bestD = dd; best = k / 3; } }
+        this.drag = { kind: 'width', stroke: ready, at: best, from: at, reach: Math.max(ready.size * 3, 40 * px), pointer: e.pointerId };
+        break;
+      }
       case 'eraser': {
         if (this.eraseIn.value !== 'whole') { this.drag = { kind: 'cut', trail: [at[0], at[1]], pointer: e.pointerId }; break; }
         const hits = new Set<string>();
@@ -630,7 +763,18 @@ export class VectorEditor {
         break;
       }
       case 'select': {
+        // a handle of the transform box around the pick scales or turns it
+        const box = this.picked.length ? this.pickBox(c, f) : null;
+        if (box) {
+          const k = this.boxHandles(box, px).findIndex(([hx, hy]) => Math.abs(hx - at[0]) <= 6 * px && Math.abs(hy - at[1]) <= 6 * px);
+          if (k >= 0) { this.drag = { kind: 'xform', handle: k, box, orig: f, refs: this.picked, from: at, pointer: e.pointerId }; break; }
+        }
         const r = this.hit(f, at[0], at[1], 4 * px);
+        if (!r && (e.altKey || (this.bar.querySelector<HTMLSelectElement>('[data-v="pick"]')?.value === 'lasso'))) {
+          this.drag = { kind: 'lassoPick', pts: [at[0], at[1]], pointer: e.pointerId, add: e.shiftKey };
+          if (!e.shiftKey) this.picked = [];
+          break;
+        }
         if (!r) { this.drag = { kind: 'marquee', from: at, to: at, pointer: e.pointerId, add: e.shiftKey }; if (!e.shiftKey) this.picked = []; break; }
         const has = this.picked.some((x) => x.id === r.id);
         if (e.shiftKey) this.picked = has ? this.picked.filter((x) => x.id !== r.id) : [...this.picked, r];
@@ -743,7 +887,15 @@ export class VectorEditor {
       } else if (d.kind === 'erase' && f) {
         const r = this.hit(f, at[0], at[1], Number(this.sizeIn.value) / 2 + 2 * px);
         if (r) d.hits.add(r.id);
-      } else if (d.kind === 'cut' || d.kind === 'lasso') {
+      } else if (d.kind === 'xform' && i >= 0) {
+        const m = this.boxAffine(d.handle, d.box, d.from, at, ev.shiftKey);
+        this.engine.run(d.handle === 8 ? 'Turn' : 'Scale', (mv) => editFrame(mv, c.id, i, () => transformItems(d.orig, d.refs, m)), `vec-xform-${c.id}`);
+      } else if (d.kind === 'width' && i >= 0) {
+        // up widens, down narrows: a full width over 60 screen pixels of drag
+        const delta = -(at[1] - d.from[1]) / (60 * px);
+        const bent = bendWidth(d.stroke, d.at, delta, d.reach);
+        this.engine.run('Line Width', (mv) => editFrame(mv, c.id, i, (fr) => ({ ...fr, strokes: fr.strokes.map((s) => (s.id === bent.id ? bent : s)) })), `vec-width-${bent.id}`);
+      } else if (d.kind === 'cut' || d.kind === 'lasso' || d.kind === 'lassoPick') {
         const arr = d.kind === 'cut' ? d.trail : d.pts;
         const n = arr.length;
         if (Math.hypot(at[0] - arr[n - 2], at[1] - arr[n - 1]) >= 1.5 * px) arr.push(at[0], at[1]);
@@ -794,6 +946,12 @@ export class VectorEditor {
         // erased lines come back as new pieces: a pick of them would point at lines that are gone
         this.picked = this.picked.filter((r) => r.kind === 'path');
       }
+    } else if (d.kind === 'xform' || d.kind === 'width') this.engine.endGesture();
+    else if (d.kind === 'lassoPick') {
+      const ring: Array<[number, number]> = [];
+      for (let k = 0; k + 1 < d.pts.length; k += 2) ring.push([d.pts[k], d.pts[k + 1]]);
+      const found = lassoPick(c.vec.frames[i], ring, (p) => this.pathPoints(c, p));
+      this.picked = d.add ? [...this.picked, ...found.filter((r) => !this.picked.some((p) => p.id === r.id))] : found;
     } else if (d.kind === 'gap') {
       const f = c.vec.frames[i], px = this.pixel(c);
       const line = gapLine(f, d.from, d.to, Math.max(24 * px, Number(this.sizeIn.value) * 2), Math.max(1, 2 * px));
@@ -837,6 +995,8 @@ export class VectorEditor {
     if (tool) { this.setTool(tool); return; }
     const op = tgt.closest<HTMLElement>('[data-op]')?.dataset.op as AreaOp | undefined;
     if (op) { this.areaOp(op); return; }
+    const xact = tgt.closest<HTMLButtonElement>('[data-xact]');
+    if (xact && !xact.disabled && xact.dataset.xact) { this.itemAction(xact.dataset.xact); return; }
     const opt = tgt.closest<HTMLElement>('[data-opt]')?.dataset.opt as keyof typeof this.brushOpt | undefined;
     if (opt) { this.brushOpt[opt] = !this.brushOpt[opt]; this.saveBrush(); this.patchBar(); return; }
     const act = tgt.closest<HTMLElement>('[data-act]')?.dataset.act;
@@ -934,6 +1094,11 @@ export class VectorEditor {
     if (!this.id || e.defaultPrevented) return;
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    // Copy, Cut, Paste and Duplicate of the drawing's own items, ahead of the app's own (which work on blocks)
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && ['c', 'x', 'v', 'd'].includes(e.key.toLowerCase())) {
+      if (this.clipAction(e.key.toLowerCase())) { e.preventDefault(); e.stopPropagation(); this.patchBar(); this.schedule(); }
+      return;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (this.paths.key(e, this.tool)) { e.preventDefault(); e.stopPropagation(); return; }
     if (e.shiftKey && e.key.toLowerCase() === 'k') { this.toggleAnimPoints(); e.preventDefault(); e.stopPropagation(); return; }
