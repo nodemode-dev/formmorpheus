@@ -2,6 +2,14 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.68.0 · 2026-12-13
+
+Vector in-betweens.
+
+### New
+- In-between: 1 to 5 drawings worked out between this drawing and the next, with Even, Ease Out of This, Ease Into Next or Ease Both spacing. Lines, fills and paths blend; anything without a partner fades.
+- Falloff for Direct Selection: moving points pulls the points around them along, less the further away, shown as a dashed circle.
+
 ## 0.67.0 · 2026-12-13
 
 Vector frame by frame.

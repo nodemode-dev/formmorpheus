@@ -2,10 +2,23 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.67.0
-Last updated: 2026-12-13 · Vector frame by frame
+Current build version: v0.68.0
+Last updated: 2026-12-13 · Vector in-betweens
 
 ---
+
+## 0.68.0 · Vector in-betweens
+
+- refers-to: engine/vector-tween.ts (new); ui/vector-editor.ts :: bar (tween group, falloff), inbetween, act (tween), patchBar (falloff shown with Direct Selection); ui/vector-path-tools.ts :: falloff, move (anchors), draw (falloff circle); styles/vector.css :: .fm-vec-num[hidden]
+- **Matching.** Greedy pairing, cheapest first, over a cost of: the distance between the two parts' centres measured from the middle of their own drawing (so a part that moves with the whole drawing still matches), half the difference in length, a penalty of twice the longest length when one is a loop and the other is not, and a quarter of that length times the difference in drawing order as a tie-break. The first version used raw centres and paired a loop with a line when the whole drawing moved; the relative centre and the loop penalty fixed that in the browser run. Greedy is enough for the few dozen lines of a drawing; a full assignment solver was not worth its weight.
+- **Resampling.** Both lines are resampled by arc length to the same count, `round(longer length / 4)` clamped to 8 to 256. An open line is tried both ways round and the cheaper kept (the taper ends swap with it); a loop is also tried at every start sample (in steps of n/64) so the blend does not twist. Fill rings are put in the same winding (by signed area) before the start is lined up. This is the standard approach for shape blending without a shared topology: Adobe Animate help (shape tweens and shape hints) and the Moho manual (point matching for switch and morph) both describe matching points by order and position; the code is our own.
+- **Fills.** Rings sorted by area so the outer outline pairs with the outer one. A fill whose ring count differs from its partner's is not blended and the pair fades instead, since a hole appearing has no point-to-point answer.
+- **Paths.** Blended anchor by anchor when the point count and open or closed match; their point keys are dropped from the in-between (they belong to the drawing they were made on).
+- **Fading.** Unpartnered items keep their place in the drawing order and take alpha `1 - t` (from the first drawing) or `t` (from the next).
+- **Hold sharing.** With hold h and n in-betweens, when h is at least n + 1 the frames are shared out as evenly as whole frames allow (the first ones get the remainder), so the timing of the shot does not change. Otherwise each in-between holds 1 frame and later drawings move.
+- **Easing names.** `in` is t squared: the in-betweens bunch near the first drawing, which animators call easing (slowing) out of it, hence the label Ease Out of This. `out` is the mirror, Ease Into Next. `inout` is smoothstep.
+- **Falloff.** `softMoveAnchors` moves each unpicked anchor by smoothstep(1 - d / radius) of the drag, where d is its distance to the nearest picked anchor in the drag's starting positions, so the weights do not change while dragging. Handles move with their anchor. The range goes to 1500 movie pixels because at the usual fit zoom points sit hundreds of movie pixels apart. Brush strokes already had this through Edit Points (`bendStroke`, reach).
+
 
 ## 0.67.0 · Vector frame by frame
 
