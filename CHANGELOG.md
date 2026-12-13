@@ -2,6 +2,20 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.66.0 · 2026-12-13
+
+Vector select and transform.
+
+### New
+- Lasso picking in Select Strokes (a Box or Lasso choice, or Alt-drag).
+- A transform box around the pick: corner and edge handles scale it (Shift keeps the proportions), and a knob turns it (Shift turns in 15 degree steps). Line widths scale with it.
+- Flip H and Flip V buttons; Smooth Lines takes out wobble; Thicker and Thinner change line width.
+- Copy, Cut and Paste in place of picked items (Ctrl+C, Ctrl+X, Ctrl+V), in the same drawing or another. Ctrl+D duplicates with a small offset.
+- Line Width tool (W): drag on a line to widen or narrow it at one place, fading along the line.
+
+### Fixed
+- The eraser's menu (0.65.0) showed with every tool. It now shows with the Eraser only.
+
 ## 0.65.0 · 2026-12-13
 
 Vector erase and fill.
