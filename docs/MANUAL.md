@@ -180,6 +180,12 @@ Double-click a vector block, or use Content > Draw on Vector Drawing, to open it
   - **Bar buttons.** **Flip H** and **Flip V** mirror the pick. **Smooth Lines** takes the wobble out of the picked lines. **Thicker** and **Thinner** widen or narrow them.
   - **Copy, Cut, Paste.** Ctrl+C (Cmd+C), Ctrl+X and Ctrl+V copy, cut and paste the picked items in place, in the same drawing or another one; Ctrl+D duplicates them a little down and to the right.
 - **Line Width** (W): press on a brush line and drag up to widen it there or down to narrow it, fading smoothly along the line.
+- **Frame by frame.** The bar tools for a run of drawings:
+  - **Hold.** The minus and plus buttons beside the frame count make the drawing under the Playhead hold one frame less or one frame more; the drawings after it move along.
+  - **Reverse** puts the drawings in the opposite order, so the action plays backward. Each drawing keeps its own hold.
+  - **Onion skin.** With the onion button on, **Before** and **After** set how many drawings show around this one (up to 5 each). They use the movie's onion colors and fade the further away they are. The counts are the same ones as in the movie's onion settings.
+  - **Light Table** washes out everything else on the Stage, so only the drawing you are working on, and its onion skins, stand out.
+  - **Flip.** Hold Q to roll through the two drawings before this one and this one, over and over, to check the motion. Let go and the Playhead comes back.
 - **Edit Points** (A) shows the points of the stroke you click; drag one to bend the stroke.
 - **Fill** (K) fills the closed area under the click with the color. Click a fill that is already there to recolor it. Hold Shift and drag a lasso to fill every closed area it reaches, each as its own fill. Fill gaps lets lines that do not quite meet still close an area; when no closed area is found, a notice says so.
 - **Add, Subtract, Intersect and Exclude** join the picked items into one fill: their outlines merged, the ones above cut out of the lowest one, only where they overlap, or everywhere but where they overlap.
