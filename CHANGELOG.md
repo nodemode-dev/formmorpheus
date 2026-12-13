@@ -2,6 +2,19 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.61.0 · 2026-12-13
+
+Layer folders, the first part of the Timeline folders request (#69).
+
+### New
+- Folders in the Layers panel: the folder button (or New Folder in a layer's Folder menu) puts the active layer and the layers picked with it in a new folder, where the top one of them was. A folder's layers sit together under it, one step in; its arrow folds them away.
+- Drag a layer onto the middle of a folder, or between its layers, to put it in; drag it between layers outside to take it out, or use Take Out of Folder. Drag a folder to move it with all its layers. A new layer made between two layers of a folder joins it.
+- A folder's eye, lock and Timeline box hide, lock or show in the Timeline all its layers at once; a dash shows when only some are.
+- Opacity (100% to 10%) and Color Filter (red, orange, yellow, green, cyan, blue, magenta, gray) in a folder's right-click menu, laid over each of its layers on the Stage and in exports, shown as a swatch and a percent on its row.
+- Color Filter is also an effect of its own, for any block.
+- Rename Folder (or a double-click), Ungroup Folder, which keeps the layers, and Delete Folder and Its Layers.
+- In the Channels Timeline a folder's layers show the folder's name before theirs.
+
 ## 0.60.0 · 2026-12-13
 
 The Channels view shows only the layers you pick, as plain channel rows, and the Layers panel, layer, channel and key menus are made whole.

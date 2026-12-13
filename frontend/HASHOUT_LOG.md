@@ -2,10 +2,24 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.60.0
-Last updated: 2026-12-13 · Channels view like a channel list
+Current build version: v0.61.0
+Last updated: 2026-12-13 · Layer folders (#69 part one)
 
 ---
+
+## 0.61.0 · Layer folders (#69 part one)
+
+- refers-to: engine/types.ts :: Track.folder, LayerFolder, FolderFilter, Movie.folders; engine/folder-ops.ts (new); engine/fx/colorfilter.ts (new), fx/index.ts; engine/normalize.ts :: tidyFolderFile; engine/render.ts :: composeTracks folderLook; engine/gpu/compositor.ts :: walk folderLook; app/features/folders.ts (new); app/features/interfaces.ts :: installFolders, LAYER_ITEMS, layers.hooks.folderMenu; ui/layers-tree.ts :: folder rows, folderAt, folderClick, rename, down, move, topOf, up, dragOver, patch, patchFolderRow, patchRow step; ui/frames-grid.ts :: row name with the folder; styles/layers-tree.css :: .fm-lt-folder, .fm-lt-look
+- kind: feature
+- logged: 2026-12-13
+
+- **Model.** A folder is a record on the movie (`folders`) and a `folder` id on each of its layers, not a container track. Every part of the app that walks `movie.tracks` (render, export, Sequencer, the grid, agents) keeps working unchanged; only the panel and the two render walks know folders. Only top-level tracks have one: the panel's folder rows sit among the movie's own layers, and a group already is a container.
+- **Contiguous.** `tidyFolders` keeps a folder's layers together at its top layer's place, clears links to folders that are gone, drops folders with no layers, and puts a layer that sits between two layers of one folder into that folder (a new layer made inside, a Library drop). It runs as an engine commit hook on every edit, and on load. It returns the same movie when nothing changes, so it costs no history entries.
+- **Batch controls.** Hide, lock and the Timeline box are written on the member layers, so the renderer, the Sequencer and the Channels view need nothing new. The folder row shows all, some (a dash, dimmed) or none.
+- **Opacity and color filter.** These are folder values laid over each member's animated values in both draw walks (CPU `composeTracks`, GPU `walk`): opacity multiplies, and the filter appends a `colorfilter` effect instance last. A content with an effect is never drawn direct, so the filter takes the surface path on both renderers. The filter is a new registered effect (multiply by a color, mixed by amount), so it is also a lane any block can key. It is applied per layer, not to the folder's composite, as in the reference column filters; a member's own blend modes still blend with the layers under it.
+- **Drag.** Drop places are counted in the movie's list without the dragged rows, so folded folders (whose rows are not in the DOM) do not throw the index off. This also fixes an old off-by-one: dragging a layer one place down inside a group's own list did nothing, since the place was counted without the layer and then shortened again.
+- **Fold state.** Folding is the panel's own view (`shutFolders`), not saved, like a group's open state.
+- **Reference.** Issue #69 asks for folders that group columns, take columns dropped into them, and carry batch hide and view, opacity and color filter controls. Part two (the Stage Schematic) comes in 0.62.0 and closes the issue.
 
 ## 0.60.0 · Channels view like a channel list
 
