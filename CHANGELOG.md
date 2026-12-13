@@ -2,6 +2,18 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.62.0 · 2026-12-13
+
+The Stage Schematic, the second part of the Timeline folders request (#69), which it completes.
+
+### New
+- A Schematic tab in the Timeline (Alt+4), in Frames and in Dream. It shows the table, every block on the movie's own layers and the camera as nodes, linked by who follows whom. A block that follows nothing hangs from the table by a dashed link, and the camera is linked to the block it follows.
+- Drag from a node's right dot onto another node to make that block follow it, or onto the Camera to have the camera follow it. Drag from a node's left dot onto another node to follow that one, or onto the Table to follow nothing. A block keeps where it shows at the Playhead when its link changes.
+- Click a link to pick it and press Delete, or right-click it for Delete Link: the block goes back to the table, or the camera follows nothing.
+- Each block's node has the eye and lock of its layer, as in the Layers panel, and the layer's color. Folders show as a box around their layers' nodes.
+- Click a node to pick its block. Double-click it to rename it. Right-click it for Follow Nothing, Camera Follows This, Rename, Focus on Current and Fit to Window.
+- Drag nodes to arrange them, and their places are saved with the movie; Reset Layout puts them back in place by their links. Drag the background to pan and use the wheel to zoom. The bar has Focus on Current, Fit to Window and Reset Layout.
+
 ## 0.61.0 · 2026-12-13
 
 Layer folders, the first part of the Timeline folders request (#69).

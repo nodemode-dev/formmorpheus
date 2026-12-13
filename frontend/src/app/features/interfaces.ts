@@ -28,6 +28,7 @@ import { FrameGrid, hiddenLanes, setLaneHidden } from '../../ui/frames-grid';
 import { FramesDock, type DockSymbols } from '../../ui/frames-dock';
 import { LayersTree } from '../../ui/layers-tree';
 import { installFolders } from './folders';
+import { installSchematic } from './schematic';
 import { TimelineTabs } from '../../ui/timeline-tabs';
 import { vecIndexAt, vecStarts } from '../../engine/vector';
 import { trimInner } from '../../engine/group-inner-ops';
@@ -123,15 +124,23 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   const tabs = new TimelineTabs('formmorpheus.timeline.tab.frames', 'channels');
   q(grid.root, '.fm-fr-bar').prepend(tabs.make());
   q(root, '.fm-tl-host .fm-transport-left').prepend(tabs.make());
+  // the Schematic tab: its own view in the Timeline's place, with its own copy of the tabs
+  const sch = installSchematic(kit);
+  sch.bar.prepend(tabs.make());
+  main.appendChild(sch.root);
   const graphShown = (): boolean => { const g = root.querySelector<HTMLElement>('.fm-tl-host .fm-graph'); return !!g && !g.hidden; };
   const showTab = (): void => {
     // Frames shows Channels unless another tab is chosen; Dream (the Studio) shows the Sequencer unless Channels is
     const l = shown();
-    const seq = l === 'frames' && tabs.tab !== 'channels';
+    const sc = l !== 'board' && tabs.tab === 'schematic';
+    const seq = l === 'frames' && tabs.tab !== 'channels' && !sc;
     const chan = l === 'dream' && tabs.tab === 'channels';
-    if (main.classList.contains('is-seq') === seq && main.classList.contains('is-chan') === chan) return;
+    if (sc) sch.schedule();
+    if (main.classList.contains('is-seq') === seq && main.classList.contains('is-chan') === chan && main.classList.contains('is-sch') === sc) return;
     setClass(main, 'is-seq', seq);
     setClass(main, 'is-chan', chan);
+    setClass(main, 'is-sch', sc);
+    if (sc) requestAnimationFrame(() => sch.schedule());
     // the Timeline that comes into view measures itself on resize
     window.dispatchEvent(new Event('resize'));
     grid.schedule();
@@ -335,7 +344,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     let fr = false;
     try { fr = localStorage.getItem('formmorpheus.frames.build') === '1'; } catch { /* closed */ }
     setClass(main, 'fr-build', l === 'frames' && fr);
-    setClass(main, 'is-seq', l === 'frames' && tabs.tab !== 'channels');
+    setClass(main, 'is-seq', l === 'frames' && tabs.tab !== 'channels' && tabs.tab !== 'schematic');
+    setClass(main, 'is-sch', l !== 'board' && tabs.tab === 'schematic');
     root.dataset.ui = l;
     board?.schedule();
     // the Stage and the Timeline measure themselves on resize; one event refits both to the new arrangement
@@ -678,6 +688,11 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     { id: 'timeline-tab-channels', label: 'Channels', keys: ['Alt+1'], enabled: () => has() && shown() !== 'board', checked: () => tabs.tab === 'channels', group: 'View', run: () => tabs.set('channels') },
     { id: 'timeline-tab-sequencer', label: 'Sequencer', keys: ['Alt+2'], enabled: () => has() && shown() !== 'board', checked: () => tabs.tab === 'sequencer', group: 'View', run: () => tabs.set('sequencer') },
     { id: 'timeline-tab-graph', label: 'Graph', keys: ['Alt+3'], enabled: () => has() && shown() !== 'board', checked: () => tabs.tab === 'graph', group: 'View', run: () => tabs.set('graph') },
+    {
+      id: 'timeline-tab-schematic', label: 'Schematic', keys: ['Alt+4'], enabled: () => has() && shown() !== 'board', checked: () => tabs.tab === 'schematic', group: 'View',
+      description: 'Shows the Schematic in the Timeline\'s place: the table, every block and the camera as nodes, linked by who follows whom.',
+      run: () => tabs.set('schematic'),
+    },
     {
       id: 'studio-panels', label: 'Layers and Properties', enabled: () => has() && shown() === 'dream', checked: () => !main.classList.contains('dock-off'), group: 'View',
       description: 'Shows or hides the right column of the Studio: the Layers panel, Properties, Objects and the Library. On a narrow window it opens over the Stage.',

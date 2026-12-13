@@ -1,7 +1,7 @@
 import { el, setClass } from './dom';
 import { t } from './i18n';
 
-export type TimelineTab = 'channels' | 'sequencer' | 'graph';
+export type TimelineTab = 'channels' | 'sequencer' | 'graph' | 'schematic';
 
 /**
  * The tabs of the Timeline panel: Channels (the key channels of the active and pinned layers), Sequencer (every
@@ -20,7 +20,7 @@ export class TimelineTabs {
   private static read(store: string, fallback: TimelineTab): TimelineTab {
     let saved: string | null = null;
     try { saved = localStorage.getItem(store); } catch { /* the default */ }
-    return saved === 'sequencer' || saved === 'channels' ? saved : fallback;
+    return saved === 'sequencer' || saved === 'channels' || saved === 'schematic' ? saved : fallback;
   }
 
   /** Each arrangement keeps its own tab: switching to another reads its choice (without telling onChange). */
@@ -39,6 +39,7 @@ export class TimelineTabs {
 <button class="fm-tlx-tab" type="button" role="tab" data-tab="channels" title="${t('Channels: the keys of the active layer and the pinned ones')}">${t('Channels')}</button>
 <button class="fm-tlx-tab" type="button" role="tab" data-tab="sequencer" title="${t('Sequencer: every layer\'s blocks, sound, markers and the camera')}">${t('Sequencer')}</button>
 <button class="fm-tlx-tab" type="button" role="tab" data-tab="graph" title="${t('Graph: the curves of the picked block')}">${t('Graph')}</button>
+<button class="fm-tlx-tab" type="button" role="tab" data-tab="schematic" title="${t('Schematic: who follows whom, the table and the camera, as nodes')}">${t('Schematic')}</button>
 </div>`);
     strip.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]');

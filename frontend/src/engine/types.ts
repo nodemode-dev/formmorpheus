@@ -580,6 +580,8 @@ export interface Movie {
   onion: OnionSettings;
   /** Folders of the movie's own layers (engine/folder-ops.ts). Absent: none. */
   folders?: LayerFolder[];
+  /** Where the Schematic's nodes were dragged to, by block id (and 'table', 'camera'), in Schematic px. Absent: laid out by their links. */
+  schematic?: { pos: Record<string, [number, number]> };
   tracks: Track[];
   assets: Record<string, Asset>;
 }

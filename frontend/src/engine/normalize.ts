@@ -8,6 +8,7 @@ import { tidySubtitles } from './subtitles';
 import { tidySceneFx } from './scene-fx';
 import { tidyScenes } from './scene-marks';
 import { tidyFolderFile } from './folder-ops';
+import { tidySchematicFile } from './schematic-ops';
 import './fx/index'; // registers the effect lane kinds before lanes are checked
 
 type Obj = Record<string, unknown>;
@@ -343,5 +344,6 @@ export function normalizeMovie(raw: unknown): Movie {
   if (library.length) m.library = library;
   else delete m.library;
   tidyFolderFile(m, HIGHLIGHTS);
+  tidySchematicFile(m);
   return m as unknown as Movie;
 }
