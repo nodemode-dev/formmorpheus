@@ -2,6 +2,20 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.65.0 · 2026-12-13
+
+Vector erase and fill.
+
+### New
+- The Eraser cuts what it passes over. A line loses the stretch under it and keeps the rest as separate lines; a fill loses the area under it.
+- The Eraser has modes: Cut Everything, Cut Lines, Cut Fills, Cut Picked, and Whole Lines (the old behavior).
+- Close Gap (G): a line drawn across an opening joins the two nearest line ends with an invisible gap line, so Fill can close the area. Gap lines show dashed while editing and never on the Stage or in exports.
+- Fill: Shift-drag a lasso to fill every closed area it reaches. Clicking an existing fill recolors it instead of laying a second fill over it.
+
+### Fixed
+- A straight freehand line with a taper drew as a hairline. A two-point line now has samples along it, for both the taper and the eraser.
+- A quick mouse line no longer thins as much.
+
 ## 0.64.0 · 2026-12-13
 
 The vector brush, first of the vector releases.

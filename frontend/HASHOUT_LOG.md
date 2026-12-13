@@ -2,10 +2,28 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.64.0
-Last updated: 2026-12-13 · Vector brush
+Current build version: v0.65.0
+Last updated: 2026-12-13 · Vector erase and fill
 
 ---
+
+## 0.65.0 · Vector erase and fill
+
+- refers-to: engine/vector-erase.ts (new); engine/vector-types.ts :: VecStroke.guide; engine/vector-draw.ts :: guide skip; engine/vector.ts :: frameSvg guide skip; engine/normalize.ts :: guide; engine/vector-brush.ts :: smoothLine two points, step cap; ui/vector-fill.ts :: fillAt, fillAllIn, wallMask, flood, areaRings; ui/vector-editor.ts :: TOOLS (eraser, fill, gap), eraseIn, Drag cut/gap/lasso, down, moveEv, up, draw (trail, gap lines, lasso), patchBar; styles/vector.css :: .fm-vec-sel[hidden]
+- kind: feature
+- logged: 2026-12-13
+
+- **Sources.**
+  - Erasing that cuts, with modes for fills only, lines only, the selection, and a faucet that removes a whole stroke or fill: Animate's eraser (helpx.adobe.com, reshape lines and shapes).
+  - A Close Gap tool that joins the two nearest line extremities with an invisible stroke, and needs no precision: Harmony (docs.toonboom.com, close gap tool properties and closing gaps).
+  - Gap sizes for the bucket: Animate's close small, medium and large gaps (community answers on the paint bucket); this app already had them.
+  - Filling every zone in an area: Blender's fill and Harmony's paint. Recolor on click: Animate's bucket on an existing fill.
+- **Cutting a line.** The stored samples are few after the point drop, so the cut works on the smoothed centre line (steps of 15% of the width). A sample goes when it is within eraser radius plus half the line's width, so the opening is the eraser's width. The kept runs are point-dropped again. A closed line is read from its first erased sample so no run wraps the seam.
+- **Taper on pieces.** A piece holding an original end keeps that end's taper, rescaled to its own length (capped at half). Cut ends are blunt.
+- **Cutting a fill.** Polygon difference with the eraser's swept band, which is the trail drawn as an even-width line. The result is written as rings with the even-odd rule. A fill left empty is removed.
+- **Gap lines.** These are strokes with `guide`, so the fill mask (which draws every stroke) sees them with no extra code. The renderer and the SVG export skip them; the editor draws them dashed. A pick of two ends of one short line is refused, so a click near a short tick does not join its own two ends.
+- **Lasso fill.** One wall mask, then a flood from every empty pixel inside the lasso that is not already marked. Open areas are flooded to the end, so each is visited once, and skipped.
+- **Bug from 0.64.0.** A straight freehand line was point-dropped to its two ends, and the taper then thinned both, leaving a hairline. `smoothLine` now steps along a two-point line. The step cap per segment went from 12 to 200, so long straight stretches keep enough samples for the taper and the eraser.
 
 ## 0.64.0 · Vector brush
 
