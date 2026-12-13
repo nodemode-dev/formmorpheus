@@ -17,6 +17,7 @@ import type { Content, Track } from '../engine/types';
 import { fillAllIn, fillAt } from './vector-fill';
 import { eraseFrame, gapLine, type EraseMode } from '../engine/vector-erase';
 import { onionPlan, reverseDrawings, setHold } from '../engine/vector-fbf';
+import { insertInbetweens, type TweenEase } from '../engine/vector-tween';
 import { affineAbout, bendWidth, copyItems, lassoPick, pasteItems, scaleWidth, smoothStrokes, transformItems, widthReady, type Affine, type VecClip } from '../engine/vector-xform';
 
 /** What Copy or Cut last kept from a drawing; Paste lays it into whichever drawing is open. */
@@ -159,12 +160,18 @@ export class VectorEditor {
 <button class="fm-vec-txt" type="button" data-act="copy" title="F6">${t('Copy Drawing')}</button>
 <span class="fm-vec-hold" title="${t('How many frames this drawing holds')}"><button class="fm-vec-btn" type="button" data-act="holdless" aria-label="${t('Hold one frame less')}">${icon('minus', 14)}</button><span class="fm-vec-holdn"></span><button class="fm-vec-btn" type="button" data-act="holdmore" aria-label="${t('Hold one frame more')}">${icon('plus', 14)}</button></span>
 <button class="fm-vec-txt" type="button" data-act="reverse" title="${t('Reverse Drawings: the drawings in the opposite order, so the action plays backward')}">${t('Reverse')}</button>
+<div class="fm-vec-group fm-vec-brush" data-g="tween">
+<button class="fm-vec-txt" type="button" data-act="tween" title="${t('In-between: drawings worked out between this drawing and the next one, put after this one')}">${t('In-between')}</button>
+<select class="fm-vec-sel" data-v="tweens" title="${t('How many in-betweens')}"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+<select class="fm-vec-sel" data-v="tease" title="${t('Spacing of the in-betweens: even, closer to this drawing, closer to the next one, or closer to both')}"><option value="linear">${t('Even')}</option><option value="in">${t('Ease Out of This')}</option><option value="out">${t('Ease Into Next')}</option><option value="inout">${t('Ease Both')}</option></select>
+</div>
 <button class="fm-vec-btn" type="button" data-act="onion" title="${t('Onion skin')}">${icon('layers', 16)}</button>
 <div class="fm-vec-group fm-vec-brush" data-g="onion">
 <label class="fm-vec-num" title="${t('Drawings shown before this one')}"><span>${t('Before')}</span><select class="fm-vec-sel" data-v="oback"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
 <label class="fm-vec-num" title="${t('Drawings shown after this one')}"><span>${t('After')}</span><select class="fm-vec-sel" data-v="ofore"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
 </div>
 <button class="fm-vec-txt" type="button" data-act="light" aria-pressed="false" title="${t('Light Table: everything else on the Stage washed out while you draw. Hold Q to flip through the drawings before this one.')}">${t('Light Table')}</button>
+<label class="fm-vec-num" data-g="falloff" title="${t('Falloff: when you move points with Direct Select, the points around them follow, less the further away they are')}"><span>${t('Falloff')}</span><input type="range" min="0" max="1500" step="10" value="0" data-v="falloff"></label>
 <button class="fm-vec-txt" type="button" data-act="animpts" aria-pressed="false" title="${t('Edits of paths make point keys at the Playhead (Shift+K)')}">${t('Animate Points')}</button>
 <button class="fm-vec-btn" type="button" data-act="unkey" title="${t('Removes the point keys of the picked paths at the Playhead')}">${icon('remove', 16)}</button>
 <button class="fm-vec-done" type="button" data-act="done">${t('Done')}</button>
@@ -200,6 +207,7 @@ export class VectorEditor {
         this.schedule();
       });
     }
+    q<HTMLInputElement>(this.bar, '[data-v="falloff"]').addEventListener('input', (e) => { this.paths.falloff = Number((e.target as HTMLInputElement).value); this.schedule(); });
     window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'q') this.stopFlip(); });
     window.addEventListener('blur', () => this.stopFlip());
     host.append(this.overlay, this.bar);
@@ -253,6 +261,17 @@ export class VectorEditor {
     const now = c.vec.frames[i].hold;
     if (dir < 0 && now <= 1) return;
     this.engine.run('Drawing Hold', (mv) => withDoc(mv, c.id, (doc) => setHold(doc, i, now + dir)));
+  }
+
+  /** In-betweens from the drawing under the Playhead to the next one, as many and spaced as the bar says. */
+  inbetween(): void {
+    const c = this.content();
+    const i = c ? this.index(c) : -1;
+    if (!c?.vec || i < 0) return;
+    if (i >= c.vec.frames.length - 1) { toast(t('In-between needs a next drawing to blend towards.'), 'info', { ms: 1800 }); return; }
+    const n = Number(q<HTMLSelectElement>(this.bar, '[data-v="tweens"]').value) || 1;
+    const ease = q<HTMLSelectElement>(this.bar, '[data-v="tease"]').value as TweenEase;
+    this.engine.run('In-between', (mv) => withDoc(mv, c.id, (doc) => insertInbetweens(doc, i, n, ease) ?? doc));
   }
 
   /** Q held: the Playhead steps through the two drawings before this one and this one, over and over, until Q is let go. */
@@ -595,6 +614,7 @@ export class VectorEditor {
     setHidden(q(this.bar, '[data-g="brush"]'), this.tool !== 'brush');
     // the menu is a group: the app dresses a select in a dropdown of its own beside it, which hides with the group
     setHidden(q(this.bar, '[data-g="erase"]'), this.tool !== 'eraser');
+    setHidden(q(this.bar, '[data-g="falloff"]'), this.tool !== 'direct');
     setHidden(q(this.bar, '[data-g="select"]'), this.tool !== 'select');
     const lines = this.picked.some((r) => r.kind === 'stroke' || r.kind === 'path');
     for (const b of Array.from(this.bar.querySelectorAll<HTMLButtonElement>('[data-xact]'))) {
@@ -1085,6 +1105,7 @@ export class VectorEditor {
     else if (act === 'onion') { this.onion = !this.onion; this.patchBar(); this.schedule(); }
     else if (act === 'light') { this.light = !this.light; this.patchBar(); this.schedule(); }
     else if (act === 'holdless' || act === 'holdmore') this.nudgeHold(act === 'holdmore' ? 1 : -1);
+    else if (act === 'tween') this.inbetween();
     else if (act === 'reverse') { const c = this.content(); if (c?.vec && c.vec.frames.length > 1) this.engine.run('Reverse Drawings', (mv) => withDoc(mv, c.id, (doc) => reverseDrawings(doc))); }
     else if (act === 'animpts') this.toggleAnimPoints();
     else if (act === 'unkey') this.removePointKeys();

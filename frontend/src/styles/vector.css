@@ -61,6 +61,7 @@
 .fm-vec-color input { width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; cursor: pointer; }
 .fm-vec-num { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-muted); font-size: var(--fs-11); flex: none; }
 .fm-vec-num input { width: calc(var(--space-8) * 1.75); }
+.fm-vec-num[hidden] { display: none; }
 /* the brush's own settings: a preset, the steadying, the taper and three switches, shown with the brush only */
 .fm-vec-brush { align-items: center; gap: var(--space-1); }
 .fm-vec-brush[hidden], .fm-vec-sel[hidden] { display: none; }

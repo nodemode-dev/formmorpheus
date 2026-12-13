@@ -8,6 +8,7 @@ import {
 } from '../engine/vector-paths';
 import { crossings, cutPath, eraseNear, fitFreehand, joinEnds, smoothPath } from '../engine/vector-path-ops';
 import { uid } from '../engine/model';
+import { softMoveAnchors } from '../engine/vector-tween';
 
 /** A frame with path `id` replaced by `pieces` (the first keeps the id; keys go, as the points no longer match). */
 function replaceWithPieces(f: VecFrame, id: string, pieces: Array<{ pts: VecAnchor[]; closed: boolean }>): VecFrame {
@@ -62,6 +63,8 @@ export class PathTools {
   readonly sel = new Set<number>();
   /** Pen or Curvature is drawing `active`, still open. */
   private draft = false;
+  /** Soft falloff of a point move, in movie pixels: the points around the moved ones follow, less the further they are (0: off). */
+  falloff = 0;
   private drag: Drag | null = null;
   private hover: [number, number] | null = null;
 
@@ -370,7 +373,7 @@ export class PathTools {
       d.on = true;
       const dx = at[0] - d.from[0], dy = at[1] - d.from[1];
       const pick = new Set(this.sel);
-      this.host.write('Move Points', c, i, d.id, d.base.map((a, k) => (pick.has(k) ? moveAnchor(a, dx, dy) : a)), `path-move-${d.id}`);
+      this.host.write('Move Points', c, i, d.id, softMoveAnchors(d.base, pick, dx, dy, this.falloff), `path-move-${d.id}`);
       return true;
     }
     if (d.kind === 'curve') {
@@ -465,6 +468,15 @@ export class PathTools {
     if (p) {
       const pts = this.host.shown(c, p);
       const r = 3.5 * px;
+      if (tool === 'direct' && this.falloff > 0 && this.sel.size) {
+        // how far a point move reaches, around each picked point
+        ctx.save();
+        ctx.setLineDash([5 * px, 4 * px]);
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha = 0.6;
+        pts.forEach((a, k) => { if (this.sel.has(k)) { ctx.beginPath(); ctx.arc(a.x, a.y, this.falloff, 0, Math.PI * 2); ctx.stroke(); } });
+        ctx.restore();
+      }
       pts.forEach((a, k) => {
         const near = this.sel.has(k) || this.sel.has(k - 1) || this.sel.has(k + 1);
         if (near) {
