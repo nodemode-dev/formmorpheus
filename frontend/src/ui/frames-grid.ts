@@ -9,7 +9,7 @@ import { timecode } from '../engine/time';
 import { isBlankFrame, vecStarts } from '../engine/vector';
 import { findContent } from '../engine/transform';
 import { groupCtx } from '../engine/group-ctx';
-import { moveInner, ownerGroup, trimInner } from '../engine/group-inner-ops';
+import { innerBase, moveInner, ownerGroup, trimInner } from '../engine/group-inner-ops';
 import { retimeBlock } from '../engine/frame-ops';
 import { el, q, setClass, setHidden, setText, setTitle } from './dom';
 import { promptName } from './dialogs';
@@ -30,7 +30,10 @@ const CELL_MAX = 48;
 const EDGE_MIN = 4;
 const EDGE_MAX = 48;
 const EDGE_GAIN = 0.25;
-const ROW = 26;
+/** Height of one row, in CSS pixels: Alt and the wheel change it between ROW_MIN and ROW_MAX, as Ctrl changes CELL. */
+let ROW = 26;
+const ROW_MIN = 20;
+const ROW_MAX = 64;
 const HEAD = 22;
 
 const blockEnd = (c: Content): number => c.start + c.duration - 1;
@@ -230,6 +233,7 @@ export class FrameGrid {
     this.crumb = q(this.root, '.fm-fr-crumb');
     q(this.crumb, '[data-act="out"]').addEventListener('click', () => this.setScope(null));
     this.modes = q(this.root, '.fm-fr-modes');
+    if (ROW !== 26) this.root.style.setProperty('--fm-fr-row', `${ROW}px`);
     q(this.root, '.fm-fr-bar').addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-mode],[data-run]');
       if (!b || b.disabled) return;
@@ -462,6 +466,33 @@ export class FrameGrid {
       const t = this.trackHolding(m.tracks, g.id);
       if (t) this.open.add(t.id);
       g = ownerGroup(m.tracks, g.id);
+    }
+  }
+
+  /** The pick last brought into view (block, part and layer). */
+  private shownPick = '';
+
+  /**
+   * A new pick comes into view once: the grid scrolls to its layer's row when that row is above or below the rows in
+   * view, and along the frames when its block lies wholly outside the frames in view.
+   */
+  private revealPicked(m: Movie, rows: Line[], vw: number, vh: number): void {
+    const id = groupCtx.picked ?? this.engine.selection.content[0] ?? null;
+    const sig = `${id ?? ''}|${this.engine.selection.track ?? ''}`;
+    if (sig === this.shownPick || vw <= 0 || vh <= 0) return;
+    this.shownPick = sig;
+    const track = id ? this.trackHolding(m.tracks, id) : m.tracks.find((x) => x.id === this.engine.selection.track) ?? null;
+    if (!track) return;
+    const at = rows.findIndex((l) => l.kind === 'track' && l.track.id === track.id);
+    if (at >= 0) {
+      const top = at * ROW, y0 = this.scroller.scrollTop;
+      if (top < y0 || top + ROW > y0 + vh) this.scroller.scrollTop = Math.max(0, top - Math.round(vh / 3));
+    }
+    const c = id ? track.content.find((x) => x.id === id) : null;
+    if (c) {
+      const s = innerBase(m.tracks, c.id) + c.start, e = s + c.duration;
+      const x0 = this.scroller.scrollLeft;
+      if (e * CELL <= x0 || s * CELL >= x0 + vw) this.scroller.scrollLeft = Math.max(0, s * CELL - Math.round(vw * 0.1));
     }
   }
 
@@ -945,7 +976,21 @@ export class FrameGrid {
     const m = this.engine.movie;
     if (!m) return;
     const d = wheelPixels(e), along = wheelAlong(e);
-    if (e.ctrlKey || e.metaKey || e.altKey) {
+    if (e.altKey && !e.ctrlKey && !e.metaKey) {
+      // taller or shorter rows; the row under the pointer stays under it
+      e.preventDefault();
+      const next = Math.min(ROW_MAX, Math.max(ROW_MIN, Math.round(ROW * Math.exp(-along * 0.002))));
+      if (next === ROW) return;
+      const r = this.scroller.getBoundingClientRect();
+      const py = Math.max(0, e.clientY - r.top - HEAD);
+      const at = (this.scroller.scrollTop + py) / ROW;
+      ROW = next;
+      this.root.style.setProperty('--fm-fr-row', `${ROW}px`);
+      this.schedule();
+      requestAnimationFrame(() => { this.scroller.scrollTop = Math.max(0, at * ROW - py); });
+      return;
+    }
+    if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
       const r = this.scroller.getBoundingClientRect();
       const px = overNames ? this.scroller.clientWidth / 2 : Math.max(0, Math.min(this.scroller.clientWidth, e.clientX - r.left));
@@ -1183,6 +1228,7 @@ export class FrameGrid {
     if (this.spacer.style.width !== sw) this.spacer.style.width = sw;
     if (this.spacer.style.height !== sh) this.spacer.style.height = sh;
     const vw = this.scroller.clientWidth, vh = Math.max(0, this.scroller.clientHeight - HEAD);
+    this.revealPicked(m, rows, vw, vh);
     const x0 = this.scroller.scrollLeft, y0 = this.scroller.scrollTop;
     const first = Math.floor(x0 / CELL), lastVis = Math.min(m.duration - 1, Math.ceil((x0 + vw) / CELL));
     const base = m.fps >= 20 ? 5 : 4;

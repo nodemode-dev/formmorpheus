@@ -32,6 +32,9 @@
   .cv-app .cv-main.fm-main.is-dream > .fm-fr-dock {
     display: none;
     position: absolute;
+    /* over the Stage's row only: the Timeline under it, and the end of its bar, stay in reach */
+    grid-row: 1 / 2;
+    grid-column: 1 / -1;
     inset-block: 0;
     inset-inline-end: 0;
     width: min(340px, 86vw);
