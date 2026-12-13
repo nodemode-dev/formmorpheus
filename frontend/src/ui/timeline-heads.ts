@@ -3,6 +3,8 @@
 import type { Engine } from '../engine/engine';
 import * as ops from '../engine/ops';
 import { setTrackLocked } from '../engine/lock-ops';
+import { renameLayer, setLayerHidden, setLayerLocked, trackById } from '../engine/layer-ops';
+import { groupCtx } from '../engine/group-ctx';
 import type { Movie, Track } from '../engine/types';
 import { setMute, setSolo } from '../media/audio-edit';
 import { el, q, setClass, setHidden, setText, setTitle } from './dom';
@@ -31,6 +33,8 @@ export interface HeadsGeo {
   layout(): void;
   /** Right-click on a header: the track's menu. */
   menu?(x: number, y: number, id: string): void;
+  /** The own layers of the groups opened on the Timeline: each with the top of its row and how deep it sits. */
+  inner?(): Array<{ track: Track; y: number; depth: number }>;
 }
 
 interface Row {
@@ -78,6 +82,49 @@ export class TrackHeads {
     setClass(this.el, 'is-slim', this.mode === 'slim');
     const w = `${this.width}px`;
     if (this.el.style.width !== w) this.el.style.width = w;
+  }
+
+  /**
+   * A header for a layer inside an opened group: its name, indented, with its eye and lock. It cannot be dragged here
+   * (its order is its group's, changed in the Layers panel); a click picks its block at the Playhead, or its first.
+   */
+  private makeInner(id: string): Row {
+    const node = el<HTMLElement>(`<div class="fm-th-row is-inner"><span class="fm-th-grip" aria-hidden="true"></span><span class="fm-th-name"></span><input class="fm-th-input" type="text" maxlength="80" spellcheck="false" aria-label="Track name" hidden>` +
+      `<button class="fm-th-b fm-th-eye" type="button" aria-label="Hide or show">${EYE}</button><button class="fm-th-b fm-th-lock" type="button" aria-label="Lock or unlock">${UNLOCK}</button>` +
+      `<button class="fm-th-b fm-th-mute" type="button" hidden></button><button class="fm-th-b fm-th-solo" type="button" hidden></button></div>`);
+    const row: Row = { el: node, name: q(node, '.fm-th-name'), input: q<HTMLInputElement>(node, '.fm-th-input'), eye: q(node, '.fm-th-eye'), lock: q(node, '.fm-th-lock'), mute: q(node, '.fm-th-mute'), solo: q(node, '.fm-th-solo'), key: '' };
+    const track = (): Track | null => { const m = this.engine.movie; return m ? trackById(m, id) : null; };
+    row.eye.addEventListener('click', () => { const x = track(); if (x) this.engine.run(x.hidden ? 'Show Layer' : 'Hide Layer', (mv) => setLayerHidden(mv, id, !x.hidden)); });
+    row.lock.addEventListener('click', () => { const x = track(); if (x) this.engine.run(x.locked ? 'Unlock Layer' : 'Lock Layer', (mv) => setLayerLocked(mv, id, !x.locked)); });
+    row.name.addEventListener('click', () => {
+      const x = track();
+      const c = x?.content[0];
+      if (c) this.engine.select([c.id]);
+    });
+    row.name.addEventListener('dblclick', () => {
+      const x = track();
+      if (!x) return;
+      row.input.value = x.name;
+      setHidden(row.name, true);
+      setHidden(row.input, false);
+      row.input.focus();
+      row.input.select();
+    });
+    const commit = (): void => {
+      if (row.input.hidden) return;
+      const v = row.input.value.trim(), x = track();
+      setHidden(row.input, true);
+      setHidden(row.name, false);
+      if (v && x && v !== x.name) this.engine.run('Rename Layer', (mv) => renameLayer(mv, id, v));
+    };
+    row.input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') commit();
+      else if (e.key === 'Escape') { row.input.value = track()?.name ?? ''; commit(); }
+    });
+    row.input.addEventListener('blur', commit);
+    this.el.appendChild(node);
+    return row;
   }
 
   private make(m: Movie, t: Track): Row {
@@ -188,6 +235,33 @@ export class TrackHeads {
       setClass(row.solo, 'is-on', !!t.solo);
       setTitle(row.solo, t.solo ? 'Unsolo track' : 'Solo track');
     });
+    // the layers of opened groups, under their group's track, named as in the Layers panel
+    const h = this.geo.blockH();
+    for (const n of this.geo.inner?.() ?? []) {
+      const key0 = `in:${n.track.id}`;
+      live.add(key0);
+      let row = this.rows.get(key0);
+      if (!row) { row = this.makeInner(n.track.id); this.rows.set(key0, row); }
+      const tr = n.track, top = Math.round(n.y);
+      const sel = !!groupCtx.picked && tr.content.some((c) => c.id === groupCtx.picked);
+      const key = `${top}|${h}|${tr.name}|${tr.hidden ? 1 : 0}|${tr.locked ? 1 : 0}|${n.depth}|${sel ? 1 : 0}`;
+      if (key === row.key) continue;
+      row.key = key;
+      row.el.style.transform = `translateY(${top}px)`;
+      row.el.style.height = `${h}px`;
+      row.el.style.setProperty('--fm-th-depth', String(n.depth));
+      setText(row.name, tr.name);
+      setTitle(row.name, tr.name);
+      setClass(row.el, 'is-hidden', !!tr.hidden);
+      setClass(row.el, 'is-locked', !!tr.locked);
+      setClass(row.el, 'is-selected', sel);
+      setClass(row.eye, 'is-on', !!tr.hidden);
+      row.eye.innerHTML === (tr.hidden ? EYE_OFF : EYE) || (row.eye.innerHTML = tr.hidden ? EYE_OFF : EYE);
+      setTitle(row.eye, tr.hidden ? 'Show layer' : 'Hide layer');
+      setClass(row.lock, 'is-on', !!tr.locked);
+      row.lock.innerHTML === (tr.locked ? LOCK : UNLOCK) || (row.lock.innerHTML = tr.locked ? LOCK : UNLOCK);
+      setTitle(row.lock, tr.locked ? 'Unlock layer' : 'Lock layer');
+    }
     for (const [id, row] of this.rows) if (!live.has(id)) { row.el.remove(); this.rows.delete(id); }
     const st = `${this.width}`;
     if (st !== this.lastStyle) { this.lastStyle = st; for (const r of this.rows.values()) r.key = ''; }

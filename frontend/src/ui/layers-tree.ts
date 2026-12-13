@@ -10,6 +10,7 @@ import { promptName } from './dialogs';
 import { layerPick } from './layer-pick';
 import { t } from './i18n';
 import { icon } from './icons';
+import { openGroups } from './group-open';
 
 /** What the Layers panel asks of the window: a layer's right-click menu, and a Library row let go on it. */
 export interface LayersTreeHooks {
@@ -47,7 +48,8 @@ export class LayersTree {
   private readonly line: HTMLElement;
   private readonly rows = new Map<string, HTMLElement>();
   private readonly nodes = new Map<string, LayerNode>();
-  private readonly open = new Set<string>();
+  /** Opened groups: shared with the Dream Timeline and Objects. */
+  private readonly open = openGroups;
   /** Folders whose layers are folded away (the panel's own view, not saved). */
   private readonly shutFolders = new Set<string>();
   private queued = 0;
@@ -97,6 +99,7 @@ export class LayersTree {
     this.sizer();
     for (const ev of ['movie', 'selection', 'time', 'projects'] as const) engine.on(ev, () => this.schedule());
     layerPick.on(() => this.schedule());
+    openGroups.on(() => this.schedule());
   }
 
   schedule(): void {
@@ -172,6 +175,9 @@ export class LayersTree {
     }
     if (c) this.engine.select([c.id], n.track.id);
     else this.engine.select([], n.track.id);
+    // a movie layer is the layer itself: a part still picked inside its group (a child layer chosen before) lets go,
+    // so the group can be chosen again straight after one of its own layers
+    if (groupCtx.picked) this.engine.pick(null);
   }
 
   private click(e: MouseEvent): void {

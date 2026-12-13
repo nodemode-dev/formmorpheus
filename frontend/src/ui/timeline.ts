@@ -51,6 +51,7 @@ type SavedViewArgs = SavedView & { id: string };
 import { rulerDrag, SpacePan } from './timeline-nav';
 import { toast } from './toast';
 import { wheelAlong, wheelPixels } from './wheel-delta';
+import { openGroups } from './group-open';
 
 const RULER_H = 28;
 /** Room the person glyph of a character takes on its name chip, in px. */
@@ -227,7 +228,7 @@ export class TimelineView {
   private reloadTimer = 0;
   private reloadHeld = false;
   /** Group blocks opened in place (their tracks show under the block in Compose mode). */
-  private readonly opened = new Set<string>();
+  private readonly opened = openGroups;
   /** The content picked inside an opened group (the group itself stays the engine's selection). */
   /** Inner blocks shifted to the movie's frames, kept so their thumbnails stay cached between draws. */
   private readonly proxies = new WeakMap<Content, Content>();
@@ -287,6 +288,7 @@ export class TimelineView {
       laneTop: (i) => this.laneTop(i), blockH: () => BLOCK_H, laneAt: (y) => this.laneAt(y),
       menu: (x, y, id) => { this.engine.select([], id); this.hooks.trackMenu(x, y, id); },
       layout: () => this.headsLayout(),
+      inner: () => this.innerRows(),
     });
     LEFT = LEFT_BASE + (this.heads.width ? this.heads.width + 4 : 0);
     setClass(q(this.root, '.fm-heads-btn'), 'is-on', this.heads.mode !== 'off');
@@ -388,6 +390,8 @@ export class TimelineView {
     engine.on('playing', (on) => this.syncPlay(on));
     engine.on('projects', () => { const id = engine.movie?.id ?? ''; if (id !== this.lastMovieId) { this.flushView(); this.lastMovieId = id; this.fitted = false; this.scrollY = 0; this.pendingView = id ? loadView(id) : null; this.viewKey = ''; this.schedule(); } });
     redrawOnLanguage(() => this.schedule());
+    // a group opened or closed anywhere (the Layers panel, Objects) opens or closes here too
+    openGroups.on(() => { this.layoutFor = null; this.schedule(); this.revealSelected(); });
     document.addEventListener('nm:ui-settings-changed', () => { this.pal = null; this.thumbs = new WeakMap(); this.schedule(); });
     cameraMode.onChange(() => {
       const b = q<HTMLButtonElement>(this.root, '[data-act="camera"]');
@@ -438,6 +442,27 @@ export class TimelineView {
     if (at) return { y: this.laneTop(at.trackIndex), start: at.content.start, end: end(at.content) };
     const ti = m.tracks.findIndex((x) => x.id === this.engine.selection.track);
     return ti >= 0 ? { y: this.laneTop(ti), start: null, end: null } : null;
+  }
+
+  /** The own layers of the groups opened here (Compose only, as they are drawn), with the top of each row on screen. */
+  private innerRows(): Array<{ track: Track; y: number; depth: number }> {
+    const m = this.engine.movie;
+    const out: Array<{ track: Track; y: number; depth: number }> = [];
+    if (!m || this.engine.mode !== 'compose') return out;
+    const walk = (g: Content, top: number, depth: number): void => {
+      for (const tr of g.tracks) {
+        out.push({ track: tr, y: top, depth });
+        // one opened group per track shows its layers' names: a second one would sit on the same rows
+        const inner = tr.content.find((c) => c.kind === 'group' && this.opened.has(c.id));
+        if (inner) walk(inner, top + BLOCK_H + 4, depth + 1);
+        top += STRIDE + this.rowExtra(tr);
+      }
+    };
+    m.tracks.forEach((t, i) => {
+      const g = t.content.find((c) => c.kind === 'group' && this.opened.has(c.id));
+      if (g) walk(g, this.laneTop(i) + BLOCK_H + 4, 1);
+    });
+    return out;
   }
 
   /** The row and frames of block `id` inside group `g` (first frame at movie frame `gStart`, first row at `top`), through opened groups only. */
