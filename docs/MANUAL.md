@@ -140,7 +140,10 @@ While a block of the current layer is picked, a bar sits over the top of the Sta
 
 Properties shows the picked block's name, place, scale, turn and opacity at the Playhead, where it starts and how long it is. A value you type on a block with Move and Scale keys sets a key at the Playhead in Keyframe and Perform; in Compose it moves, scales or turns the block's whole motion. On a block without keys it moves the block itself. With nothing picked, Properties shows the movie's size, frame rate and length.
 
-Objects lists what is on the current layer in time order: each block with its frames, under a Vector drawing or a Flipbook each of its drawings, and under a group its parts. Click a block to pick it, a drawing to go to where it starts, a part to pick it inside its group.
+Objects lists what is on one layer in time order: each block with its frames, and under a Vector drawing or a Flipbook each of its drawings. Click a block to pick it, a drawing to go to where it starts. The picked block is marked, inside a group too.
+
+- A group has a fold arrow. Open, it lists the group's own layers, not their blocks, so blocks with the same name on different layers are never mixed up. Click one of those layers (or pick it in the Layers panel) and Objects lists that layer's blocks; its name shows at the top after the group's (Group › Layer 2), with an arrow back to the group. A group open in Objects is open in the Layers panel and on the Dream Timeline too.
+- Each block and each of a group's layers has an eye that hides or shows it on the Stage and in what you export (Undo brings it back). A hidden one is dimmed.
 
 The Library lists what the movie holds: what you saved, its symbols, its drawings and Flipbooks, its groups and characters with their number of parts, and its pictures, video, sound and fonts with how many times each is used. Click a row to pick the block that uses it.
 

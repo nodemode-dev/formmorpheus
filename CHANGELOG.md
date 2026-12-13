@@ -2,6 +2,19 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.73.0 · 2026-12-13
+
+Objects.
+
+### Fixed
+- Objects lumped together the blocks of every layer inside a group when the group's layer was picked, so blocks with similar names could not be told apart. It now lists the group's own layers under the group; pick one and Objects lists that layer's blocks, with the group's name before it and an arrow back up.
+- Groups in Objects were always open. They have a fold arrow now, in step with the Layers panel and the Dream Timeline.
+- Nothing in Objects showed which part inside a group was picked. The picked part is marked, and so is the group layer holding it.
+- Objects had no way to hide a block or a group. Each block and each of a group's layers has an eye.
+
+### Languages
+- The words added in 0.71.0 and 0.73.0 are in all 27 languages.
+
 ## 0.72.0 · 2026-12-13
 
 Layers and the Dream Timeline in step.
