@@ -2,6 +2,20 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.63.0 · 2026-12-13
+
+The FX Schematic, and the new words of 0.59.0 to 0.63.0 in every language.
+
+### New
+- An FX view in the Schematic tab, next to Stage. Each block on the movie's own layers is a row: the block, then its effects in the order they apply, ending at one Output node.
+- Right-click a block for Add Effect (every effect) and Remove All Effects.
+- Each effect node has a switch that turns it off while keeping its settings and keys. Drag an effect along its row to change where it applies. Right-click it for Effect On, Apply Earlier, Apply Later and Remove Effect. Click it and press Delete to remove it.
+- The Schematic remembers whether it was last on Stage or FX.
+- The words of the Timeline fixes, the channel list, the layer, channel and key menus, folders and both Schematics are translated into all 27 languages. es-MX and fr-CA use their parents' words.
+
+### Changed
+- A new folder's name is in the app's language.
+
 ## 0.62.0 · 2026-12-13
 
 The Stage Schematic, the second part of the Timeline folders request (#69), which it completes.

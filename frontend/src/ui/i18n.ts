@@ -35,6 +35,12 @@ const LAYERS: Partial<Record<Exclude<Lang, 'en'>, () => Promise<Table>>> = Objec
   ['ar', 'cs', 'da', 'de', 'el', 'es', 'fi', 'fr', 'hi', 'hu', 'id', 'it', 'ja', 'ko', 'nb', 'nl', 'pl', 'pt-BR', 'ru', 'sr-Latn', 'sv', 'th', 'tr', 'uk', 'vi', 'zh-CN', 'zh-TW']
     .map((code) => [code, () => layersPack(code)]),
 );
+// The strings of the Timeline fixes, the channel list, layer folders and the Stage and FX Schematic (0.59.0 to 0.63.0)
+const timelinePack = (code: string): Promise<Table> => import(`./i18n/timeline/${code}.ts`).then((m: { table: Table }) => m.table);
+const TIMELINE: Partial<Record<Exclude<Lang, 'en'>, () => Promise<Table>>> = Object.fromEntries(
+  ['ar', 'cs', 'da', 'de', 'el', 'es', 'fi', 'fr', 'hi', 'hu', 'id', 'it', 'ja', 'ko', 'nb', 'nl', 'pl', 'pt-BR', 'ru', 'sr-Latn', 'sv', 'th', 'tr', 'uk', 'vi', 'zh-CN', 'zh-TW']
+    .map((code) => [code, () => timelinePack(code)]),
+);
 const tables = new Map<Lang, Table>([['en', {}]]);
 
 const saved = loadPrefs().language;
@@ -54,9 +60,9 @@ export const isLang = isLangCode;
 async function load(l: Lang): Promise<void> {
   for (const code of [LANG_PARENT[l], l]) {
     if (!code || tables.has(code) || code === 'en') continue;
-    const base = LOADERS[code], more = MORE[code], extra = EXTRA[code], layers = LAYERS[code];
-    const [a, b, c, d] = await Promise.all([base ? base() : Promise.resolve({}), more ? more() : Promise.resolve({}), extra ? extra() : Promise.resolve({}), layers ? layers() : Promise.resolve({})]);
-    tables.set(code, { ...d, ...c, ...b, ...a });   // the first part wins where parts share a key
+    const base = LOADERS[code], more = MORE[code], extra = EXTRA[code], layers = LAYERS[code], timeline = TIMELINE[code];
+    const [a, b, c, d, e] = await Promise.all([base ? base() : Promise.resolve({}), more ? more() : Promise.resolve({}), extra ? extra() : Promise.resolve({}), layers ? layers() : Promise.resolve({}), timeline ? timeline() : Promise.resolve({})]);
+    tables.set(code, { ...e, ...d, ...c, ...b, ...a });   // the first part wins where parts share a key
   }
 }
 

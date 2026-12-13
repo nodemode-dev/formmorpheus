@@ -2,10 +2,22 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.62.0
-Last updated: 2026-12-13 · Stage Schematic (#69 part two)
+Current build version: v0.63.0
+Last updated: 2026-12-13 · FX Schematic and the translations of 0.59.0 to 0.63.0
 
 ---
+
+## 0.63.0 · FX Schematic and the translations of 0.59.0 to 0.63.0
+
+- refers-to: engine/schematic-ops.ts :: OUTPUT, SchNode.fx, SchLink, SchGraph.links, fxNodeId, fxGraph; ui/schematic.ts :: modeNow, selNode, setMode, patchMode, pickedFx, down, move, up (fx reorder), key, layout (fx, output), toggle (fxoff), patchNode, patchWires (links); app/features/schematic.ts :: fxTarget, addTo, sch-fx-* commands, ADD_MENU, nodeMenu; styles/schematic.css :: .fm-sch-mode, .fm-sch-sw, fx and output nodes; ui/i18n.ts :: TIMELINE pack; ui/i18n/timeline/*.ts (new, 27); app/features/folders.ts :: default folder name
+- kind: feature
+- logged: 2026-12-13
+
+- **What the FX Schematic shows.** The reference FX schematic links columns through effect nodes into the scene output. Here a block's effects are its `fx:` lanes, applied in lane order (engine/fx/stack.ts), so each block is a straight chain: block, its effects, Output. There is no branching to draw, so the chain is laid out by order rather than dragged freely. Dragging an effect along its row is reorder, done with `moveFx`, one undo step on release. Off effects stay in the chain, dimmed, as `options.off` keeps them in the stack.
+- **One view, two graphs.** Both views use the same node, link and pan/zoom machinery. The graph now carries its `links` list, so the view draws whatever the graph says (parent, camera and effect chain links alike). A mode switch rebuilds the node set once, since the two views share no node ids apart from the blocks and their markup differs (no parent dot on a block in FX). This happens on a click, not on data changes, so it is not a re-render of a live view.
+- **Ports in FX.** The chain follows the stack, so the dots only show the flow: a press on one picks the node, and links cannot be dragged.
+- **Targets.** Effect commands act on the picked effect node first and the right-clicked one second, because a menu closed with Escape can leave the right-click target set. Without that order, Delete after a closed menu removed the wrong effect (seen in the run).
+- **Translations.** A fifth pack per language (ui/i18n/timeline), loaded with the others and below them, so an older table wins on a shared key. It holds the 77 visible strings of 0.59.0 to 0.63.0: labels, titles, hints, undo names and messages. Command descriptions are read only by agents (no part of the interface shows them), so they stay English. Pin to Timeline was renamed Show in Timeline in 0.60.0; the new label has its own entry. A new folder takes the translated word for Folder and a number.
 
 ## 0.62.0 · Stage Schematic (#69 part two)
 
