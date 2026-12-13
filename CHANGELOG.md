@@ -2,6 +2,23 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.60.0 · 2026-12-13
+
+The Channels view shows only the layers you pick, as plain channel rows, and the Layers panel, layer, channel and key menus are made whole.
+
+### Changed
+- Channels is a list of channels, not a tree: each shown layer has one header row and one row per kind of key channel, holding the keys of all its blocks. A group's own layers no longer open under it; their names say which group they are in.
+- Ctrl-click (Cmd-click) and Shift-click in the Layers panel add layers to the Timeline for now without ticking their box; a plain click clears those picks.
+- A layer's Timeline items now sit in a Timeline submenu; Pin to Timeline is called Show in Timeline.
+- Layers shown in the Timeline start with their channels open, also under All Layers in the Timeline.
+
+### New
+- Select All Keys on Layer and Paste Keys in a layer's right-click menu, in the Timeline and in the Layers panel.
+- Show Only This Layer in Timeline clears every tick and pick but this layer's.
+- Select Channel Keys, Easing, Copy Keys, Paste Keys and Save Action in a channel's right-click menu.
+- Copy Keys, Paste Keys and Reverse Keys in the right-click menu of picked keys. Paste puts them at the Playhead on the picked block.
+- Clicking a block on another shown layer keeps the layer you came from in the Timeline.
+
 ## 0.59.0 · 2026-12-13
 
 Fixes from the Discord bug report for the Channels, Sequencer and Graph Timeline and the Layers panel.

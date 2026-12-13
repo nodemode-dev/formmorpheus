@@ -2,10 +2,25 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.59.0
-Last updated: 2026-12-13 · Discord timeline bug fixes
+Current build version: v0.60.0
+Last updated: 2026-12-13 · Channels view like a channel list
 
 ---
+
+## 0.60.0 · Channels view like a channel list
+
+- refers-to: ui/layer-pick.ts (new); ui/frames-grid.ts :: Line lane owners, lines, visit, flatLayer, blockOn, layerOpen, toggleOpen, hasChildren, pickChannel, pickBlock, groupOfTrack, row name; ui/layers-tree.ts :: click, patchRow (is-picked); styles/layers-tree.css :: .is-picked; app/features/interfaces.ts :: frames-select-channel-keys, frames-select-layer-keys, frames-copy-keys, frames-paste-keys, frames-reverse-keys, frames-only-layer, EASE_MENU, TIMELINE_MENU, LAYER_ITEMS, keyMenu, chanMenu
+- kind: feature
+- logged: 2026-12-13
+
+- **Why flat.** The tester asked for the Channels view to show only the keyed channels of what is picked in the Layers panel, without the tree. The reference timeline shows the active layer's channels as one row per channel type, with several layers shown at once through a per-layer box in the Layers window. Sources: lostmarble.com/moho/manual/timelinewnd.html (channels of the active layer, one row per type, box or Shift-click pick); lesterbanks.com/?p=42624 and the lostmarble forum p=208988 (per-layer timeline visibility from version 12).
+- **Shown set.** Active layer, plus `Track.pinned` (the ticked box, saved with the movie), plus `layerPick` (session-only Ctrl/Shift picks, kept out of the movie so a pick is not an edit and does not enter Undo), or every layer under All Layers. The scope view (a group edited in place) keeps the old tree, since there the group's own layers are the subject.
+- **Merged lanes.** A channel row has `owners`: every block on the layer that has that lane. Drawing, hit testing and the lasso walk all owners; `blockOn` finds the owner covering the frame. Rows sort by `laneRank` so the order matches the property panel. Row keys are `c:{track}:{lane}` so a row keeps its DOM node when blocks change.
+- **Groups.** A group's inner layers are no longer nested rows. They show when shown like any layer, with the group's name before theirs, since there is no indent to say where they live. A group's own lanes appear on the group layer's channel rows.
+- **Open by default.** Rows of a shown layer start open (the `shut` set records the closed ones), as a channel list with nothing open would show nothing. The scope view still uses the `open` set.
+- **Keeping a pick on block click.** Clicking a block on another shown layer moves the active layer; without care the old active layer would drop out of the view under the pointer. When picks are in use, the old active layer is added to `layerPick` first.
+- **Paste.** Keys paste at the Playhead less the group base and the block start, through `updateAny`, so it works for a block inside a group. Pasting in Compose switches to Keyframe, since keys made in Compose would otherwise be hidden.
+- **Label.** Pin to Timeline became Show in Timeline, to match the box's title. The language packs still carry the old words; the new ones come with the translation release.
 
 ## 0.59.0 · Discord timeline bug fixes
 
