@@ -2,10 +2,24 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.61.0
-Last updated: 2026-12-13 · Layer folders (#69 part one)
+Current build version: v0.62.0
+Last updated: 2026-12-13 · Stage Schematic (#69 part two)
 
 ---
+
+## 0.62.0 · Stage Schematic (#69 part two)
+
+- refers-to: engine/schematic-ops.ts (new); engine/types.ts :: Movie.schematic; engine/normalize.ts :: tidySchematicFile; ui/schematic.ts (new); app/features/schematic.ts (new); styles/schematic.css (new); ui/timeline-tabs.ts :: 'schematic'; app/features/interfaces.ts :: installSchematic, showTab is-sch, apply is-sch, timeline-tab-schematic
+- kind: feature
+- logged: 2026-12-13
+
+- **What a node is.** The reference schematic has nodes for the table, columns, pegbars, cameras and motion paths. Here a column's motion is a block's own Move and Scale, and a pegbar's job (moving many things together) is a block that others follow, so the nodes are the table, each block on the movie's own layers and the camera. Links are the existing `Content.parent` (engine/parenting.ts) and `Movie.camera.follow`, so the Schematic adds no new motion model: a link made here is the same as one made from Properties' Parent row or the Camera panel. Blocks inside groups are left out because a group member can only follow members of the same group (`parentProblem`); the group block itself is a node.
+- **Ports.** As in the reference: a node's left port takes its parent, its right port gives to its children, and a link dropped on the table resets it. `setParent` and `unparent` are called with the Playhead so the block keeps its pose, as the reference keeps it on relink.
+- **Mirrored toggles.** A block node's eye and lock are its layer's `hidden` and `locked`, the same as in the Layers panel (the reference's camstand and render toggles mirror the column header the same way).
+- **Layout.** Each block sits one column per link step from the table, in rows by layer order. The camera sits above the last column so its link does not pass behind the blocks' nodes, which read as a link to the wrong node. Dragged places are written with `engine.view` (saved, not an undo step) under `movie.schematic.pos`. Reset Layout drops them.
+- **Drawing.** Nodes are absolutely placed divs in one transformed world element (pan and zoom are one transform). The links are one SVG of 20000 px centred on the world origin, so links away from the origin still draw and can be hit; the SVG takes no pointer events and only the wide transparent hit paths do. Nodes, folder boxes and links are keyed and patched in place; a node being dragged moves its own transform and its links only, and is saved once on release.
+- **Delete key.** The view stops a Delete press with a picked link from reaching the window's Delete (which would delete the picked block): it prevents the default, and the window handler skips prevented events.
+- **Reference.** Issue #69 links the Stage Schematic of tahoma2d.readthedocs.io/en/latest/creating_movements.html: its nodes, ports, reset to the table and the toggles mirrored from the column header were checked against that page.
 
 ## 0.61.0 · Layer folders (#69 part one)
 
