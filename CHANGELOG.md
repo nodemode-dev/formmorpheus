@@ -2,6 +2,54 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.61.0 · 2026-12-13
+
+Layer folders, the first part of the Timeline folders request (#69).
+
+### New
+- Folders in the Layers panel: the folder button (or New Folder in a layer's Folder menu) puts the active layer and the layers picked with it in a new folder, where the top one of them was. A folder's layers sit together under it, one step in; its arrow folds them away.
+- Drag a layer onto the middle of a folder, or between its layers, to put it in; drag it between layers outside to take it out, or use Take Out of Folder. Drag a folder to move it with all its layers. A new layer made between two layers of a folder joins it.
+- A folder's eye, lock and Timeline box hide, lock or show in the Timeline all its layers at once; a dash shows when only some are.
+- Opacity (100% to 10%) and Color Filter (red, orange, yellow, green, cyan, blue, magenta, gray) in a folder's right-click menu, laid over each of its layers on the Stage and in exports, shown as a swatch and a percent on its row.
+- Color Filter is also an effect of its own, for any block.
+- Rename Folder (or a double-click), Ungroup Folder, which keeps the layers, and Delete Folder and Its Layers.
+- In the Channels Timeline a folder's layers show the folder's name before theirs.
+
+## 0.60.0 · 2026-12-13
+
+The Channels view shows only the layers you pick, as plain channel rows, and the Layers panel, layer, channel and key menus are made whole.
+
+### Changed
+- Channels is a list of channels, not a tree: each shown layer has one header row and one row per kind of key channel, holding the keys of all its blocks. A group's own layers no longer open under it; their names say which group they are in.
+- Ctrl-click (Cmd-click) and Shift-click in the Layers panel add layers to the Timeline for now without ticking their box; a plain click clears those picks.
+- A layer's Timeline items now sit in a Timeline submenu; Pin to Timeline is called Show in Timeline.
+- Layers shown in the Timeline start with their channels open, also under All Layers in the Timeline.
+
+### New
+- Select All Keys on Layer and Paste Keys in a layer's right-click menu, in the Timeline and in the Layers panel.
+- Show Only This Layer in Timeline clears every tick and pick but this layer's.
+- Select Channel Keys, Easing, Copy Keys, Paste Keys and Save Action in a channel's right-click menu.
+- Copy Keys, Paste Keys and Reverse Keys in the right-click menu of picked keys. Paste puts them at the Playhead on the picked block.
+- Clicking a block on another shown layer keeps the layer you came from in the Timeline.
+
+## 0.59.0 · 2026-12-13
+
+Fixes from the Discord bug report for the Channels, Sequencer and Graph Timeline and the Layers panel.
+
+### Fixed
+- In Sequencer and Graph, the Previous Frame button no longer sits over the Keyframe mode button.
+- The play button in Channels shows pause while playing and play when stopped.
+- A lasso over key channels no longer moves the Playhead in Compose, Perform or Keyframe mode; a click without a drag still does.
+- A lasso can start from any empty part of the Channels Timeline, including below the last row and stretches of a layer with no block.
+- Remove Frame and the other frame buttons no longer hide behind the Layers panel: in a narrower window they keep their glyphs and drop their words, and the bar wraps before anything is cut off.
+- The mode buttons keep their glyphs when a narrow window drops their names.
+
+### New
+- Each layer in the Layers panel starts with a Timeline box: tick several to show their channels in the Timeline together. Ctrl-click (Cmd-click) or Shift-click layer names to tick them.
+- A Split button in the Channels bar, and Split Content in a block's right-click menu.
+- Save Action in the right-click menu of picked keys, including keys picked with a lasso; right-click an empty spot while keys are picked to get it.
+- A lasso over a block's own row picks all of that block's keys under it.
+
 ## 0.58.0 · 2026-12-12
 
 Point animation: paths move point by point inside a drawing, with their keys on a Points row in the Timeline. The new words of 0.52.0 to 0.58.0 in every language.

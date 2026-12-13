@@ -7,6 +7,7 @@ import { tidyGuides, type Guides } from './guides';
 import { tidySubtitles } from './subtitles';
 import { tidySceneFx } from './scene-fx';
 import { tidyScenes } from './scene-marks';
+import { tidyFolderFile } from './folder-ops';
 import './fx/index'; // registers the effect lane kinds before lanes are checked
 
 type Obj = Record<string, unknown>;
@@ -341,5 +342,6 @@ export function normalizeMovie(raw: unknown): Movie {
   }).filter((it): it is Obj => it !== null);
   if (library.length) m.library = library;
   else delete m.library;
+  tidyFolderFile(m, HIGHLIGHTS);
   return m as unknown as Movie;
 }

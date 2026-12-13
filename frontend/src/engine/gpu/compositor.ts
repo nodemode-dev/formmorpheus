@@ -38,6 +38,7 @@ import { boneQuads } from '../bones';
 import { postMatrix } from '../transform';
 import { FS_ADJUST } from './shaders-shape';
 import { hasFilters } from '../shape-adjust';
+import { folderLook } from '../folder-ops';
 
 export interface ViewLike {
   scale: number;
@@ -512,7 +513,7 @@ export class GpuCompositor {
       if (t.hidden) continue;
       const c = t.content.find((x) => frame >= x.start && frame < end(x));
       if (!c || c.opacity <= 0) continue;
-      const a = animate(c, frame - c.start);
+      const a = folderLook(movie, t, animate(c, frame - c.start));
       if (a.opacity <= 0) continue;
       if (c.kind === 'adjust') { commit(); this.adjust(host, out, c, frame - c.start, a, view, movie); continue; }
       if (host.direct(c, a, tracks, i, frame)) {

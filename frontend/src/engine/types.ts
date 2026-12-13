@@ -464,8 +464,17 @@ export interface Track {
   color?: Exclude<Highlight, 'none'>;
   /** Pinned: its channels show in the Timeline whichever layer is active. Absent: only while it is active. */
   pinned?: true;
+  /** The layer folder it is in (engine/folder-ops.ts); only the movie's own layers have one. Absent: none. */
+  folder?: string;
   content: Content[];
 }
+
+/** One color filter a layer folder can lay over its layers: each is multiplied by it (engine/folder-ops.ts FILTER_RGB). */
+export type FolderFilter = 'red' | 'orange' | 'yellow' | 'green' | 'cyan' | 'blue' | 'magenta' | 'gray';
+
+/** A folder of the movie's own layers in the Layers panel: its layers sit together under it. Opacity (absent: 1) and
+ *  the color filter (absent: none) are drawn over each of its layers; hiding, locking and the Timeline box are set on the layers themselves. */
+export interface LayerFolder { id: string; name: string; opacity?: number; filter?: FolderFilter; color?: Exclude<Highlight, 'none'> }
 
 export interface Asset {
   id: string;
@@ -569,6 +578,8 @@ export interface Movie {
   /** What the person saved to the Library (engine/library-ops.ts). Absent: none. */
   library?: LibItem[];
   onion: OnionSettings;
+  /** Folders of the movie's own layers (engine/folder-ops.ts). Absent: none. */
+  folders?: LayerFolder[];
   tracks: Track[];
   assets: Record<string, Asset>;
 }

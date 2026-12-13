@@ -8,11 +8,14 @@ import * as keyOps from '../../engine/key-ops';
 import { evalLane, laneFrames } from '../../engine/keys';
 import { layoutOf, withLayout } from '../../engine/layout';
 import { groupCtx } from '../../engine/group-ctx';
-import type { Content, Ease, KeyKind, LibItem, Movie, UiLayout } from '../../engine/types';
+import type { Content, Ease, KeyKind, LibItem, Movie, Track, UiLayout } from '../../engine/types';
 import { tf } from '../../ui/i18n-fill';
 import { holdTo, insertFrames, pullBack, removeFrames, removeKeyAt } from '../../engine/frame-ops';
 import { innerBase, updateAny, withinOwner } from '../../engine/group-inner-ops';
 import { deleteKeys, easeKeys, keyEase } from '../../engine/key-select-ops';
+import { copyRefs, pasteClips, reverseRefs } from '../../engine/key-sel-ops';
+import type { KeyClip } from '../../engine/key-ops';
+import { layerPick } from '../../ui/layer-pick';
 import { findContent } from '../../engine/transform';
 import type { PathEase } from '../../engine/vector-types';
 import { deletePointKey, easePointKey, pointEase } from '../../ui/frames-points';
@@ -24,6 +27,7 @@ import { srcFrame } from '../../engine/retime';
 import { FrameGrid, hiddenLanes, setLaneHidden } from '../../ui/frames-grid';
 import { FramesDock, type DockSymbols } from '../../ui/frames-dock';
 import { LayersTree } from '../../ui/layers-tree';
+import { installFolders } from './folders';
 import { TimelineTabs } from '../../ui/timeline-tabs';
 import { vecIndexAt, vecStarts } from '../../engine/vector';
 import { trimInner } from '../../engine/group-inner-ops';
@@ -417,6 +421,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     const id = menuLayer ?? layers.activeId();
     return m && id && trackById(m, id) ? id : null;
   };
+  const folders = installFolders(kit, layers, layerOf);
 
   /** The easing the picked keys share, or null when they differ or none is picked. */
   const pickedEase = (): Ease | null => {
@@ -433,6 +438,15 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
 
   /** The channel a channel command works on: the right-clicked one. */
   let menuChannel: KeyKind | null = null;
+  /** The layer whose channel was right-clicked, and the keys last copied in the Timeline. */
+  let menuChannelTrack: string | null = null;
+  let keyClip: KeyClip[] | null = null;
+  const allTracks = (m: Movie): Track[] => {
+    const out: Track[] = [];
+    const walk = (list: Track[]): void => { for (const tr of list) { out.push(tr); for (const c of tr.content) if (c.kind === 'group') walk(c.tracks); } };
+    walk(m.tracks);
+    return out;
+  };
   try { if (localStorage.getItem('formmorpheus.timeline.all') === '1') grid.setAll(true); } catch { /* the active and pinned layers */ }
 
   /** The Library item a Library command works on: the right-clicked one. */
@@ -623,7 +637,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => { const id = layerOf(); if (id) engine.run('Layer Color', (m) => setLayerColor(m, id, null)); },
     },
     {
-      id: 'frames-layer-pin', label: 'Pin to Timeline', enabled: () => !!layerOf(), checked: () => { const id = layerOf(); return !!id && !!trackById(engine.movie!, id)?.pinned; }, group: 'View',
+      id: 'frames-layer-pin', label: 'Show in Timeline', enabled: () => !!layerOf(), checked: () => { const id = layerOf(); return !!id && !!trackById(engine.movie!, id)?.pinned; }, group: 'View',
       description: 'Keeps the layer\'s channels in the Timeline whichever layer is active, so several layers can be timed together.',
       run: () => { const id = layerOf(); if (id) engine.view((m) => setLayerPinned(m, id, !trackById(m, id)?.pinned)); layers.schedule(); grid.schedule(); },
     },
@@ -709,6 +723,62 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => { const id = layerOf(); if (id) grid.toggleOpen(id); },
     },
     {
+      id: 'frames-select-channel-keys', label: 'Select All Keys in Channel', enabled: () => !!menuChannel && !!menuChannelTrack, group: 'Animate',
+      description: 'Picks every key of this channel on this layer, across all its blocks, ready to move, ease, copy or save.',
+      run: () => { if (menuChannel && menuChannelTrack) grid.pickChannel(menuChannelTrack, menuChannel); },
+    },
+    {
+      id: 'frames-select-layer-keys', label: 'Select All Keys on Layer', enabled: () => !!layerOf(), group: 'Animate',
+      description: 'Picks every key the layer shows in the Timeline, in all its channels.',
+      run: () => { const id = layerOf(); if (id && !grid.pickChannel(id, null)) toast(t('This layer has no keys in the Timeline.'), 'info', { ms: 2000 }); },
+    },
+    {
+      id: 'frames-copy-keys', label: 'Copy Keys', enabled: () => grid.pickedKeys.length > 0, group: 'Animate',
+      description: 'Keeps the picked keys of one block (the first one picked) to paste at the Playhead on any block.',
+      run: () => {
+        const m = engine.movie;
+        const keys = grid.pickedKeys;
+        const c = m && keys.length ? findContent(m, keys[0].id) : null;
+        if (!c) return;
+        const clips = copyRefs(c, keys.filter((k) => k.id === c.id).map((k) => ({ kind: k.kind, frame: k.frame })));
+        if (!clips.length) return;
+        keyClip = clips;
+        toast(tf('Copied {n} keys.', { n: keys.filter((k) => k.id === c.id).length }), 'info', { ms: 1600 });
+      },
+    },
+    {
+      id: 'frames-paste-keys', label: 'Paste Keys', enabled: () => !!keyClip && !!target(), mutates: true, group: 'Animate',
+      description: 'Puts the copied keys on the picked block, the first of them at the Playhead.',
+      run: () => {
+        const c = target(), clips = keyClip, m = engine.movie;
+        if (!c || !clips || !m) return;
+        const at = engine.frame - innerBase(m.tracks, c.id) - c.start;
+        if (engine.run('Paste Keys', (mv) => updateAny(mv, c.id, (x) => pasteClips(x, clips, at))) && engine.mode === 'compose') engine.setMode('keyframe');
+      },
+    },
+    {
+      id: 'frames-reverse-keys', label: 'Reverse Keys', enabled: () => grid.pickedKeys.length > 1, mutates: true, group: 'Animate',
+      description: 'Plays the picked keys backward: each block\'s picked keys of a channel swap places inside their own span.',
+      run: () => {
+        const keys = grid.pickedKeys;
+        const ids = [...new Set(keys.map((k) => k.id))];
+        engine.run('Reverse Keys', (mv) => ids.reduce((acc, id) => updateAny(acc, id, (x) => reverseRefs(x, keys.filter((k) => k.id === id).map((k) => ({ kind: k.kind, frame: k.frame })))), mv));
+      },
+    },
+    {
+      id: 'frames-only-layer', label: 'Show Only This Layer in Timeline', enabled: () => !!layerOf(), group: 'View',
+      description: 'Clears every Timeline box and Ctrl-pick and makes this the active layer, so the Timeline shows its channels alone.',
+      run: () => {
+        const id = layerOf();
+        if (!id) return;
+        engine.view((m) => m.tracks.length ? allTracks(m).reduce((acc, tr) => (tr.pinned ? setLayerPinned(acc, tr.id, false) : acc), m) : m);
+        layerPick.clear();
+        const c = engine.movie ? trackById(engine.movie, id)?.content.find((x) => engine.frame >= x.start && engine.frame < x.start + x.duration) : null;
+        engine.select(c ? [c.id] : [], id);
+        layers.schedule(); grid.schedule();
+      },
+    },
+    {
       id: 'frames-delete-key', label: 'Delete Key', enabled: () => grid.pickedKeys.length > 0, mutates: true, group: 'Animate',
       description: 'Takes out every key picked in the key channels (a click, Shift-clicks or a lasso).',
       run: () => {
@@ -786,13 +856,15 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   // the right-click menus of the frame grid (a layer, a key) and of a saved Library item
   const layerMenu = new PopupMenu(commands, null, true);
   const COLOR_MENU: MenuItem = { label: 'Layer Color', items: ['frames-layer-color-red', 'frames-layer-color-orange', 'frames-layer-color-yellow', 'frames-layer-color-green', 'frames-layer-color-teal', 'frames-layer-color-blue', 'frames-layer-color-purple', 'frames-layer-color-pink', '-', 'frames-layer-color-none'] };
-  const LAYER_ITEMS: MenuItem[] = ['frames-rename-layer', 'frames-duplicate-layer', COLOR_MENU, 'frames-layer-pin', 'frames-layer-channels', 'lib-save-clip', '-', 'frames-new-layer', 'frames-new-fbf-layer', 'frames-delete-layer'];
+  const EASE_MENU: MenuItem = { label: 'Easing', items: EASES_MENU.map(([e]) => `frames-key-${e}`) };
+  const TIMELINE_MENU: MenuItem = { label: 'Timeline', items: ['frames-layer-pin', 'frames-only-layer', 'frames-layer-channels', '-', 'frames-all-layers'] };
+  const LAYER_ITEMS: MenuItem[] = ['frames-select-layer-keys', 'frames-paste-keys', '-', 'frames-rename-layer', 'frames-duplicate-layer', COLOR_MENU, TIMELINE_MENU, folders.layerItems, 'lib-save-clip', '-', 'frames-new-layer', 'frames-new-fbf-layer', 'frames-delete-layer'];
   layerMenu.setItems(LAYER_ITEMS);
   layerMenu.onClose = () => { setTimeout(() => { menuLayer = null; }, 0); };
   const keyMenu = new PopupMenu(commands, null, true);
-  keyMenu.setItems([{ label: 'Easing', items: EASES_MENU.map(([e]) => `frames-key-${e}`) }, '-', 'frames-delete-key']);
+  keyMenu.setItems([EASE_MENU, '-', 'frames-copy-keys', 'frames-paste-keys', 'frames-reverse-keys', '-', 'lib-save-action', '-', 'frames-delete-key']);
   const chanMenu = new PopupMenu(commands, null, true);
-  chanMenu.setItems(['lib-save-action', '-', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
+  chanMenu.setItems(['frames-select-channel-keys', EASE_MENU, 'frames-copy-keys', 'frames-paste-keys', '-', 'lib-save-action', '-', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
   const pointMenu = new PopupMenu(commands, null, true);
   pointMenu.setItems([{ label: 'Easing', items: POINT_EASES.map(([e]) => `frames-point-${e}`) }, '-', 'frames-point-delete']);
   chanMenu.onClose = () => { setTimeout(() => { menuChannel = null; }, 0); };
@@ -804,13 +876,15 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       // what is picked decides the first items: a Flipbook or a Vector drawing opens for editing, a group shows its layers
       const c = engine.selected[0];
       const head: MenuItem[] = groupCtx.picked ? [] : c?.kind === 'flipbook' ? ['frames-edit-flipbook', '-'] : c?.kind === 'vector' ? ['frames-edit-drawing', '-'] : c?.kind === 'group' ? ['frames-show-inside', '-'] : [];
+      // a picked block can be split at the Playhead from here (Mod+B)
+      if (c && !groupCtx.picked) head.push('split', '-');
       const tail: MenuItem[] = inner ? ['frames-key', 'frames-unkey'] : LAYER_ITEMS;
       layerMenu.setItems([...head, ...tail]);
       menuLayer = inner ? null : id;
       layerMenu.openAt(x, y);
     },
     keyMenu: (_k, x, y) => keyMenu.openAt(x, y),
-    channelMenu: (kind, x, y) => { menuChannel = kind; chanMenu.openAt(x, y); },
+    channelMenu: (kind, x, y, trackId) => { menuChannel = kind; menuChannelTrack = trackId ?? null; chanMenu.openAt(x, y); },
     pointMenu: (_k, x, y) => pointMenu.openAt(x, y),
     dropItem: (d) => {
       const m = engine.movie;
@@ -843,10 +917,12 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     layerMenu: (id, x, y, inner) => {
       const c = engine.selected[0];
       const head: MenuItem[] = groupCtx.picked ? [] : c?.kind === 'flipbook' ? ['frames-edit-flipbook', '-'] : c?.kind === 'vector' ? ['frames-edit-drawing', '-'] : [];
-      layerMenu.setItems(inner ? [...head, 'frames-rename-layer', COLOR_MENU, 'frames-layer-pin', '-', 'frames-new-layer', 'frames-delete-layer'] : [...head, ...LAYER_ITEMS]);
+      if (c && !groupCtx.picked) head.push('split', '-');
+      layerMenu.setItems(inner ? [...head, 'frames-select-layer-keys', '-', 'frames-rename-layer', COLOR_MENU, TIMELINE_MENU, '-', 'frames-new-layer', 'frames-delete-layer'] : [...head, ...LAYER_ITEMS]);
       menuLayer = id;
       layerMenu.openAt(x, y);
     },
+    folderMenu: (id, x, y) => folders.menu(id, x, y),
     drop: (raw, at) => {
       const what = parseLibDrop(raw);
       if (!what) return;

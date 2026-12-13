@@ -2,10 +2,53 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.58.0
-Last updated: 2026-12-12 · point animation and the translations
+Current build version: v0.61.0
+Last updated: 2026-12-13 · Layer folders (#69 part one)
 
 ---
+
+## 0.61.0 · Layer folders (#69 part one)
+
+- refers-to: engine/types.ts :: Track.folder, LayerFolder, FolderFilter, Movie.folders; engine/folder-ops.ts (new); engine/fx/colorfilter.ts (new), fx/index.ts; engine/normalize.ts :: tidyFolderFile; engine/render.ts :: composeTracks folderLook; engine/gpu/compositor.ts :: walk folderLook; app/features/folders.ts (new); app/features/interfaces.ts :: installFolders, LAYER_ITEMS, layers.hooks.folderMenu; ui/layers-tree.ts :: folder rows, folderAt, folderClick, rename, down, move, topOf, up, dragOver, patch, patchFolderRow, patchRow step; ui/frames-grid.ts :: row name with the folder; styles/layers-tree.css :: .fm-lt-folder, .fm-lt-look
+- kind: feature
+- logged: 2026-12-13
+
+- **Model.** A folder is a record on the movie (`folders`) and a `folder` id on each of its layers, not a container track. Every part of the app that walks `movie.tracks` (render, export, Sequencer, the grid, agents) keeps working unchanged; only the panel and the two render walks know folders. Only top-level tracks have one: the panel's folder rows sit among the movie's own layers, and a group already is a container.
+- **Contiguous.** `tidyFolders` keeps a folder's layers together at its top layer's place, clears links to folders that are gone, drops folders with no layers, and puts a layer that sits between two layers of one folder into that folder (a new layer made inside, a Library drop). It runs as an engine commit hook on every edit, and on load. It returns the same movie when nothing changes, so it costs no history entries.
+- **Batch controls.** Hide, lock and the Timeline box are written on the member layers, so the renderer, the Sequencer and the Channels view need nothing new. The folder row shows all, some (a dash, dimmed) or none.
+- **Opacity and color filter.** These are folder values laid over each member's animated values in both draw walks (CPU `composeTracks`, GPU `walk`): opacity multiplies, and the filter appends a `colorfilter` effect instance last. A content with an effect is never drawn direct, so the filter takes the surface path on both renderers. The filter is a new registered effect (multiply by a color, mixed by amount), so it is also a lane any block can key. It is applied per layer, not to the folder's composite, as in the reference column filters; a member's own blend modes still blend with the layers under it.
+- **Drag.** Drop places are counted in the movie's list without the dragged rows, so folded folders (whose rows are not in the DOM) do not throw the index off. This also fixes an old off-by-one: dragging a layer one place down inside a group's own list did nothing, since the place was counted without the layer and then shortened again.
+- **Fold state.** Folding is the panel's own view (`shutFolders`), not saved, like a group's open state.
+- **Reference.** Issue #69 asks for folders that group columns, take columns dropped into them, and carry batch hide and view, opacity and color filter controls. Part two (the Stage Schematic) comes in 0.62.0 and closes the issue.
+
+## 0.60.0 · Channels view like a channel list
+
+- refers-to: ui/layer-pick.ts (new); ui/frames-grid.ts :: Line lane owners, lines, visit, flatLayer, blockOn, layerOpen, toggleOpen, hasChildren, pickChannel, pickBlock, groupOfTrack, row name; ui/layers-tree.ts :: click, patchRow (is-picked); styles/layers-tree.css :: .is-picked; app/features/interfaces.ts :: frames-select-channel-keys, frames-select-layer-keys, frames-copy-keys, frames-paste-keys, frames-reverse-keys, frames-only-layer, EASE_MENU, TIMELINE_MENU, LAYER_ITEMS, keyMenu, chanMenu
+- kind: feature
+- logged: 2026-12-13
+
+- **Why flat.** The tester asked for the Channels view to show only the keyed channels of what is picked in the Layers panel, without the tree. The reference timeline shows the active layer's channels as one row per channel type, with several layers shown at once through a per-layer box in the Layers window. Sources: lostmarble.com/moho/manual/timelinewnd.html (channels of the active layer, one row per type, box or Shift-click pick); lesterbanks.com/?p=42624 and the lostmarble forum p=208988 (per-layer timeline visibility from version 12).
+- **Shown set.** Active layer, plus `Track.pinned` (the ticked box, saved with the movie), plus `layerPick` (session-only Ctrl/Shift picks, kept out of the movie so a pick is not an edit and does not enter Undo), or every layer under All Layers. The scope view (a group edited in place) keeps the old tree, since there the group's own layers are the subject.
+- **Merged lanes.** A channel row has `owners`: every block on the layer that has that lane. Drawing, hit testing and the lasso walk all owners; `blockOn` finds the owner covering the frame. Rows sort by `laneRank` so the order matches the property panel. Row keys are `c:{track}:{lane}` so a row keeps its DOM node when blocks change.
+- **Groups.** A group's inner layers are no longer nested rows. They show when shown like any layer, with the group's name before theirs, since there is no indent to say where they live. A group's own lanes appear on the group layer's channel rows.
+- **Open by default.** Rows of a shown layer start open (the `shut` set records the closed ones), as a channel list with nothing open would show nothing. The scope view still uses the `open` set.
+- **Keeping a pick on block click.** Clicking a block on another shown layer moves the active layer; without care the old active layer would drop out of the view under the pointer. When picks are in use, the old active layer is added to `layerPick` first.
+- **Paste.** Keys paste at the Playhead less the group base and the block start, through `updateAny`, so it works for a block inside a group. Pasting in Compose switches to Keyframe, since keys made in Compose would otherwise be hidden.
+- **Label.** Pin to Timeline became Show in Timeline, to match the box's title. The language packs still carry the old words; the new ones come with the translation release.
+
+## 0.59.0 · Discord timeline bug fixes
+
+- refers-to: styles/morpheus.css :: .fm-transport, @container fm-head 1420; ui/frames-grid.ts :: playing listener, lasso (click), cellDown, up, keysIn, cellMenu, FRAME_GLYPH, bar markup (split, frameops); styles/frames.css :: .fm-fr-bar wrap, .fm-fr-frameops, .fm-fr-mode glyph rules; ui/layers-tree.ts :: row markup (Timeline box), patchRow, click (Ctrl/Shift); styles/layers-tree.css :: .fm-lt-tl; app/features/interfaces.ts :: keyMenu items, layerMenu head (split)
+- kind: fix
+- logged: 2026-12-13
+
+- **Bug 1, transport overlap.** The head row is a three-column grid with the play group centred. The Channels, Sequencer and Graph tabs (0.53.0) widened the left group past its column, and `1fr` lets a column shrink below its content, so the left buttons ran under the play group. The left column is now `minmax(min-content, 1fr)`: it never gets narrower than its buttons and the centre group moves over. The mode words also drop sooner (1420 px) in Frames and Dream, where the tabs sit.
+- **Bug 2, play icon.** The frame grid's play button was static markup. It now listens to the engine's `playing` event and swaps play and pause, with its title and `aria-pressed`.
+- **Bug 3, Timeline box.** The pin moved from a hover-only button at the right to an always-visible checkbox before the name (Moho's timeline visibility box). It is still `Track.pinned`. A dot in the box marks the active layer, which shows anyway. Ctrl/Cmd-click ticks a layer without activating it; Shift-click ticks the range from the active layer.
+- **Bugs 4 and 7, lasso.** A lasso began only on a key channel, and seeked the Playhead to the press point, so every lasso moved the Playhead. Now a lasso starts on any empty spot (no row, or a layer row with no block at that frame) and never seeks; the press is remembered and, when the pointer has not travelled 4 px by release, it acts as the old click: seek there and clear the pick on an empty spot. `keysIn` also takes a block row's keys (all lanes but time) and de-duplicates keys reached through both the block row and its channel rows.
+- **Bug 5, split.** Split Content (Mod+B) existed but the Channels view had no way in. The bar has a Split button and a block's right-click menu starts with Split Content.
+- **Bug 6, save lasso as action.** `lib-save-action` already saved the picked keys; the key menu did not offer it. It is in the key menu now, and a right-click on an empty spot while keys are picked opens the key menu.
+- **Bug 8, Remove Frame hidden.** The bar scrolled sideways with its scrollbar hidden, so the last buttons ran off under the Layers panel. The bar now wraps instead of scrolling. The five frame buttons have glyphs and drop their words below 1700 px of grid width, which keeps them on one row at common sizes. The old 1160 px rule hid every span in a mode button, its glyph included; it now hides only the words.
 
 ## 0.58.0 · Point animation and the translations
 

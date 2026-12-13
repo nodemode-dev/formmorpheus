@@ -20,3 +20,4 @@ import './kaleido';
 import './hueshift';
 import './unsharp';
 import './gblur';
+import './colorfilter';
