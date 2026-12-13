@@ -247,7 +247,7 @@ export function frameSvg(f: VecFrame, movie: Movie, frame = -1): string {
   const body: string[] = [];
   for (const x of f.fills) body.push(`<path d="${esc(x.d)}" fill="${esc(x.color)}"${x.alpha !== undefined && x.alpha < 1 ? ` fill-opacity="${x.alpha}"` : ''} fill-rule="${x.rule ?? 'evenodd'}"/>`);
   for (const p of f.paths ?? []) body.push(`<path d="${esc(pathD(pathAt(p, frame), p.closed))}" fill="${p.closed && p.fill ? esc(p.fill) : 'none'}"${p.stroke ? ` stroke="${esc(p.stroke)}" stroke-width="${p.width ?? 4}" stroke-linecap="round" stroke-linejoin="round"` : ''}${p.alpha !== undefined && p.alpha < 1 ? ` opacity="${p.alpha}"` : ''}/>`);
-  for (const s of f.strokes) body.push(`<path d="${esc(strokeD(s))}" fill="${esc(s.color)}"${s.alpha !== undefined && s.alpha < 1 ? ` fill-opacity="${s.alpha}"` : ''}/>`);
+  for (const s of f.strokes) if (!s.guide) body.push(`<path d="${esc(strokeD(s))}" fill="${esc(s.color)}"${s.alpha !== undefined && s.alpha < 1 ? ` fill-opacity="${s.alpha}"` : ''}/>`);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${movie.width}" height="${movie.height}" viewBox="0 0 ${movie.width} ${movie.height}">\n${body.join('\n')}\n</svg>\n`;
 }
 

@@ -29,6 +29,7 @@ export function drawVectorFrame(ctx: Ctx, f: VecFrame, tint?: string, frame?: nu
   ctx.globalAlpha = base;
   if (f.paths?.length) drawPaths(ctx, f.paths, tint, frame === undefined ? undefined : (p) => pathAt(p, frame));
   for (const s of f.strokes) {
+    if (s.guide) continue;
     ctx.globalAlpha = base * (s.alpha ?? 1);
     ctx.fillStyle = tint ?? s.color;
     ctx.fill(pathOf(s), 'nonzero');

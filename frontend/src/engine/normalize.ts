@@ -143,6 +143,7 @@ function vectorDef(c: Obj, kind: string): void {
       if (Array.isArray(s.taper) && s.taper.length === 2) s.taper = (s.taper as unknown[]).map((v) => Math.max(0, Math.min(0.5, num(v, 0))));
       else delete s.taper;
       if (s.closed !== true) delete s.closed;
+      if (s.guide !== true) delete s.guide;
       alpha(s);
       return s;
     });
