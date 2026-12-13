@@ -68,7 +68,7 @@ export function installFolders(kit: FeatureKit, layers: LayersTree, layerOf: () 
         const ids = toFile();
         if (!ids.length) return;
         let made: string | null = null;
-        if (engine.run('New Folder', (m) => { const r = newFolder(m, ids); made = r.id; return r.movie; }) && made) {
+        if (engine.run('New Folder', (m) => { const r = newFolder(m, ids, `${t('Folder')} ${(m.folders?.length ?? 0) + 1}`); made = r.id; return r.movie; }) && made) {
           layerPick.clear();
           const name = folderById(engine.movie!, made)?.name ?? '';
           const fid = made as string;
