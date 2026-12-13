@@ -1,5 +1,6 @@
 /** Arabic: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Fit the whole movie in the Timeline": "ملاءمة الفيلم كله في الخط الزمني", "Tracks back to their usual height": "إعادة المسارات إلى ارتفاعها المعتاد", "Back to the group": "العودة إلى المجموعة", "1 block": "كتلة واحدة",
   "No gap": "بلا فجوة", "Small gaps": "فجوات صغيرة", "Medium gaps": "فجوات متوسطة", "Large gaps": "فجوات كبيرة", "Intersect": "تقاطع", "Exclude": "استبعاد",
   "Auto Close": "إغلاق تلقائي",
   "Auto Close: a line that ends near where it began closes into a loop": "إغلاق تلقائي: الخط الذي ينتهي قرب نقطة بدايته يُغلق في حلقة",

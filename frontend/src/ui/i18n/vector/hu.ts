@@ -1,5 +1,6 @@
 /** Hungarian: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Fit the whole movie in the Timeline": "Az egész film illesztése az idővonalhoz", "Tracks back to their usual height": "Sávok vissza a szokásos magasságra", "Back to the group": "Vissza a csoporthoz", "1 block": "1 blokk",
   "No gap": "Nincs rés", "Small gaps": "Kis rések", "Medium gaps": "Közepes rések", "Large gaps": "Nagy rések", "Intersect": "Metszet", "Exclude": "Kizárás",
   "Auto Close": "Automatikus zárás",
   "Auto Close: a line that ends near where it began closes into a loop": "Automatikus zárás: a kezdőpontja közelében végződő vonal hurokká záródik",

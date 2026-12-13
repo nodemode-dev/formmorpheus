@@ -1,5 +1,6 @@
 /** Serbian (Latin): the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Fit the whole movie in the Timeline": "Ceo film na vremenskoj liniji", "Tracks back to their usual height": "Trake na uobičajenu visinu", "Back to the group": "Nazad na grupu", "1 block": "1 blok",
   "No gap": "Bez procepa", "Small gaps": "Mali procepi", "Medium gaps": "Srednji procepi", "Large gaps": "Veliki procepi", "Intersect": "Presek", "Exclude": "Isključi",
   "Auto Close": "Automatsko zatvaranje",
   "Auto Close: a line that ends near where it began closes into a loop": "Automatsko zatvaranje: linija koja se završava blizu svog početka zatvara se u petlju",

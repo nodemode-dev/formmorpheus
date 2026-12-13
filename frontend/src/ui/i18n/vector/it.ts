@@ -1,5 +1,6 @@
 /** Italian: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Fit the whole movie in the Timeline": "Adatta tutto il film alla timeline", "Tracks back to their usual height": "Tracce all'altezza normale", "Back to the group": "Torna al gruppo", "1 block": "1 blocco",
   "No gap": "Nessun varco", "Small gaps": "Varchi piccoli", "Medium gaps": "Varchi medi", "Large gaps": "Varchi grandi", "Intersect": "Interseca", "Exclude": "Escludi",
   "Auto Close": "Chiusura automatica",
   "Auto Close: a line that ends near where it began closes into a loop": "Chiusura automatica: una linea che finisce vicino al suo inizio si chiude ad anello",

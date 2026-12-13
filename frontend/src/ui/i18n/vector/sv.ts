@@ -1,5 +1,6 @@
 /** Swedish: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Fit the whole movie in the Timeline": "Anpassa hela filmen till tidslinjen", "Tracks back to their usual height": "Spår tillbaka till vanlig höjd", "Back to the group": "Tillbaka till gruppen", "1 block": "1 block",
   "No gap": "Ingen öppning", "Small gaps": "Små öppningar", "Medium gaps": "Mellanstora öppningar", "Large gaps": "Stora öppningar", "Intersect": "Snitt", "Exclude": "Uteslut",
   "Auto Close": "Stäng automatiskt",
   "Auto Close: a line that ends near where it began closes into a loop": "Stäng automatiskt: en linje som slutar nära där den började stängs till en slinga",
