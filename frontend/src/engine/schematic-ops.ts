@@ -3,7 +3,9 @@
 // to the table, and from the block the camera follows to the camera. Positions come from the movie when the person
 // dragged a node, else from a layout by link depth. Pure, no DOM.
 import { OpError } from './ops';
-import type { Content, LayerFolder, Movie, Track } from './types';
+import { fxLanes } from './fx/stack';
+import { kindSpec } from './keys';
+import type { Content, KeyKind, LayerFolder, Movie, Track } from './types';
 
 export const TABLE = 'table';
 export const CAMERA = 'camera';
@@ -12,9 +14,13 @@ export const NODE_H = 46;
 const COL = 228;
 const ROW = 62;
 
+export const OUTPUT = 'output';
+
 export interface SchNode {
   id: string;
-  kind: 'table' | 'camera' | 'block';
+  kind: 'table' | 'camera' | 'block' | 'fx' | 'output';
+  /** Effect nodes (the FX Schematic): the block's effect lane, where it sits in the block's stack and whether it is off. */
+  fx?: { lane: KeyKind; index: number; off: boolean };
   name: string;
   /** Blocks: the layer that holds it. */
   track?: Track;
@@ -28,9 +34,13 @@ export interface SchNode {
   placed: boolean;
 }
 
+/** A link drawn from `from`'s right dot to `to`'s left dot; `key` names it for picking ('camera' for the camera's). */
+export interface SchLink { key: string; from: string; to: string; cls: 'is-table' | 'is-parent' | 'is-cam' | 'is-fx' }
+
 export interface SchGraph {
   nodes: SchNode[];
   byId: Map<string, SchNode>;
+  links: SchLink[];
   /** The block the camera follows, when it is one of the nodes. */
   follow: string | null;
 }
@@ -72,7 +82,43 @@ export function schematicGraph(m: Movie): SchGraph {
   // the camera sits above the last column, so its link does not run behind the blocks' nodes
   nodes.push({ id: CAMERA, kind: 'camera', name: 'Camera', x: cp ? cp[0] : (maxD + 1) * COL, y: cp ? cp[1] : -ROW * 1.5, placed: !!cp });
   const follow = m.camera?.follow && ids.has(m.camera.follow.id) ? m.camera.follow.id : null;
-  return { nodes, byId: new Map(nodes.map((n) => [n.id, n])), follow };
+  const links: SchLink[] = [];
+  for (const n of nodes) if (n.kind === 'block' && n.parent) links.push({ key: n.id, from: n.parent, to: n.id, cls: n.parent === TABLE ? 'is-table' : 'is-parent' });
+  if (follow) links.push({ key: CAMERA, from: follow, to: CAMERA, cls: 'is-cam' });
+  return { nodes, byId: new Map(nodes.map((n) => [n.id, n])), links, follow };
+}
+
+/** The id of a block's effect node in the FX Schematic. */
+export const fxNodeId = (blockId: string, lane: string): string => `${blockId}|${lane}`;
+
+/**
+ * The FX Schematic: each block on the movie's own layers in a row, its effects after it in the order they apply
+ * (off ones too), and every row's last node linked to one Output node, which is what the movie shows.
+ */
+export function fxGraph(m: Movie): SchGraph {
+  const nodes: SchNode[] = [];
+  const links: SchLink[] = [];
+  const folders = new Map((m.folders ?? []).map((f) => [f.id, f]));
+  let row = 0, widest = 0;
+  const lasts: string[] = [];
+  for (const t of m.tracks) for (const c of t.content) {
+    const y = row * ROW;
+    row++;
+    nodes.push({ id: c.id, kind: 'block', name: c.name, track: t, block: c, folder: t.folder ? folders.get(t.folder) : undefined, x: 0, y, placed: false });
+    let prev = c.id;
+    fxLanes(c).forEach((l, i) => {
+      const id = fxNodeId(c.id, l.kind);
+      nodes.push({ id, kind: 'fx', name: kindSpec(l.kind).label, track: t, block: c, fx: { lane: l.kind, index: i, off: l.options.off === true }, x: (i + 1) * COL, y, placed: false });
+      links.push({ key: id, from: prev, to: id, cls: 'is-fx' });
+      prev = id;
+      widest = Math.max(widest, i + 1);
+    });
+    lasts.push(prev);
+  }
+  const mid = Math.max(0, (row - 1) * ROW) / 2;
+  nodes.push({ id: OUTPUT, kind: 'output', name: 'Output', x: (widest + 1) * COL, y: mid, placed: false });
+  for (const id of lasts) links.push({ key: `${id}>out`, from: id, to: OUTPUT, cls: 'is-table' });
+  return { nodes, byId: new Map(nodes.map((n) => [n.id, n])), links, follow: null };
 }
 
 /** Keeps a node where it was dragged (saved with the movie). */

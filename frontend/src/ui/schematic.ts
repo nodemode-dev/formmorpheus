@@ -2,7 +2,10 @@ import type { Engine } from '../engine/engine';
 import { setCameraFollow } from '../engine/camera';
 import { setLayerHidden, setLayerLocked } from '../engine/layer-ops';
 import { setParent, unparent } from '../engine/parenting';
-import { CAMERA, NODE_H, NODE_W, TABLE, schematicGraph, setNodePos, type SchGraph, type SchNode } from '../engine/schematic-ops';
+import { CAMERA, NODE_H, NODE_W, TABLE, fxGraph, schematicGraph, setNodePos, type SchGraph, type SchNode } from '../engine/schematic-ops';
+import { moveFx, setFxOff } from '../engine/fx/stack';
+import { kindSpec } from '../engine/keys';
+import { updateContent } from '../engine/ops';
 import { el, q, setClass, setHidden, setText, setTitle } from './dom';
 import { t } from './i18n';
 import { icon } from './icons';
@@ -17,6 +20,7 @@ export interface SchematicHooks {
 const SVGNS = 'http://www.w3.org/2000/svg';
 /** The wire layer is one large SVG centred on the world's origin, so links far from it still draw and take clicks. */
 const HALF = 10000;
+const MODE_KEY = 'formmorpheus.schematic.mode';
 
 type Press =
   | { kind: 'pan'; x0: number; y0: number; px: number; py: number; pointer: number }
@@ -50,11 +54,15 @@ export class SchematicView {
   /** A node being dragged shows here before it is let go and saved. */
   private dragAt: { id: string; x: number; y: number } | null = null;
   private selWire: string | null = null;
+  /** Stage: who follows whom. FX: each block's effects in the order they apply, to the Output. */
+  private modeNow: 'stage' | 'fx' = 'stage';
+  /** The effect node picked in the FX Schematic (Delete removes that effect). */
+  private selNode: string | null = null;
   hooks: SchematicHooks | null = null;
 
   constructor(private readonly engine: Engine, private readonly run: (id: string) => void) {
     this.root = el(`<section class="fm-sch" aria-label="${t('Schematic')}">
-<div class="fm-sch-bar"><span class="fm-sch-hint">${t('Drag from a node\'s right dot to another node to make it follow, or to the Camera; from its left dot to the Table to follow nothing.')}</span><span class="fm-sch-gap"></span>
+<div class="fm-sch-bar"><span class="fm-sch-mode" role="group" aria-label="${t('Schematic')}"><button class="fm-sch-seg" type="button" data-mode="stage" title="${t('Stage Schematic: who follows whom, the table and the camera')}">${t('Stage')}</button><button class="fm-sch-seg" type="button" data-mode="fx" title="${t('FX Schematic: each block\'s effects in the order they apply, to the output')}">${t('FX')}</button></span><span class="fm-sch-hint" data-for="stage">${t('Drag from a node\'s right dot to another node to make it follow, or to the Camera; from its left dot to the Table to follow nothing.')}</span><span class="fm-sch-hint" data-for="fx" hidden>${t('Right-click a block to add an effect; drag an effect sideways to change the order; its switch turns it off.')}</span><span class="fm-sch-gap"></span>
 <button class="fm-sch-btn" type="button" data-run="sch-focus" title="${t('Focus on Current: the picked block\'s node in the middle')}">${icon('search', 14)}</button>
 <button class="fm-sch-btn" type="button" data-run="sch-fit" title="${t('Fit to Window')}">${icon('fitView', 14)}</button>
 <button class="fm-sch-btn" type="button" data-run="sch-reset-layout" title="${t('Reset Layout: every node back to its place by its links')}">${icon('refresh', 14)}</button>
@@ -77,9 +85,12 @@ export class SchematicView {
     this.wires.appendChild(this.wireG);
     this.world.appendChild(this.wires);
     this.bar.addEventListener('click', (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-run]');
-      if (b?.dataset.run) this.run(b.dataset.run);
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-run], [data-mode]');
+      if (b?.dataset.mode) this.setMode(b.dataset.mode === 'fx' ? 'fx' : 'stage');
+      else if (b?.dataset.run) this.run(b.dataset.run);
     });
+    try { if (localStorage.getItem(MODE_KEY) === 'fx') this.modeNow = 'fx'; } catch { /* Stage */ }
+    this.patchMode();
     this.view.addEventListener('pointerdown', (e) => this.down(e));
     this.view.addEventListener('pointermove', (e) => this.move(e));
     this.view.addEventListener('pointerup', (e) => this.up(e));
@@ -99,6 +110,40 @@ export class SchematicView {
 
   /** The block whose parent link, or 'camera', is picked. */
   get pickedWire(): string | null { return this.selWire; }
+
+  get mode(): 'stage' | 'fx' { return this.modeNow; }
+
+  /** The picked effect node of the FX Schematic: its block and lane. */
+  get pickedFx(): { block: string; lane: string } | null {
+    const n = this.selNode && this.modeNow === 'fx' ? this.graph?.byId.get(this.selNode) : null;
+    return n?.fx && n.block ? { block: n.block.id, lane: n.fx.lane } : null;
+  }
+
+  /** Switches between the Stage and the FX Schematic; the nodes of the other are built afresh, once. */
+  setMode(mode: 'stage' | 'fx'): void {
+    if (mode === this.modeNow) return;
+    this.modeNow = mode;
+    try { localStorage.setItem(MODE_KEY, mode); } catch { /* not kept */ }
+    for (const row of this.nodeEls.values()) row.remove();
+    this.nodeEls.clear();
+    for (const w of this.wireEls.values()) { w.hit.remove(); w.line.remove(); }
+    this.wireEls.clear();
+    this.selWire = null;
+    this.selNode = null;
+    this.fitted = false;
+    this.patchMode();
+    this.schedule();
+  }
+
+  private patchMode(): void {
+    for (const b of Array.from(this.bar.querySelectorAll<HTMLElement>('[data-mode]'))) {
+      const on = b.dataset.mode === this.modeNow;
+      setClass(b, 'is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+    for (const h of Array.from(this.bar.querySelectorAll<HTMLElement>('.fm-sch-hint'))) setHidden(h, h.dataset.for !== this.modeNow);
+    setClass(this.root, 'is-fx', this.modeNow === 'fx');
+  }
 
   /** Fits every node in the view. */
   fit(): void {
@@ -148,13 +193,15 @@ export class SchematicView {
   private down(e: PointerEvent): void {
     if (e.button !== 0) return;
     const tg = e.target as Element;
-    const wire = tg.closest<SVGElement>('[data-wire]');
+    const wire = this.modeNow === 'stage' ? tg.closest<SVGElement>('[data-wire]') : null;
     if (wire) { this.selWire = wire.getAttribute('data-wire'); this.view.focus(); this.patchWires(); return; }
     if (tg.closest('[data-act]')) return;
     const id = this.nodeAt(tg);
-    const port = (tg as HTMLElement).dataset?.port;
+    // the FX Schematic's links follow the stacks: its dots are not dragged, a press there picks the node
+    const port = this.modeNow === 'fx' ? undefined : (tg as HTMLElement).dataset?.port;
     this.view.focus();
     if (this.selWire) { this.selWire = null; this.patchWires(); }
+    if (this.modeNow === 'fx' && this.selNode !== id) { this.selNode = id && this.graph?.byId.get(id)?.kind === 'fx' ? id : null; this.layout(); }
     if (id && port === 'out') this.press = { kind: 'out', id, pointer: e.pointerId };
     else if (id && port === 'in') this.press = { kind: 'in', id, pointer: e.pointerId };
     else if (id) {
@@ -170,7 +217,10 @@ export class SchematicView {
     if (!p || p.pointer !== e.pointerId) return;
     if (p.kind === 'pan') { this.panX = p.px + e.clientX - p.x0; this.panY = p.py + e.clientY - p.y0; this.applyView(); return; }
     if (p.kind === 'node') {
-      const dx = (e.clientX - p.x0) / this.zoom, dy = (e.clientY - p.y0) / this.zoom;
+      // in the FX Schematic only an effect moves, and only along its row
+      const fxMode = this.modeNow === 'fx';
+      if (fxMode && !this.graph?.byId.get(p.id)?.fx) return;
+      const dx = (e.clientX - p.x0) / this.zoom, dy = fxMode ? 0 : (e.clientY - p.y0) / this.zoom;
       if (!p.moved && Math.hypot(dx, dy) * this.zoom < 4) return;
       p.moved = true;
       this.dragAt = { id: p.id, x: p.nx + dx, y: p.ny + dy };
@@ -201,9 +251,20 @@ export class SchematicView {
     if (p.kind === 'node') {
       const at = this.dragAt;
       this.dragAt = null;
-      if (p.moved && at) { this.engine.view((m) => setNodePos(m, p.id, at.x, at.y)); return; }
+      if (this.modeNow === 'fx') {
+        // an effect dragged along its row takes the place among its block's effects where it was let go
+        const n = this.graph?.byId.get(p.id);
+        if (p.moved && at && n?.fx && n.block) {
+          const blockId = n.block.id, lane = n.fx.lane;
+          const to = (this.graph?.nodes ?? []).filter((x) => x.fx && x.block?.id === blockId && x.id !== n.id && x.x + NODE_W / 2 < at.x + NODE_W / 2).length;
+          if (to !== n.fx.index) { this.engine.run('Reorder effects', (m) => updateContent(m, blockId, (c) => moveFx(c, lane, to))); return; }
+          this.layout();
+          return;
+        }
+        if (p.moved) { this.layout(); return; }
+      } else if (p.moved && at) { this.engine.view((m) => setNodePos(m, p.id, at.x, at.y)); return; }
       const n = this.graph?.byId.get(p.id);
-      if (n?.kind === 'block' && n.track) this.engine.select([n.id], n.track.id);
+      if ((n?.kind === 'block' || n?.kind === 'fx') && n.track && n.block) this.engine.select([n.block.id], n.track.id);
       return;
     }
     const over = this.nodeAt(document.elementFromPoint(e.clientX, e.clientY));
@@ -249,21 +310,22 @@ export class SchematicView {
   }
 
   private context(e: MouseEvent): void {
-    const wire = (e.target as Element).closest<SVGElement>('[data-wire]');
+    const wire = this.modeNow === 'stage' ? (e.target as Element).closest<SVGElement>('[data-wire]') : null;
     if (wire && this.hooks) { e.preventDefault(); this.selWire = wire.getAttribute('data-wire'); this.patchWires(); this.hooks.wireMenu(this.selWire ?? '', e.clientX, e.clientY); return; }
     const id = this.nodeAt(e.target);
     if (!id || !this.hooks) return;
     e.preventDefault();
     const n = this.graph?.byId.get(id);
-    if (n?.kind === 'block' && n.track) this.engine.select([n.id], n.track.id);
+    if ((n?.kind === 'block' || n?.kind === 'fx') && n.track && n.block) this.engine.select([n.block.id], n.track.id);
+    if (this.modeNow === 'fx') { this.selNode = n?.kind === 'fx' ? id : null; this.layout(); }
     this.hooks.nodeMenu(id, e.clientX, e.clientY);
   }
 
   private key(e: KeyboardEvent): void {
-    if ((e.key === 'Delete' || e.key === 'Backspace') && this.selWire) {
+    if ((e.key === 'Delete' || e.key === 'Backspace') && (this.selWire || this.pickedFx)) {
       e.preventDefault();
-      this.run('sch-delete-link');
-    } else if (e.key === 'Escape' && this.selWire) { this.selWire = null; this.patchWires(); }
+      this.run(this.selWire ? 'sch-delete-link' : 'sch-fx-remove');
+    } else if (e.key === 'Escape' && (this.selWire || this.selNode)) { this.selWire = null; this.selNode = null; this.layout(); }
   }
 
   /** Takes the picked link off: the block follows nothing, or the camera follows nothing. */
@@ -277,8 +339,9 @@ export class SchematicView {
 
   private patch(): void {
     const m = this.engine.movie;
-    this.graph = m ? schematicGraph(m) : null;
+    this.graph = m ? (this.modeNow === 'fx' ? fxGraph(m) : schematicGraph(m)) : null;
     if (this.selWire && this.graph && !this.graph.byId.has(this.selWire)) this.selWire = null;
+    if (this.selNode && this.graph && !this.graph.byId.has(this.selNode)) this.selNode = null;
     this.layout();
     if (!this.fitted && this.graph && this.graph.nodes.length) { this.fitted = true; this.fit(); }
     else this.applyView();
@@ -294,9 +357,13 @@ export class SchematicView {
         seen.add(n.id);
         let row = this.nodeEls.get(n.id);
         if (!row) {
-          row = el(`<div class="fm-sch-node" data-id="${n.id}" data-kind="${n.kind}">${n.kind !== 'table' ? '<span class="fm-sch-port is-in" data-port="in"></span>' : ''}<span class="fm-sch-ic" aria-hidden="true"></span><span class="fm-sch-txt"><span class="fm-sch-name"></span><span class="fm-sch-sub"></span></span>${n.kind === 'block' ? '<button class="fm-sch-tg" type="button" data-act="eye"></button><button class="fm-sch-tg" type="button" data-act="lock"></button>' : ''}${n.kind !== 'camera' ? '<span class="fm-sch-port is-out" data-port="out"></span>' : ''}</div>`);
+          // in the FX Schematic a block has no parent dot (its stack starts there) and the Output no out dot
+          const inDot = n.kind !== 'table' && !(this.modeNow === 'fx' && n.kind === 'block');
+          const outDot = n.kind !== 'camera' && n.kind !== 'output';
+          const toggles = n.kind === 'block' ? '<button class="fm-sch-tg" type="button" data-act="eye"></button><button class="fm-sch-tg" type="button" data-act="lock"></button>' : n.kind === 'fx' ? '<button class="fm-sch-sw" type="button" role="switch" data-act="fxoff"></button>' : '';
+          row = el(`<div class="fm-sch-node" data-id="${n.id}" data-kind="${n.kind}">${inDot ? '<span class="fm-sch-port is-in" data-port="in"></span>' : ''}<span class="fm-sch-ic" aria-hidden="true"></span><span class="fm-sch-txt"><span class="fm-sch-name"></span><span class="fm-sch-sub"></span></span>${toggles}${outDot ? '<span class="fm-sch-port is-out" data-port="out"></span>' : ''}</div>`);
           row.addEventListener('click', (e) => this.toggle(e, n.id));
-          q(row, '.fm-sch-ic').innerHTML = icon(n.kind === 'table' ? 'layers' : n.kind === 'camera' ? 'camera' : 'shape', 14);
+          q(row, '.fm-sch-ic').innerHTML = n.fx ? kindSpec(n.fx.lane).icon : icon(n.kind === 'table' ? 'layers' : n.kind === 'camera' ? 'camera' : n.kind === 'output' ? 'film' : 'shape', 14);
           this.nodeEls.set(n.id, row);
           this.world.appendChild(row);
         }
@@ -310,8 +377,14 @@ export class SchematicView {
 
   private toggle(e: MouseEvent, id: string): void {
     const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
-    const tr = this.graph?.byId.get(id)?.track;
+    const node = this.graph?.byId.get(id);
+    const tr = node?.track;
     if (!act || !tr) return;
+    if (act === 'fxoff' && node?.fx && node.block) {
+      const blockId = node.block.id, lane = node.fx.lane, off = !node.fx.off;
+      this.engine.run(off ? 'Effect off' : 'Effect on', (m) => updateContent(m, blockId, (c) => setFxOff(c, lane, off)));
+      return;
+    }
     if (act === 'eye') this.engine.run(tr.hidden ? 'Show Layer' : 'Hide Layer', (m) => setLayerHidden(m, tr.id, !tr.hidden));
     if (act === 'lock') this.engine.run(tr.locked ? 'Unlock Layer' : 'Lock Layer', (m) => setLayerLocked(m, tr.id, !tr.locked));
   }
@@ -322,7 +395,17 @@ export class SchematicView {
     if (row.style.transform !== tf) row.style.transform = tf;
     const name = n.kind === 'block' ? n.name : t(n.name);
     setText(q(row, '.fm-sch-name'), name);
-    const sub = n.kind === 'block' && n.track ? (n.folder ? `${n.folder.name} / ${n.track.name}` : n.track.name) : n.kind === 'table' ? t('Follows nothing') : g.follow ? t('Follows a block') : t('Stays put');
+    const sub = n.fx ? t(n.fx.off ? 'Off' : 'On')
+      : n.kind === 'output' ? t('What the movie shows')
+      : n.kind === 'block' && n.track ? (n.folder ? `${n.folder.name} / ${n.track.name}` : n.track.name) : n.kind === 'table' ? t('Follows nothing') : g.follow ? t('Follows a block') : t('Stays put');
+    setClass(row, 'is-off', !!n.fx?.off);
+    setClass(row, 'is-sel', !!this.selNode && this.selNode === n.id);
+    if (n.fx) {
+      const sw = q<HTMLButtonElement>(row, '[data-act="fxoff"]');
+      const on = String(!n.fx.off);
+      if (sw.getAttribute('aria-checked') !== on) sw.setAttribute('aria-checked', on);
+      setTitle(sw, t(n.fx.off ? 'Turn the effect on' : 'Turn the effect off'));
+    }
     setText(q(row, '.fm-sch-sub'), sub);
     setTitle(row, `${name} · ${sub}`);
     setClass(row, 'is-picked', picked.has(n.id));
@@ -330,7 +413,7 @@ export class SchematicView {
     const tr = n.track;
     setClass(row, 'is-hidden', !!tr?.hidden);
     setClass(row, 'is-locked', !!tr?.locked);
-    if (tr) {
+    if (tr && n.kind === 'block') {
       const hl = tr.color ?? '';
       if ((row.dataset.hl ?? '') !== hl) { if (hl) row.dataset.hl = hl; else delete row.dataset.hl; }
       const btn = (act: string, on: boolean, ic: string, title: string): void => {
@@ -400,17 +483,13 @@ export class SchematicView {
       if (w.line.getAttribute('class') !== c) w.line.setAttribute('class', c);
     };
     if (g) {
-      for (const n of g.nodes) {
-        if (n.kind !== 'block' || !n.parent) continue;
-        const p = g.byId.get(n.parent);
-        if (p) link(n.id, p, n, n.parent === TABLE ? 'is-table' : 'is-parent');
+      for (const l of g.links) {
+        const a = g.byId.get(l.from), b = g.byId.get(l.to);
+        if (a && b) link(l.key, a, b, l.cls);
       }
-      const f = g.follow ? g.byId.get(g.follow) : null;
-      const cam = g.byId.get(CAMERA);
-      if (f && cam) link(CAMERA, f, cam, 'is-cam');
     }
     for (const [key, w] of this.wireEls) if (!seen.has(key)) { w.hit.remove(); w.line.remove(); this.wireEls.delete(key); }
-    setHidden(q(this.root, '.fm-sch-hint'), !!g && g.nodes.some((n) => n.kind === 'block' && n.parent !== TABLE));
+    if (this.modeNow === 'stage') setHidden(q(this.root, '.fm-sch-hint[data-for="stage"]'), !!g && g.nodes.some((n) => n.kind === 'block' && n.parent !== TABLE));
   }
 }
 
