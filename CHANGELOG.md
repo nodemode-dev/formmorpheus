@@ -2,6 +2,16 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.71.0 · 2026-12-13
+
+Timeline.
+
+### Fixed
+- On a narrow window, the right column (Layers, Properties, Objects, Library) opened over the Timeline too and hid the end of its bar, Remove Frame among it. It now opens over the Stage only.
+- The double arrows in the Sequencer's zoom buttons did nothing. The sideways one now fits the whole movie, the up-and-down one puts the tracks back to their usual height.
+- Alt with the wheel zoomed in time, the same as Ctrl. It now makes the tracks taller or shorter, in the Sequencer and in the Channels grid, keeping the row under the pointer in place.
+- Picking something outside the part of the Timeline in view did not bring it into view, or only sometimes (a layer above the tracks in view never, one below only when it was picked with its block). Any pick now scrolls the tracks up or down to its row, and along the frames when its block lies outside the frames in view, in the Sequencer and in the Channels grid.
+
 ## 0.70.0 · 2026-12-13
 
 Shape strokes.

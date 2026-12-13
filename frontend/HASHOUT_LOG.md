@@ -2,10 +2,21 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.70.0
-Last updated: 2026-12-13 · Shape strokes
+Current build version: v0.71.0
+Last updated: 2026-12-13 · Timeline
 
 ---
+
+## 0.71.0 · Timeline
+
+- refers-to: styles/studio.css :: narrow-window .fm-fr-dock; ui/timeline.ts :: zoom markup (zh-fit, zv-fit), act handler, wheel, revealSelected, pickedSpot, innerSpot, lastWhere, selection listener; ui/frames-grid.ts :: ROW (now let), ROW_MIN, ROW_MAX, wheel (Alt), revealPicked, shownPick; styles/frames.css :: .fm-fr-row height var(--fm-fr-row)
+- **Remove Frame behind the Layers panel.** Not reproducible at any width with the right column docked: the bar wraps inside the Timeline's width. It is reproducible under 1100 px, where the right column is a drawer opened from the title bar: the drawer was `position: absolute; inset-block: 0`, so it covered the whole main area from the top of the Stage to the bottom of the Timeline, and with it the end of the Timeline's bar (Insert Frame and Remove Frame are last). The drawer now sits in the Stage's grid row (`grid-row: 1 / 2; grid-column: 1 / -1`): an absolutely placed grid child takes its grid area as containing block, so `inset-block: 0` now means the Stage's row only.
+- **The double arrows.** They were bare SVG glyphs labelling the two zoom pairs, never buttons, so clicking them did nothing; people read them as reset buttons, reasonably. They are now buttons: `zh-fit` calls `fit()` (the whole movie across the view), `zv-fit` sets the track height back to 44 (the default `BLOCK_H`) and holds the scroll. Their titles go through `t()`; the older zoom titles there are still plain English, as before.
+- **Alt and the wheel.** The Sequencer treated Ctrl, Cmd and Alt the same (time zoom), and Ctrl+Shift for track height; the Channels grid treated Alt as Ctrl too. Alt now zooms vertically in both: track height in the Sequencer (Ctrl+Shift still does too), row height in the grid (20 to 64 px, a module value like CELL, written to `--fm-fr-row` on the grid so the names column matches the canvas). The row under the pointer is kept in place: the new scroll is the old content offset under the pointer times the ratio of row heights, minus the pointer's offset.
+- **Reveal on pick.** `revealSelected` only scrolled down, and only when the picked block's id changed: a layer picked above the view never scrolled, a layer picked without a block (or the same block again) never scrolled, a part inside a group was not found (`locate` only searches the top level), and nothing moved along the frames. Now: on a change of picked blocks, picked layer or picked part, the target is the part inside its opened group (its own row, walked like `innerFind`), else the block, else the layer's row; the lanes scroll up when its row is above 4 px and down when its bottom passes the zoom buttons; along the frames, the view moves to start a tenth of the span before the block when the block is wholly outside the frames in view (a block partly in view is left alone, so a click on a long block does not jump). Nothing moves during a Timeline drag. The Channels grid does the same once per new pick (`revealPicked`): the layer's row a third of the way down when out of view, and the block's start a tenth in.
+- **Hit and miss in the report.** Picking from the Layers panel picks the layer's block at the Playhead (or its first): picking the bottom group scrolled because its block was a new id below the view; the top one never could (no upward scroll); middle ones depended on whether their block was a new id and below. That matches what was seen.
+- **Not done here.** A part inside a group that is closed on the Timeline cannot show; the group's own row is revealed instead. 0.73.0 opens groups on the Timeline when they open in the Layers panel.
+
 
 ## 0.70.0 · Shape strokes
 

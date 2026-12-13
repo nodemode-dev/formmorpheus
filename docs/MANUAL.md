@@ -27,7 +27,11 @@ You can also drop pictures, video or sound anywhere on the window to bring them 
 - **Status bar**: shows the engine state, running jobs and short notices.
 - **Command search**: Ctrl+K lists every command. Type a few letters and press Enter.
 
-Drag the Timeline with the wheel: the wheel scrolls tracks, Shift+wheel or a sideways swipe moves in time, Ctrl+wheel zooms. Ctrl+= and Ctrl+- zoom, Ctrl+0 fits the whole movie.
+Drag the Timeline with the wheel: the wheel scrolls tracks, Shift+wheel or a sideways swipe moves in time, Ctrl+wheel (Cmd on a Mac) zooms in time, and Alt+wheel makes the tracks taller or shorter, keeping the track under the pointer in place. Ctrl+= and Ctrl+- zoom, Ctrl+0 fits the whole movie. In the zoom buttons at the foot of the Sequencer, the double arrows are buttons too: the sideways one fits the whole movie, the up-and-down one puts the tracks back to their usual height.
+
+Whatever you pick comes into view in the Timeline: a block, a layer or a part inside an opened group, picked in the Layers panel, Objects, the Stage or anywhere else, scrolls the tracks up or down to its row, and along the frames when it lies outside the frames in view.
+
+On a narrow window the right column opens over the Stage only, so the Timeline and the end of its bar stay in reach.
 
 ### The Build panel
 
@@ -86,7 +90,7 @@ The frame grid is the Timeline of the layers you picked: the active layer, every
 
 - The bar holds the same three modes as the Dream Timeline: **Compose**, **Perform** and **Keyframe** (Ctrl+1, Ctrl+2, Ctrl+3). Switching to Frames from Compose starts you in Keyframe, so what you change on the Stage is keyed; click Compose to go back to arranging.
 - Click a cell to move the Playhead there and pick the block under it; drag a picked block to move it in time. Click or drag in the numbers to scrub. Double-click a block to open it.
-- The wheel scrolls the layers; Shift with the wheel, or a sideways swipe, scrolls along the frames; Ctrl with the wheel (Cmd on a Mac) widens or narrows the frame cells about the frame under the pointer.
+- The wheel scrolls the layers; Shift with the wheel, or a sideways swipe, scrolls along the frames; Ctrl with the wheel (Cmd on a Mac) widens or narrows the frame cells about the frame under the pointer; Alt with the wheel makes the rows taller or shorter.
 - Every block is a clip with its own span. A new drawing made in Frames starts on the current layer at the Playhead and runs 10 frames, or 5 or 1 when the layer has less room before its next block. Drag a block's right edge (the pointer turns to a double arrow) to lengthen or shorten it; hold **Alt** while you drag to retime it instead, so its keys and drawings stretch or squeeze in proportion. A retime stops before two keys or drawings would meet and at the next block on the layer.
 - Click a layer's name to make it the current layer and pick its block at the Playhead (or its first block), so the layer, the block and Properties always agree. Double-click the name to rename it.
 - A layer with keyed blocks has an arrow before its eye: click it (or right-click the layer, Show Key Channels) to open each block's row and one row per animated lane of that block, such as Move and Scale or Opacity. Each channel is one continuous track: a band across its keyed stretch, and between two keys the shape of the easing, rising from the left key to the right one (flat and dashed for Hold). A key's mark says its easing too: a diamond for Linear, a circle for a smooth ease, a square for Hold.
