@@ -2,6 +2,13 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.70.0 · 2026-12-13
+
+Shape strokes.
+
+### Fixed
+- A shape's stroke set to Inside or Outside looked jagged along the outline, and a thin line of the fill could show at its edge. Both now have the same smooth edge as a Center stroke, on the Stage and in what you export.
+
 ## 0.69.0 · 2026-12-13
 
 Vector speed and words.

@@ -2,10 +2,21 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.69.0
-Last updated: 2026-12-13 · Vector speed and words
+Current build version: v0.70.0
+Last updated: 2026-12-13 · Shape strokes
 
 ---
+
+## 0.70.0 · Shape strokes
+
+- refers-to: engine/shape-draw.ts :: paintShape (fill and stroke order), opaqueFill, edgeStroke
+- **The report.** A shape's stroke looked pixelated with Align set to Inside or Outside, never with Center.
+- **Cause.** Inside and Outside stroked the outline at twice the width and clipped it to the shape (inside) or to a huge rectangle minus the shape with even-odd (outside). How smooth a canvas clip's edge is depends on the browser and the drawing backend: Chromium can rasterise a clip without antialiasing on some GPU paths, which is the jagged edge. Even with a smoothed clip, the fill's soft edge and the stroke's soft edge each let a little of the background through on the same pixels, so a faint seam of fill or background showed along the outline (seen in the browser run as a grey hairline under an inside-stroked rectangle). The outside clip's rectangle also reached 10 000 pixels past the shape, which costs precision in the clip.
+- **Fix.** No clip. `edgeStroke` draws into a layer the size of what the stroke covers on screen (the shape's box plus the stroke, mapped through the current transform and held to the canvas), with the same transform and stroke settings, then copies it onto the canvas. In the layer the doubled stroke is cut by compositing with the filled outline, which is antialiased like any fill: `destination-in` keeps the inside half, `destination-out` the outside half.
+- **No seam with an opaque fill.** When the fill is opaque (a solid, or a gradient with every stop opaque, at full fill opacity) it is painted in the same layer instead of first on the canvas. Inside: fill, then the stroke with `source-atop`, so the stroke takes the fill's own edge coverage and nothing of the fill is left at the rim. Outside: the stroke, the outline filled with the stroke color, then the fill on top, so the fill's soft edge blends into the stroke and not into what is behind. A see-through fill keeps the old order (fill on the canvas, then the cut stroke); it has no hard seam to hide.
+- **Cost.** One layer per inside or outside stroked shape per draw, the size of the shape on screen. Center strokes are drawn as before.
+- **Checked.** An in-page render of a rectangle and an ellipse with a 60 px stroke at 0.2 scale, Inside, Center and Outside, before and after the change, compared at 6x.
+
 
 ## 0.69.0 · Vector speed and words
 
