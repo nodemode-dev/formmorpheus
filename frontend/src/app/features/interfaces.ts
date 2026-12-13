@@ -27,6 +27,7 @@ import { srcFrame } from '../../engine/retime';
 import { FrameGrid, hiddenLanes, setLaneHidden } from '../../ui/frames-grid';
 import { FramesDock, type DockSymbols } from '../../ui/frames-dock';
 import { LayersTree } from '../../ui/layers-tree';
+import { installFolders } from './folders';
 import { TimelineTabs } from '../../ui/timeline-tabs';
 import { vecIndexAt, vecStarts } from '../../engine/vector';
 import { trimInner } from '../../engine/group-inner-ops';
@@ -420,6 +421,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     const id = menuLayer ?? layers.activeId();
     return m && id && trackById(m, id) ? id : null;
   };
+  const folders = installFolders(kit, layers, layerOf);
 
   /** The easing the picked keys share, or null when they differ or none is picked. */
   const pickedEase = (): Ease | null => {
@@ -856,7 +858,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   const COLOR_MENU: MenuItem = { label: 'Layer Color', items: ['frames-layer-color-red', 'frames-layer-color-orange', 'frames-layer-color-yellow', 'frames-layer-color-green', 'frames-layer-color-teal', 'frames-layer-color-blue', 'frames-layer-color-purple', 'frames-layer-color-pink', '-', 'frames-layer-color-none'] };
   const EASE_MENU: MenuItem = { label: 'Easing', items: EASES_MENU.map(([e]) => `frames-key-${e}`) };
   const TIMELINE_MENU: MenuItem = { label: 'Timeline', items: ['frames-layer-pin', 'frames-only-layer', 'frames-layer-channels', '-', 'frames-all-layers'] };
-  const LAYER_ITEMS: MenuItem[] = ['frames-select-layer-keys', 'frames-paste-keys', '-', 'frames-rename-layer', 'frames-duplicate-layer', COLOR_MENU, TIMELINE_MENU, 'lib-save-clip', '-', 'frames-new-layer', 'frames-new-fbf-layer', 'frames-delete-layer'];
+  const LAYER_ITEMS: MenuItem[] = ['frames-select-layer-keys', 'frames-paste-keys', '-', 'frames-rename-layer', 'frames-duplicate-layer', COLOR_MENU, TIMELINE_MENU, folders.layerItems, 'lib-save-clip', '-', 'frames-new-layer', 'frames-new-fbf-layer', 'frames-delete-layer'];
   layerMenu.setItems(LAYER_ITEMS);
   layerMenu.onClose = () => { setTimeout(() => { menuLayer = null; }, 0); };
   const keyMenu = new PopupMenu(commands, null, true);
@@ -920,6 +922,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       menuLayer = id;
       layerMenu.openAt(x, y);
     },
+    folderMenu: (id, x, y) => folders.menu(id, x, y),
     drop: (raw, at) => {
       const what = parseLibDrop(raw);
       if (!what) return;

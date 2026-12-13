@@ -2,7 +2,9 @@ import type { Engine } from '../engine/engine';
 import type { Content, Movie, Track } from '../engine/types';
 import { groupCtx } from '../engine/group-ctx';
 import { ownerGroup } from '../engine/group-inner-ops';
-import { groupsOn, layerKind, layerTree, listOf, moveLayer, moveLayerTo, renameLayer, setLayerHidden, setLayerLocked, setLayerPinned, type LayerKind, type LayerNode } from '../engine/layer-ops';
+import { groupsOn, layerKind, layerTree, listOf, moveLayer, moveLayerTo, renameLayer, setLayerHidden, setLayerLocked, setLayerPinned, updateTrack, type LayerKind, type LayerNode } from '../engine/layer-ops';
+import { FILTER_RGB, folderById, folderCount, moveFolder, placeLayer, renameFolder, setFolderLayers } from '../engine/folder-ops';
+import type { LayerFolder } from '../engine/types';
 import { el, q, setClass, setHidden, setTitle } from './dom';
 import { promptName } from './dialogs';
 import { layerPick } from './layer-pick';
@@ -12,6 +14,8 @@ import { icon } from './icons';
 /** What the Layers panel asks of the window: a layer's right-click menu, and a Library row let go on it. */
 export interface LayersTreeHooks {
   layerMenu(trackId: string, x: number, y: number, inner: boolean): void;
+  /** A folder's right-click menu. */
+  folderMenu(folderId: string, x: number, y: number): void;
   /** `raw` is the dragged row's value; `on` a layer to put it on at the Playhead, or `newAt` where a new layer goes first. */
   drop(raw: string, target: { on: string } | { newAt: number; parent: string | null }): void;
 }
@@ -44,8 +48,11 @@ export class LayersTree {
   private readonly rows = new Map<string, HTMLElement>();
   private readonly nodes = new Map<string, LayerNode>();
   private readonly open = new Set<string>();
+  /** Folders whose layers are folded away (the panel's own view, not saved). */
+  private readonly shutFolders = new Set<string>();
   private queued = 0;
-  private drag: { id: string; y0: number; pointer: number; on: boolean; to: { parent: string | null; at: number } | null } | null = null;
+  /** A row being dragged: a layer's id, or `f:` and a folder's. `to.at` is the place in the target list without the dragged rows; `folder` the folder a top-level place is in. */
+  private drag: { id: string; y0: number; pointer: number; on: boolean; to: { parent: string | null; at: number; folder?: string | null } | null } | null = null;
   private dropAt: { on: string } | { newAt: number; parent: string | null } | null = null;
   hooks: LayersTreeHooks | null = null;
 
@@ -53,6 +60,7 @@ export class LayersTree {
     this.root = el(`<section class="fm-lt" aria-label="${t('Layers')}">
 <header class="fm-lt-head"><span class="fm-lt-title">${t('Layers')}</span><span class="fm-lt-gap"></span>
 <button class="fm-lt-hb" type="button" data-run="frames-new-fbf-layer" title="${t('New Frame-by-Frame Layer')}">${icon('paintbrush', 14)}</button>
+<button class="fm-lt-hb" type="button" data-run="folder-new" title="${t('New Folder: the active layer and the picked ones')}">${icon('folder', 14)}</button>
 <button class="fm-lt-hb" type="button" data-run="frames-new-layer" title="${t('New Layer')}">${icon('plus', 15)}</button>
 <button class="fm-lt-hb" type="button" data-run="frames-delete-layer" title="${t('Delete Layer')}">${icon('delete', 15)}</button>
 </header>
@@ -70,6 +78,8 @@ export class LayersTree {
     this.list.addEventListener('click', (e) => this.click(e));
     this.list.addEventListener('dblclick', (e) => this.rename(e));
     this.list.addEventListener('contextmenu', (e) => {
+      const fid = this.folderAt(e.target);
+      if (fid && this.hooks) { e.preventDefault(); this.hooks.folderMenu(fid, e.clientX, e.clientY); return; }
       const n = this.nodeOf(e.target);
       if (!n || !this.hooks) return;
       e.preventDefault();
@@ -123,6 +133,24 @@ export class LayersTree {
     return this.engine.selection.track;
   }
 
+  /** The folder of a folder row under `target`. */
+  private folderAt(target: EventTarget | null): string | null {
+    return (target as HTMLElement | null)?.closest<HTMLElement>('.fm-lt-row')?.dataset.folder ?? null;
+  }
+
+  /** Folder row clicks: the fold, and the eye, lock and Timeline box of all its layers at once. */
+  private folderClick(e: MouseEvent, fid: string): void {
+    const m = this.engine.movie;
+    if (!m || !folderById(m, fid)) return;
+    const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
+    const flip = (field: 'hidden' | 'locked' | 'pinned'): boolean => { const c = folderCount(m, fid, field); return c.on < c.all; };
+    if (act === 'eye') { const on = flip('hidden'); this.engine.run(on ? 'Hide Folder' : 'Show Folder', (mv) => setFolderLayers(mv, fid, 'hidden', on)); return; }
+    if (act === 'lock') { const on = flip('locked'); this.engine.run(on ? 'Lock Folder' : 'Unlock Folder', (mv) => setFolderLayers(mv, fid, 'locked', on)); return; }
+    if (act === 'pin') { const on = flip('pinned'); this.engine.view((mv) => setFolderLayers(mv, fid, 'pinned', on)); this.schedule(); return; }
+    if (this.shutFolders.has(fid)) this.shutFolders.delete(fid); else this.shutFolders.add(fid);
+    this.schedule();
+  }
+
   private nodeOf(target: EventTarget | null): LayerNode | null {
     const id = (target as HTMLElement | null)?.closest<HTMLElement>('.fm-lt-row')?.dataset.id;
     return id ? this.nodes.get(id) ?? null : null;
@@ -148,6 +176,8 @@ export class LayersTree {
 
   private click(e: MouseEvent): void {
     if (this.suppressClick) { this.suppressClick = false; return; }
+    const fid = this.folderAt(e.target);
+    if (fid) { this.folderClick(e, fid); return; }
     const n = this.nodeOf(e.target);
     if (!n) return;
     const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
@@ -171,6 +201,15 @@ export class LayersTree {
   private toggleQuiet(id: string, on: boolean): void { if (on) this.open.add(id); else this.open.delete(id); }
 
   private rename(e: MouseEvent): void {
+    const fid = this.folderAt(e.target);
+    const f = fid && this.engine.movie ? folderById(this.engine.movie, fid) : null;
+    if (f && !(e.target as HTMLElement).closest('[data-act]')) {
+      // the first click of the double-click folded it: open it again
+      this.shutFolders.delete(f.id);
+      this.schedule();
+      void promptName(t('Rename Folder'), f.name).then((name) => { if (name) this.engine.run('Rename Folder', (m) => renameFolder(m, f.id, name)); });
+      return;
+    }
     const n = this.nodeOf(e.target);
     if (!n || (e.target as HTMLElement).closest('[data-act]')) return;
     const tr = n.track;
@@ -198,6 +237,8 @@ export class LayersTree {
 
   private down(e: PointerEvent): void {
     if (e.button !== 0 || (e.target as HTMLElement).closest('[data-act]')) return;
+    const fid = this.folderAt(e.target);
+    if (fid) { this.drag = { id: `f:${fid}`, y0: e.clientY, pointer: e.pointerId, on: false, to: null }; return; }
     const n = this.nodeOf(e.target);
     if (!n || n.track.locked) return;
     this.drag = { id: n.track.id, y0: e.clientY, pointer: e.pointerId, on: false, to: null };
@@ -208,7 +249,7 @@ export class LayersTree {
     const n = this.nodes.get(id);
     if (!n) return [];
     const parent = n.group?.id ?? '';
-    return Array.from(this.list.querySelectorAll<HTMLElement>('.fm-lt-row')).filter((r) => (this.nodes.get(r.dataset.id ?? '')?.group?.id ?? '') === parent);
+    return Array.from(this.list.querySelectorAll<HTMLElement>('.fm-lt-row[data-id]')).filter((r) => (this.nodes.get(r.dataset.id ?? '')?.group?.id ?? '') === parent);
   }
 
   private move(e: PointerEvent): void {
@@ -219,36 +260,82 @@ export class LayersTree {
     setClass(this.rows.get(d.id) ?? null, 'is-dragging', true);
     // the row under the pointer: its middle on a layer that holds a group puts the layer inside that group (at its
     // top); above or below the middle puts it before or after that row, among that row's own neighbours
-    const rows = Array.from(this.list.querySelectorAll<HTMLElement>('.fm-lt-row')).filter((r) => r.dataset.id !== d.id && !this.inside(r.dataset.id ?? '', d.id));
-    let into: string | null = null;
-    let hit: HTMLElement | null = null, after = false;
+    const m = this.engine.movie;
+    if (!m) return;
+    const dragFolder = d.id.startsWith('f:') ? d.id.slice(2) : null;
+    // a dragged folder carries its layers and what is open under them
+    const carried = (r: HTMLElement): boolean => {
+      if (!dragFolder) return r.dataset.id === d.id || this.inside(r.dataset.id ?? '', d.id);
+      if (r.dataset.folder === dragFolder) return true;
+      const top = this.topOf(r.dataset.id ?? '');
+      return !!top && top.folder === dragFolder;
+    };
+    const rows = Array.from(this.list.querySelectorAll<HTMLElement>('.fm-lt-row')).filter((r) => !carried(r));
+    let hit: HTMLElement | null = null;
+    let b: DOMRect | null = null;
     for (const r of rows) {
-      const b = r.getBoundingClientRect();
-      if (e.clientY < b.top || e.clientY > b.bottom) continue;
-      hit = r;
-      const n = this.nodes.get(r.dataset.id ?? '');
-      const g = n ? groupsOn(n.track)[0] : undefined;
-      if (g && e.clientY > b.top + b.height / 4 && e.clientY < b.bottom - b.height / 4) into = g.id;
-      else after = e.clientY > b.top + b.height / 2;
+      const rb = r.getBoundingClientRect();
+      if (e.clientY < rb.top || e.clientY > rb.bottom) continue;
+      hit = r; b = rb;
       break;
     }
-    for (const [id, r] of this.rows) setClass(r, 'is-drop', !!into && id === hit?.dataset.id);
-    if (into) { d.to = { parent: into, at: 0 }; setHidden(this.line, true); return; }
-    const top = rows.filter((r) => !this.nodes.get(r.dataset.id ?? '')?.group);
-    if (!hit) {
-      // past the last row: the bottom of the movie's own layers
-      d.to = { parent: null, at: top.length };
+    for (const r of this.rows.values()) setClass(r, 'is-drop', false);
+    // the movie's own layers without the dragged ones: the places a top-level drop counts in
+    const rest = m.tracks.filter((x) => (dragFolder ? x.folder !== dragFolder : x.id !== d.id));
+    if (!hit || !b) {
+      // past the last row: the bottom of the movie's own layers, out of any folder
+      d.to = { parent: null, at: rest.length, folder: null };
       const last = rows[rows.length - 1];
-      if (last) this.showLine(last.getBoundingClientRect().bottom, top[top.length - 1] ?? last);
+      if (last) this.showLine(last.getBoundingClientRect().bottom, undefined); else setHidden(this.line, true);
+      return;
+    }
+    const mid = e.clientY > b.top + b.height / 4 && e.clientY < b.bottom - b.height / 4;
+    const after = e.clientY > b.top + b.height / 2;
+    const fid = hit.dataset.folder;
+    if (fid) {
+      const first = rest.findIndex((x) => x.folder === fid);
+      let last = first;
+      while (first >= 0 && rest[last + 1]?.folder === fid) last++;
+      // the middle of a folder row (or under it while it is open) puts a layer at the top of that folder
+      if (!dragFolder && (mid || (after && !this.shutFolders.has(fid)))) {
+        d.to = { parent: null, at: first >= 0 ? first : rest.length, folder: fid };
+        setClass(hit, 'is-drop', true);
+        setHidden(this.line, true);
+        return;
+      }
+      if (first < 0) { d.to = null; setHidden(this.line, true); return; }
+      d.to = { parent: null, at: after ? last + 1 : first, folder: null };
+      this.showLine(after ? b.bottom : b.top, hit);
       return;
     }
     const n = this.nodes.get(hit.dataset.id ?? '');
-    const parent = n?.group?.id ?? null;
-    const sib = rows.filter((r) => (this.nodes.get(r.dataset.id ?? '')?.group?.id ?? null) === parent);
-    const i = sib.indexOf(hit);
-    d.to = { parent, at: after ? i + 1 : i };
-    const b = hit.getBoundingClientRect();
+    if (!n) { d.to = null; setHidden(this.line, true); return; }
+    const g = groupsOn(n.track)[0];
+    if (n.group || (g && mid && !dragFolder)) {
+      if (dragFolder) { d.to = null; setHidden(this.line, true); return; }
+      // into a group (the middle of a layer that holds one), or among a group's own layers
+      if (g && mid) { d.to = { parent: g.id, at: 0 }; setClass(hit, 'is-drop', true); setHidden(this.line, true); return; }
+      const parent = n.group?.id ?? null;
+      const sib = rows.filter((r) => (this.nodes.get(r.dataset.id ?? '')?.group?.id ?? null) === parent && !!r.dataset.id);
+      const i = sib.indexOf(hit);
+      d.to = { parent, at: after ? i + 1 : i };
+      this.showLine(after ? b.bottom : b.top, hit);
+      return;
+    }
+    // among the movie's own layers: a layer of a folder takes the dropped layer into that folder
+    const i = rest.findIndex((x) => x.id === n.track.id);
+    d.to = { parent: null, at: after ? i + 1 : i, folder: dragFolder ? null : n.track.folder ?? null };
     this.showLine(after ? b.bottom : b.top, hit);
+  }
+
+  /** The movie's own layer a row belongs to: itself, or the top layer it is opened under. */
+  private topOf(id: string): import('../engine/types').Track | null {
+    let n = this.nodes.get(id);
+    while (n?.group) {
+      const gid = n.group.id;
+      n = [...this.nodes.values()].find((x) => x.track.content.some((c) => c.id === gid));
+    }
+    return n?.track ?? null;
   }
 
   /** Whether row `id` is a layer inside one of layer `of`'s groups (shown under it). */
@@ -275,16 +362,31 @@ export class LayersTree {
     this.suppressClick = true;
     setTimeout(() => { this.suppressClick = false; }, 0);
     const m = this.engine.movie;
-    const own = m ? listOf(m.tracks, d.id) : null;
     const to = d.to;
-    if (!m || !own || !to || e.type === 'pointercancel') return;
+    if (!m || !to || e.type === 'pointercancel') return;
+    if (d.id.startsWith('f:')) {
+      const fid = d.id.slice(2);
+      const from = m.tracks.findIndex((x) => x.folder === fid);
+      if (from !== to.at) this.engine.run('Move Folder', (mv) => moveFolder(mv, fid, to.at));
+      return;
+    }
+    const own = listOf(m.tracks, d.id);
+    if (!own) return;
+    // `to.at` already leaves the dragged layer out of its list
     const from = own.list.findIndex((x) => x.id === d.id);
     const same = (own.group?.id ?? null) === to.parent;
-    // within one list the place counts the layer itself, so a slot below it is one less once it is lifted out
-    const at = same && to.at > from ? to.at - 1 : to.at;
-    if (same && at === from) return;
-    if (to.parent && to.parent !== own.group?.id) this.open.add(to.parent);
-    this.engine.run('Move Layer', (mv) => (same ? moveLayer(mv, d.id, at) : moveLayerTo(mv, d.id, to.parent, at)));
+    if (!to.parent) {
+      const folder = to.folder ?? null;
+      if (same && to.at === from && (own.list[from].folder ?? null) === folder) return;
+      if (folder) this.shutFolders.delete(folder);
+      this.engine.run('Move Layer', (mv) => (same ? placeLayer(mv, d.id, to.at, folder) : placeLayer(moveLayerTo(mv, d.id, null, to.at), d.id, to.at, folder)));
+      return;
+    }
+    if (same && to.at === from) return;
+    if (to.parent !== own.group?.id) this.open.add(to.parent);
+    // a layer put inside a group leaves its folder: folders hold the movie's own layers only
+    const loose = (mv: Movie): Movie => updateTrack(mv, d.id, (x) => { const { folder: _f, ...r } = x; return r; });
+    this.engine.run('Move Layer', (mv) => loose(same ? moveLayer(mv, d.id, to.at) : moveLayerTo(mv, d.id, to.parent, to.at)));
   }
 
   private showLine(clientY: number, indentFrom: HTMLElement | undefined): void {
@@ -308,14 +410,19 @@ export class LayersTree {
     if (n && row) {
       const r = row.getBoundingClientRect();
       const band = Math.min(6, r.height / 4);
-      const sib = this.siblings(n.track.id);
-      const i = sib.indexOf(row);
+      // a place among the movie's own layers counts in the movie's list, folded folders and all
+      const i = n.group ? this.siblings(n.track.id).indexOf(row) : (this.engine.movie?.tracks.findIndex((x) => x.id === n.track.id) ?? 0);
       if (e.clientY < r.top + band) { target = { newAt: i, parent: n.group?.id ?? null }; this.showLine(r.top, row); }
       else if (e.clientY > r.bottom - band) { target = { newAt: i + 1, parent: n.group?.id ?? null }; this.showLine(r.bottom, row); }
       else { target = { on: n.track.id }; setHidden(this.line, true); }
+    } else if (row?.dataset.folder) {
+      // on a folder row: a new layer just above the folder
+      const fid = row.dataset.folder;
+      target = { newAt: Math.max(0, this.engine.movie?.tracks.findIndex((x) => x.folder === fid) ?? 0), parent: null };
+      this.showLine(row.getBoundingClientRect().top, row);
     } else {
       const top = Array.from(this.list.querySelectorAll<HTMLElement>('.fm-lt-row')).filter((r2) => !this.nodes.get(r2.dataset.id ?? '')?.group);
-      target = { newAt: top.length, parent: null };
+      target = { newAt: this.engine.movie?.tracks.length ?? top.length, parent: null };
       const last = top[top.length - 1];
       if (last) this.showLine(last.getBoundingClientRect().bottom, last); else setHidden(this.line, true);
     }
@@ -371,8 +478,32 @@ export class LayersTree {
     const seen = new Set<string>();
     const active = this.activeId();
     let prev: Element | null = null;
+    const place = (row: HTMLElement): void => {
+      const want: Element | null = prev ? prev.nextElementSibling : this.list.firstElementChild;
+      if (want !== row) this.list.insertBefore(row, want);
+      prev = row;
+    };
+    // a folder's row comes before its first layer; its layers (and what is opened under them) sit one step in
+    let inFolder: LayerFolder | null = null;
     for (const n of nodes) {
       const id = n.track.id;
+      if (!n.group) {
+        const f = m && n.track.folder ? folderById(m, n.track.folder) : null;
+        if (f && f !== inFolder) {
+          const key = `f:${f.id}`;
+          seen.add(key);
+          let frow = this.rows.get(key);
+          if (!frow) {
+            frow = el(`<div class="fm-lt-row fm-lt-folder" role="treeitem" tabindex="-1"><button class="fm-lt-ic fm-lt-fold" type="button" data-act="fold"></button><button class="fm-lt-ic fm-lt-tl" type="button" role="checkbox" data-act="pin"></button><span class="fm-lt-kind" aria-hidden="true">${icon('folder', 13)}</span><span class="fm-lt-name"></span><span class="fm-lt-look" aria-hidden="true"></span><span class="fm-lt-chip" aria-hidden="true"></span><button class="fm-lt-ic" type="button" data-act="eye"></button><button class="fm-lt-ic" type="button" data-act="lock"></button></div>`);
+            frow.dataset.folder = f.id;
+            this.rows.set(key, frow);
+          }
+          place(frow);
+          this.patchFolderRow(frow, f, m!);
+        }
+        inFolder = f;
+      }
+      if (inFolder && this.shutFolders.has(inFolder.id)) continue;
       seen.add(id);
       this.nodes.set(id, n);
       let row = this.rows.get(id);
@@ -381,19 +512,68 @@ export class LayersTree {
         row.dataset.id = id;
         this.rows.set(id, row);
       }
-      const want: Element | null = prev ? prev.nextElementSibling : this.list.firstElementChild;
-      if (want !== row) this.list.insertBefore(row, want);
-      prev = row;
-      this.patchRow(row, n, active);
+      place(row);
+      this.patchRow(row, n, active, inFolder ? 1 : 0);
     }
     for (const [id, row] of this.rows) if (!seen.has(id)) { row.remove(); this.rows.delete(id); }
     // the drop line stays the list's last child, after every row
     if (this.list.lastElementChild !== this.line) this.list.appendChild(this.line);
   }
 
-  private patchRow(row: HTMLElement, n: LayerNode, active: string | null): void {
+  /** A folder's row: its fold, the Timeline box, eye and lock of all its layers (a dash when only some), its name and look. */
+  private patchFolderRow(row: HTMLElement, f: LayerFolder, m: Movie): void {
+    const name = q(row, '.fm-lt-name');
+    if (name.textContent !== f.name) name.textContent = f.name;
+    setTitle(name, f.name);
+    const shut = this.shutFolders.has(f.id);
+    const fold = q<HTMLButtonElement>(row, '[data-act="fold"]');
+    const fs = shut ? 'shut' : 'open';
+    if (fold.dataset.state !== fs) { fold.dataset.state = fs; fold.innerHTML = icon(shut ? 'chevronRight' : 'chevronDown', 12); }
+    setTitle(fold, t(shut ? 'Show its layers' : 'Hide its layers'));
+    const k = q(row, '.fm-lt-kind');
+    const ks = shut ? 'shut' : 'open';
+    if (k.dataset.state !== ks) { k.dataset.state = ks; k.innerHTML = icon(shut ? 'folder' : 'folderOpen', 13); }
+    setTitle(k, t('Folder'));
+    const state = (field: 'hidden' | 'locked' | 'pinned'): 'all' | 'some' | 'none' => {
+      const c = folderCount(m, f.id, field);
+      return c.on === 0 ? 'none' : c.on === c.all ? 'all' : 'some';
+    };
+    const pin = state('pinned');
+    const tl = q<HTMLButtonElement>(row, '[data-act="pin"]');
+    if (tl.dataset.state !== pin) {
+      tl.dataset.state = pin;
+      tl.innerHTML = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/>${pin === 'all' ? '<path d="M5 8.2l2 2 4-4.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>' : pin === 'some' ? '<path d="M5.5 8h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>' : ''}</svg>`;
+    }
+    tl.setAttribute('aria-checked', pin === 'all' ? 'true' : pin === 'some' ? 'mixed' : 'false');
+    setTitle(tl, t(pin === 'all' ? 'Its layers show in the Timeline: click to clear them all' : 'Show all its layers in the Timeline'));
+    const btn = (act: string, s: 'all' | 'some' | 'none', on: string, off: string, title: string): void => {
+      const b = q<HTMLButtonElement>(row, `[data-act="${act}"]`);
+      if (b.dataset.state !== s) { b.dataset.state = s; b.innerHTML = icon(s === 'all' ? on : off, 13); }
+      setTitle(b, t(title));
+      b.setAttribute('aria-pressed', s === 'all' ? 'true' : s === 'some' ? 'mixed' : 'false');
+    };
+    const hid = state('hidden'), lock = state('locked');
+    btn('eye', hid, 'eyeOff', 'eye', hid === 'all' ? 'Show Its Layers' : 'Hide Its Layers');
+    btn('lock', lock, 'lock', 'unlock', lock === 'all' ? 'Unlock Its Layers' : 'Lock Its Layers');
+    // its opacity and color filter, when set, as a small swatch and a percent after the name
+    const look = q(row, '.fm-lt-look');
+    const rgb = f.filter ? FILTER_RGB[f.filter].map((v) => Math.round(v * 255)).join(',') : '';
+    const pct = f.opacity !== undefined ? `${Math.round(f.opacity * 100)}%` : '';
+    const sig = `${rgb}|${pct}`;
+    if (look.dataset.sig !== sig) {
+      look.dataset.sig = sig;
+      look.innerHTML = `${rgb ? `<i style="background: rgb(${rgb})"></i>` : ''}${pct ? `<b>${pct}</b>` : ''}`;
+    }
+    setClass(row, 'is-hidden', hid === 'all');
+    setClass(row, 'is-locked', lock === 'all');
+    setClass(row, 'is-shut', shut);
+    const hl = f.color ?? '';
+    if ((row.dataset.hl ?? '') !== hl) { if (hl) row.dataset.hl = hl; else delete row.dataset.hl; }
+  }
+
+  private patchRow(row: HTMLElement, n: LayerNode, active: string | null, step = 0): void {
     const tr: Track = n.track;
-    const depth = String(n.depth);
+    const depth = String(n.depth + step);
     if (row.style.getPropertyValue('--depth') !== depth) row.style.setProperty('--depth', depth);
     const kind = layerKind(tr);
     const k = q(row, '.fm-lt-kind');

@@ -27,6 +27,7 @@ import { srcFrame } from './retime';
 import { transitionAt, tracksHaveTransition } from './transitions';
 import { mixTransition } from './transition-draw';
 import { visibleMovie } from './hide-ops';
+import { folderLook } from './folder-ops';
 import { drawSubtitles } from './subtitles';
 import { vecIndexAt, vecStarts } from './vector';
 import { drawVectorFrame } from './vector-draw';
@@ -657,7 +658,7 @@ export class Renderer {
       if (t.hidden) continue;
       const c = t.content.find((x) => frame >= x.start && frame < end(x));
       if (!c || c.opacity <= 0) continue;
-      const a = animate(c, frame - c.start);
+      const a = folderLook(movie, t, animate(c, frame - c.start));
       if (a.opacity <= 0) continue;
       if (c.kind === 'adjust') {
         // filters everything drawn on the tracks below (shape-adjust.ts)

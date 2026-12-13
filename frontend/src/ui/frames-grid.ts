@@ -1120,7 +1120,9 @@ export class FrameGrid {
       setHidden(q(row, '[data-act="lock"]'), line.inner);
       // no tree: a layer inside a group says where it is in its name instead of an indent
       const holder = line.inner && !this.scope ? groupOfTrack(m.tracks, track.id) : null;
-      setText(q(row, '.fm-fr-name'), holder ? `${holder.name} / ${track.name}` : track.name);
+      const folder = !line.inner && !this.scope && track.folder ? m.folders?.find((f) => f.id === track.folder) : null;
+      const from = holder?.name ?? folder?.name;
+      setText(q(row, '.fm-fr-name'), from ? `${from} / ${track.name}` : track.name);
       const eye = q<HTMLButtonElement>(row, '[data-act="eye"]');
       const lock = q<HTMLButtonElement>(row, '[data-act="lock"]');
       const eyeState = track.hidden ? 'off' : 'on';
