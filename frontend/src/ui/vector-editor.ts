@@ -167,6 +167,7 @@ export class VectorEditor {
 </div>
 </div>
 <div class="fm-vec-row fm-vec-row2">
+<span class="fm-vec-current" role="status" aria-live="polite"><span class="fm-vec-current-ic" aria-hidden="true"></span><span class="fm-vec-current-name"></span></span>
 <label class="fm-vec-num" title="${t('Brush size')}"><span>${t('Size')}</span><input type="range" min="1" max="120" value="8" data-v="size"></label>
 <label class="fm-vec-num" title="${t('Smoothing')}"><span>${t('Smooth')}</span><input type="range" min="0" max="100" value="45" data-v="smooth"></label>
 <button class="fm-vec-btn fm-vec-snap" type="button" data-act="snap" aria-pressed="true" title="${t('Snap: shapes and Pen points snap to path points, line ends and the frame edges and centre')} (;)" aria-label="${t('Snap')}"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 2.5v5a4 4 0 0 0 8 0v-5M4 5h2.5M9.5 5H12"/></svg></button>
@@ -704,6 +705,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       if (b.getAttribute('aria-pressed') !== want) b.setAttribute('aria-pressed', want);
     }
     this.layout.patch(this.tool);
+    this.patchCurrent();
     const two = this.picked.length >= 2;
     for (const b of Array.from(this.bar.querySelectorAll<HTMLButtonElement>('[data-op]'))) if (b.disabled === two) b.disabled = !two;
     const del = q<HTMLButtonElement>(this.bar, '[data-act="delete"]');
@@ -1252,6 +1254,19 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     } else if (d.kind === 'move' || d.kind === 'bend') this.engine.endGesture();
     this.patchBar();
     this.schedule();
+  }
+
+  /** The tool in use at the start of the control row, its icon and short name; written only when the tool changes. */
+  private shownTool = '';
+  private patchCurrent(): void {
+    const tool = directMerged() && this.tool === 'points' ? 'direct' : this.tool;
+    if (tool === this.shownTool) return;
+    this.shownTool = tool;
+    const row = TOOLS.find(([id]) => id === tool);
+    if (!row) return;
+    q(this.bar, '.fm-vec-current-ic').innerHTML = icon(row[1], 16);
+    setText(q(this.bar, '.fm-vec-current-name'), t(row[2]).split(':')[0]);
+    q(this.bar, '.fm-vec-current').title = t(row[2]);
   }
 
   /** The shape tools' options in the control bar. */
