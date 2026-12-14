@@ -165,10 +165,18 @@ Double-click a vector block, or use Content > Draw on Vector Drawing, to open it
   - **Auto Fill.** A closed loop also fills its inside with the color, under the lines.
 
   Hold Shift as you press to draw a straight line of even width. A finished line keeps only the points it needs, and its outline is a smooth curve through them. The brush settings are kept for the next session.
-- **Stroke Eraser** (E) removes each whole stroke or fill you drag across.
+- **Eraser** (E) cuts what you drag across, as wide as Size: a line loses the stretch under it and the rest stays as separate lines, and a fill loses the area under it. Its menu chooses what it cuts:
+  - **Cut Everything.**
+  - **Cut Lines.**
+  - **Cut Fills.**
+  - **Cut Picked:** only the items picked with Select Strokes.
+  - **Whole Lines:** removes each whole line or fill you touch, as the old Stroke Eraser did.
+
+  A cut end is blunt, and an end the eraser did not reach keeps its taper.
+- **Close Gap** (G): draw a short line across an opening in your lines. The two line ends nearest to it are joined by an invisible gap line, so Fill finds a closed area there. Gap lines show dashed while the drawing is open, are never drawn on the Stage or in what you export, and the Eraser removes them like any line.
 - **Select Strokes** (V) picks strokes and fills (Shift adds to the pick); drag to move them, Delete to remove them. The color well recolors what is picked.
 - **Edit Points** (A) shows the points of the stroke you click; drag one to bend the stroke.
-- **Fill** (K) fills the closed area under the click with the color. Fill gaps lets lines that do not quite meet still close an area; when no closed area is found, a notice says so.
+- **Fill** (K) fills the closed area under the click with the color. Click a fill that is already there to recolor it. Hold Shift and drag a lasso to fill every closed area it reaches, each as its own fill. Fill gaps lets lines that do not quite meet still close an area; when no closed area is found, a notice says so.
 - **Add, Subtract, Intersect and Exclude** join the picked items into one fill: their outlines merged, the ones above cut out of the lowest one, only where they overlap, or everywhere but where they overlap.
 
 A vector block can hold a sequence of drawings, one after another in time. **New Drawing** (F7) starts an empty drawing at the Playhead and **Copy Drawing** (F6) starts one with a copy of the drawing before it; each drawing lasts until the next one begins, and the last lasts to the end of the block. The arrows step between drawings, and **Onion skin** shows the drawings before and after, faintly, while you draw. In Frames, F5 on a vector block makes the drawing at the Playhead last one frame longer, and the frame grid shows each drawing as its own exposure. The Frames shape bar adds Clip, Merge, Blend, Weld, Split, Raise and Lower (see The shape bar).

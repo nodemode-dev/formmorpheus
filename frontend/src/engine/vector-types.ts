@@ -16,6 +16,8 @@ export interface VecStroke {
   taper?: [number, number];
   /** The line ends where it began: a ring with no caps (engine/vector-brush.ts). Absent: open. */
   closed?: true;
+  /** A gap line: never drawn on the Stage or exported, it only closes an area for Fill (engine/vector-erase.ts). Absent: a line. */
+  guide?: true;
 }
 
 /** A filled area: an SVG path in movie pixels, drawn behind the strokes. */

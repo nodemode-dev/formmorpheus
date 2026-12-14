@@ -33,14 +33,19 @@ function samples(s: VecStroke): S[] {
 /** The centre line through the samples, as a Catmull-Rom curve cut into short steps; pressure is interpolated along it. */
 export function smoothLine(pts: S[], step: number, closed: boolean): S[] {
   const n = pts.length;
-  if (n < 3) return pts.slice();
+  if (n < 2) return pts.slice();
+  if (n === 2) {
+    // a straight line still gets samples along it, so a taper and the eraser have something to work on
+    const [a, b] = pts, k = Math.max(1, Math.min(400, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / Math.max(0.5, step))));
+    return Array.from({ length: k + 1 }, (_, j): S => { const t = j / k; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; });
+  }
   const at = (i: number): S => (closed ? pts[((i % n) + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]);
   const out: S[] = [];
   const last = closed ? n : n - 1;
   for (let i = 0; i < last; i++) {
     const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
     const len = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
-    const k = Math.max(1, Math.min(12, Math.ceil(len / Math.max(0.5, step))));
+    const k = Math.max(1, Math.min(200, Math.ceil(len / Math.max(0.5, step))));
     for (let j = 0; j < k; j++) {
       const t = j / k, t2 = t * t, t3 = t2 * t;
       const cr = (a: number, b: number, c: number, d: number): number => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);

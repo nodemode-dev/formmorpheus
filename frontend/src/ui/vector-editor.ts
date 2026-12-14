@@ -14,7 +14,8 @@ import { BRUSH_PRESETS, centreRing, finishStroke, strokeRings } from '../engine/
 import { ringsToD } from '../engine/vector-path';
 import { blendShapes, clipShapes, mergeShapes, restack, splitStroke, weldStrokes } from '../engine/vector-shape-ops';
 import type { Content, Track } from '../engine/types';
-import { fillAt } from './vector-fill';
+import { fillAllIn, fillAt } from './vector-fill';
+import { eraseFrame, gapLine, type EraseMode } from '../engine/vector-erase';
 import { PathTools, type PathTool } from './vector-path-tools';
 import { addPath, drawPaths, newPath, pathsOf, tracePath, updatePath } from '../engine/vector-paths';
 import { fillToPaths, strokeToPath } from '../engine/vector-path-ops';
@@ -24,7 +25,7 @@ import { t } from './i18n';
 import { icon } from './icons';
 import { toast } from './toast';
 
-export type VecTool = 'brush' | 'eraser' | 'select' | 'points' | 'fill' | PathTool;
+export type VecTool = 'brush' | 'eraser' | 'select' | 'points' | 'fill' | 'gap' | PathTool;
 export type ShapeOp = AreaOp | 'clip' | 'merge' | 'blend' | 'weld' | 'split' | 'raise' | 'lower';
 
 export interface VectorEditorHooks {
@@ -35,10 +36,11 @@ export interface VectorEditorHooks {
 
 const TOOLS: Array<[VecTool, string, string, string]> = [
   ['brush', 'tBrush', 'Vector Brush', 'B'],
-  ['eraser', 'tEraser', 'Stroke Eraser', 'E'],
+  ['eraser', 'tEraser', 'Eraser', 'E'],
   ['select', 'cursor', 'Select Strokes', 'V'],
   ['points', 'tDirectSelect', 'Edit Points', 'A'],
-  ['fill', 'tBucket', 'Fill', 'K'],
+  ['fill', 'tBucket', 'Fill: click an area, Shift-drag a lasso to fill every closed area in it', 'K'],
+  ['gap', 'shLine', 'Close Gap: an invisible line across an opening, so Fill can close it', 'G'],
   ['pen', 'tPen', 'Pen', 'P'],
   ['curve', 'tCurvaturePen', 'Curvature', 'U'],
   ['direct', 'directSelectTool', 'Direct Selection: points and handles', 'D'],
@@ -61,6 +63,11 @@ type Drag =
   /** `straight`: Shift was held, the line runs from the press to the pen. `mouse`: no pressure, so speed thins the line; `vt`, `vp` are the last time and the eased speed pressure. */
   | { kind: 'stroke'; pts: number[]; sx: number; sy: number; pointer: number; straight: boolean; mouse: boolean; vt: number; vp: number }
   | { kind: 'erase'; hits: Set<string>; pointer: number; at: [number, number] }
+  /** The area eraser's trail (x, y pairs), cut on release. */
+  | { kind: 'cut'; trail: number[]; pointer: number }
+  /** A Close Gap line being drawn, and a Fill lasso. */
+  | { kind: 'gap'; from: [number, number]; to: [number, number]; pointer: number }
+  | { kind: 'lasso'; pts: number[]; pointer: number }
   | { kind: 'move'; from: [number, number]; moved: [number, number]; pointer: number }
   | { kind: 'marquee'; from: [number, number]; to: [number, number]; pointer: number; add: boolean }
   | { kind: 'bend'; stroke: VecStroke; at: number; reach: number; from: [number, number]; pointer: number };
@@ -82,6 +89,7 @@ export class VectorEditor {
   private readonly presetIn: HTMLSelectElement;
   private readonly steadyIn: HTMLSelectElement;
   private readonly taperIn: HTMLInputElement;
+  private readonly eraseIn: HTMLSelectElement;
   /** Brush switches: draw under the other lines, close a line that ends near its start, fill a closed line. */
   private brushOpt = { behind: false, close: true, autofill: false };
   private id: string | null = null;
@@ -114,6 +122,7 @@ export class VectorEditor {
 <button class="fm-vec-txt" type="button" data-opt="close" aria-pressed="true" title="${t('Auto Close: a line that ends near where it began closes into a loop')}">${t('Auto Close')}</button>
 <button class="fm-vec-txt" type="button" data-opt="autofill" aria-pressed="false" title="${t('Auto Fill: a closed loop is filled with the color')}">${t('Auto Fill')}</button>
 </div>
+<select class="fm-vec-sel" data-v="erase" data-g="erase" title="${t('What the eraser cuts')}"><option value="all">${t('Cut Everything')}</option><option value="lines">${t('Cut Lines')}</option><option value="fills">${t('Cut Fills')}</option><option value="picked">${t('Cut Picked')}</option><option value="whole">${t('Whole Lines')}</option></select>
 <select class="fm-vec-gap" title="${t('Fill gaps')}"></select>
 <span class="fm-vec-sep"></span>
 <div class="fm-vec-group" data-g="ops"></div>
@@ -150,6 +159,7 @@ export class VectorEditor {
     for (const p of BRUSH_PRESETS) { const o = document.createElement('option'); o.value = p.id; o.textContent = t(p.label); this.presetIn.appendChild(o); }
     this.steadyIn = q<HTMLSelectElement>(this.bar, '[data-v="steady"]');
     this.taperIn = q<HTMLInputElement>(this.bar, '[data-v="taper"]');
+    this.eraseIn = q<HTMLSelectElement>(this.bar, '[data-v="erase"]');
     this.loadBrush();
     this.presetIn.addEventListener('change', () => { const p = BRUSH_PRESETS.find((x) => x.id === this.presetIn.value); if (p) this.taperIn.value = String(Math.round(Math.max(p.taper[0], p.taper[1]) * 100)); this.saveBrush(); });
     for (const inp of [this.steadyIn, this.taperIn, this.smoothIn]) inp.addEventListener('change', () => this.saveBrush());
@@ -417,8 +427,9 @@ export class VectorEditor {
     const ap = q(this.bar, '[data-act="animpts"]');
     setClass(ap, 'is-on', this.animPts);
     if (ap.getAttribute('aria-pressed') !== String(this.animPts)) ap.setAttribute('aria-pressed', String(this.animPts));
-    // the brush's own settings show while the brush is the tool
+    // the brush's own settings show while the brush is the tool, the eraser's while the eraser is
     setHidden(q(this.bar, '[data-g="brush"]'), this.tool !== 'brush');
+    setHidden(this.eraseIn, this.tool !== 'eraser');
     for (const b of Array.from(this.bar.querySelectorAll<HTMLElement>('[data-opt]'))) {
       const on = !!this.brushOpt[b.dataset.opt as keyof typeof this.brushOpt];
       setClass(b, 'is-on', on);
@@ -493,7 +504,33 @@ export class VectorEditor {
       ctx.fillStyle = live.color;
       ctx.fill(new Path2D(ringsToD(strokeRings(live))), 'nonzero');
     }
+    if (d?.kind === 'cut' && d.trail.length >= 2) {
+      // the eraser's swept band, faintly, the width it cuts
+      ctx.globalAlpha = 0.3;
+      ctx.strokeStyle = accent;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = Number(this.sizeIn.value);
+      ctx.beginPath();
+      for (let k = 0; k + 1 < d.trail.length; k += 2) { if (k) ctx.lineTo(d.trail[k], d.trail[k + 1]); else ctx.moveTo(d.trail[k], d.trail[k + 1]); }
+      if (d.trail.length === 2) ctx.lineTo(d.trail[0] + 0.01, d.trail[1]);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     if (!f) return;
+    // gap lines: invisible on the Stage, shown here dashed so they can be seen, picked and erased
+    const gaps = f.strokes.filter((s) => s.guide);
+    if (gaps.length || d?.kind === 'gap' || d?.kind === 'lasso') {
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.5 * px;
+      ctx.setLineDash([5 * px, 4 * px]);
+      ctx.beginPath();
+      for (const s of gaps) { ctx.moveTo(s.pts[0], s.pts[1]); for (let k = 3; k + 1 < s.pts.length; k += 3) ctx.lineTo(s.pts[k], s.pts[k + 1]); }
+      if (d?.kind === 'gap') { ctx.moveTo(d.from[0], d.from[1]); ctx.lineTo(d.to[0], d.to[1]); }
+      if (d?.kind === 'lasso') { for (let k = 0; k + 1 < d.pts.length; k += 2) { if (k) ctx.lineTo(d.pts[k], d.pts[k + 1]); else ctx.moveTo(d.pts[k], d.pts[k + 1]); } ctx.closePath(); }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.lineWidth = 1.25 * px;
     ctx.strokeStyle = accent;
     ctx.setLineDash([4 * px, 3 * px]);
@@ -580,7 +617,12 @@ export class VectorEditor {
         this.drag = { kind: 'stroke', pts: [at[0], at[1], p], sx: at[0], sy: at[1], pointer: e.pointerId, straight: e.shiftKey, mouse, vt: e.timeStamp, vp: 1 };
         break;
       }
+      case 'gap': {
+        this.drag = { kind: 'gap', from: at, to: at, pointer: e.pointerId };
+        break;
+      }
       case 'eraser': {
+        if (this.eraseIn.value !== 'whole') { this.drag = { kind: 'cut', trail: [at[0], at[1]], pointer: e.pointerId }; break; }
         const hits = new Set<string>();
         const r = this.hit(f, at[0], at[1], Number(this.sizeIn.value) / 2 + 2 * px);
         if (r) hits.add(r.id);
@@ -621,6 +663,15 @@ export class VectorEditor {
       case 'fill': {
         const m = this.engine.movie;
         if (!m) break;
+        // Shift: a lasso, and every closed area it reaches is filled
+        if (e.shiftKey) { this.drag = { kind: 'lasso', pts: [at[0], at[1]], pointer: e.pointerId }; break; }
+        // a click on a fill already there recolors it rather than laying a second one over it
+        const onFill = this.hit(f, at[0], at[1], 0);
+        if (onFill?.kind === 'fill') {
+          const color = this.colorIn.value;
+          this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => colorItems(fr, [onFill], color)));
+          break;
+        }
         // inside a closed path the path itself takes the fill
         const pctx = probe();
         const inPath = pctx ? [...pathsOf(f)].reverse().find((p) => { if (!p.closed) return false; const pp = new Path2D(); tracePath(pp, this.pathPoints(c, p), true); return pctx.isPointInPath(pp, at[0], at[1], 'nonzero'); }) : null;
@@ -684,7 +735,7 @@ export class VectorEditor {
           // no pen pressure: a quick move draws thinner, a slow one full width, eased so the width does not jitter
           const dt = Math.max(1, ev.timeStamp - d.vt);
           const speed = Math.hypot(d.sx - prevX, d.sy - prevY) / px / dt;
-          d.vp += (Math.max(0.3, Math.min(1, 1.15 - speed * 0.45)) - d.vp) * 0.25;
+          d.vp += (Math.max(0.45, Math.min(1, 1.1 - speed * 0.25)) - d.vp) * 0.25;
           d.vt = ev.timeStamp;
           pr = d.vp;
         }
@@ -692,7 +743,12 @@ export class VectorEditor {
       } else if (d.kind === 'erase' && f) {
         const r = this.hit(f, at[0], at[1], Number(this.sizeIn.value) / 2 + 2 * px);
         if (r) d.hits.add(r.id);
-      } else if (d.kind === 'marquee') d.to = at;
+      } else if (d.kind === 'cut' || d.kind === 'lasso') {
+        const arr = d.kind === 'cut' ? d.trail : d.pts;
+        const n = arr.length;
+        if (Math.hypot(at[0] - arr[n - 2], at[1] - arr[n - 1]) >= 1.5 * px) arr.push(at[0], at[1]);
+      } else if (d.kind === 'gap') d.to = at;
+      else if (d.kind === 'marquee') d.to = at;
       else if (d.kind === 'move' && i >= 0) {
         const dx = at[0] - d.from[0] - d.moved[0], dy = at[1] - d.from[1] - d.moved[1];
         if (Math.abs(dx) + Math.abs(dy) < 0.5 * px) continue;
@@ -729,6 +785,28 @@ export class VectorEditor {
         // the fill of a closed line goes on top of the other fills, under every line
         return fill ? addFill(withLine, fill) : withLine;
       }));
+    } else if (d.kind === 'cut') {
+      const mode = this.eraseIn.value as EraseMode, picked = new Set(this.picked.map((r) => r.id));
+      if (mode === 'picked' && !picked.size) toast(t('Pick lines or fills first: Cut Picked erases only those.'), 'info', { ms: 2200 });
+      else {
+        const radius = Number(this.sizeIn.value) / 2, trail = d.trail;
+        this.engine.run('Erase', (mv) => editFrame(mv, c.id, i, (fr) => eraseFrame(fr, trail, radius, mode, picked)));
+        // erased lines come back as new pieces: a pick of them would point at lines that are gone
+        this.picked = this.picked.filter((r) => r.kind === 'path');
+      }
+    } else if (d.kind === 'gap') {
+      const f = c.vec.frames[i], px = this.pixel(c);
+      const line = gapLine(f, d.from, d.to, Math.max(24 * px, Number(this.sizeIn.value) * 2), Math.max(1, 2 * px));
+      if (line) this.engine.run('Close Gap', (mv) => editFrame(mv, c.id, i, (fr) => addStroke(fr, line)));
+      else toast(t('No two line ends near that line. Draw it across the opening.'), 'info', { ms: 2200 });
+    } else if (d.kind === 'lasso' && d.pts.length >= 6) {
+      const m = this.engine.movie;
+      const ring: Array<[number, number]> = [];
+      for (let k = 0; k + 1 < d.pts.length; k += 2) ring.push([d.pts[k], d.pts[k + 1]]);
+      const ds = m ? fillAllIn(c.vec.frames[i], m.width, m.height, ring, Number(this.gapIn.value)) : [];
+      const color = this.colorIn.value;
+      if (ds.length) this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => ds.reduce((acc, dd) => addFill(acc, { id: uid('vp'), d: dd, color }), fr)));
+      else toast(t('No closed area in the lasso. Close the lines, or choose a larger gap.'), 'info', { ms: 2400 });
     } else if (d.kind === 'erase' && d.hits.size) {
       const f = c.vec.frames[i];
       const refs: VecRef[] = [...d.hits].map((id) => ({ kind: f.strokes.some((s) => s.id === id) ? 'stroke' : 'fill', id }));
