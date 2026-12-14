@@ -3,7 +3,9 @@ import * as keyOps from '../engine/key-ops';
 import { animate } from '../engine/keys';
 import { binEntries } from '../engine/bin-ops';
 import { groupCtx } from '../engine/group-ctx';
-import { innerBase, updateAny } from '../engine/group-inner-ops';
+import { innerBase, ownerGroup, updateAny } from '../engine/group-inner-ops';
+import { layerKind, setLayerHidden, trackById, type LayerKind } from '../engine/layer-ops';
+import { openGroups } from './group-open';
 import { findContent } from '../engine/transform';
 import type { ButtonAction, Content, Movie, SymbolPlay, SymbolType, Track } from '../engine/types';
 import { setButtonAction, setInstancePlay, symbolById } from '../engine/symbols';
@@ -105,6 +107,15 @@ export function libraryRows(m: Movie): { title: string; rows: LibRow[] }[] {
   ].filter((s) => s.rows.length);
 }
 
+/** The glyph of a group's own layer in Objects, by what it holds (as in the Layers panel). */
+const KIND_LAYER_ICON: Record<LayerKind, string> = {
+  empty: 'layers', vector: 'penTool', fbf: 'paintbrush', drawing: 'brush', image: 'image', video: 'film', sound: 'play',
+  text: 'typeTool', shape: 'shape', group: 'folder', character: 'folderOpen', symbol: 'smartObject', mixed: 'layers',
+};
+
+/** Layer `t` holds block `id`, on it or inside a group on it. */
+const holds = (t: Track, id: string): boolean => t.content.some((c) => c.id === id || (c.kind === 'group' && c.tracks.some((x) => holds(x, id))));
+
 const ROW_ICON: Record<string, string> = { action: 'keyframe', saved: 'save', clip: 'film', symbol: 'smartObject', vector: 'penTool', drawing: 'brush', group: 'folder', character: 'folderOpen', image: 'image', video: 'film', audio: 'play', font: 'charA' };
 
 /**
@@ -197,15 +208,11 @@ export class FramesDock {
       if (tab) this.showTab(tab === 'lib' || tab === 'objs' ? tab : 'props');
     });
     this.objs = q(this.root, '.fm-fr-objs');
-    this.objs.addEventListener('click', (e) => {
-      const r = (e.target as HTMLElement).closest<HTMLElement>('[data-obj]');
-      if (!r?.dataset.obj) return;
-      const track = this.engine.selection.track;
-      // a part inside a group is picked through its group; a drawing row goes to where that drawing starts
-      if (r.dataset.part) this.engine.select([r.dataset.part]);
-      else this.engine.select([r.dataset.obj], track);
-      if (r.dataset.at) { this.engine.stop(); this.engine.seek(Number(r.dataset.at)); }
+    q(this.root, '[data-pane="objs"]').addEventListener('click', (e) => this.objClick(e));
+    this.objs.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement).matches('[data-row]')) { e.preventDefault(); (e.target as HTMLElement).click(); }
     });
+    openGroups.on(() => { const m = this.engine.movie; if (m && !q(this.root, '[data-pane="objs"]').hidden) this.patchObjs(m); });
     this.lib.addEventListener('click', (e) => {
       const id = (e.target as HTMLElement).closest<HTMLElement>('[data-target]')?.dataset.target;
       if (id) this.engine.select([id]);
@@ -376,48 +383,150 @@ export class FramesDock {
   }
 
   /**
-   * The Objects tab: what is on the current layer, in time order; under a Vector drawing or a Flipbook each of its
-   * drawings, under a group its parts. The rows are made again only when that list changes; what is picked and the
-   * drawing under the Playhead are marked in place.
+   * The layer Objects lists: the one holding the part picked inside a group (a group's own layer), else the current
+   * layer; with the groups it sits in, outermost first, and the movie frame of its frame 0.
+   */
+  private objLayer(m: Movie): { track: Track; groups: Content[]; base: number } | null {
+    const p = groupCtx.picked;
+    if (p) {
+      const groups: Content[] = [];
+      let g = ownerGroup(m.tracks, p);
+      while (g) { groups.unshift(g); g = ownerGroup(m.tracks, g.id); }
+      const own = groups[groups.length - 1];
+      const track = own?.tracks.find((tr) => tr.content.some((c) => c.id === p));
+      if (track) return { track, groups, base: innerBase(m.tracks, p) };
+    }
+    const track = m.tracks.find((x) => x.id === this.engine.selection.track) ?? null;
+    return track ? { track, groups: [], base: 0 } : null;
+  }
+
+  /** The block Objects marks as picked: the part inside a group, else the selection's first. */
+  private objPicked(): string | null { return groupCtx.picked ?? this.engine.selection.content[0] ?? null; }
+
+  /**
+   * Objects row clicks: the fold of a group, the eye of a block or of a group's layer, the way back up to the group,
+   * and the rows themselves. A block row picks the block (through its group when it is inside one); a drawing row
+   * goes to where that drawing starts; a group's layer row picks that layer's block at the Playhead, or its first,
+   * so Objects then lists that layer.
+   */
+  private objClick(e: MouseEvent): void {
+    const m = this.engine.movie;
+    const target = e.target as HTMLElement;
+    if (!m) return;
+    if (target.closest('[data-act="up"]')) {
+      const at = this.objLayer(m);
+      const g = at?.groups[at.groups.length - 1];
+      if (!g) return;
+      this.engine.select([g.id]);
+      if (at && at.groups.length === 1) this.engine.pick(null);
+      return;
+    }
+    const r = target.closest<HTMLElement>('[data-row]');
+    if (!r) return;
+    const act = target.closest<HTMLElement>('[data-act]')?.dataset.act;
+    const id = r.dataset.row ?? '';
+    if (r.dataset.layer) {
+      const tr = trackById(m, r.dataset.layer);
+      if (!tr) return;
+      if (act === 'eye') { this.engine.run(tr.hidden ? 'Show Layer' : 'Hide Layer', (mv) => setLayerHidden(mv, tr.id, !tr.hidden)); return; }
+      const f = this.engine.frame - innerBase(m.tracks, tr.content[0]?.id ?? '');
+      const c = tr.content.find((x) => f >= x.start && f < x.start + x.duration) ?? tr.content[0];
+      if (c) this.engine.select([c.id]);
+      return;
+    }
+    const c = findContent(m, id);
+    if (!c) return;
+    if (act === 'fold') { openGroups.toggle(id); return; }
+    if (act === 'eye') { this.engine.run(c.hidden ? 'Show Content' : 'Hide Content', (mv) => updateAny(mv, id, (x) => { const n: Content = { ...x }; if (x.hidden) delete n.hidden; else n.hidden = true; return n; })); return; }
+    const top = m.tracks.some((tr) => tr.content.some((x) => x.id === id));
+    if (top) { this.engine.select([id], this.engine.selection.track); if (groupCtx.picked) this.engine.pick(null); }
+    else this.engine.select([id]);
+    if (r.dataset.at) { this.engine.stop(); this.engine.seek(Number(r.dataset.at)); }
+  }
+
+  /**
+   * The Objects tab: what is on one layer, in time order. Under a Vector drawing or a Flipbook come its drawings; a
+   * group has a fold, and open it lists its own layers (not their blocks): pick one of them and Objects lists that
+   * layer, with the way back up to the group at the top. Blocks and layers have an eye. The rows are made again only
+   * when the list changes; what is picked, what is hidden and the drawing under the Playhead are marked in place.
    */
   private patchObjs(m: Movie): void {
-    const track = m.tracks.find((x) => x.id === this.engine.selection.track) ?? null;
-    setText(q(this.root, '[data-v="objtrack"]'), track ? track.name : t('Layer'));
-    type ObjRow = { id: string; depth: number; name: string; detail: string; icon: string; at?: number; to?: number; part?: string };
+    const at = this.objLayer(m);
+    const track = at?.track ?? null;
+    const head = q(this.root, '[data-v="objtrack"]');
+    type ObjRow = { id: string; depth: number; name: string; detail: string; icon: string; at?: number; to?: number; layer?: string; fold?: boolean; open?: boolean; eye?: boolean };
     const rows: ObjRow[] = [];
+    const base = at?.base ?? 0;
     for (const c of track ? [...track.content].sort((a, b) => a.start - b.start) : []) {
-      rows.push({ id: c.id, depth: 0, name: c.name, detail: `${t(c.character ? 'Character' : KIND_LABEL[c.kind] ?? c.kind)} · ${c.start + 1}-${c.start + c.duration}`, icon: ROW_ICON[c.kind] ?? (c.kind === 'flipbook' ? 'brush' : 'image') });
+      const open = c.kind === 'group' && openGroups.has(c.id);
+      rows.push({ id: c.id, depth: 0, name: c.name, detail: `${t(c.character ? 'Character' : KIND_LABEL[c.kind] ?? c.kind)} · ${base + c.start + 1}-${base + c.start + c.duration}`, icon: ROW_ICON[c.kind] ?? (c.kind === 'flipbook' ? 'brush' : 'image'), fold: c.kind === 'group', open, eye: true });
       for (const xp of exposures(c, c.start + c.duration - 1)) {
         if (rows.length > 600) break;
-        rows.push({ id: c.id, depth: 1, name: tf('Drawing {n}', { n: String(xp.n) }), detail: xp.blank ? t('Empty') : xp.from === xp.to ? String(xp.from + 1) : `${xp.from + 1}-${xp.to + 1}`, icon: 'penTool', at: xp.from, to: xp.to });
+        rows.push({ id: c.id, depth: 1, name: tf('Drawing {n}', { n: String(xp.n) }), detail: xp.blank ? t('Empty') : xp.from === xp.to ? String(base + xp.from + 1) : `${base + xp.from + 1}-${base + xp.to + 1}`, icon: 'penTool', at: base + xp.from, to: base + xp.to });
       }
-      if (c.kind === 'group') for (const tr of c.tracks) for (const p of tr.content) rows.push({ id: c.id, depth: 1, name: p.name, detail: t(KIND_LABEL[p.kind] ?? p.kind), icon: ROW_ICON[p.kind] ?? 'image', part: p.id });
+      if (open) {
+        for (const tr of c.tracks) {
+          const n = tr.content.length;
+          rows.push({ id: c.id, depth: 1, name: tr.name, detail: n === 1 ? t('1 block') : tf('{n} blocks', { n: String(n) }), icon: KIND_LAYER_ICON[layerKind(tr)] ?? 'layers', layer: tr.id, eye: true });
+        }
+      }
     }
-    const sig = JSON.stringify(rows);
+    const crumbs = at?.groups.map((g) => g.name) ?? [];
+    const sig = JSON.stringify([crumbs, track?.name ?? '', rows]);
     if (sig !== this.objSig) {
       this.objSig = sig;
+      head.replaceChildren();
+      if (crumbs.length) {
+        const up = el(`<button class="fm-fr-objup" type="button" data-act="up" title="${t('Back to the group')}" aria-label="${t('Back to the group')}">${icon('chevronLeft', 13)}</button>`);
+        head.append(up, `${crumbs.join(' › ')} › `);
+      }
+      head.append(track ? track.name : t('Layer'));
       const frag = document.createDocumentFragment();
       if (!track) frag.appendChild(el(`<p class="fm-fr-note">${t('Pick a layer in the frame grid to see what is on it.')}</p>`));
       else if (!rows.length) frag.appendChild(el(`<p class="fm-fr-note">${t('Nothing on this layer yet.')}</p>`));
       for (const r of rows) {
-        const row = el(`<button class="fm-fr-librow fm-fr-obj" type="button">${icon(r.icon, 14)}<span class="fm-fr-libname"></span><span class="fm-fr-libdet"></span></button>`);
-        row.dataset.obj = r.id;
+        const row = el(`<div class="fm-fr-librow fm-fr-obj" role="button" tabindex="0"><span class="fm-fr-objfold"></span>${icon(r.icon, 14)}<span class="fm-fr-libname"></span><span class="fm-fr-libdet"></span><span class="fm-fr-objeye"></span></div>`);
+        row.dataset.row = r.id;
         if (r.depth) row.classList.add('is-sub');
         if (r.at !== undefined) { row.dataset.at = String(r.at); row.dataset.to = String(r.to); }
-        if (r.part) row.dataset.part = r.part;
+        if (r.layer) { row.dataset.layer = r.layer; row.classList.add('is-layer'); }
+        if (r.fold) {
+          const f = el(`<button class="fm-fr-objbtn" type="button" data-act="fold" title="${t(r.open ? 'Hide its layers' : 'Show its layers')}" aria-label="${t(r.open ? 'Hide its layers' : 'Show its layers')}" aria-expanded="${r.open ? 'true' : 'false'}">${icon(r.open ? 'chevronDown' : 'chevronRight', 12)}</button>`);
+          q(row, '.fm-fr-objfold').appendChild(f);
+        }
+        if (r.eye) q(row, '.fm-fr-objeye').appendChild(el(`<button class="fm-fr-objbtn" type="button" data-act="eye"></button>`));
         setText(q(row, '.fm-fr-libname'), r.name);
         setText(q(row, '.fm-fr-libdet'), r.detail);
         frag.appendChild(row);
       }
       this.objs.replaceChildren(frag);
     }
-    const sel = new Set(this.engine.selection.content);
+    // marks, in place: the picked block (or the picked part, or the layer that holds it), what is hidden, the drawing at the Playhead
+    const picked = this.objPicked();
     const f = this.engine.frame;
-    for (const row of Array.from(this.objs.querySelectorAll<HTMLElement>('[data-obj]'))) {
-      const on = row.dataset.at !== undefined
-        ? sel.has(row.dataset.obj ?? '') && f >= Number(row.dataset.at) && f <= Number(row.dataset.to)
-        : !row.dataset.part && sel.has(row.dataset.obj ?? '');
+    for (const row of Array.from(this.objs.querySelectorAll<HTMLElement>('[data-row]'))) {
+      const id = row.dataset.row ?? '';
+      let on: boolean, hidden = false;
+      if (row.dataset.layer) {
+        const tr = trackById(m, row.dataset.layer);
+        hidden = !!tr?.hidden;
+        on = !!tr && !!picked && holds(tr, picked);
+      } else if (row.dataset.at !== undefined) {
+        on = picked === id && f >= Number(row.dataset.at) && f <= Number(row.dataset.to);
+      } else {
+        on = picked === id;
+        hidden = !!findContent(m, id)?.hidden;
+      }
       setClass(row, 'is-on', on);
+      setClass(row, 'is-hidden', hidden);
+      const eye = row.querySelector<HTMLButtonElement>('[data-act="eye"]');
+      if (eye) {
+        const st = hidden ? 'off' : 'on';
+        if (eye.dataset.state !== st) { eye.dataset.state = st; eye.innerHTML = icon(hidden ? 'eyeOff' : 'eye', 13); }
+        const label = t(row.dataset.layer ? (hidden ? 'Show Layer' : 'Hide Layer') : hidden ? 'Show' : 'Hide');
+        if (eye.title !== label) { eye.title = label; eye.setAttribute('aria-label', label); }
+        eye.setAttribute('aria-pressed', String(hidden));
+      }
     }
   }
 

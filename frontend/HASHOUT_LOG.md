@@ -2,10 +2,22 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.72.0
-Last updated: 2026-12-13 · Layers and the Dream Timeline in step
+Current build version: v0.73.0
+Last updated: 2026-12-13 · Objects
 
 ---
+
+## 0.73.0 · Objects
+
+- refers-to: ui/frames-dock.ts :: KIND_LAYER_ICON, holds, constructor (pane click, keydown, openGroups.on), objLayer, objPicked, objClick, patchObjs; styles/frames.css :: .fm-fr-obj and its parts, .fm-fr-objup; ui/i18n/vector/*.ts (four keys)
+- **Which layer.** Objects listed `selection.track`, always a movie layer, so with a part picked inside a group it showed the group's movie layer and, under the group, every block of every own layer flattened (the lumping in the report). `objLayer` now takes the layer that holds `groupCtx.picked` when there is one (with the chain of groups around it, outermost first, and its frame base for the frame numbers), else the current layer. Picking a group's own layer in the Layers panel picks its block, so Objects follows the panel.
+- **A group lists layers.** An open group lists its own layers (glyph by `layerKind`, the same map as the Layers panel, and its block count), not their blocks. A layer row picks that layer's block at the Playhead, or its first, which makes it the listed layer. Blocks of different layers no longer sit together.
+- **Up.** At the top, the groups' names then the layer's (`Group › Layer 2`), with an arrow: it selects the innermost group (for a top-level group, then lets go of the picked part, for the same reason as the Layers panel fix in 0.72.0). The click listener sits on the pane, not the list, so the arrow in the heading is heard (the first browser run found it dead).
+- **Fold.** Group rows fold with `openGroups`, the same state as the Layers panel and the Timeline. A fold changes the list, so the rows are made again; nothing else does.
+- **Eyes.** A block's eye toggles `Content.hidden` at any depth through `updateAny` ("Hide Content" / "Show Content", the Timeline's undo names); a group layer's eye toggles the layer's `hidden` through `setLayerHidden`. Hidden, selected and the drawing at the Playhead are patched in place on each update, so a toggle never rebuilds the list.
+- **Marks.** A block row is on when it is the picked part or, with none, the selected block; a group layer row is on when it holds the picked part at any depth (`holds`); a drawing row as before, for the picked block. The rows are `div role="button"` with `tabindex` (they now hold buttons, and a button cannot hold one); Enter and Space click them.
+- **Words.** Four new keys: the two Timeline fit buttons of 0.71.0, "Back to the group" and "1 block", added to the vector pack for all 27 languages.
+
 
 ## 0.72.0 · Layers and the Dream Timeline in step
 

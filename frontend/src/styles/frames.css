@@ -329,8 +329,20 @@
 
 /* the Library's save buttons and the Objects tab */
 .fm-fr-libbar { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin-block-end: var(--space-3); }
+/* an Objects row: fold, glyph, name, frames, eye */
+.fm-fr-obj { grid-template-columns: 16px auto minmax(0, 1fr) auto 22px; gap: var(--space-1); }
+.fm-fr-obj:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--accent-color); }
 .fm-fr-obj.is-sub { padding-inline-start: calc(var(--space-2) + var(--space-4)); }
-.fm-fr-obj.is-on { background: var(--accent-soft); color: var(--text-primary); }
+.fm-fr-obj.is-on { background: var(--accent-soft); color: var(--text-primary); box-shadow: inset 2px 0 0 var(--accent-color); }
+.fm-fr-obj.is-layer .fm-fr-libname { color: var(--text-secondary); }
+.fm-fr-obj.is-layer.is-on .fm-fr-libname { color: var(--text-primary); }
+.fm-fr-obj.is-hidden .fm-fr-libname { opacity: 0.5; }
+.fm-fr-objfold, .fm-fr-objeye { display: grid; place-items: center; min-width: 0; }
+.fm-fr-objbtn { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-muted); cursor: pointer; }
+.fm-fr-objbtn:hover { color: var(--text-primary); background: var(--bg-hover); }
+.fm-fr-obj:not(:hover):not(.is-hidden) .fm-fr-objeye .fm-fr-objbtn { opacity: 0.55; }
+.fm-fr-objup { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-inline-end: var(--space-1); padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); vertical-align: middle; cursor: pointer; }
+.fm-fr-objup:hover { color: var(--text-primary); background: var(--bg-hover); }
 
 /* the shape bar over the top of the Stage in Frames */
 .fm-fr-shapebar { display: none; }

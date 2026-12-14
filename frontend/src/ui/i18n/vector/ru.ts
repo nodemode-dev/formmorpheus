@@ -1,5 +1,6 @@
 /** Russian: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Fit the whole movie in the Timeline": "Весь фильм на шкале времени", "Tracks back to their usual height": "Обычная высота дорожек", "Back to the group": "Назад к группе", "1 block": "1 блок",
   "No gap": "Без зазора", "Small gaps": "Малые зазоры", "Medium gaps": "Средние зазоры", "Large gaps": "Большие зазоры", "Intersect": "Пересечение", "Exclude": "Исключение",
   "Auto Close": "Автозамыкание",
   "Auto Close: a line that ends near where it began closes into a loop": "Автозамыкание: линия, которая кончается рядом со своим началом, замыкается в петлю",

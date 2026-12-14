@@ -1,5 +1,6 @@
 /** Hindi: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Fit the whole movie in the Timeline": "पूरी फ़िल्म टाइमलाइन में फ़िट करें", "Tracks back to their usual height": "ट्रैक सामान्य ऊँचाई पर", "Back to the group": "समूह पर वापस", "1 block": "1 ब्लॉक",
   "No gap": "कोई गैप नहीं", "Small gaps": "छोटे गैप", "Medium gaps": "मध्यम गैप", "Large gaps": "बड़े गैप", "Intersect": "प्रतिच्छेद", "Exclude": "बाहर रखें",
   "Auto Close": "अपने-आप बंद",
   "Auto Close: a line that ends near where it began closes into a loop": "अपने-आप बंद: जो रेखा अपनी शुरुआत के पास खत्म होती है, वह लूप में बंद हो जाती है",

@@ -1,5 +1,6 @@
 /** Chinese (Traditional): the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Fit the whole movie in the Timeline": "讓整部影片符合時間軸", "Tracks back to their usual height": "軌道恢復一般高度", "Back to the group": "返回群組", "1 block": "1 個區塊",
   "No gap": "無缺口", "Small gaps": "小缺口", "Medium gaps": "中等缺口", "Large gaps": "大缺口", "Intersect": "交集", "Exclude": "差集",
   "Auto Close": "自動閉合",
   "Auto Close: a line that ends near where it began closes into a loop": "自動閉合：在起點附近結束的線條閉合成環",

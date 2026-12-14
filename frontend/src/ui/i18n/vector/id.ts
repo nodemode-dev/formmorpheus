@@ -1,5 +1,6 @@
 /** Indonesian: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Fit the whole movie in the Timeline": "Muat seluruh film di linimasa", "Tracks back to their usual height": "Trek kembali ke tinggi biasa", "Back to the group": "Kembali ke grup", "1 block": "1 blok",
   "No gap": "Tanpa celah", "Small gaps": "Celah kecil", "Medium gaps": "Celah sedang", "Large gaps": "Celah besar", "Intersect": "Irisan", "Exclude": "Kecualikan",
   "Auto Close": "Tutup otomatis",
   "Auto Close: a line that ends near where it began closes into a loop": "Tutup otomatis: garis yang berakhir dekat titik awalnya tertutup menjadi lingkaran",

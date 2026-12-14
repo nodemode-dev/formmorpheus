@@ -1,5 +1,6 @@
 /** Thai: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Fit the whole movie in the Timeline": "ปรับทั้งภาพยนตร์ให้พอดีไทม์ไลน์", "Tracks back to their usual height": "แทร็กกลับสู่ความสูงปกติ", "Back to the group": "กลับไปที่กลุ่ม", "1 block": "1 บล็อก",
   "No gap": "ไม่มีช่องว่าง", "Small gaps": "ช่องว่างเล็ก", "Medium gaps": "ช่องว่างกลาง", "Large gaps": "ช่องว่างใหญ่", "Intersect": "ส่วนที่ซ้อนกัน", "Exclude": "ยกเว้นส่วนซ้อน",
   "Auto Close": "ปิดอัตโนมัติ",
   "Auto Close: a line that ends near where it began closes into a loop": "ปิดอัตโนมัติ: เส้นที่จบใกล้จุดเริ่มจะปิดเป็นวง",
