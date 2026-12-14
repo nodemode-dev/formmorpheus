@@ -891,8 +891,10 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       // what is picked decides the first items: a Flipbook or a Vector drawing opens for editing, a group shows its layers
       const c = engine.selected[0];
       const head: MenuItem[] = groupCtx.picked ? [] : c?.kind === 'flipbook' ? ['frames-edit-flipbook', '-'] : c?.kind === 'vector' ? ['frames-edit-drawing', '-'] : c?.kind === 'group' ? ['frames-show-inside', '-'] : [];
-      // a picked block can be split at the Playhead from here (Mod+B)
-      if (c && !groupCtx.picked) head.push('split', '-');
+      // a picked block, or a part picked inside a group, can be split at the Playhead from here (Mod+B); a part has
+      // the Sequencer's part items too
+      if (groupCtx.picked) head.push('split', 'part-hide', 'part-move-out', 'part-delete', '-');
+      else if (c) head.push('split', '-');
       const tail: MenuItem[] = inner ? ['frames-key', 'frames-unkey'] : LAYER_ITEMS;
       layerMenu.setItems([...head, ...tail]);
       menuLayer = inner ? null : id;
@@ -932,7 +934,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     layerMenu: (id, x, y, inner) => {
       const c = engine.selected[0];
       const head: MenuItem[] = groupCtx.picked ? [] : c?.kind === 'flipbook' ? ['frames-edit-flipbook', '-'] : c?.kind === 'vector' ? ['frames-edit-drawing', '-'] : [];
-      if (c && !groupCtx.picked) head.push('split', '-');
+      if (groupCtx.picked) head.push('split', 'part-hide', 'part-move-out', 'part-delete', '-');
+      else if (c) head.push('split', '-');
       layerMenu.setItems(inner ? [...head, 'frames-select-layer-keys', '-', 'frames-rename-layer', COLOR_MENU, TIMELINE_MENU, '-', 'frames-new-layer', 'frames-delete-layer'] : [...head, ...LAYER_ITEMS]);
       menuLayer = id;
       layerMenu.openAt(x, y);
