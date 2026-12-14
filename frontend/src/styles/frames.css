@@ -236,7 +236,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  height: 26px;
+  height: var(--fm-fr-row, 26px);
   padding: 0 var(--space-1) 0 calc(var(--space-1) + var(--depth, 0) * var(--fm-fr-indent));
   border-block-end: 1px solid var(--border-color);
   color: var(--text-secondary);

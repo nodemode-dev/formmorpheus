@@ -173,8 +173,8 @@ export class TimelineView {
       <div class="fm-tl-lanes"><canvas class="fm-tl-tracks" aria-label="Tracks"></canvas><div class="fm-freetrim" hidden>Free Trim</div><button class="fm-edit-pill" type="button" hidden></button><button class="fm-key-pill" type="button" hidden aria-label="Action" title="Action"><span class="fm-key-glyph"></span></button></div>
       <div class="fm-tl-empty" hidden><p>Use the plus button to add a drawing, a flipbook, text or a picture, or drop pictures here.</p></div>
       <div class="fm-tl-zoom" role="group" aria-label="Timeline zoom">
-        <span class="fm-zoom-grp"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><button type="button" data-act="zh-out" title="Zoom Timeline out (time)" aria-label="Zoom Timeline out (time)">${icon('minus', 14)}</button><button type="button" data-act="zh-in" title="Zoom Timeline in (time)" aria-label="Zoom Timeline in (time)">${icon('plus', 14)}</button></span>
-        <span class="fm-zoom-grp"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg><button type="button" data-act="zv-out" title="Shorter tracks" aria-label="Shorter tracks">${icon('minus', 14)}</button><button type="button" data-act="zv-in" title="Taller tracks" aria-label="Taller tracks">${icon('plus', 14)}</button></span>
+        <span class="fm-zoom-grp"><button type="button" data-act="zh-fit" title="${t('Fit the whole movie in the Timeline')}" aria-label="${t('Fit the whole movie in the Timeline')}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg></button><button type="button" data-act="zh-out" title="Zoom Timeline out (time)" aria-label="Zoom Timeline out (time)">${icon('minus', 14)}</button><button type="button" data-act="zh-in" title="Zoom Timeline in (time)" aria-label="Zoom Timeline in (time)">${icon('plus', 14)}</button></span>
+        <span class="fm-zoom-grp"><button type="button" data-act="zv-fit" title="${t('Tracks back to their usual height')}" aria-label="${t('Tracks back to their usual height')}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg></button><button type="button" data-act="zv-out" title="Shorter tracks" aria-label="Shorter tracks">${icon('minus', 14)}</button><button type="button" data-act="zv-in" title="Taller tracks" aria-label="Taller tracks">${icon('plus', 14)}</button></span>
         <span class="fm-zoom-grp"><button class="fm-heads-btn" type="button" data-act="heads" title="Track headers: show, narrow, hide" aria-label="Track headers"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M5.5 9h.01M5.5 13h.01"/></svg></button></span>
       </div>
     </div>
@@ -222,6 +222,8 @@ export class TimelineView {
   /** The selection before the current one, and the press that brings it back (hold the Multi-select button). */
   private prevSel: string[] = [];
   private lastSel: string[] = [];
+  /** The picked layer and part last brought into view. */
+  private lastWhere = '';
   private reloadTimer = 0;
   private reloadHeld = false;
   /** Group blocks opened in place (their tracks show under the block in Compose mode). */
@@ -367,10 +369,16 @@ export class TimelineView {
       // a picked part's lanes take the room of its group's (Keyframe and Perform)
       if (engine.mode !== 'compose') this.layoutFor = null;
       const now = engine.selection.content;
+      const where = `${engine.selection.track ?? ''}|${groupCtx.picked ?? ''}`;
       if (now.join() !== this.lastSel.join()) {
         if (this.lastSel.length) this.prevSel = this.lastSel;
         this.lastSel = now.slice();
         this.keySel.keepOnly(new Set(now));
+        this.lastWhere = where;
+        this.revealSelected();
+      } else if (where !== this.lastWhere) {
+        // another layer, or another part inside the picked group: it comes into view too
+        this.lastWhere = where;
         this.revealSelected();
       }
       this.schedule();
@@ -390,14 +398,60 @@ export class TimelineView {
     this.syncPlay(false);
   }
 
-  /** A picked block never sits under the zoom buttons: the lanes scroll until its row clears them. */
+  /**
+   * What is picked comes into view: the lanes scroll up or down until its row shows clear of the zoom buttons, and
+   * along the frames when the block lies wholly outside the frames in view. A part inside an opened group shows at its
+   * own row in the group; a layer picked with no block brings its row into view.
+   */
   private revealSelected(): void {
-    const m = this.engine.movie, id = this.engine.selection.content[0];
-    const at = m && id ? locate(m, id) : null;
-    if (!m || !at || this.height <= 1 || this.root.offsetParent === null || this.drag?.kind === 'move') return;
+    const m = this.engine.movie;
+    if (!m || this.height <= 1 || this.width <= 1 || this.root.offsetParent === null || this.drag) return;
+    const spot = this.pickedSpot(m);
+    if (!spot) return;
     const clear = this.height - (this.zoomEl.offsetHeight || 28) - 20;
-    const bottom = this.laneTop(at.trackIndex) + BLOCK_H;
-    if (bottom > clear) { this.scrollY = this.clampScroll(this.scrollY + (bottom - clear), m); }
+    if (spot.y < 4) this.scrollY = this.clampScroll(this.scrollY + spot.y - 4, m);
+    else if (spot.y + BLOCK_H > clear) this.scrollY = this.clampScroll(this.scrollY + Math.min(spot.y - 4, spot.y + BLOCK_H - clear), m);
+    if (spot.start !== null && spot.end !== null) {
+      const from = this.start, to = this.start + (this.width - LEFT - RIGHT) / this.ppf;
+      if (spot.end <= from || spot.start >= to) {
+        const span = to - from;
+        this.start = Math.max(0, Math.min(spot.start - span * 0.1, Math.max(0, m.duration - span * 0.9)));
+        this.fitted = true;
+      }
+    }
+    this.schedule();
+  }
+
+  /** Where the picked thing sits: its row's top on screen, and its frames when it is a block. */
+  private pickedSpot(m: Movie): { y: number; start: number | null; end: number | null } | null {
+    const picked = groupCtx.picked, id = this.engine.selection.content[0];
+    if (picked && this.engine.mode === 'compose') {
+      for (let i = 0; i < m.tracks.length; i++) {
+        for (const g of m.tracks[i].content) {
+          if (g.kind !== 'group') continue;
+          const inner = this.innerSpot(g, g.start, this.laneTop(i) + BLOCK_H + 4, picked);
+          if (inner) return inner;
+        }
+      }
+    }
+    const at = id ? locate(m, id) : null;
+    if (at) return { y: this.laneTop(at.trackIndex), start: at.content.start, end: end(at.content) };
+    const ti = m.tracks.findIndex((x) => x.id === this.engine.selection.track);
+    return ti >= 0 ? { y: this.laneTop(ti), start: null, end: null } : null;
+  }
+
+  /** The row and frames of block `id` inside group `g` (first frame at movie frame `gStart`, first row at `top`), through opened groups only. */
+  private innerSpot(g: Content, gStart: number, top: number, id: string): { y: number; start: number; end: number } | null {
+    if (!this.opened.has(g.id)) return null;
+    for (const tr of g.tracks) {
+      for (const it of tr.content) {
+        const s = gStart + it.start - g.offset;
+        if (it.id === id) return { y: top, start: s, end: s + it.duration };
+        if (it.kind === 'group') { const deeper = this.innerSpot(it, s, top + BLOCK_H + 4, id); if (deeper) return deeper; }
+      }
+      top += STRIDE + this.rowExtra(tr);
+    }
+    return null;
   }
 
   refreshThumbs(): void {
@@ -594,6 +648,8 @@ export class TimelineView {
     else if (act === 'camera') cameraMode.toggle();
     // from the first frame: the full-screen preview plays on from where the Playhead stands
     else if (act === 'movie-preview') { if (this.engine.movie) { this.engine.stop(); this.engine.seek(0); document.dispatchEvent(new CustomEvent('fm:command', { detail: 'stage-fullscreen' })); } }
+    else if (act === 'zh-fit') this.fit();
+    else if (act === 'zv-fit') { const m = this.engine.movie; this.setRowHeight(44); if (m) this.scrollY = this.clampScroll(this.scrollY, m); this.schedule(); }
     else if (act === 'zh-in') this.zoomBy(1.4);
     else if (act === 'zh-out') this.zoomBy(1 / 1.4);
     else if (act === 'zv-in') this.zoomRows(1.25);
@@ -2352,13 +2408,16 @@ export class TimelineView {
     e.preventDefault();
     const r = this.lanes.getBoundingClientRect();
     const d = wheelPixels(e), along = wheelAlong(e);
-    if (e.shiftKey && (e.ctrlKey || e.metaKey)) {
-      // track height: up enlarges the tracks, down shrinks them to fit more
+    if (e.altKey || (e.shiftKey && (e.ctrlKey || e.metaKey))) {
+      // track height (Alt with the wheel, or Ctrl+Shift): up enlarges the tracks, down shrinks them to fit more; the
+      // track under the pointer stays under it
+      const y = e.clientY - r.top, was = STRIDE;
       this.setRowHeight(BLOCK_H * Math.exp(-along * 0.002));
-      this.scrollY = this.clampScroll(this.scrollY, m);
+      this.scrollY = this.clampScroll((y + this.scrollY) * (STRIDE / was) - y, m);
+      this.schedule();
       return;
     }
-    if (e.ctrlKey || e.metaKey || e.altKey) {
+    if (e.ctrlKey || e.metaKey) {
       const x = e.clientX - r.left, anchor = this.xf(x);
       this.ppf = Math.min(MAX_PPF, Math.max(this.minPpf(m), this.ppf * Math.exp(-along * 0.002)));
       this.start = Math.max(0, anchor - (x - LEFT) / this.ppf);
