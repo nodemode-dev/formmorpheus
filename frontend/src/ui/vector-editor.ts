@@ -8,7 +8,7 @@ import {
   addFill, addStroke, bendStroke, colorItems, combine, editFrame, fillBounds, insertDrawing, moveItems, removeItems, strokeBounds,
   strokeNodes, vecIndexAt, vecStarts, withDoc, type AreaOp,
 } from '../engine/vector';
-import type { VecAnchor, VecFrame, VecPath, VecRef, VecStroke } from '../engine/vector-types';
+import type { VecAnchor, VecFrame, VecGradient, VecPath, VecRef, VecStroke } from '../engine/vector-types';
 import { drawVectorFrame, pathOf } from '../engine/vector-draw';
 import { BRUSH_PRESETS, centreRing, finishStroke, strokeRings } from '../engine/vector-brush';
 import { ringsToD } from '../engine/vector-path';
@@ -26,7 +26,7 @@ import { affineAbout, bendWidth, copyItems, lassoPick, pasteItems, scaleWidth, s
 /** What Copy or Cut last kept from a drawing; Paste lays it into whichever drawing is open. */
 let vecClip: VecClip | null = null;
 import { PATH_TOOLS, PathTools, type PathTool } from './vector-path-tools';
-import { addPath, drawPaths, newPath, pathsOf, tracePath, updatePath } from '../engine/vector-paths';
+import { addPath, drawPaths, newPath, pathBox, pathsOf, tracePath, updatePath } from '../engine/vector-paths';
 import { fillToPaths, strokeToPath } from '../engine/vector-path-ops';
 import { keyAt, pathAt, removeKey, sortedKeys, writePoints } from '../engine/vector-path-keys';
 import { el, q, setClass, setHidden, setText, setValue } from './dom';
@@ -188,6 +188,14 @@ export class VectorEditor {
 <button class="fm-vec-txt" type="button" data-act="topath" title="${t('Turns the picked brush strokes and fills into editable paths')}">${t('To Path')}</button>
 <button class="fm-vec-btn" type="button" data-act="delete" title="${t('Delete')}">${icon('delete', 16)}</button>
 </div>
+<div class="fm-vec-sec" data-sec="stroke" role="group" aria-label="${t('Stroke')}">
+<select class="fm-vec-sel" data-v="cap" title="${t('Line ends of paths and shapes')}"><option value="round">${t('Round ends')}</option><option value="butt">${t('Flat ends')}</option><option value="square">${t('Square ends')}</option></select>
+<select class="fm-vec-sel" data-v="join" title="${t('Corners of paths and shapes')}"><option value="round">${t('Round corners')}</option><option value="miter">${t('Sharp corners')}</option><option value="bevel">${t('Beveled corners')}</option></select>
+<select class="fm-vec-sel" data-v="dash" title="${t('Dashes along the line')}"><option value="">${t('Solid')}</option><option value="dash">${t('Dashed')}</option><option value="dot">${t('Dotted')}</option><option value="long">${t('Long dashes')}</option></select>
+<select class="fm-vec-sel" data-v="align" title="${t('Where the line sits on the edge of a closed shape')}"><option value="center">${t('Line on the edge')}</option><option value="inside">${t('Line inside')}</option><option value="outside">${t('Line outside')}</option></select>
+<select class="fm-vec-sel" data-v="grad" title="${t('Fill closed shapes with a gradient from the Fill color to the second color')}"><option value="">${t('Plain fill')}</option><option value="linear">${t('Linear gradient')}</option><option value="radial">${t('Radial gradient')}</option></select>
+<label class="fm-vec-color" data-g="grad2" title="${t('Second gradient color')}"><input type="color" value="#ffffff" data-v="grad2"></label>
+</div>
 <div class="fm-vec-sec" data-sec="drawings">
 <button class="fm-vec-btn" type="button" data-act="prev" title="${t('Previous drawing')}">${icon('chevronLeft', 16)}</button>
 <span class="fm-vec-readout"></span>
@@ -246,6 +254,7 @@ export class VectorEditor {
       });
     }
     q<HTMLInputElement>(this.bar, '[data-v="falloff"]').addEventListener('input', (e) => { this.paths.falloff = Number((e.target as HTMLInputElement).value); this.schedule(); });
+    for (const v of ['cap', 'join', 'dash', 'align', 'grad', 'grad2']) q(this.bar, `[data-v="${v}"]`).addEventListener('change', () => this.restyle());
     window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'q') this.stopFlip(); });
     window.addEventListener('blur', () => this.stopFlip());
     host.append(this.overlay, this.bar);
@@ -266,7 +275,7 @@ export class VectorEditor {
       index: (c) => this.index(c),
       local: (c, e) => this.local(c, e),
       pixel: (c) => this.pixel(c),
-      style: () => ({ color: this.colorIn.value, width: Number(this.sizeIn.value) }),
+      style: () => ({ color: this.colorIn.value, width: Number(this.sizeIn.value), extra: this.strokeStyle() }),
       schedule: () => { this.patchBar(); this.schedule(); },
       setPicked: (refs) => { this.picked = refs; },
       shown: (c, p) => this.pathPoints(c, p),
@@ -663,6 +672,7 @@ export class VectorEditor {
     setHidden(q(this.bar, '[data-g="select"]'), this.tool !== 'select');
     setHidden(q(this.bar, '[data-g="gap"]'), this.tool !== 'fill' && this.tool !== 'gap');
     setHidden(q(this.bar, '[data-g="shape"]'), !SHAPE_TOOLS.has(this.tool));
+    setHidden(q(this.bar, '[data-g="grad2"]'), !this.sel('grad'));
     for (const lab of Array.from(this.bar.querySelectorAll<HTMLElement>('[data-sh]'))) {
       const k = lab.dataset.sh;
       setHidden(lab, !((k === 'radius' && this.tool === 'rect') || (k === 'sides' && this.tool === 'polygon') || ((k === 'points' || k === 'inner') && this.tool === 'star')));
@@ -1151,7 +1161,8 @@ export class VectorEditor {
       if (Math.hypot(d.to[0] - d.from[0], d.to[1] - d.from[1]) < 3 * px) { this.schedule(); return; }
       const s = shapeFromDrag(d.shape, d.from, d.to, d.shift, d.alt, this.shapeOpts());
       // closed shapes fill with the Fill color and outline with the Stroke color; a line has a stroke only
-      const p = { ...newPath(s.pts, s.closed, { stroke: this.colorIn.value, width: Number(this.sizeIn.value), ...(s.closed ? { fill: this.fillIn.value } : {}) }), ...this.strokeStyle() };
+      const grad = this.gradFor(s.pts, s.closed);
+      const p = { ...newPath(s.pts, s.closed, { stroke: this.colorIn.value, width: Number(this.sizeIn.value), ...(s.closed ? { fill: this.fillIn.value } : {}) }), ...this.strokeStyle(), ...(grad ? { grad } : {}) };
       const label = TOOLS.find(([id]) => id === d.shape)?.[2].split(':')[0] ?? 'Shape';
       if (this.engine.run(label, (mv) => editFrame(mv, c.id, i, (fr) => addPath(fr, p)))) this.picked = [{ kind: 'path', id: p.id }];
     } else if (d.kind === 'erase' && d.hits.size) {
@@ -1175,8 +1186,50 @@ export class VectorEditor {
     return { radius: Math.max(0, n('radius', 0)), sides: Math.max(3, n('sides', 6)), points: Math.max(3, n('points', 5)), inner: Math.min(0.95, Math.max(0.1, n('inner', 50) / 100)) };
   }
 
-  /** The stroke style new paths and shapes take. */
-  private strokeStyle(): Partial<VecPath> { return {}; }
+  private sel(v: string): string { return q<HTMLSelectElement | HTMLInputElement>(this.bar, `[data-v="${v}"]`).value; }
+
+  /** The stroke style new paths and shapes take, from the Stroke section; round, solid and centered stay absent. */
+  private strokeStyle(width = Number(this.sizeIn.value)): Partial<VecPath> {
+    const out: Partial<VecPath> = {};
+    const cap = this.sel('cap'), join = this.sel('join'), dash = this.sel('dash'), align = this.sel('align');
+    if (cap === 'butt' || cap === 'square') out.cap = cap;
+    if (join === 'miter' || join === 'bevel') out.join = join;
+    const w = Math.max(1, width);
+    if (dash === 'dash') out.dash = [w * 3, w * 2];
+    else if (dash === 'dot') { out.dash = [0.01, w * 2]; out.cap = 'round'; }
+    else if (dash === 'long') out.dash = [w * 6, w * 3];
+    if (align === 'inside' || align === 'outside') out.align = align;
+    return out;
+  }
+
+  /** A gradient across a shape's box, from the Fill color to the second color, or none for a plain fill. */
+  private gradFor(pts: VecAnchor[], closed: boolean): VecGradient | undefined {
+    const type = this.sel('grad');
+    const b = closed && (type === 'linear' || type === 'radial') ? pathBox(pts, true) : null;
+    if (!b || (type !== 'linear' && type !== 'radial')) return undefined;
+    const stops = [{ at: 0, color: this.fillIn.value }, { at: 1, color: this.sel('grad2') }];
+    return type === 'linear'
+      ? { type, x1: b.x, y1: b.y + b.h / 2, x2: b.x + b.w, y2: b.y + b.h / 2, stops }
+      : { type, x1: b.x + b.w / 2, y1: b.y + b.h / 2, x2: b.x + b.w, y2: b.y + b.h, stops };
+  }
+
+  /** A change in the Stroke section: the picked paths take the new style (and gradient), as one step. */
+  private restyle(): void {
+    this.patchBar();
+    const c = this.content();
+    const i = c ? this.index(c) : -1;
+    const ids = new Set(this.picked.filter((r) => r.kind === 'path').map((r) => r.id));
+    if (!c || i < 0 || !ids.size) return;
+    this.engine.run('Stroke Style', (mv) => editFrame(mv, c.id, i, (fr) => ({
+      ...fr,
+      paths: (fr.paths ?? []).map((p) => {
+        if (!ids.has(p.id)) return p;
+        const { cap: _c, join: _j, dash: _d, align: _a, grad: _g, ...rest } = p;
+        const grad = p.closed ? this.gradFor(this.pathPoints(c, p), true) : undefined;
+        return { ...rest, ...this.strokeStyle(p.width ?? 4), ...(grad ? { grad, fill: p.fill ?? this.fillIn.value } : {}) };
+      }),
+    })));
+  }
 
   /** Where a press or drag lands once snapping is applied. */
   private snapped(_c: Content, at: [number, number]): [number, number] { return at; }
@@ -1203,7 +1256,17 @@ export class VectorEditor {
   }
 
   /** A sampled path's stroke style becomes the one new paths take. */
-  private takeStyle(_p: VecPath): void { return; }
+  private takeStyle(p: VecPath): void {
+    const set = (v: string, x: string): void => { q<HTMLSelectElement | HTMLInputElement>(this.bar, `[data-v="${v}"]`).value = x; };
+    set('cap', p.dash?.[0] === 0.01 ? 'round' : p.cap ?? 'round');
+    set('join', p.join ?? 'round');
+    const w = Math.max(1, p.width ?? 4);
+    set('dash', !p.dash?.length ? '' : p.dash[0] === 0.01 ? 'dot' : p.dash[0] >= w * 5 ? 'long' : 'dash');
+    set('align', p.align ?? 'center');
+    set('grad', p.grad?.type ?? '');
+    if (p.grad && p.grad.stops.length > 1) { this.fillIn.value = p.grad.stops[0].color; set('grad2', p.grad.stops[p.grad.stops.length - 1].color); }
+    this.patchBar();
+  }
 
   /** Fill and Stroke trade colors (Shift+X); picked items keep theirs. */
   private swapColors(): void {
