@@ -2,10 +2,21 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.66.0
-Last updated: 2026-12-13 · Vector select and transform
+Current build version: v0.67.0
+Last updated: 2026-12-13 · Vector frame by frame
 
 ---
+
+## 0.67.0 · Vector frame by frame
+
+- refers-to: engine/vector-fbf.ts (new); ui/vector-editor.ts :: light, flip, bar (hold, reverse, onion group, light), draw (light table wash, onion plan), act (light, holdless, holdmore, reverse), nudgeHold, startFlip, stopFlip, key (Q), patchBar (onion counts, hold count); styles/vector.css :: .fm-vec-hold, .fm-vec-holdn
+- **Onion plan.** `onionPlan` lists the skins furthest first so the nearest is painted last and sits on top. Alpha falls linearly with distance: `opacity * (1 - (step - 1) / (n + 1))`, so the nearest skin has the full opacity and the furthest still shows. The editor scales the movie opacity by 0.75 and clamps it to 0.1 to 0.8, since vector skins are solid lines rather than bitmaps and read heavier. Counts are capped at 5 in the bar; the movie's onion setting can hold more for bitmap cels, and the bar shows the capped value.
+- **One onion setting.** The Before and After selects write `movie.onion.backFrames` and `foreFrames` through `engine.view`, the same values the movie's onion panel uses, so there is one place the counts live and no undo step for a view setting. Tint off (`onion.tint === false`) draws the skins in their own colors.
+- **Light table.** A 70% wash in the movie background color over the whole canvas, then the current drawing drawn again on top so it is not washed. Sources for the idea: Toon Boom Harmony documentation (Light Table, which fades other layers while drawing) and Adobe Animate help (onion skin settings with range and fading).
+- **Flip.** Q held steps the Playhead through the drawing two before, one before and the current one every 120 ms, and returns to the frame it started on when Q is let go or the window loses focus (a lost keyup would otherwise leave it running). `e.repeat` is ignored so the key's auto repeat does not restart it. Toon Boom calls this flipping; traditional animators roll the sheets between fingers.
+- **Hold.** `setHold` clamps to 1 to 9999. The minus button does nothing at 1 rather than removing the drawing; deleting is Delete Frame.
+- **Reverse.** `reverseDrawings` reverses the frame list only; each drawing keeps its own hold, so a held key pose stays held. Reversing is one undo step.
+
 
 ## 0.66.0 · Vector select and transform
 

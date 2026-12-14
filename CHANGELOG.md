@@ -2,6 +2,17 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.67.0 · 2026-12-13
+
+Vector frame by frame.
+
+### New
+- Onion skin counts in the vector bar: Before and After (up to 5 each), in the movie's onion colors, fading with distance.
+- Light Table: everything else on the Stage washed out while you draw.
+- Hold Q to flip through the drawings before this one and back.
+- Drawing hold buttons: one frame less or more for the drawing under the Playhead, with its frame count shown.
+- Reverse: the drawings in the opposite order.
+
 ## 0.66.0 · 2026-12-13
 
 Vector select and transform.

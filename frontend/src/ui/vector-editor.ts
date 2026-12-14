@@ -16,6 +16,7 @@ import { blendShapes, clipShapes, mergeShapes, restack, splitStroke, weldStrokes
 import type { Content, Track } from '../engine/types';
 import { fillAllIn, fillAt } from './vector-fill';
 import { eraseFrame, gapLine, type EraseMode } from '../engine/vector-erase';
+import { onionPlan, reverseDrawings, setHold } from '../engine/vector-fbf';
 import { affineAbout, bendWidth, copyItems, lassoPick, pasteItems, scaleWidth, smoothStrokes, transformItems, widthReady, type Affine, type VecClip } from '../engine/vector-xform';
 
 /** What Copy or Cut last kept from a drawing; Paste lays it into whichever drawing is open. */
@@ -24,7 +25,8 @@ import { PathTools, type PathTool } from './vector-path-tools';
 import { addPath, drawPaths, newPath, pathsOf, tracePath, updatePath } from '../engine/vector-paths';
 import { fillToPaths, strokeToPath } from '../engine/vector-path-ops';
 import { keyAt, pathAt, removeKey, sortedKeys, writePoints } from '../engine/vector-path-keys';
-import { el, q, setClass, setHidden, setText } from './dom';
+import { el, q, setClass, setHidden, setText, setValue } from './dom';
+import { tf } from './i18n-fill';
 import { t } from './i18n';
 import { icon } from './icons';
 import { toast } from './toast';
@@ -107,6 +109,10 @@ export class VectorEditor {
   private pointsOf: string | null = null;
   private drag: Drag | null = null;
   private onion = true;
+  /** The light table: the rest of the Stage washed out while drawing. */
+  private light = false;
+  /** Flipping (Q held): the frame to come back to and the timer stepping through the drawings. */
+  private flip: { home: number; timer: number; step: number } | null = null;
   /** Edits of paths that are not yet animated make their first point keys (paths with keys always key). */
   private animPts = false;
   private queued = 0;
@@ -151,7 +157,14 @@ export class VectorEditor {
 <button class="fm-vec-btn" type="button" data-act="next" title="${t('Next drawing')}">${icon('chevronRight', 16)}</button>
 <button class="fm-vec-txt" type="button" data-act="blank" title="F7">${t('New Drawing')}</button>
 <button class="fm-vec-txt" type="button" data-act="copy" title="F6">${t('Copy Drawing')}</button>
+<span class="fm-vec-hold" title="${t('How many frames this drawing holds')}"><button class="fm-vec-btn" type="button" data-act="holdless" aria-label="${t('Hold one frame less')}">${icon('minus', 14)}</button><span class="fm-vec-holdn"></span><button class="fm-vec-btn" type="button" data-act="holdmore" aria-label="${t('Hold one frame more')}">${icon('plus', 14)}</button></span>
+<button class="fm-vec-txt" type="button" data-act="reverse" title="${t('Reverse Drawings: the drawings in the opposite order, so the action plays backward')}">${t('Reverse')}</button>
 <button class="fm-vec-btn" type="button" data-act="onion" title="${t('Onion skin')}">${icon('layers', 16)}</button>
+<div class="fm-vec-group fm-vec-brush" data-g="onion">
+<label class="fm-vec-num" title="${t('Drawings shown before this one')}"><span>${t('Before')}</span><select class="fm-vec-sel" data-v="oback"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+<label class="fm-vec-num" title="${t('Drawings shown after this one')}"><span>${t('After')}</span><select class="fm-vec-sel" data-v="ofore"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+</div>
+<button class="fm-vec-txt" type="button" data-act="light" aria-pressed="false" title="${t('Light Table: everything else on the Stage washed out while you draw. Hold Q to flip through the drawings before this one.')}">${t('Light Table')}</button>
 <button class="fm-vec-txt" type="button" data-act="animpts" aria-pressed="false" title="${t('Edits of paths make point keys at the Playhead (Shift+K)')}">${t('Animate Points')}</button>
 <button class="fm-vec-btn" type="button" data-act="unkey" title="${t('Removes the point keys of the picked paths at the Playhead')}">${icon('remove', 16)}</button>
 <button class="fm-vec-done" type="button" data-act="done">${t('Done')}</button>
@@ -180,6 +193,15 @@ export class VectorEditor {
     this.loadBrush();
     this.presetIn.addEventListener('change', () => { const p = BRUSH_PRESETS.find((x) => x.id === this.presetIn.value); if (p) this.taperIn.value = String(Math.round(Math.max(p.taper[0], p.taper[1]) * 100)); this.saveBrush(); });
     for (const inp of [this.steadyIn, this.taperIn, this.smoothIn]) inp.addEventListener('change', () => this.saveBrush());
+    for (const [v, field] of [['oback', 'backFrames'], ['ofore', 'foreFrames']] as const) {
+      q<HTMLSelectElement>(this.bar, `[data-v="${v}"]`).addEventListener('change', (e) => {
+        const n = Number((e.target as HTMLSelectElement).value);
+        this.engine.view((mv) => (mv.onion[field] === n ? mv : { ...mv, onion: { ...mv.onion, [field]: n } }));
+        this.schedule();
+      });
+    }
+    window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'q') this.stopFlip(); });
+    window.addEventListener('blur', () => this.stopFlip());
     host.append(this.overlay, this.bar);
 
     this.bar.addEventListener('click', (e) => this.barClick(e));
@@ -222,6 +244,38 @@ export class VectorEditor {
 
   /** Animate Points on or off. */
   toggleAnimPoints(): void { this.animPts = !this.animPts; this.patchBar(); }
+
+  /** The drawing under the Playhead held one frame more or less. */
+  nudgeHold(dir: 1 | -1): void {
+    const c = this.content();
+    const i = c ? this.index(c) : -1;
+    if (!c?.vec || i < 0) return;
+    const now = c.vec.frames[i].hold;
+    if (dir < 0 && now <= 1) return;
+    this.engine.run('Drawing Hold', (mv) => withDoc(mv, c.id, (doc) => setHold(doc, i, now + dir)));
+  }
+
+  /** Q held: the Playhead steps through the two drawings before this one and this one, over and over, until Q is let go. */
+  private startFlip(): void {
+    const c = this.content();
+    if (!c?.vec || this.flip) return;
+    const i = this.index(c);
+    if (i < 1) return;
+    const starts = vecStarts(c.vec);
+    const seq = [Math.max(0, i - 2), Math.max(0, i - 1), i].filter((v, k, a) => a.indexOf(v) === k).map((k) => Math.max(c.start, c.start + starts[k] - c.offset));
+    const home = this.engine.frame;
+    const flip = { home, step: 0, timer: 0 };
+    flip.timer = window.setInterval(() => { flip.step = (flip.step + 1) % seq.length; this.engine.seek(seq[flip.step]); }, 120);
+    this.flip = flip;
+    this.engine.seek(seq[0]);
+  }
+
+  private stopFlip(): void {
+    if (!this.flip) return;
+    clearInterval(this.flip.timer);
+    this.engine.seek(this.flip.home);
+    this.flip = null;
+  }
 
   /** The bounds of everything picked, in movie pixels, or null. */
   private pickBox(c: Content, f: VecFrame): { x: number; y: number; w: number; h: number } | null {
@@ -525,6 +579,15 @@ export class VectorEditor {
     const del = q<HTMLButtonElement>(this.bar, '[data-act="delete"]');
     if (del.disabled === this.picked.length > 0) del.disabled = this.picked.length === 0;
     setClass(q(this.bar, '[data-act="onion"]'), 'is-on', this.onion);
+    // the onion counts are the movie's onion settings, shown while the onion skin is on
+    setHidden(q(this.bar, '[data-g="onion"]'), !this.onion);
+    const mo = this.engine.movie?.onion;
+    if (mo) { setValue(q<HTMLSelectElement>(this.bar, '[data-v="oback"]'), String(Math.min(5, mo.backFrames))); setValue(q<HTMLSelectElement>(this.bar, '[data-v="ofore"]'), String(Math.min(5, mo.foreFrames))); }
+    const lt = q(this.bar, '[data-act="light"]');
+    setClass(lt, 'is-on', this.light);
+    if (lt.getAttribute('aria-pressed') !== String(this.light)) lt.setAttribute('aria-pressed', String(this.light));
+    const hc = this.content(), hi = hc?.vec ? this.index(hc) : -1;
+    setText(q(this.bar, '.fm-vec-holdn'), hc?.vec && hi >= 0 ? tf('{n} fr', { n: hc.vec.frames[hi].hold }) : '');
     const ap = q(this.bar, '[data-act="animpts"]');
     setClass(ap, 'is-on', this.animPts);
     if (ap.getAttribute('aria-pressed') !== String(this.animPts)) ap.setAttribute('aria-pressed', String(this.animPts));
@@ -584,12 +647,28 @@ export class VectorEditor {
     const cs = getComputedStyle(this.host);
     const accent = cs.getPropertyValue('--accent-color').trim() || '#7c6cff';
     const i = this.index(c);
+    const m = this.engine.movie;
+    if (this.light && m && i >= 0) {
+      // the light table: everything else on the Stage washed out under the drawing being worked on, which is drawn again on top
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 0.7;
+      ctx.fillStyle = m.background;
+      ctx.fillRect(0, 0, pw, ph);
+      ctx.restore();
+    }
     if (this.onion && i >= 0) {
-      ctx.globalAlpha = 0.28;
-      if (i > 0) drawVectorFrame(ctx, c.vec.frames[i - 1], cs.getPropertyValue('--danger').trim() || '#ef4444');
-      if (i < c.vec.frames.length - 1) drawVectorFrame(ctx, c.vec.frames[i + 1], accent);
+      // the movie's onion settings: how many drawings before and after, their colors and opacity, fading with distance
+      const o = m?.onion;
+      const plan = onionPlan(i, c.vec.frames.length, Math.min(5, o?.backFrames ?? 1), Math.min(5, o?.foreFrames ?? 1), Math.max(0.1, Math.min(0.8, (o?.opacity ?? 0.4) * 0.75)));
+      for (const sk of plan) {
+        ctx.globalAlpha = sk.alpha;
+        const col = sk.side === 'back' ? (o?.backColor ?? (cs.getPropertyValue('--danger').trim() || '#ef4444')) : (o?.foreColor ?? accent);
+        drawVectorFrame(ctx, c.vec.frames[sk.index], o?.tint === false ? undefined : col);
+      }
       ctx.globalAlpha = 1;
     }
+    if (this.light && i >= 0) drawVectorFrame(ctx, c.vec.frames[i], undefined, this.drawLocal(c, i));
     const f = i >= 0 ? c.vec.frames[i] : null;
     if (this.onion && f?.paths?.some((p) => p.keys?.length)) {
       // animated paths: their pose at the key before the Playhead and at the key after it, faintly
@@ -1004,6 +1083,9 @@ export class VectorEditor {
     else if (act === 'delete') this.deletePicked();
     else if (act === 'topath') this.toPath();
     else if (act === 'onion') { this.onion = !this.onion; this.patchBar(); this.schedule(); }
+    else if (act === 'light') { this.light = !this.light; this.patchBar(); this.schedule(); }
+    else if (act === 'holdless' || act === 'holdmore') this.nudgeHold(act === 'holdmore' ? 1 : -1);
+    else if (act === 'reverse') { const c = this.content(); if (c?.vec && c.vec.frames.length > 1) this.engine.run('Reverse Drawings', (mv) => withDoc(mv, c.id, (doc) => reverseDrawings(doc))); }
     else if (act === 'animpts') this.toggleAnimPoints();
     else if (act === 'unkey') this.removePointKeys();
     else if (act === 'prev' || act === 'next') this.step(act === 'prev' ? -1 : 1);
@@ -1102,6 +1184,7 @@ export class VectorEditor {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (this.paths.key(e, this.tool)) { e.preventDefault(); e.stopPropagation(); return; }
     if (e.shiftKey && e.key.toLowerCase() === 'k') { this.toggleAnimPoints(); e.preventDefault(); e.stopPropagation(); return; }
+    if (e.key.toLowerCase() === 'q') { if (!e.repeat) this.startFlip(); e.preventDefault(); e.stopPropagation(); return; }
     const hit = TOOLS.find(([, , , k]) => k.toLowerCase() === e.key.toLowerCase());
     if (hit) { this.setTool(hit[0]); e.preventDefault(); e.stopPropagation(); return; }
     if (e.key === 'Escape' || e.key === 'Enter') { this.close(); e.preventDefault(); e.stopPropagation(); return; }
