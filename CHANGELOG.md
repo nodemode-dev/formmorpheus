@@ -2,6 +2,23 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.75.0 · 2026-12-14
+
+The Timeline's top row and the vector bar.
+
+### Changed
+- The Dream Timeline's top row no longer drops controls on a narrow window. It stays one row and simplifies instead: Theater and the Channels, Sequencer, Graph and Schematic tabs turn to icons, the level meter to its bars, and the frame readout to the frame number. The meter, readout, Preview and step buttons are there at every width.
+- The groups in that row share the free room evenly with a set gap, so none touches the next and no long empty stretch is left.
+- Theater has its own icon when narrow, so it is not taken for the step-back arrow beside Play.
+- The vector bar is two rows at most. The first holds the tools; the second shows one set of controls at a time behind a switch: Tool, Shapes, Drawings or In-between.
+- The tool row can float: drag it off by its grip, put it anywhere on the Stage, and drag its corner to resize it. Click the grip to dock it again. Its place and width are remembered.
+
+### Fixed
+- The level meter's numbers could be cut off when the meter was narrow. They now show whole or not at all.
+
+### Languages
+- The new words (Tool, Shapes, Drawings, and the float and dock labels) are in all 27 languages.
+
 ## 0.74.0 · 2026-12-14
 
 Things kept inside their own areas.

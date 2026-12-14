@@ -1,5 +1,6 @@
 /** Chinese (Traditional): the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Tool": "工具", "Shapes": "形狀", "Drawings": "畫稿", "Float the tools": "分離工具列", "Dock the tools": "停靠工具列",
   "Fit the whole movie in the Timeline": "讓整部影片符合時間軸", "Tracks back to their usual height": "軌道恢復一般高度", "Back to the group": "返回群組", "1 block": "1 個區塊",
   "No gap": "無缺口", "Small gaps": "小缺口", "Medium gaps": "中等缺口", "Large gaps": "大缺口", "Intersect": "交集", "Exclude": "差集",
   "Auto Close": "自動閉合",

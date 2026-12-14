@@ -1,5 +1,6 @@
 /** Danish: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Tool": "Værktøj", "Shapes": "Figurer", "Drawings": "Tegninger", "Float the tools": "Løsn værktøjerne", "Dock the tools": "Fastgør værktøjerne",
   "Fit the whole movie in the Timeline": "Tilpas hele filmen til tidslinjen", "Tracks back to their usual height": "Spor tilbage til normal højde", "Back to the group": "Tilbage til gruppen", "1 block": "1 blok",
   "No gap": "Ingen åbning", "Small gaps": "Små åbninger", "Medium gaps": "Mellemstore åbninger", "Large gaps": "Store åbninger", "Intersect": "Fællesmængde", "Exclude": "Udelad",
   "Auto Close": "Luk automatisk",

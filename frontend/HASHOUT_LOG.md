@@ -2,10 +2,20 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.74.0
-Last updated: 2026-12-14 · Layout audit
+Current build version: v0.75.0
+Last updated: 2026-12-14 · Timeline row and vector bar
 
 ---
+
+## 0.75.0 · Timeline row and vector bar
+
+- refers-to: styles/morpheus.css :: fm-tl container steps; ui/timeline.ts :: readout spans, Theater glyph; ui/timeline-tabs.ts :: tab icons; styles/frames.css :: .fm-tlx-tab; styles/timeline-look.css :: .fm-home-btn > .icon; ui/audio-meter.ts :: draw; ui/vector-bar-layout.ts (new); ui/vector-editor.ts :: bar markup, layout, patchBar; styles/vector.css :: .fm-vec-bar, .fm-vec-row, .fm-vec-sec, .fm-vec-tab, .fm-vec-row1.is-float; ui/i18n/vector/*.ts (five keys)
+- **One row, nothing dropped.** 0.74.0 hid the meter, readout and Preview as the Timeline narrowed; the owner wants every control kept and the row kept to one line. Container steps (Timeline width): at 1180 the row becomes a flex row with `space-between` and a `--space-3` column gap (equal free room either side of Play, never touching) and Theater turns into a round button with the viewGrid glyph (a bare chevron read as the step-back arrow); at 1020 the readout drops its timecode span (`.fm-ro-tc`), keeping the frame; at 900 the tabs show icons (the label stays in aria-label and title); at 740 the buttons go to `--ctl-sm` and gaps to 2 px; at 660 the column gap goes to `--space-2`. A two-row head was tried and refused by the owner.
+- **Meter sizes.** A fluid meter cut its numbers mid-word. It now has set widths by step: 176 where it fits (above 1000, and 861 to 900 where the tab icons free room), 64 otherwise (bars only), 40 at 660 and below. `draw` scales the bars to the canvas (`min(barW, w)`) and draws the loudness numbers only when `measureText` says they fit; the title always carries them.
+- **Measured.** No two transport controls overlap and none leaves the row at Timeline widths 624 to 1648 (window 640 to 1920).
+- **Vector bar layout.** The bar is a transparent column wrapper with two pill rows. Row one: grip, tools, color, Size, Smooth. Row two: a tablist (Tool, Shapes, Drawings, In-between), one `.fm-vec-sec` shown at a time, Done last. Rows do not wrap; a row wider than the Stage scrolls sideways. In Tool, the fill-gap select shows only with Fill and Close Gap, and Animate Points with its key button only with the path tools, Select and Edit Points, which keeps the brush's row within a 1280 window.
+- **Floating tools.** `VecBarLayout` owns the switch and the tool row. Dragging the grip more than 5 px moves the row into the Stage element (absolute, `--z-selected`, `resize: horizontal`, wrapping); a click without a drag toggles float and dock. The drag is followed on window listeners because reparenting ends a pointer capture (the first run lost the drag). The row keeps its own click listener and stops propagation, so a click reaches `barClick` once docked or floating; `patchBar` reads the tool buttons from `layout.row1`. A ResizeObserver saves the width and re-clamps the place. State is in localStorage `fm.vec.bar` (float, x, y, w, sec), read inside try/catch.
+- **Words.** Tool, Shapes, Drawings, Float the tools, Dock the tools in the 27 vector packs; earlier tables still win where they share a key.
 
 ## 0.74.0 · Layout audit
 

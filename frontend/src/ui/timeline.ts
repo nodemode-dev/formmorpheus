@@ -147,7 +147,7 @@ export class TimelineView {
   readonly root = el(`<section class="fm-timeline" aria-label="Timeline">
     <div class="fm-transport">
       <div class="fm-transport-left">
-        <button class="fm-pill-btn fm-home-btn" type="button" data-act="home" title="Theater: back to your movies (${formatKeys('Shift+Mod+H')})" aria-label="Theater: back to your movies" aria-keyshortcuts="Shift+${isMac ? 'Meta' : 'Control'}+H"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Theater</button>
+        <button class="fm-pill-btn fm-home-btn" type="button" data-act="home" title="Theater: back to your movies (${formatKeys('Shift+Mod+H')})" aria-label="Theater: back to your movies" aria-keyshortcuts="Shift+${isMac ? 'Meta' : 'Control'}+H"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>${icon('viewGrid', 16)}Theater</button>
         <button class="fm-round-btn" type="button" data-act="settings" title="Movie settings" aria-label="Movie settings">${icon('movieSettings', 18)}</button>
         <button class="fm-round-btn" type="button" data-act="multi" title="Multi-select" aria-label="Multi-select" aria-pressed="false">${icon('multiSelect', 18)}</button>
         <button class="fm-round-btn" type="button" data-act="camera" title="Camera mode" aria-label="Camera mode" aria-pressed="false">${kindSpec('camera').icon}</button>
@@ -165,7 +165,7 @@ export class TimelineView {
       </div>
       <div class="fm-transport-right">
         <canvas class="fm-master-meter" aria-label="Master level"></canvas>
-        <span class="fm-frame-readout"></span>
+        <span class="fm-frame-readout"><span class="fm-ro-tc"></span><span class="fm-ro-fr"></span></span>
         <button class="fm-round-btn is-strong" type="button" data-act="create" title="Create" aria-label="Create">${icon('plus', 18)}</button>
       </div>
     </div>
@@ -203,7 +203,8 @@ export class TimelineView {
   private layoutFor: Movie | null = null;
   private layoutLanes = false;
   private readonly empty = q(this.root, '.fm-tl-empty');
-  private readonly readout = q(this.root, '.fm-frame-readout');
+  private readonly readoutTc = q(this.root, '.fm-ro-tc');
+  private readonly readoutFr = q(this.root, '.fm-ro-fr');
   private readonly multiBtn = q<HTMLButtonElement>(this.root, '[data-act="multi"]');
   private ppf = 4;
   private start = 0;
@@ -830,7 +831,8 @@ export class TimelineView {
     this.drawTracks(m);
     this.heads.patch(m);
     this.rememberView(m);
-    setText(this.readout, `${timecode(this.engine.frame, m.fps)} · ${this.engine.frame + 1} / ${m.duration}`);
+    setText(this.readoutTc, `${timecode(this.engine.frame, m.fps)} · `);
+    setText(this.readoutFr, `${this.engine.frame + 1} / ${m.duration}`);
     this.placePill(m);
     this.placeKeyPill(m);
     this.onDrawn?.();

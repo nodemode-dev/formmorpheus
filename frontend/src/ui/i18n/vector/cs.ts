@@ -1,5 +1,6 @@
 /** Czech: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Tool": "Nástroj", "Shapes": "Tvary", "Drawings": "Kresby", "Float the tools": "Uvolnit nástroje", "Dock the tools": "Ukotvit nástroje",
   "Fit the whole movie in the Timeline": "Přizpůsobit celý film časové ose", "Tracks back to their usual height": "Stopy zpět na obvyklou výšku", "Back to the group": "Zpět ke skupině", "1 block": "1 blok",
   "No gap": "Bez mezery", "Small gaps": "Malé mezery", "Medium gaps": "Střední mezery", "Large gaps": "Velké mezery", "Intersect": "Průnik", "Exclude": "Vyloučit",
   "Auto Close": "Automaticky uzavřít",

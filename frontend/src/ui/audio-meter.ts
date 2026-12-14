@@ -82,7 +82,8 @@ export class MasterMeter {
     const track = st.getPropertyValue('--fm-meter-track').trim() || 'rgba(128,128,128,.28)';
     const accent = st.getPropertyValue('--accent-color').trim() || '#857cf3';
     const bar = Math.max(2, Math.floor((h - 4) / 2));
-    const lightW = 7, len = this.barW - lightW - 4;
+    const barW = Math.min(this.barW, w);
+    const lightW = 7, len = Math.max(4, barW - lightW - 4);
     c.fillStyle = track;
     c.fillRect(0, 1, len, bar);
     c.fillRect(0, 3 + bar, len, bar);
@@ -93,7 +94,7 @@ export class MasterMeter {
     c.fillRect(0, 3 + bar, len * pk, bar);
     c.fillStyle = lv.clip ? CLIP_RED : track;
     c.beginPath();
-    c.arc(this.barW - lightW / 2, h / 2, 3, 0, Math.PI * 2);
+    c.arc(barW - lightW / 2, h / 2, 3, 0, Math.PI * 2);
     c.fill();
     const ld = this.audio()?.loudness() ?? { short: -Infinity, integrated: -Infinity, truePeak: -Infinity };
     const num = (v: number): string => (Number.isFinite(v) ? v.toFixed(1) : '--');
@@ -101,7 +102,9 @@ export class MasterMeter {
     c.fillStyle = st.getPropertyValue('--text-secondary').trim() || '#999';
     c.font = '9px ui-monospace, monospace';
     c.textBaseline = 'middle';
-    c.fillText(`S ${num(ld.short)}  I ${num(ld.integrated)}  TP ${num(ld.truePeak)}`, this.barW + 8, h / 2 + 0.5);
+    const nums = `S ${num(ld.short)}  I ${num(ld.integrated)}  TP ${num(ld.truePeak)}`;
+    // the numbers show whole or not at all; the title below carries them either way
+    if (barW + 8 + c.measureText(nums).width <= w) c.fillText(nums, barW + 8, h / 2 + 0.5);
     this.canvas.title = `Peak ${dbText(lv.peak)} · RMS ${dbText(lv.rms)} · ${lufsText(ld.short)} short-term · ${lufsText(ld.integrated)} integrated · ${num(ld.truePeak)} dBTP true peak${lv.clip ? ' · clipped' : ''} (click to reset)`;
   }
 

@@ -26,19 +26,48 @@
   margin-inline: auto;
   z-index: var(--z-raised);
   display: flex;
+  flex-direction: column;
   align-items: center;
   gap: var(--space-1);
   max-width: calc(100% - var(--space-4));
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* two rows at most: the tools, then one section at a time behind a switch; a row wider than the Stage scrolls */
+.fm-vec-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-lg);
   background: var(--glass-solid-bg, var(--surface-1));
   box-shadow: inset 0 0 0 1px var(--border-color), 0 6px 20px var(--shadow-color);
-  /* with the path tools the bar is wider than a small Stage: it wraps onto a second row rather than hide Done */
+  overflow-x: auto;
+  scrollbar-width: thin;
+  pointer-events: auto;
+}
+.fm-vec-row[hidden], .fm-vec-sec[hidden] { display: none; }
+.fm-vec-sec { display: flex; align-items: center; gap: var(--space-1); flex: 0 1 auto; }
+.fm-vec-tabs { display: inline-flex; flex: none; gap: 2px; padding: 2px; border-radius: var(--radius-md); background: var(--bg-tertiary); box-shadow: inset 0 0 0 1px var(--border-color); }
+.fm-vec-tab { height: calc(var(--ctl-sm) - 4px); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); font: inherit; font-size: var(--fs-11); cursor: pointer; }
+.fm-vec-tab:hover { color: var(--text-primary); }
+.fm-vec-tab.is-on { background: var(--surface-raised, var(--bg-hover)); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--border-light); }
+.fm-vec-row2 .fm-vec-done { margin-inline-start: var(--space-1); }
+.fm-vec-grip { cursor: grab; touch-action: none; color: var(--text-muted); }
+/* the tool row floating over the Stage: moved by its grip, made wider or narrower by its corner, wrapping to fit */
+.fm-vec-row1.is-float {
+  position: absolute;
+  z-index: var(--z-selected);
   flex-wrap: wrap;
-  justify-content: center;
-  row-gap: var(--space-1);
+  max-width: calc(100% - var(--space-2));
+  min-width: calc(var(--ctl-sm) * 4);
+  overflow: hidden;
+  resize: horizontal;
   white-space: nowrap;
 }
+.fm-vec-row1.is-float .fm-vec-group { flex-wrap: wrap; }
+.fm-vec-row1.is-float .fm-vec-grip { cursor: move; }
 .fm-vec-group { display: flex; gap: 2px; }
 .fm-vec-sep { width: 1px; align-self: stretch; margin: var(--space-1) var(--space-1); background: var(--border-color); flex: none; }
 .fm-vec-btn, .fm-vec-txt, .fm-vec-done {

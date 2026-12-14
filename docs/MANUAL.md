@@ -31,7 +31,7 @@ Drag the Timeline with the wheel: the wheel scrolls tracks, Shift+wheel or a sid
 
 Whatever you pick comes into view in the Timeline: a block, a layer or a part inside an opened group, picked in the Layers panel, Objects, the Stage or anywhere else, scrolls the tracks up or down to its row, and along the frames when it lies outside the frames in view.
 
-On a narrow window the right column opens over the Stage only, so the Timeline and the end of its bar stay in reach. The Timeline's top row also makes room as the window narrows: the level meter goes first, then the frame readout and the Preview button (the timecode on the Stage still shows the frame), and then Theater shows its icon only.
+On a narrow window the right column opens over the Stage only, so the Timeline and the end of its bar stay in reach. The Timeline's top row stays one row as the window narrows and keeps every control: Theater and then the Channels, Sequencer, Graph and Schematic tabs show their icons (the names are in their tooltips), the level meter shows its bars without the loudness numbers (those are in its tooltip), and the frame readout shows the frame without the timecode (the Stage still shows it).
 
 ### The Build panel
 
@@ -162,7 +162,10 @@ In every mode the box on the Stage sits on the picture a block draws at the Play
 
 A Vector Drawing (Content > Vector Drawing, or the Brush in the Frames tools column) holds strokes and fills rather than pixels, so they stay sharp at any size and stay editable: you can pick a stroke again, recolor it, move it or bend it. A Drawing you paint with brushes stays as it was; the two sit side by side.
 
-Double-click a vector block, or use Content > Draw on Vector Drawing, to open it. A bar along the top of the Stage holds its tools; Done (or Escape) closes it.
+Double-click a vector block, or use Content > Draw on Vector Drawing, to open it. A bar along the top of the Stage holds its tools in two rows; Done (or Escape) closes it.
+
+- **The tool row** (first row) holds the tools, the color, Size and Smooth. Drag it by its grip at the start to take it off the bar and put it anywhere on the Stage; drag its lower corner to make it narrower or wider, and its tools wrap to fit. Click the grip to put it back on the bar. Its place and width are kept for next time.
+- **The second row** shows one set of controls at a time, picked with its switch: **Tool** (the settings of the tool in use, such as the brush's preset or the eraser's mode; fill gaps show with Fill and Close Gap, Animate Points with the path tools), **Shapes** (Add, Subtract, Intersect, Exclude, To Path, Delete), **Drawings** (stepping between drawings, New Drawing, Copy Drawing, the hold, Reverse) and **In-between** (in-betweens, onion skin, Light Table). Done is always at its end. If the Stage is narrower than a row, the row scrolls sideways.
 
 - **Vector Brush** (B) draws a stroke whose width follows pen pressure. With a mouse, a quick movement draws thinner and a slow one draws full width. Size sets the width. With the brush, the bar also shows:
   - **Preset.** **Ink** (pressure-sensitive, short tapers), **Brush** (strongly pressure-sensitive, long tapers), **Pencil** (light pressure, barely tapered) or **Marker** (even width, blunt ends).

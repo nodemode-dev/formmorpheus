@@ -1,5 +1,6 @@
 /** Greek: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Tool": "Εργαλείο", "Shapes": "Σχήματα", "Drawings": "Σχέδια", "Float the tools": "Αποσύνδεση εργαλείων", "Dock the tools": "Σύνδεση εργαλείων",
   "Fit the whole movie in the Timeline": "Όλη η ταινία στο χρονολόγιο", "Tracks back to their usual height": "Κανάλια στο συνηθισμένο ύψος", "Back to the group": "Πίσω στην ομάδα", "1 block": "1 μπλοκ",
   "No gap": "Χωρίς κενό", "Small gaps": "Μικρά κενά", "Medium gaps": "Μεσαία κενά", "Large gaps": "Μεγάλα κενά", "Intersect": "Τομή", "Exclude": "Εξαίρεση",
   "Auto Close": "Αυτόματο κλείσιμο",
