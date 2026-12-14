@@ -13,12 +13,17 @@
 .fm-vec-overlay[hidden], .fm-vec-bar[hidden] { display: none; }
 .fm-stage.fm-vec-editing .fm-stage-box,
 .fm-stage.fm-vec-editing .fm-shtool { display: none; }
+/* the timecode and its Undo and Redo stay above the drawing overlay, so they can still be clicked while drawing */
+.fm-stage.fm-vec-editing .fm-tc-bar { z-index: var(--z-selected); }
 
 .fm-vec-bar {
   position: absolute;
   inset-block-start: var(--space-2);
-  inset-inline-start: 50%;
-  translate: -50% 0;
+  /* centred across the whole Stage: with left 50% and a -50% shift the bar could only grow to half the Stage's width,
+     so it wrapped into a tall block over the drawing; both insets with auto margins give it the full width */
+  inset-inline: var(--space-2);
+  width: fit-content;
+  margin-inline: auto;
   z-index: var(--z-raised);
   display: flex;
   align-items: center;

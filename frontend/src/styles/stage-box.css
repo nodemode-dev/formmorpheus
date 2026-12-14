@@ -9,6 +9,9 @@
 
 .fm-tc-bar { position: absolute; left: var(--space-4); bottom: var(--space-3); display: flex; align-items: center; gap: var(--space-3); z-index: var(--z-raised); pointer-events: none; }
 .fm-tc-bar .fm-timecode { position: static; }
+/* the timecode sits where the picture can reach (a wide picture, a zoomed Stage): a soft ground keeps it readable on
+   a white picture, as on the compact iPad window */
+.fm-tc-bar .fm-timecode { min-width: 0; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--bg-primary) 72%, transparent); text-shadow: none; }
 .fm-stage-undo { display: flex; gap: var(--space-1); pointer-events: auto; }
 .fm-stage-ubtn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--radius-pill); border: 1px solid var(--line-2, var(--border-light)); background: var(--surface-1, var(--bg-tertiary)); color: var(--text-secondary); cursor: pointer; }
 .fm-stage-ubtn:hover:not(:disabled) { color: var(--text-primary); border-color: var(--accent-color); }

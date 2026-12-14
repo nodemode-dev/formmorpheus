@@ -1,5 +1,7 @@
 /* The movie's name in the middle of the title bar; click to rename. */
-.cv-app .cv-titlebar .cv-tb-doc { position: absolute; left: 50%; top: 0; bottom: 0; transform: translateX(-50%); display: flex; align-items: center; max-width: min(320px, 24vw); padding: 0 var(--space-3); border-radius: var(--radius); color: var(--text-primary); font-weight: 600; cursor: pointer; user-select: none; }
+/* the movie's name sits in the free column between the menus and the title tools, centred there and cut short with
+   an ellipsis when it is long, so it never runs under the interface switch (it was centred on the window over both) */
+.cv-app .cv-titlebar .cv-tb-doc { display: block; grid-column: 2; justify-self: center; min-width: 0; max-width: min(320px, 100%); padding: var(--space-1) var(--space-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--radius); color: var(--text-primary); font-weight: 600; cursor: pointer; user-select: none; }
 .cv-app .cv-titlebar .cv-tb-doc:empty { display: none; }
 .cv-app .cv-titlebar .cv-tb-doc:hover { background: var(--surface-2); }
 .cv-app .cv-titlebar .cv-tb-doc:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -2px; }
