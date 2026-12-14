@@ -371,5 +371,5 @@
 .fm-fr-shapegrp { display: inline-flex; gap: 2px; padding-inline-start: var(--space-2); border-inline-start: 1px solid var(--border-color); }
 .fm-fr-shapebar .fm-fr-txt { height: calc(var(--ctl-sm) - 2px); }
 .fm-fr-shapebar .fm-fr-txt[hidden] { display: none; }
-/* the vector editor's own bar sits under the shape bar in Frames */
-.cv-main.fm-main.is-frames .fm-vec-bar { inset-block-start: calc(var(--space-2) * 3 + var(--ctl-sm)); }
+/* while a drawing is open its own control bar takes the top of the Stage area: the shape bar gives way */
+.cv-main.fm-main.is-frames.is-vec-docked .fm-fr-shapebar { display: none; }

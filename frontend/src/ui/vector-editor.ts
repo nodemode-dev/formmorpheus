@@ -19,7 +19,8 @@ import { eraseFrame, gapLine, type EraseMode } from '../engine/vector-erase';
 import { onionPlan, reverseDrawings, setHold } from '../engine/vector-fbf';
 import { insertInbetweens, type TweenEase } from '../engine/vector-tween';
 import { SkinCache } from './vector-skin-cache';
-import { VecBarLayout } from './vector-bar-layout';
+import { VecWorkspace } from './vector-workspace';
+import { directMerged } from './workflow-prefs';
 import { affineAbout, bendWidth, copyItems, lassoPick, pasteItems, scaleWidth, smoothStrokes, transformItems, widthReady, type Affine, type VecClip } from '../engine/vector-xform';
 
 /** What Copy or Cut last kept from a drawing; Paste lays it into whichever drawing is open. */
@@ -95,8 +96,9 @@ type Drag =
 export class VectorEditor {
   private readonly overlay: HTMLCanvasElement;
   private readonly bar: HTMLElement;
-  private readonly layout: VecBarLayout;
+  private readonly layout: VecWorkspace;
   private readonly colorIn: HTMLInputElement;
+  private readonly fillIn: HTMLInputElement;
   private readonly sizeIn: HTMLInputElement;
   private readonly smoothIn: HTMLInputElement;
   private readonly gapIn: HTMLSelectElement;
@@ -132,19 +134,16 @@ export class VectorEditor {
     this.overlay = el<HTMLCanvasElement>('<canvas class="fm-vec-overlay" hidden></canvas>');
     this.bar = el(`<div class="fm-vec-bar" role="toolbar" aria-label="${t('Vector Drawing')}" hidden>
 <div class="fm-vec-row fm-vec-row1">
-<button class="fm-vec-btn fm-vec-grip" type="button" data-dock="grip" title="${t('Float the tools')}" aria-label="${t('Float the tools')}">${icon('dragHandle', 16)}</button>
 <div class="fm-vec-group" data-g="tools"></div>
-<label class="fm-vec-color" title="${t('Color')}"><input type="color" value="#1b1b1f"></label>
-<label class="fm-vec-num" title="${t('Brush size')}"><span>${t('Size')}</span><input type="range" min="1" max="120" value="8" data-v="size"></label>
-<label class="fm-vec-num" title="${t('Smoothing')}"><span>${t('Smooth')}</span><input type="range" min="0" max="100" value="45" data-v="smooth"></label>
+<div class="fm-vec-swatches" role="group" aria-label="${t('Fill and Stroke')}">
+<label class="fm-vec-color fm-vec-fillsw" title="${t('Fill color: what Fill, Auto Fill and closed shapes fill with')}"><input type="color" value="#5b7cfa" data-v="fill"></label>
+<label class="fm-vec-color fm-vec-strokesw" title="${t('Stroke color: lines, paths and shape outlines')}"><input type="color" value="#1b1b1f"></label>
+<button class="fm-vec-swap" type="button" data-act="swapcolors" title="${t('Swap Fill and Stroke')} (Shift+X)" aria-label="${t('Swap Fill and Stroke')}">${icon('swap', 12)}</button>
+</div>
 </div>
 <div class="fm-vec-row fm-vec-row2">
-<div class="fm-vec-tabs" role="tablist">
-<button class="fm-vec-tab" type="button" role="tab" data-sec="tool">${t('Tool')}</button>
-<button class="fm-vec-tab" type="button" role="tab" data-sec="shapes">${t('Shapes')}</button>
-<button class="fm-vec-tab" type="button" role="tab" data-sec="drawings">${t('Drawings')}</button>
-<button class="fm-vec-tab" type="button" role="tab" data-sec="tween">${t('In-between')}</button>
-</div>
+<label class="fm-vec-num" title="${t('Brush size')}"><span>${t('Size')}</span><input type="range" min="1" max="120" value="8" data-v="size"></label>
+<label class="fm-vec-num" title="${t('Smoothing')}"><span>${t('Smooth')}</span><input type="range" min="0" max="100" value="45" data-v="smooth"></label>
 <div class="fm-vec-sec" data-sec="tool">
 <div class="fm-vec-group fm-vec-brush" data-g="brush">
 <select class="fm-vec-sel" data-v="preset" title="${t('Brush preset: how the pressure thins the line and how its ends taper')}"></select>
@@ -207,7 +206,8 @@ export class VectorEditor {
     }
     const opsBox = q(this.bar, '[data-g="ops"]');
     for (const [op, label] of OPS) opsBox.appendChild(el(`<button class="fm-vec-txt" type="button" data-op="${op}">${t(label)}</button>`));
-    this.colorIn = q<HTMLInputElement>(this.bar, 'input[type="color"]');
+    this.colorIn = q<HTMLInputElement>(this.bar, '.fm-vec-strokesw input');
+    this.fillIn = q<HTMLInputElement>(this.bar, '[data-v="fill"]');
     this.sizeIn = q<HTMLInputElement>(this.bar, '[data-v="size"]');
     this.smoothIn = q<HTMLInputElement>(this.bar, '[data-v="smooth"]');
     this.gapIn = q<HTMLSelectElement>(this.bar, '.fm-vec-gap');
@@ -233,10 +233,11 @@ export class VectorEditor {
     window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'q') this.stopFlip(); });
     window.addEventListener('blur', () => this.stopFlip());
     host.append(this.overlay, this.bar);
-    this.layout = new VecBarLayout(this.bar, host, (e) => this.barClick(e));
+    this.layout = new VecWorkspace(this.bar, host, (e) => this.barClick(e));
 
     this.bar.addEventListener('click', (e) => this.barClick(e));
     this.colorIn.addEventListener('change', () => this.recolor());
+    this.fillIn.addEventListener('change', () => this.refill());
     this.sizeIn.addEventListener('input', () => { this.sizeSet = true; });
     this.overlay.addEventListener('pointerdown', (e) => this.down(e));
     window.addEventListener('pointermove', (e) => this.moveEv(e));
@@ -615,11 +616,12 @@ export class VectorEditor {
   private patchBar(): void {
     for (const fn of this.watchers) fn();
     const c = this.content();
-    for (const b of Array.from(this.layout.row1.querySelectorAll<HTMLButtonElement>('[data-tool]'))) {
+    for (const b of Array.from(this.layout.tools.querySelectorAll<HTMLButtonElement>('[data-tool]'))) {
       setClass(b, 'is-on', b.dataset.tool === this.tool);
       const want = String(b.dataset.tool === this.tool);
       if (b.getAttribute('aria-pressed') !== want) b.setAttribute('aria-pressed', want);
     }
+    this.layout.patch(this.tool);
     const two = this.picked.length >= 2;
     for (const b of Array.from(this.bar.querySelectorAll<HTMLButtonElement>('[data-op]'))) if (b.disabled === two) b.disabled = !two;
     const del = q<HTMLButtonElement>(this.bar, '[data-act="delete"]');
@@ -861,6 +863,12 @@ export class VectorEditor {
     const f = c.vec.frames[i];
     const px = this.pixel(c);
     try { this.overlay.setPointerCapture(e.pointerId); } catch { /* a pointer the browser no longer tracks: the window listeners still see it */ }
+    // one Direct Selection tool (Settings): a press on a drawn line edits its points, anything else its path points
+    if (directMerged() && (this.tool === 'direct' || this.tool === 'points')) {
+      const r = this.hit(f, at[0], at[1], 4 * px);
+      const want: VecTool = r?.kind === 'stroke' || (this.tool === 'points' && !!this.pointsOf && !r) ? 'points' : 'direct';
+      if (want !== this.tool) { this.tool = want; if (want !== 'points') this.pointsOf = null; }
+    }
     if (this.paths.handles(this.tool)) { this.paths.down(this.tool, e, c, i, f, at); this.patchBar(); this.schedule(); return; }
     switch (this.tool) {
       case 'brush': {
@@ -941,7 +949,7 @@ export class VectorEditor {
         // a click on a fill already there recolors it rather than laying a second one over it
         const onFill = this.hit(f, at[0], at[1], 0);
         if (onFill?.kind === 'fill') {
-          const color = this.colorIn.value;
+          const color = this.fillIn.value;
           this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => colorItems(fr, [onFill], color)));
           break;
         }
@@ -949,13 +957,13 @@ export class VectorEditor {
         const pctx = probe();
         const inPath = pctx ? [...pathsOf(f)].reverse().find((p) => { if (!p.closed) return false; const pp = new Path2D(); tracePath(pp, this.pathPoints(c, p), true); return pctx.isPointInPath(pp, at[0], at[1], 'nonzero'); }) : null;
         if (inPath) {
-          const color = this.colorIn.value, pid = inPath.id;
+          const color = this.fillIn.value, pid = inPath.id;
           this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => updatePath(fr, pid, (p) => ({ ...p, fill: color }))));
           break;
         }
         const r = fillAt(f, m.width, m.height, at[0], at[1], Number(this.gapIn.value));
         if ('d' in r) {
-          const color = this.colorIn.value;
+          const color = this.fillIn.value;
           this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => addFill(fr, { id: uid('vp'), d: r.d, color })));
         } else if (r.error === 'line') {
           const hitLine = this.hit(f, at[0], at[1], 2 * px);
@@ -1060,7 +1068,7 @@ export class VectorEditor {
       const stroke: VecStroke = { id: uid('vs'), pts: done.pts.map((v) => Math.round(v * 100) / 100), color: this.colorIn.value, size, ...style, ...(done.closed ? { closed: true as const } : {}) };
       if (done.closed) delete stroke.taper;
       const behind = this.brushOpt.behind;
-      const fill = done.closed && this.brushOpt.autofill ? { id: uid('vp'), d: ringsToD([centreRing(stroke)]), color: stroke.color, rule: 'nonzero' as const } : null;
+      const fill = done.closed && this.brushOpt.autofill ? { id: uid('vp'), d: ringsToD([centreRing(stroke)]), color: this.fillIn.value, rule: 'nonzero' as const } : null;
       this.engine.run(done.closed ? 'Draw Shape' : 'Draw Stroke', (mv) => editFrame(mv, c.id, i, (fr) => {
         const withLine = behind ? { ...fr, strokes: [stroke, ...fr.strokes] } : addStroke(fr, stroke);
         // the fill of a closed line goes on top of the other fills, under every line
@@ -1091,7 +1099,7 @@ export class VectorEditor {
       const ring: Array<[number, number]> = [];
       for (let k = 0; k + 1 < d.pts.length; k += 2) ring.push([d.pts[k], d.pts[k + 1]]);
       const ds = m ? fillAllIn(c.vec.frames[i], m.width, m.height, ring, Number(this.gapIn.value)) : [];
-      const color = this.colorIn.value;
+      const color = this.fillIn.value;
       if (ds.length) this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => ds.reduce((acc, dd) => addFill(acc, { id: uid('vp'), d: dd, color }), fr)));
       else toast(t('No closed area in the lasso. Close the lines, or choose a larger gap.'), 'info', { ms: 2400 });
     } else if (d.kind === 'erase' && d.hits.size) {
@@ -1109,12 +1117,37 @@ export class VectorEditor {
     this.schedule();
   }
 
+  /** Fill and Stroke trade colors (Shift+X); picked items keep theirs. */
+  private swapColors(): void {
+    const f = this.fillIn.value;
+    this.fillIn.value = this.colorIn.value;
+    this.colorIn.value = f;
+  }
+
+  /** The Fill swatch changed: the picked fills, and the fills of the picked closed paths, take it. */
+  private refill(): void {
+    const c = this.content();
+    if (!c || !this.picked.length) return;
+    const i = this.index(c);
+    if (i < 0) return;
+    const color = this.fillIn.value;
+    const fills = this.picked.filter((r) => r.kind === 'fill');
+    const paths = new Set(this.picked.filter((r) => r.kind === 'path').map((r) => r.id));
+    if (!fills.length && !paths.size) return;
+    this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => {
+      const out = fills.length ? colorItems(fr, fills, color) : fr;
+      return { ...out, paths: (out.paths ?? []).map((p) => (paths.has(p.id) && p.closed ? { ...p, fill: color } : p)) };
+    }));
+  }
+
   private recolor(): void {
     const c = this.content();
     if (!c || !this.picked.length) return;
     const i = this.index(c);
     if (i < 0) return;
-    const refs = this.picked, color = this.colorIn.value;
+    // the Stroke swatch colors lines and paths; fills take the Fill swatch
+    const refs = this.picked.filter((r) => r.kind !== 'fill'), color = this.colorIn.value;
+    if (!refs.length) return;
     this.engine.run('Color', (mv) => editFrame(mv, c.id, i, (fr) => colorItems(fr, refs, color)));
   }
 
@@ -1129,6 +1162,7 @@ export class VectorEditor {
     const opt = tgt.closest<HTMLElement>('[data-opt]')?.dataset.opt as keyof typeof this.brushOpt | undefined;
     if (opt) { this.brushOpt[opt] = !this.brushOpt[opt]; this.saveBrush(); this.patchBar(); return; }
     const act = tgt.closest<HTMLElement>('[data-act]')?.dataset.act;
+    if (act === 'swapcolors') { this.swapColors(); return; }
     if (act === 'done') this.close();
     else if (act === 'delete') this.deletePicked();
     else if (act === 'topath') this.toPath();
@@ -1235,6 +1269,9 @@ export class VectorEditor {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (this.paths.key(e, this.tool)) { e.preventDefault(); e.stopPropagation(); return; }
     if (e.shiftKey && e.key.toLowerCase() === 'k') { this.toggleAnimPoints(); e.preventDefault(); e.stopPropagation(); return; }
+    if (e.shiftKey && e.key.toLowerCase() === 'x') { this.swapColors(); e.preventDefault(); e.stopPropagation(); return; }
+    // with one Direct Selection tool (Settings), A is that tool for paths and drawn lines alike
+    if (!e.shiftKey && e.key.toLowerCase() === 'a' && directMerged()) { this.setTool('direct'); e.preventDefault(); e.stopPropagation(); return; }
     if (e.key.toLowerCase() === 'q') { if (!e.repeat) this.startFlip(); e.preventDefault(); e.stopPropagation(); return; }
     const hit = TOOLS.find(([, , , k]) => k.toLowerCase() === e.key.toLowerCase());
     if (hit) { this.setTool(hit[0]); e.preventDefault(); e.stopPropagation(); return; }
