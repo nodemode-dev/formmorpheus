@@ -6,10 +6,12 @@ import { apply, invert, mul, topMatrix, viewMat, worldMatrix, type Mat } from '.
 import { uid } from '../engine/model';
 import {
   addFill, addStroke, bendStroke, colorItems, combine, editFrame, fillBounds, insertDrawing, moveItems, removeItems, strokeBounds,
-  strokeNodes, strokeRing, vecIndexAt, vecStarts, withDoc, type AreaOp,
+  strokeNodes, vecIndexAt, vecStarts, withDoc, type AreaOp,
 } from '../engine/vector';
 import type { VecAnchor, VecFrame, VecPath, VecRef, VecStroke } from '../engine/vector-types';
 import { drawVectorFrame, pathOf } from '../engine/vector-draw';
+import { BRUSH_PRESETS, centreRing, finishStroke, strokeRings } from '../engine/vector-brush';
+import { ringsToD } from '../engine/vector-path';
 import { blendShapes, clipShapes, mergeShapes, restack, splitStroke, weldStrokes } from '../engine/vector-shape-ops';
 import type { Content, Track } from '../engine/types';
 import { fillAt } from './vector-fill';
@@ -53,8 +55,11 @@ const TOOLS: Array<[VecTool, string, string, string]> = [
 const OPS: Array<[AreaOp, string]> = [['union', 'Add'], ['subtract', 'Subtract'], ['intersect', 'Intersect'], ['exclude', 'Exclude']];
 const GAPS: Array<[number, string]> = [[0, 'No gap'], [3, 'Small gaps'], [8, 'Medium gaps'], [16, 'Large gaps']];
 
+const BRUSH_KEY = 'formmorpheus.vector.brush';
+
 type Drag =
-  | { kind: 'stroke'; pts: number[]; sx: number; sy: number; pointer: number }
+  /** `straight`: Shift was held, the line runs from the press to the pen. `mouse`: no pressure, so speed thins the line; `vt`, `vp` are the last time and the eased speed pressure. */
+  | { kind: 'stroke'; pts: number[]; sx: number; sy: number; pointer: number; straight: boolean; mouse: boolean; vt: number; vp: number }
   | { kind: 'erase'; hits: Set<string>; pointer: number; at: [number, number] }
   | { kind: 'move'; from: [number, number]; moved: [number, number]; pointer: number }
   | { kind: 'marquee'; from: [number, number]; to: [number, number]; pointer: number; add: boolean }
@@ -74,6 +79,11 @@ export class VectorEditor {
   private readonly smoothIn: HTMLInputElement;
   private readonly gapIn: HTMLSelectElement;
   private readonly readout: HTMLElement;
+  private readonly presetIn: HTMLSelectElement;
+  private readonly steadyIn: HTMLSelectElement;
+  private readonly taperIn: HTMLInputElement;
+  /** Brush switches: draw under the other lines, close a line that ends near its start, fill a closed line. */
+  private brushOpt = { behind: false, close: true, autofill: false };
   private id: string | null = null;
   private tool: VecTool = 'brush';
   private picked: VecRef[] = [];
@@ -96,6 +106,14 @@ export class VectorEditor {
 <label class="fm-vec-color" title="${t('Color')}"><input type="color" value="#1b1b1f"></label>
 <label class="fm-vec-num" title="${t('Brush size')}"><span>${t('Size')}</span><input type="range" min="1" max="120" value="8" data-v="size"></label>
 <label class="fm-vec-num" title="${t('Smoothing')}"><span>${t('Smooth')}</span><input type="range" min="0" max="100" value="45" data-v="smooth"></label>
+<div class="fm-vec-group fm-vec-brush" data-g="brush">
+<select class="fm-vec-sel" data-v="preset" title="${t('Brush preset: how the pressure thins the line and how its ends taper')}"></select>
+<select class="fm-vec-sel" data-v="steady" title="${t('Steadying: Smooth eases the line after the pen, Rope lets the pen move a rope length before the line follows')}"><option value="smooth">${t('Smooth')}</option><option value="rope">${t('Rope')}</option><option value="off">${t('Off')}</option></select>
+<label class="fm-vec-num" title="${t('Taper: how far each end narrows to a point')}"><span>${t('Taper')}</span><input type="range" min="0" max="50" value="15" data-v="taper"></label>
+<button class="fm-vec-txt" type="button" data-opt="behind" aria-pressed="false" title="${t('Draw Behind: new lines go under the lines already drawn')}">${t('Behind')}</button>
+<button class="fm-vec-txt" type="button" data-opt="close" aria-pressed="true" title="${t('Auto Close: a line that ends near where it began closes into a loop')}">${t('Auto Close')}</button>
+<button class="fm-vec-txt" type="button" data-opt="autofill" aria-pressed="false" title="${t('Auto Fill: a closed loop is filled with the color')}">${t('Auto Fill')}</button>
+</div>
 <select class="fm-vec-gap" title="${t('Fill gaps')}"></select>
 <span class="fm-vec-sep"></span>
 <div class="fm-vec-group" data-g="ops"></div>
@@ -128,6 +146,13 @@ export class VectorEditor {
     for (const [v, label] of GAPS) { const o = document.createElement('option'); o.value = String(v); o.textContent = t(label); this.gapIn.appendChild(o); }
     this.gapIn.value = '3';
     this.readout = q(this.bar, '.fm-vec-readout');
+    this.presetIn = q<HTMLSelectElement>(this.bar, '[data-v="preset"]');
+    for (const p of BRUSH_PRESETS) { const o = document.createElement('option'); o.value = p.id; o.textContent = t(p.label); this.presetIn.appendChild(o); }
+    this.steadyIn = q<HTMLSelectElement>(this.bar, '[data-v="steady"]');
+    this.taperIn = q<HTMLInputElement>(this.bar, '[data-v="taper"]');
+    this.loadBrush();
+    this.presetIn.addEventListener('change', () => { const p = BRUSH_PRESETS.find((x) => x.id === this.presetIn.value); if (p) this.taperIn.value = String(Math.round(Math.max(p.taper[0], p.taper[1]) * 100)); this.saveBrush(); });
+    for (const inp of [this.steadyIn, this.taperIn, this.smoothIn]) inp.addEventListener('change', () => this.saveBrush());
     host.append(this.overlay, this.bar);
 
     this.bar.addEventListener('click', (e) => this.barClick(e));
@@ -170,6 +195,33 @@ export class VectorEditor {
 
   /** Animate Points on or off. */
   toggleAnimPoints(): void { this.animPts = !this.animPts; this.patchBar(); }
+
+  /** The brush settings kept between sessions. */
+  private loadBrush(): void {
+    try {
+      const s = JSON.parse(localStorage.getItem(BRUSH_KEY) ?? '{}') as Record<string, unknown>;
+      if (typeof s.preset === 'string' && BRUSH_PRESETS.some((p) => p.id === s.preset)) this.presetIn.value = s.preset;
+      if (s.steady === 'smooth' || s.steady === 'rope' || s.steady === 'off') this.steadyIn.value = s.steady;
+      if (typeof s.taper === 'number') this.taperIn.value = String(s.taper);
+      if (typeof s.smooth === 'number') this.smoothIn.value = String(s.smooth);
+      for (const k of ['behind', 'close', 'autofill'] as const) if (typeof s[k] === 'boolean') this.brushOpt[k] = s[k] as boolean;
+    } catch { /* the defaults */ }
+  }
+
+  private saveBrush(): void {
+    try {
+      localStorage.setItem(BRUSH_KEY, JSON.stringify({ preset: this.presetIn.value, steady: this.steadyIn.value, taper: Number(this.taperIn.value), smooth: Number(this.smoothIn.value), ...this.brushOpt }));
+    } catch { /* not kept */ }
+  }
+
+  /** What a new stroke carries from the brush settings: its thinning by pressure and its tapered ends. */
+  private brushStyle(): { thin: number; taper?: [number, number] } {
+    const p = BRUSH_PRESETS.find((x) => x.id === this.presetIn.value) ?? BRUSH_PRESETS[0];
+    const want = Number(this.taperIn.value) / 100, top = Math.max(p.taper[0], p.taper[1]);
+    // the Taper slider scales the preset's two ends together, keeping the preset's balance between them
+    const taper: [number, number] = top > 0 ? [p.taper[0] * (want / top), p.taper[1] * (want / top)] : [want * 0.6, want];
+    return { thin: p.thin, ...(want > 0 ? { taper } : {}) };
+  }
 
   /** Takes out the point keys at the Playhead of the picked paths (or of every path in the drawing when none is picked). */
   removePointKeys(): void {
@@ -365,6 +417,13 @@ export class VectorEditor {
     const ap = q(this.bar, '[data-act="animpts"]');
     setClass(ap, 'is-on', this.animPts);
     if (ap.getAttribute('aria-pressed') !== String(this.animPts)) ap.setAttribute('aria-pressed', String(this.animPts));
+    // the brush's own settings show while the brush is the tool
+    setHidden(q(this.bar, '[data-g="brush"]'), this.tool !== 'brush');
+    for (const b of Array.from(this.bar.querySelectorAll<HTMLElement>('[data-opt]'))) {
+      const on = !!this.brushOpt[b.dataset.opt as keyof typeof this.brushOpt];
+      setClass(b, 'is-on', on);
+      if (b.getAttribute('aria-pressed') !== String(on)) b.setAttribute('aria-pressed', String(on));
+    }
     if (!c || !c.vec) return;
     const i = this.index(c);
     setText(this.readout, i < 0 ? t('Outside the block') : t('Drawing {n} of {count}').replace('{n}', String(i + 1)).replace('{count}', String(c.vec.frames.length)));
@@ -429,9 +488,10 @@ export class VectorEditor {
     }
     const d = this.drag;
     if (d?.kind === 'stroke' && d.pts.length) {
-      const live: VecStroke = { id: 'live', pts: d.pts, color: this.colorIn.value, size: Number(this.sizeIn.value) };
+      // the line as it will be kept, its taper growing as it lengthens
+      const live: VecStroke = { id: 'live', pts: d.pts, color: this.colorIn.value, size: Number(this.sizeIn.value), ...(d.straight ? { thin: 0 } : this.brushStyle()) };
       ctx.fillStyle = live.color;
-      ctx.fill(new Path2D(ringToPath(strokeRing(live))), 'nonzero');
+      ctx.fill(new Path2D(ringsToD(strokeRings(live))), 'nonzero');
     }
     if (!f) return;
     ctx.lineWidth = 1.25 * px;
@@ -515,8 +575,9 @@ export class VectorEditor {
     if (this.paths.handles(this.tool)) { this.paths.down(this.tool, e, c, i, f, at); this.patchBar(); this.schedule(); return; }
     switch (this.tool) {
       case 'brush': {
-        const p = e.pointerType === 'mouse' ? 1 : e.pressure || 0.5;
-        this.drag = { kind: 'stroke', pts: [at[0], at[1], p], sx: at[0], sy: at[1], pointer: e.pointerId };
+        const mouse = e.pointerType === 'mouse' || (e.pointerType === 'pen' && !e.pressure);
+        const p = mouse ? 1 : e.pressure || 0.5;
+        this.drag = { kind: 'stroke', pts: [at[0], at[1], p], sx: at[0], sy: at[1], pointer: e.pointerId, straight: e.shiftKey, mouse, vt: e.timeStamp, vp: 1 };
         break;
       }
       case 'eraser': {
@@ -598,13 +659,36 @@ export class VectorEditor {
       const at = this.local(c, ev);
       if (!at) continue;
       if (d.kind === 'stroke') {
-        // a pull of the drawn point toward the pen: a higher Smooth trails further behind, taking out the shake
-        const k = 1 - (Number(this.smoothIn.value) / 100) * 0.85;
-        d.sx += (at[0] - d.sx) * k;
-        d.sy += (at[1] - d.sy) * k;
+        if (d.straight) {
+          // Shift: a straight line from the press to the pen, even in width
+          d.pts = [d.pts[0], d.pts[1], 1, at[0], at[1], 1];
+          continue;
+        }
+        const strength = Number(this.smoothIn.value) / 100;
+        const mode = this.steadyIn.value;
+        const prevX = d.sx, prevY = d.sy;
+        if (mode === 'rope') {
+          // the line follows only once the pen is a rope length away, and then stays that far behind it
+          const rope = strength * 36 * px, dx = at[0] - d.sx, dy = at[1] - d.sy, dist = Math.hypot(dx, dy);
+          if (dist > rope) { d.sx += (dx / dist) * (dist - rope); d.sy += (dy / dist) * (dist - rope); }
+        } else {
+          // a pull of the drawn point toward the pen: a higher Smooth trails further behind, taking out the shake
+          const k = mode === 'off' ? 1 : 1 - strength * 0.85;
+          d.sx += (at[0] - d.sx) * k;
+          d.sy += (at[1] - d.sy) * k;
+        }
         const n = d.pts.length;
         if (Math.hypot(d.sx - d.pts[n - 3], d.sy - d.pts[n - 2]) < 0.75 * px) continue;
-        d.pts.push(d.sx, d.sy, ev.pointerType === 'mouse' ? 1 : ev.pressure || 0.5);
+        let pr = ev.pressure || 0.5;
+        if (d.mouse) {
+          // no pen pressure: a quick move draws thinner, a slow one full width, eased so the width does not jitter
+          const dt = Math.max(1, ev.timeStamp - d.vt);
+          const speed = Math.hypot(d.sx - prevX, d.sy - prevY) / px / dt;
+          d.vp += (Math.max(0.3, Math.min(1, 1.15 - speed * 0.45)) - d.vp) * 0.25;
+          d.vt = ev.timeStamp;
+          pr = d.vp;
+        }
+        d.pts.push(d.sx, d.sy, pr);
       } else if (d.kind === 'erase' && f) {
         const r = this.hit(f, at[0], at[1], Number(this.sizeIn.value) / 2 + 2 * px);
         if (r) d.hits.add(r.id);
@@ -632,8 +716,19 @@ export class VectorEditor {
     const i = c ? this.index(c) : -1;
     if (!c || !c.vec || i < 0) { this.schedule(); return; }
     if (d.kind === 'stroke' && d.pts.length >= 3) {
-      const stroke: VecStroke = { id: uid('vs'), pts: d.pts.map((v) => Math.round(v * 100) / 100), color: this.colorIn.value, size: Number(this.sizeIn.value) };
-      this.engine.run('Draw Stroke', (mv) => editFrame(mv, c.id, i, (fr) => addStroke(fr, stroke)));
+      const size = Number(this.sizeIn.value), px = this.pixel(c);
+      // fewer samples where the line is straight and steady, and a loop when it ends where it began
+      const done = d.straight ? { pts: d.pts, closed: false } : finishStroke(d.pts, size, Math.max(0.35 * px, size * 0.04), this.brushOpt.close);
+      const style = d.straight ? { thin: 0 } : this.brushStyle();
+      const stroke: VecStroke = { id: uid('vs'), pts: done.pts.map((v) => Math.round(v * 100) / 100), color: this.colorIn.value, size, ...style, ...(done.closed ? { closed: true as const } : {}) };
+      if (done.closed) delete stroke.taper;
+      const behind = this.brushOpt.behind;
+      const fill = done.closed && this.brushOpt.autofill ? { id: uid('vp'), d: ringsToD([centreRing(stroke)]), color: stroke.color, rule: 'nonzero' as const } : null;
+      this.engine.run(done.closed ? 'Draw Shape' : 'Draw Stroke', (mv) => editFrame(mv, c.id, i, (fr) => {
+        const withLine = behind ? { ...fr, strokes: [stroke, ...fr.strokes] } : addStroke(fr, stroke);
+        // the fill of a closed line goes on top of the other fills, under every line
+        return fill ? addFill(withLine, fill) : withLine;
+      }));
     } else if (d.kind === 'erase' && d.hits.size) {
       const f = c.vec.frames[i];
       const refs: VecRef[] = [...d.hits].map((id) => ({ kind: f.strokes.some((s) => s.id === id) ? 'stroke' : 'fill', id }));
@@ -664,6 +759,8 @@ export class VectorEditor {
     if (tool) { this.setTool(tool); return; }
     const op = tgt.closest<HTMLElement>('[data-op]')?.dataset.op as AreaOp | undefined;
     if (op) { this.areaOp(op); return; }
+    const opt = tgt.closest<HTMLElement>('[data-opt]')?.dataset.opt as keyof typeof this.brushOpt | undefined;
+    if (opt) { this.brushOpt[opt] = !this.brushOpt[opt]; this.saveBrush(); this.patchBar(); return; }
     const act = tgt.closest<HTMLElement>('[data-act]')?.dataset.act;
     if (act === 'done') this.close();
     else if (act === 'delete') this.deletePicked();
@@ -776,8 +873,4 @@ let probeCtx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | nul
 function probe(): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null {
   if (!probeCtx) probeCtx = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1).getContext('2d') : document.createElement('canvas').getContext('2d');
   return probeCtx;
-}
-
-function ringToPath(r: Array<[number, number]>): string {
-  return r.length ? `M${r.map(([x, y]) => `${x} ${y}`).join('L')}Z` : '';
 }

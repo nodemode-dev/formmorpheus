@@ -139,6 +139,10 @@ function vectorDef(c: Obj, kind: string): void {
       s.color = color(s.color);
       s.size = Math.max(0.1, num(s.size, 6));
       if (s.thin !== undefined) s.thin = Math.max(0, Math.min(1, num(s.thin, 0.85)));
+      // a taper is two fractions of the length; a closed flag is true or gone
+      if (Array.isArray(s.taper) && s.taper.length === 2) s.taper = (s.taper as unknown[]).map((v) => Math.max(0, Math.min(0.5, num(v, 0))));
+      else delete s.taper;
+      if (s.closed !== true) delete s.closed;
       alpha(s);
       return s;
     });

@@ -9,11 +9,12 @@ import type { VecFill, VecFrame, VecRef, VecStroke, VectorDoc } from './vector-t
 import { boundsOfRings, flatten, mapSegs, parsePath, ringsToD, segsToD, simplify, type Ring } from './vector-path';
 import { flattenPath, movePaths, pathD } from './vector-paths';
 import { pathAt } from './vector-path-keys';
+import { strokeRings } from './vector-brush';
 
 // the package's ES build exports one default object while its types declare named functions; this reads either
 const polygonClipping = (pcModule as unknown as { default?: typeof pcModule }).default ?? pcModule;
 
-export const VEC_THIN = 0.85;
+export { VEC_THIN } from './vector-brush';
 
 export function emptyFrame(hold = 1): VecFrame {
   return { id: uid('vf'), hold: Math.max(1, Math.round(hold)), fills: [], strokes: [] };
@@ -46,52 +47,17 @@ export function isBlankFrame(f: VecFrame): boolean {
   return !f.strokes.length && !f.fills.length && !f.paths?.length;
 }
 
-/** Radius of a stroke at one pen sample. */
-function radius(s: VecStroke, p: number): number {
-  const thin = s.thin ?? VEC_THIN;
-  return Math.max(0.25, (s.size / 2) * (1 - thin + thin * Math.max(0, Math.min(1, p))));
-}
-
-/**
- * The outline of a stroke as one closed ring: its two sides at the pressure's width, joined by round caps. The ring
- * may cross itself where the line turns sharply; it is filled with the nonzero rule, which fills such a crossing.
- */
+/** The outer ring of a stroke's outline (engine/vector-brush.ts); a closed stroke's hole is left out. */
 export function strokeRing(s: VecStroke): Ring {
-  const n = Math.floor(s.pts.length / 3);
-  if (!n) return [];
-  const P = (i: number): [number, number, number] => [s.pts[i * 3], s.pts[i * 3 + 1], s.pts[i * 3 + 2]];
-  const circle = (cx: number, cy: number, r: number): Ring => Array.from({ length: 20 }, (_, k): [number, number] => [cx + r * Math.cos((k / 20) * Math.PI * 2), cy + r * Math.sin((k / 20) * Math.PI * 2)]);
-  if (n === 1) { const [x, y, p] = P(0); return circle(x, y, radius(s, p)); }
-  const left: Ring = [], right: Ring = [];
-  const dirs: Array<[number, number]> = [];
-  for (let i = 0; i < n; i++) {
-    const [ax, ay] = P(Math.max(0, i - 1)), [bx, by] = P(Math.min(n - 1, i + 1));
-    let dx = bx - ax, dy = by - ay;
-    const l = Math.hypot(dx, dy) || 1;
-    dx /= l; dy /= l;
-    dirs.push([dx, dy]);
-    const [x, y, p] = P(i), r = radius(s, p);
-    left.push([x - dy * r, y + dx * r]);
-    right.push([x + dy * r, y - dx * r]);
-  }
-  const cap = (i: number, from: number): Ring => {
-    const [x, y, p] = P(i), r = radius(s, p);
-    const out: Ring = [];
-    for (let k = 1; k < 8; k++) { const a = from - (k * Math.PI) / 8; out.push([x + r * Math.cos(a), y + r * Math.sin(a)]); }
-    return out;
-  };
-  const [edx, edy] = dirs[n - 1], [sdx, sdy] = dirs[0];
-  const endCap = cap(n - 1, Math.atan2(edx, -edy));
-  const startCap = cap(0, Math.atan2(-sdx, sdy));
-  return [...left, ...endCap, ...right.reverse(), ...startCap];
+  return strokeRings(s)[0] ?? [];
 }
 
 export function strokeD(s: VecStroke): string {
-  return ringsToD([strokeRing(s)]);
+  return ringsToD(strokeRings(s));
 }
 
 export function strokeBounds(s: VecStroke): { x: number; y: number; w: number; h: number } | null {
-  return boundsOfRings([strokeRing(s)]);
+  return boundsOfRings(strokeRings(s));
 }
 
 export function fillBounds(f: VecFill): { x: number; y: number; w: number; h: number } | null {
@@ -199,8 +165,11 @@ export type AreaOp = 'union' | 'subtract' | 'intersect' | 'exclude';
 export function itemArea(f: VecFrame, r: VecRef): MultiPolygon | null {
   if (r.kind === 'stroke') {
     const s = f.strokes.find((x) => x.id === r.id);
-    const ring = s ? strokeRing(s) : [];
-    return ring.length >= 3 ? polygonClipping.union([[ring]]) : null;
+    const rings = s ? strokeRings(s) : [];
+    if (!rings.length || rings[0].length < 3) return null;
+    const outer = polygonClipping.union([[rings[0]]]);
+    // a closed stroke's inside is its hole, not part of its area
+    return rings[1] && rings[1].length >= 3 ? polygonClipping.difference(outer, [[rings[1]]]) : outer;
   }
   if (r.kind === 'path') {
     // a closed path is its inside; an open one has no area to combine

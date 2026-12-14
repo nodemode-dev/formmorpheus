@@ -12,6 +12,10 @@ export interface VecStroke {
   size: number;
   /** How much the pressure thins the line, 0 (not at all) to 1 (down to nothing). Absent: 0.85. */
   thin?: number;
+  /** How far each end narrows to a point, as fractions of the length (start, end). Absent: no taper. */
+  taper?: [number, number];
+  /** The line ends where it began: a ring with no caps (engine/vector-brush.ts). Absent: open. */
+  closed?: true;
 }
 
 /** A filled area: an SVG path in movie pixels, drawn behind the strokes. */
