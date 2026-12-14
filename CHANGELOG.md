@@ -2,6 +2,15 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.72.0 · 2026-12-13
+
+Layers and the Dream Timeline in step.
+
+### Fixed
+- Opening a group in the Layers panel did not open it on the Dream Timeline, and the other way round, so a layer picked inside it could stay hidden on the Timeline. A group is now open or closed in both at once.
+- The Dream Timeline did not show the names of a group's own layers. With the track headers on, they now show under the group's track, one step in, named as in the Layers panel, with their eye and lock; the one holding the picked part is marked.
+- After picking one of a group's own layers in the Layers panel, the group itself could not be picked again until another layer was picked first. One click on the group's layer now picks it.
+
 ## 0.71.0 · 2026-12-13
 
 Timeline.

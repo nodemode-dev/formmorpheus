@@ -2,10 +2,19 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.71.0
-Last updated: 2026-12-13 · Timeline
+Current build version: v0.72.0
+Last updated: 2026-12-13 · Layers and the Dream Timeline in step
 
 ---
+
+## 0.72.0 · Layers and the Dream Timeline in step
+
+- refers-to: ui/group-open.ts (new); ui/layers-tree.ts :: open, constructor (openGroups.on), activate; ui/timeline.ts :: opened, constructor (openGroups.on), heads geometry (inner), innerRows; ui/timeline-heads.ts :: HeadsGeo.inner, makeInner, patch (inner rows); styles/timeline-heads.css :: .fm-th-row.is-inner
+- **One open state.** The Layers panel kept its open groups in its own Set and the Sequencer in another, so opening a group in one never opened it in the other. `openGroups` is a Set subclass shared by both (and by Objects in 0.73.0). `add`, `delete` and `clear` notify listeners once per microtask, so a fold that opens several groups on one layer costs one redraw per view. Both views keep their existing code (`this.open.add`, `this.opened.has`) because the field now points at the shared set; the Sequencer's listener drops its cached row layout and brings the pick into view. `LayersTree.reveal` (a part picked on the Stage opens the tree down to it) now opens the groups on the Timeline too, which is the point of the report: a part picked in the panel is visible on the Timeline. The Sequencer draws opened groups in Compose only, as before.
+- **Child layer names.** The track header column listed the movie's own tracks only. `innerRows` walks the groups opened on the Timeline the way `drawInner` lays them out (first row at the block's bottom plus 4, each row `STRIDE` plus its own opened group's height) and the heads patch makes one indented row per inner layer: name, eye, lock, no grip (order inside a group is changed in the Layers panel), no mute or solo. Eye, lock and rename go through `layer-ops` (`setLayerHidden`, `setLayerLocked`, `renameLayer`), which work at any depth. When two groups on one track are open at once their rows overlap on the Timeline; only the first one's names are listed so the names never stack.
+- **The names stay.** The report reads the Layers panel's child names ("Layer 1", "Layer 2") as wrong because the Timeline did not show them. They are the real names of the group's own layers (grouping keeps each layer and its name); the fix is that the Timeline now shows them too, so both agree.
+- **Reselection.** `engine.select` keeps `groupCtx.picked` when the new selection is the picked part's outer group, so a Stage click on a group's part keeps the part picked. A click on the group's own row in the Layers panel therefore selected the group, kept the part picked, found the selection unchanged and did nothing. A movie layer's row is the layer itself, so `activate` now lets go of the picked part after selecting (`engine.pick(null)`).
+
 
 ## 0.71.0 · Timeline
 
