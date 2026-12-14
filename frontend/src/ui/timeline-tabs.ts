@@ -1,5 +1,6 @@
 import { el, setClass } from './dom';
 import { t } from './i18n';
+import { icon } from './icons';
 
 export type TimelineTab = 'channels' | 'sequencer' | 'graph' | 'schematic';
 
@@ -36,10 +37,10 @@ export class TimelineTabs {
   /** A new copy of the tab strip, kept in step with the others. */
   make(): HTMLElement {
     const strip = el(`<div class="fm-tlx-tabs" role="tablist" aria-label="${t('Timeline')}">
-<button class="fm-tlx-tab" type="button" role="tab" data-tab="channels" title="${t('Channels: the keys of the active layer and the pinned ones')}">${t('Channels')}</button>
-<button class="fm-tlx-tab" type="button" role="tab" data-tab="sequencer" title="${t('Sequencer: every layer\'s blocks, sound, markers and the camera')}">${t('Sequencer')}</button>
-<button class="fm-tlx-tab" type="button" role="tab" data-tab="graph" title="${t('Graph: the curves of the picked block')}">${t('Graph')}</button>
-<button class="fm-tlx-tab" type="button" role="tab" data-tab="schematic" title="${t('Schematic: who follows whom, the table and the camera, as nodes')}">${t('Schematic')}</button>
+<button class="fm-tlx-tab" type="button" role="tab" data-tab="channels" aria-label="${t('Channels')}" title="${t('Channels: the keys of the active layer and the pinned ones')}">${icon('viewList', 14)}<span>${t('Channels')}</span></button>
+<button class="fm-tlx-tab" type="button" role="tab" data-tab="sequencer" aria-label="${t('Sequencer')}" title="${t('Sequencer: every layer\'s blocks, sound, markers and the camera')}">${icon('film', 14)}<span>${t('Sequencer')}</span></button>
+<button class="fm-tlx-tab" type="button" role="tab" data-tab="graph" aria-label="${t('Graph')}" title="${t('Graph: the curves of the picked block')}"><span class="icon" style="width:14px;height:14px" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 19c5 0 6-14 11-14 3 0 4 4 7 4"/></svg></span><span>${t('Graph')}</span></button>
+<button class="fm-tlx-tab" type="button" role="tab" data-tab="schematic" aria-label="${t('Schematic')}" title="${t('Schematic: who follows whom, the table and the camera, as nodes')}">${icon('genNodes', 14)}<span>${t('Schematic')}</span></button>
 </div>`);
     strip.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]');

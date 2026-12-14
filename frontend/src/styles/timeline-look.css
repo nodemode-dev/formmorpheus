@@ -30,6 +30,7 @@
 /* The Theater button leaves the movie: a back chevron leads it; the padding gives back what the glyph takes, so the row barely shifts. */
 .fm-pill-btn.fm-home-btn { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-3) 0 var(--space-2); }
 .fm-pill-btn.fm-home-btn svg { flex: none; }
+.fm-pill-btn.fm-home-btn > .icon { display: none; flex: none; }
 
 /* Block names sit on a plate in the panel's own ground, so they read on any picture, light or dark, in every theme. */
 .fm-timeline { --fm-tl-plate: color-mix(in srgb, var(--bg-secondary) 88%, transparent); }

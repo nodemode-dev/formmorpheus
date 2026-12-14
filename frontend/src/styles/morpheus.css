@@ -53,9 +53,9 @@
 .fm-split:hover::after { background: var(--accent-color); }
 
 .fm-tl-host { min-height: 0; padding: 0 var(--space-2) var(--space-2); }
-.fm-timeline { display: grid; grid-template-rows: var(--fm-transport-h) minmax(0, 1fr); height: 100%; border-radius: var(--fm-stage-radius); background: var(--bg-secondary); box-shadow: inset 0 0 0 1px var(--line-0, var(--border-color)); overflow: hidden; }
+.fm-timeline { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; border-radius: var(--fm-stage-radius); background: var(--bg-secondary); box-shadow: inset 0 0 0 1px var(--line-0, var(--border-color)); overflow: hidden; }
 /* the left column never narrows below its own buttons, so the play group beside it moves over instead of sliding under them */
-.fm-transport { display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(0, 1fr); align-items: center; padding: 0 var(--space-3); }
+.fm-transport { display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(0, 1fr); align-items: center; height: var(--fm-transport-h); padding: 0 var(--space-3); }
 .fm-transport-left, .fm-transport-right { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .fm-transport-right { justify-content: flex-end; }
 .fm-transport-mid { display: flex; align-items: center; gap: var(--space-2); }
@@ -110,20 +110,50 @@
 }
 /* The head row never runs its groups into each other: measured at 1920 px, the left group with the four tabs and the
    modes as glyphs is about 611 px, Play's group 152, the right group 356 (level meter 176, frame readout 132, Add 32),
-   the padding 24. As the Timeline narrows the right group gives way first, then the step buttons and the Theater
-   word, the way the iPad rules do; Play stays in the middle of what is left. */
+   the padding 24. As the Timeline narrows nothing is taken away and the row stays one row: the meter keeps its bars,
+   Theater its arrow, the readout its frame count, the tabs their icons, then the buttons and gaps get smaller. */
 .fm-timeline { container: fm-tl / inline-size; }
 @container fm-tl (max-width: 1180px) {
-  .fm-master-meter { display: none; }
-  .fm-transport { grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr); }
+  /* the three groups share the free room evenly, with at least a set gap between them, so none touches the next
+     and no one stretch of the row is left empty */
+  .fm-transport { display: flex; justify-content: space-between; column-gap: var(--space-3); }
+  .fm-transport-left, .fm-transport-mid, .fm-transport-right { flex: none; }
+  .fm-transport-right { gap: var(--space-2); }
+  .fm-transport-mid { gap: var(--space-1); }
+  /* Theater as a round button with the movies glyph, so it is not taken for the step-back arrow beside Play */
+  .fm-transport .fm-pill-btn.fm-home-btn { font-size: 0; gap: 0; padding: 0; width: var(--ctl); justify-content: center; }
+  .fm-transport .fm-pill-btn.fm-home-btn > svg { display: none; }
+  .fm-transport .fm-pill-btn.fm-home-btn > .icon { display: block; }
 }
-@container fm-tl (max-width: 980px) {
-  .fm-frame-readout { display: none; }
-  .fm-transport-mid .fm-preview-btn { display: none; }
+/* the meter has set sizes only, so its numbers are never cut: full where it fits, its bars alone where not */
+@container fm-tl (max-width: 1000px) and (min-width: 901px) {
+  .fm-transport-right .fm-master-meter { width: 64px; }
 }
-@container fm-tl (max-width: 840px) {
-  .fm-home-btn { font-size: 0; gap: 0; padding: 0 var(--space-2); }
+@container fm-tl (max-width: 860px) {
+  .fm-transport-right .fm-master-meter { width: 64px; }
+}
+@container fm-tl (max-width: 660px) {
+  .fm-transport-right .fm-master-meter { width: 40px; }
+  .fm-transport { column-gap: var(--space-2); }
+}
+@container fm-tl (max-width: 1020px) {
+  .fm-frame-readout { min-width: 0; }
+  .fm-ro-tc { display: none; }
   .fm-transport-left { gap: var(--space-1); }
+}
+@container fm-tl (max-width: 900px) {
+  .fm-tlx-tabs .fm-tlx-tab { padding: 0 var(--space-2); }
+  .fm-tlx-tabs .fm-tlx-tab > .icon { display: block; }
+  .fm-tlx-tab > span:not(.icon) { display: none; }
+  .fm-transport-left > .fm-tlx-tabs { margin-inline-end: 0; }
+}
+@container fm-tl (max-width: 740px) {
+  .fm-transport { padding: 0 var(--space-2); }
+  .fm-transport-left, .fm-transport-mid { gap: 2px; }
+  .fm-transport-right { gap: var(--space-1); }
+  .fm-transport .fm-round-btn, .fm-transport .fm-pill-btn { width: var(--ctl-sm); min-width: var(--ctl-sm); height: var(--ctl-sm); }
+  .fm-transport .fm-mode { width: calc(var(--ctl-sm) - 4px); height: auto; }
+  .fm-modes { height: var(--ctl-sm); }
 }
 /* touch: each segment takes the touch target (gestures.css), so the switch hugs them and still fits the head row */
 @media (pointer: coarse) { .fm-modes { height: auto; padding: 0; gap: 0; } }
