@@ -1,5 +1,6 @@
 /** Ukrainian: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Tool": "Інструмент", "Shapes": "Фігури", "Drawings": "Малюнки", "Float the tools": "Відкріпити інструменти", "Dock the tools": "Закріпити інструменти",
   "Fit the whole movie in the Timeline": "Увесь фільм на шкалі часу", "Tracks back to their usual height": "Звичайна висота доріжок", "Back to the group": "Назад до групи", "1 block": "1 блок",
   "No gap": "Без проміжку", "Small gaps": "Малі проміжки", "Medium gaps": "Середні проміжки", "Large gaps": "Великі проміжки", "Intersect": "Перетин", "Exclude": "Виключення",
   "Auto Close": "Автозамикання",

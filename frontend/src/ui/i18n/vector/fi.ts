@@ -1,5 +1,6 @@
 /** Finnish: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Tool": "Työkalu", "Shapes": "Muodot", "Drawings": "Piirrokset", "Float the tools": "Irrota työkalut", "Dock the tools": "Telakoi työkalut",
   "Fit the whole movie in the Timeline": "Sovita koko elokuva aikajanalle", "Tracks back to their usual height": "Raidat takaisin tavalliseen korkeuteen", "Back to the group": "Takaisin ryhmään", "1 block": "1 lohko",
   "No gap": "Ei rakoa", "Small gaps": "Pienet raot", "Medium gaps": "Keskikokoiset raot", "Large gaps": "Suuret raot", "Intersect": "Leikkaus", "Exclude": "Poissulje",
   "Auto Close": "Automaattinen sulku",

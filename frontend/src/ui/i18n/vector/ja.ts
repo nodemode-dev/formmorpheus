@@ -1,5 +1,6 @@
 /** Japanese: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Tool": "ツール", "Shapes": "図形", "Drawings": "ドローイング", "Float the tools": "ツールを切り離す", "Dock the tools": "ツールを戻す",
   "Fit the whole movie in the Timeline": "ムービー全体をタイムラインに合わせる", "Tracks back to their usual height": "トラックを通常の高さに戻す", "Back to the group": "グループに戻る", "1 block": "1 ブロック",
   "No gap": "すき間なし", "Small gaps": "小さいすき間", "Medium gaps": "中くらいのすき間", "Large gaps": "大きいすき間", "Intersect": "交差", "Exclude": "中マド",
   "Auto Close": "自動で閉じる",

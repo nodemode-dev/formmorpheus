@@ -19,11 +19,12 @@ import { eraseFrame, gapLine, type EraseMode } from '../engine/vector-erase';
 import { onionPlan, reverseDrawings, setHold } from '../engine/vector-fbf';
 import { insertInbetweens, type TweenEase } from '../engine/vector-tween';
 import { SkinCache } from './vector-skin-cache';
+import { VecBarLayout } from './vector-bar-layout';
 import { affineAbout, bendWidth, copyItems, lassoPick, pasteItems, scaleWidth, smoothStrokes, transformItems, widthReady, type Affine, type VecClip } from '../engine/vector-xform';
 
 /** What Copy or Cut last kept from a drawing; Paste lays it into whichever drawing is open. */
 let vecClip: VecClip | null = null;
-import { PathTools, type PathTool } from './vector-path-tools';
+import { PATH_TOOLS, PathTools, type PathTool } from './vector-path-tools';
 import { addPath, drawPaths, newPath, pathsOf, tracePath, updatePath } from '../engine/vector-paths';
 import { fillToPaths, strokeToPath } from '../engine/vector-path-ops';
 import { keyAt, pathAt, removeKey, sortedKeys, writePoints } from '../engine/vector-path-keys';
@@ -94,6 +95,7 @@ type Drag =
 export class VectorEditor {
   private readonly overlay: HTMLCanvasElement;
   private readonly bar: HTMLElement;
+  private readonly layout: VecBarLayout;
   private readonly colorIn: HTMLInputElement;
   private readonly sizeIn: HTMLInputElement;
   private readonly smoothIn: HTMLInputElement;
@@ -129,10 +131,21 @@ export class VectorEditor {
   constructor(private readonly host: HTMLElement, private readonly engine: Engine, private readonly hooks: VectorEditorHooks) {
     this.overlay = el<HTMLCanvasElement>('<canvas class="fm-vec-overlay" hidden></canvas>');
     this.bar = el(`<div class="fm-vec-bar" role="toolbar" aria-label="${t('Vector Drawing')}" hidden>
+<div class="fm-vec-row fm-vec-row1">
+<button class="fm-vec-btn fm-vec-grip" type="button" data-dock="grip" title="${t('Float the tools')}" aria-label="${t('Float the tools')}">${icon('dragHandle', 16)}</button>
 <div class="fm-vec-group" data-g="tools"></div>
 <label class="fm-vec-color" title="${t('Color')}"><input type="color" value="#1b1b1f"></label>
 <label class="fm-vec-num" title="${t('Brush size')}"><span>${t('Size')}</span><input type="range" min="1" max="120" value="8" data-v="size"></label>
 <label class="fm-vec-num" title="${t('Smoothing')}"><span>${t('Smooth')}</span><input type="range" min="0" max="100" value="45" data-v="smooth"></label>
+</div>
+<div class="fm-vec-row fm-vec-row2">
+<div class="fm-vec-tabs" role="tablist">
+<button class="fm-vec-tab" type="button" role="tab" data-sec="tool">${t('Tool')}</button>
+<button class="fm-vec-tab" type="button" role="tab" data-sec="shapes">${t('Shapes')}</button>
+<button class="fm-vec-tab" type="button" role="tab" data-sec="drawings">${t('Drawings')}</button>
+<button class="fm-vec-tab" type="button" role="tab" data-sec="tween">${t('In-between')}</button>
+</div>
+<div class="fm-vec-sec" data-sec="tool">
 <div class="fm-vec-group fm-vec-brush" data-g="brush">
 <select class="fm-vec-sel" data-v="preset" title="${t('Brush preset: how the pressure thins the line and how its ends taper')}"></select>
 <select class="fm-vec-sel" data-v="steady" title="${t('Steadying: Smooth eases the line after the pen, Rope lets the pen move a rope length before the line follows')}"><option value="smooth">${t('Smooth')}</option><option value="rope">${t('Rope')}</option><option value="off">${t('Off')}</option></select>
@@ -150,12 +163,17 @@ export class VectorEditor {
 <button class="fm-vec-txt" type="button" data-xact="thinner" title="${t('Thinner: the picked lines a fifth narrower')}">${t('Thinner')}</button>
 </div>
 <div class="fm-vec-group fm-vec-brush" data-g="erase"><select class="fm-vec-sel" data-v="erase" title="${t('What the eraser cuts')}"><option value="all">${t('Cut Everything')}</option><option value="lines">${t('Cut Lines')}</option><option value="fills">${t('Cut Fills')}</option><option value="picked">${t('Cut Picked')}</option><option value="whole">${t('Whole Lines')}</option></select></div>
-<select class="fm-vec-gap" title="${t('Fill gaps')}"></select>
-<span class="fm-vec-sep"></span>
+<div class="fm-vec-group fm-vec-brush" data-g="gap"><select class="fm-vec-gap" title="${t('Fill gaps')}"></select></div>
+<label class="fm-vec-num" data-g="falloff" title="${t('Falloff: when you move points with Direct Select, the points around them follow, less the further away they are')}"><span>${t('Falloff')}</span><input type="range" min="0" max="1500" step="10" value="0" data-v="falloff"></label>
+<div class="fm-vec-group fm-vec-brush" data-g="keys"><button class="fm-vec-txt" type="button" data-act="animpts" aria-pressed="false" title="${t('Edits of paths make point keys at the Playhead (Shift+K)')}">${t('Animate Points')}</button>
+<button class="fm-vec-btn" type="button" data-act="unkey" title="${t('Removes the point keys of the picked paths at the Playhead')}">${icon('remove', 16)}</button></div>
+</div>
+<div class="fm-vec-sec" data-sec="shapes">
 <div class="fm-vec-group" data-g="ops"></div>
 <button class="fm-vec-txt" type="button" data-act="topath" title="${t('Turns the picked brush strokes and fills into editable paths')}">${t('To Path')}</button>
 <button class="fm-vec-btn" type="button" data-act="delete" title="${t('Delete')}">${icon('delete', 16)}</button>
-<span class="fm-vec-sep"></span>
+</div>
+<div class="fm-vec-sec" data-sec="drawings">
 <button class="fm-vec-btn" type="button" data-act="prev" title="${t('Previous drawing')}">${icon('chevronLeft', 16)}</button>
 <span class="fm-vec-readout"></span>
 <button class="fm-vec-btn" type="button" data-act="next" title="${t('Next drawing')}">${icon('chevronRight', 16)}</button>
@@ -163,6 +181,8 @@ export class VectorEditor {
 <button class="fm-vec-txt" type="button" data-act="copy" title="F6">${t('Copy Drawing')}</button>
 <span class="fm-vec-hold" title="${t('How many frames this drawing holds')}"><button class="fm-vec-btn" type="button" data-act="holdless" aria-label="${t('Hold one frame less')}">${icon('minus', 14)}</button><span class="fm-vec-holdn"></span><button class="fm-vec-btn" type="button" data-act="holdmore" aria-label="${t('Hold one frame more')}">${icon('plus', 14)}</button></span>
 <button class="fm-vec-txt" type="button" data-act="reverse" title="${t('Reverse Drawings: the drawings in the opposite order, so the action plays backward')}">${t('Reverse')}</button>
+</div>
+<div class="fm-vec-sec" data-sec="tween">
 <div class="fm-vec-group fm-vec-brush" data-g="tween">
 <button class="fm-vec-txt" type="button" data-act="tween" title="${t('In-between: drawings worked out between this drawing and the next one, put after this one')}">${t('In-between')}</button>
 <select class="fm-vec-sel" data-v="tweens" title="${t('How many in-betweens')}"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
@@ -174,10 +194,9 @@ export class VectorEditor {
 <label class="fm-vec-num" title="${t('Drawings shown after this one')}"><span>${t('After')}</span><select class="fm-vec-sel" data-v="ofore"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
 </div>
 <button class="fm-vec-txt" type="button" data-act="light" aria-pressed="false" title="${t('Light Table: everything else on the Stage washed out while you draw. Hold Q to flip through the drawings before this one.')}">${t('Light Table')}</button>
-<label class="fm-vec-num" data-g="falloff" title="${t('Falloff: when you move points with Direct Select, the points around them follow, less the further away they are')}"><span>${t('Falloff')}</span><input type="range" min="0" max="1500" step="10" value="0" data-v="falloff"></label>
-<button class="fm-vec-txt" type="button" data-act="animpts" aria-pressed="false" title="${t('Edits of paths make point keys at the Playhead (Shift+K)')}">${t('Animate Points')}</button>
-<button class="fm-vec-btn" type="button" data-act="unkey" title="${t('Removes the point keys of the picked paths at the Playhead')}">${icon('remove', 16)}</button>
+</div>
 <button class="fm-vec-done" type="button" data-act="done">${t('Done')}</button>
+</div>
 </div>`);
     const tools = q(this.bar, '[data-g="tools"]');
     for (const [id, ic, label, key] of TOOLS) {
@@ -214,6 +233,7 @@ export class VectorEditor {
     window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'q') this.stopFlip(); });
     window.addEventListener('blur', () => this.stopFlip());
     host.append(this.overlay, this.bar);
+    this.layout = new VecBarLayout(this.bar, host, (e) => this.barClick(e));
 
     this.bar.addEventListener('click', (e) => this.barClick(e));
     this.colorIn.addEventListener('change', () => this.recolor());
@@ -437,6 +457,7 @@ export class VectorEditor {
     this.pointsOf = null;
     setHidden(this.overlay, false);
     setHidden(this.bar, false);
+    this.layout.show(true);
     setClass(this.host, 'fm-vec-editing', true);
     this.patchBar();
     this.startLoop();
@@ -452,6 +473,7 @@ export class VectorEditor {
     this.stopFlip();
     setHidden(this.overlay, true);
     setHidden(this.bar, true);
+    this.layout.show(false);
     setClass(this.host, 'fm-vec-editing', false);
     cancelAnimationFrame(this.loop);
     this.loop = 0;
@@ -593,7 +615,7 @@ export class VectorEditor {
   private patchBar(): void {
     for (const fn of this.watchers) fn();
     const c = this.content();
-    for (const b of Array.from(this.bar.querySelectorAll<HTMLButtonElement>('[data-tool]'))) {
+    for (const b of Array.from(this.layout.row1.querySelectorAll<HTMLButtonElement>('[data-tool]'))) {
       setClass(b, 'is-on', b.dataset.tool === this.tool);
       const want = String(b.dataset.tool === this.tool);
       if (b.getAttribute('aria-pressed') !== want) b.setAttribute('aria-pressed', want);
@@ -621,6 +643,8 @@ export class VectorEditor {
     setHidden(q(this.bar, '[data-g="erase"]'), this.tool !== 'eraser');
     setHidden(q(this.bar, '[data-g="falloff"]'), this.tool !== 'direct');
     setHidden(q(this.bar, '[data-g="select"]'), this.tool !== 'select');
+    setHidden(q(this.bar, '[data-g="gap"]'), this.tool !== 'fill' && this.tool !== 'gap');
+    setHidden(q(this.bar, '[data-g="keys"]'), !PATH_TOOLS.has(this.tool) && this.tool !== 'select' && this.tool !== 'points');
     const lines = this.picked.some((r) => r.kind === 'stroke' || r.kind === 'path');
     for (const b of Array.from(this.bar.querySelectorAll<HTMLButtonElement>('[data-xact]'))) {
       const off = b.dataset.xact === 'fliph' || b.dataset.xact === 'flipv' ? !this.picked.length : !lines;

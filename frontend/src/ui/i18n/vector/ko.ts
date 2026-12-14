@@ -1,5 +1,6 @@
 /** Korean: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Tool": "도구", "Shapes": "도형", "Drawings": "드로잉", "Float the tools": "도구 분리", "Dock the tools": "도구 고정",
   "Fit the whole movie in the Timeline": "무비 전체를 타임라인에 맞추기", "Tracks back to their usual height": "트랙을 보통 높이로", "Back to the group": "그룹으로 돌아가기", "1 block": "블록 1개",
   "No gap": "틈 없음", "Small gaps": "작은 틈", "Medium gaps": "중간 틈", "Large gaps": "큰 틈", "Intersect": "교차", "Exclude": "제외",
   "Auto Close": "자동 닫기",

@@ -1,5 +1,6 @@
 /** Portuguese (Brazil): the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Tool": "Ferramenta", "Shapes": "Formas", "Drawings": "Desenhos", "Float the tools": "Destacar as ferramentas", "Dock the tools": "Encaixar as ferramentas",
   "Fit the whole movie in the Timeline": "Ajustar o filme inteiro à linha do tempo", "Tracks back to their usual height": "Faixas de volta à altura normal", "Back to the group": "Voltar ao grupo", "1 block": "1 bloco",
   "No gap": "Sem abertura", "Small gaps": "Aberturas pequenas", "Medium gaps": "Aberturas médias", "Large gaps": "Aberturas grandes", "Intersect": "Interseção", "Exclude": "Excluir",
   "Auto Close": "Fechar automaticamente",

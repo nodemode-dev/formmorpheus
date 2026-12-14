@@ -1,5 +1,6 @@
 /** Polish: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Tool": "Narzędzie", "Shapes": "Kształty", "Drawings": "Rysunki", "Float the tools": "Odepnij narzędzia", "Dock the tools": "Przypnij narzędzia",
   "Fit the whole movie in the Timeline": "Dopasuj cały film do osi czasu", "Tracks back to their usual height": "Ścieżki z powrotem do zwykłej wysokości", "Back to the group": "Wróć do grupy", "1 block": "1 blok",
   "No gap": "Bez luki", "Small gaps": "Małe luki", "Medium gaps": "Średnie luki", "Large gaps": "Duże luki", "Intersect": "Część wspólna", "Exclude": "Wyklucz",
   "Auto Close": "Automatyczne zamykanie",

@@ -1,5 +1,6 @@
 /** Turkish: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Tool": "Araç", "Shapes": "Şekiller", "Drawings": "Çizimler", "Float the tools": "Araçları ayır", "Dock the tools": "Araçları sabitle",
   "Fit the whole movie in the Timeline": "Tüm filmi zaman çizelgesine sığdır", "Tracks back to their usual height": "Parçaları normal yüksekliğe döndür", "Back to the group": "Gruba dön", "1 block": "1 blok",
   "No gap": "Boşluk yok", "Small gaps": "Küçük boşluklar", "Medium gaps": "Orta boşluklar", "Large gaps": "Büyük boşluklar", "Intersect": "Kesişim", "Exclude": "Hariç tut",
   "Auto Close": "Otomatik kapat",

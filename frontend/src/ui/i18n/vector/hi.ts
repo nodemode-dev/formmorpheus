@@ -1,5 +1,6 @@
 /** Hindi: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Tool": "टूल", "Shapes": "आकृतियाँ", "Drawings": "ड्रॉइंग", "Float the tools": "टूल अलग करें", "Dock the tools": "टूल वापस जोड़ें",
   "Fit the whole movie in the Timeline": "पूरी फ़िल्म टाइमलाइन में फ़िट करें", "Tracks back to their usual height": "ट्रैक सामान्य ऊँचाई पर", "Back to the group": "समूह पर वापस", "1 block": "1 ब्लॉक",
   "No gap": "कोई गैप नहीं", "Small gaps": "छोटे गैप", "Medium gaps": "मध्यम गैप", "Large gaps": "बड़े गैप", "Intersect": "प्रतिच्छेद", "Exclude": "बाहर रखें",
   "Auto Close": "अपने-आप बंद",

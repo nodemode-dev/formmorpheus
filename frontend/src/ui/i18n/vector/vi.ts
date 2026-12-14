@@ -1,5 +1,6 @@
 /** Vietnamese: the strings of the vector brush, eraser, fill, select and transform, frame by frame and in-between work (0.64.0 to 0.69.0). Earlier tables win where they share a key. */
 export const table: Record<string, string> = {
+  "Tool": "Công cụ", "Shapes": "Hình", "Drawings": "Bản vẽ", "Float the tools": "Tách thanh công cụ", "Dock the tools": "Gắn thanh công cụ",
   "Fit the whole movie in the Timeline": "Vừa cả phim trong dòng thời gian", "Tracks back to their usual height": "Đưa track về chiều cao thường", "Back to the group": "Về nhóm", "1 block": "1 khối",
   "No gap": "Không khe hở", "Small gaps": "Khe hở nhỏ", "Medium gaps": "Khe hở vừa", "Large gaps": "Khe hở lớn", "Intersect": "Giao", "Exclude": "Loại trừ",
   "Auto Close": "Tự đóng",
