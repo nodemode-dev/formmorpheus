@@ -14,6 +14,8 @@ import { stateFrames } from '../io/html-export';
 import { tf } from './i18n-fill';
 import { el, q, setClass, setHidden, setText } from './dom';
 import { exposures, LIB_DRAG, libDrag } from './frames-grid';
+import { blockOfLayer } from '../engine/span';
+import { followPick } from './follow-pick';
 import { t } from './i18n';
 import { icon } from './icons';
 
@@ -417,8 +419,8 @@ export class FramesDock {
       const at = this.objLayer(m);
       const g = at?.groups[at.groups.length - 1];
       if (!g) return;
-      this.engine.select([g.id]);
-      if (at && at.groups.length === 1) this.engine.pick(null);
+      if (at && at.groups.length === 1) this.engine.selectOwn([g.id]);
+      else this.engine.select([g.id]);
       return;
     }
     const r = target.closest<HTMLElement>('[data-row]');
@@ -429,19 +431,21 @@ export class FramesDock {
       const tr = trackById(m, r.dataset.layer);
       if (!tr) return;
       if (act === 'eye') { this.engine.run(tr.hidden ? 'Show Layer' : 'Hide Layer', (mv) => setLayerHidden(mv, tr.id, !tr.hidden)); return; }
-      const f = this.engine.frame - innerBase(m.tracks, tr.content[0]?.id ?? '');
-      const c = tr.content.find((x) => f >= x.start && f < x.start + x.duration) ?? tr.content[0];
-      if (c) this.engine.select([c.id]);
+      // the layer's block at the Playhead, else its nearest one, through every group window around it
+      const c = blockOfLayer(m, tr.id, this.engine.frame);
+      if (c) { followPick(this.engine, c.id); this.engine.select([c.id]); }
       return;
     }
     const c = findContent(m, id);
     if (!c) return;
     if (act === 'fold') { openGroups.toggle(id); return; }
     if (act === 'eye') { this.engine.run(c.hidden ? 'Show Content' : 'Hide Content', (mv) => updateAny(mv, id, (x) => { const n: Content = { ...x }; if (x.hidden) delete n.hidden; else n.hidden = true; return n; })); return; }
-    const top = m.tracks.some((tr) => tr.content.some((x) => x.id === id));
-    if (top) { this.engine.select([id], this.engine.selection.track); if (groupCtx.picked) this.engine.pick(null); }
-    else this.engine.select([id]);
+    // a drawing row goes to where that drawing starts; any other row brings the Playhead to the block (Settings)
     if (r.dataset.at) { this.engine.stop(); this.engine.seek(Number(r.dataset.at)); }
+    else followPick(this.engine, id);
+    const top = m.tracks.some((tr) => tr.content.some((x) => x.id === id));
+    if (top) this.engine.selectOwn([id], this.engine.selection.track);
+    else this.engine.select([id]);
   }
 
   /**
