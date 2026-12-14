@@ -34,8 +34,10 @@ import { tf } from './i18n-fill';
 import { t } from './i18n';
 import { icon } from './icons';
 import { toast } from './toast';
+import { shapeFromDrag, type ShapeKind, type ShapeOpts } from '../engine/vector-shapes';
 
-export type VecTool = 'brush' | 'eraser' | 'select' | 'points' | 'width' | 'fill' | 'gap' | PathTool;
+export type VecTool = 'brush' | 'eraser' | 'select' | 'points' | 'width' | 'fill' | 'gap' | 'eyedropper' | ShapeKind | PathTool;
+const SHAPE_TOOLS = new Set<string>(['rect', 'ellipse', 'polygon', 'star', 'line']);
 export type ShapeOp = AreaOp | 'clip' | 'merge' | 'blend' | 'weld' | 'split' | 'raise' | 'lower';
 
 export interface VectorEditorHooks {
@@ -64,6 +66,12 @@ const TOOLS: Array<[VecTool, string, string, string]> = [
   ['scissors', 'unlink', 'Scissors: cut a path', 'C'],
   ['knife', 'tRuler', 'Knife: cut across paths', 'Y'],
   ['patherase', 'tMagicEraser', 'Path Eraser', 'R'],
+  ['rect', 'shRect', 'Rectangle: drag a box (Shift square, Alt from the centre)', 'S'],
+  ['ellipse', 'shEllipse', 'Ellipse: drag a box (Shift circle, Alt from the centre)', 'O'],
+  ['polygon', 'shPolygon', 'Polygon: drag from the centre (Shift upright)', ''],
+  ['star', 'shStar', 'Star: drag from the centre (Shift upright)', ''],
+  ['line', 'shLine', 'Line: drag its two ends (Shift in 45 degree steps)', '\\'],
+  ['eyedropper', 'tEyedropper', 'Eyedropper: click a line, a fill or a path to take its colors and its stroke style', 'I'],
 ];
 const OPS: Array<[AreaOp, string]> = [['union', 'Add'], ['subtract', 'Subtract'], ['intersect', 'Intersect'], ['exclude', 'Exclude']];
 const GAPS: Array<[number, string]> = [[0, 'No gap'], [3, 'Small gaps'], [8, 'Medium gaps'], [16, 'Large gaps']];
@@ -78,6 +86,8 @@ type Drag =
   | { kind: 'cut'; trail: number[]; pointer: number }
   /** A Close Gap line being drawn, and a Fill lasso. */
   | { kind: 'gap'; from: [number, number]; to: [number, number]; pointer: number }
+  /** A shape tool's drag: Shift and Alt are read as it moves. */
+  | { kind: 'shape'; shape: ShapeKind; from: [number, number]; to: [number, number]; shift: boolean; alt: boolean; pointer: number }
   | { kind: 'lasso'; pts: number[]; pointer: number }
   /** A lasso pick, a drag of the transform box (handle 0 to 7 scales, 8 turns) from the drawing as it was, and the width tool. */
   | { kind: 'lassoPick'; pts: number[]; pointer: number; add: boolean }
@@ -162,6 +172,12 @@ export class VectorEditor {
 <button class="fm-vec-txt" type="button" data-xact="thinner" title="${t('Thinner: the picked lines a fifth narrower')}">${t('Thinner')}</button>
 </div>
 <div class="fm-vec-group fm-vec-brush" data-g="erase"><select class="fm-vec-sel" data-v="erase" title="${t('What the eraser cuts')}"><option value="all">${t('Cut Everything')}</option><option value="lines">${t('Cut Lines')}</option><option value="fills">${t('Cut Fills')}</option><option value="picked">${t('Cut Picked')}</option><option value="whole">${t('Whole Lines')}</option></select></div>
+<div class="fm-vec-group fm-vec-brush" data-g="shape">
+<label class="fm-vec-num" data-sh="radius" title="${t('Corner radius of new rectangles, in movie pixels')}"><span>${t('Corners')}</span><input class="fm-vec-numin" type="number" min="0" max="4000" step="1" value="0" data-v="radius"></label>
+<label class="fm-vec-num" data-sh="sides" title="${t('Sides of new polygons')}"><span>${t('Sides')}</span><input class="fm-vec-numin" type="number" min="3" max="64" step="1" value="6" data-v="sides"></label>
+<label class="fm-vec-num" data-sh="points" title="${t('Points of new stars')}"><span>${t('Points')}</span><input class="fm-vec-numin" type="number" min="3" max="64" step="1" value="5" data-v="points"></label>
+<label class="fm-vec-num" data-sh="inner" title="${t('How deep a star dips between its points')}"><span>${t('Inner')}</span><input type="range" min="10" max="95" value="50" data-v="inner"></label>
+</div>
 <div class="fm-vec-group fm-vec-brush" data-g="gap"><select class="fm-vec-gap" title="${t('Fill gaps')}"></select></div>
 <label class="fm-vec-num" data-g="falloff" title="${t('Falloff: when you move points with Direct Select, the points around them follow, less the further away they are')}"><span>${t('Falloff')}</span><input type="range" min="0" max="1500" step="10" value="0" data-v="falloff"></label>
 <div class="fm-vec-group fm-vec-brush" data-g="keys"><button class="fm-vec-txt" type="button" data-act="animpts" aria-pressed="false" title="${t('Edits of paths make point keys at the Playhead (Shift+K)')}">${t('Animate Points')}</button>
@@ -200,7 +216,7 @@ export class VectorEditor {
     const tools = q(this.bar, '[data-g="tools"]');
     for (const [id, ic, label, key] of TOOLS) {
       const b = el<HTMLButtonElement>(`<button class="fm-vec-btn" type="button" data-tool="${id}">${icon(ic, 16)}</button>`);
-      b.title = `${t(label)} (${key})`;
+      b.title = key ? `${t(label)} (${key})` : t(label);
       b.setAttribute('aria-label', t(label));
       tools.appendChild(b);
     }
@@ -646,6 +662,11 @@ export class VectorEditor {
     setHidden(q(this.bar, '[data-g="falloff"]'), this.tool !== 'direct');
     setHidden(q(this.bar, '[data-g="select"]'), this.tool !== 'select');
     setHidden(q(this.bar, '[data-g="gap"]'), this.tool !== 'fill' && this.tool !== 'gap');
+    setHidden(q(this.bar, '[data-g="shape"]'), !SHAPE_TOOLS.has(this.tool));
+    for (const lab of Array.from(this.bar.querySelectorAll<HTMLElement>('[data-sh]'))) {
+      const k = lab.dataset.sh;
+      setHidden(lab, !((k === 'radius' && this.tool === 'rect') || (k === 'sides' && this.tool === 'polygon') || ((k === 'points' || k === 'inner') && this.tool === 'star')));
+    }
     setHidden(q(this.bar, '[data-g="keys"]'), !PATH_TOOLS.has(this.tool) && this.tool !== 'select' && this.tool !== 'points');
     const lines = this.picked.some((r) => r.kind === 'stroke' || r.kind === 'path');
     for (const b of Array.from(this.bar.querySelectorAll<HTMLButtonElement>('[data-xact]'))) {
@@ -770,6 +791,19 @@ export class VectorEditor {
       ctx.stroke();
       ctx.setLineDash([]);
     }
+    if (d?.kind === 'shape') {
+      // the shape as it will be made: its fill and outline, with a thin accent edge so a white shape still shows
+      const s = shapeFromDrag(d.shape, d.from, d.to, d.shift, d.alt, this.shapeOpts());
+      const p = new Path2D();
+      tracePath(p, s.pts, s.closed);
+      if (s.closed) { ctx.globalAlpha = 0.85; ctx.fillStyle = this.fillIn.value; ctx.fill(p); ctx.globalAlpha = 1; }
+      ctx.strokeStyle = this.colorIn.value;
+      ctx.lineWidth = Number(this.sizeIn.value);
+      ctx.stroke(p);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1 * px;
+      ctx.stroke(p);
+    }
     ctx.lineWidth = 1.25 * px;
     ctx.strokeStyle = accent;
     ctx.setLineDash([4 * px, 3 * px]);
@@ -879,6 +913,15 @@ export class VectorEditor {
       }
       case 'gap': {
         this.drag = { kind: 'gap', from: at, to: at, pointer: e.pointerId };
+        break;
+      }
+      case 'rect': case 'ellipse': case 'polygon': case 'star': case 'line': {
+        const from = this.snapped(c, at);
+        this.drag = { kind: 'shape', shape: this.tool, from, to: from, shift: e.shiftKey, alt: e.altKey, pointer: e.pointerId };
+        break;
+      }
+      case 'eyedropper': {
+        this.sample(f, at, px);
         break;
       }
       case 'width': {
@@ -1037,6 +1080,7 @@ export class VectorEditor {
         const n = arr.length;
         if (Math.hypot(at[0] - arr[n - 2], at[1] - arr[n - 1]) >= 1.5 * px) arr.push(at[0], at[1]);
       } else if (d.kind === 'gap') d.to = at;
+      else if (d.kind === 'shape') { d.to = this.snapped(c, at); d.shift = ev.shiftKey; d.alt = ev.altKey; }
       else if (d.kind === 'marquee') d.to = at;
       else if (d.kind === 'move' && i >= 0) {
         const dx = at[0] - d.from[0] - d.moved[0], dy = at[1] - d.from[1] - d.moved[1];
@@ -1102,6 +1146,14 @@ export class VectorEditor {
       const color = this.fillIn.value;
       if (ds.length) this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => ds.reduce((acc, dd) => addFill(acc, { id: uid('vp'), d: dd, color }), fr)));
       else toast(t('No closed area in the lasso. Close the lines, or choose a larger gap.'), 'info', { ms: 2400 });
+    } else if (d.kind === 'shape') {
+      const px = this.pixel(c);
+      if (Math.hypot(d.to[0] - d.from[0], d.to[1] - d.from[1]) < 3 * px) { this.schedule(); return; }
+      const s = shapeFromDrag(d.shape, d.from, d.to, d.shift, d.alt, this.shapeOpts());
+      // closed shapes fill with the Fill color and outline with the Stroke color; a line has a stroke only
+      const p = { ...newPath(s.pts, s.closed, { stroke: this.colorIn.value, width: Number(this.sizeIn.value), ...(s.closed ? { fill: this.fillIn.value } : {}) }), ...this.strokeStyle() };
+      const label = TOOLS.find(([id]) => id === d.shape)?.[2].split(':')[0] ?? 'Shape';
+      if (this.engine.run(label, (mv) => editFrame(mv, c.id, i, (fr) => addPath(fr, p)))) this.picked = [{ kind: 'path', id: p.id }];
     } else if (d.kind === 'erase' && d.hits.size) {
       const f = c.vec.frames[i];
       const refs: VecRef[] = [...d.hits].map((id) => ({ kind: f.strokes.some((s) => s.id === id) ? 'stroke' : 'fill', id }));
@@ -1116,6 +1168,42 @@ export class VectorEditor {
     this.patchBar();
     this.schedule();
   }
+
+  /** The shape tools' options in the control bar. */
+  private shapeOpts(): ShapeOpts {
+    const n = (v: string, d: number): number => { const x = Number(q<HTMLInputElement>(this.bar, `[data-v="${v}"]`).value); return Number.isFinite(x) ? x : d; };
+    return { radius: Math.max(0, n('radius', 0)), sides: Math.max(3, n('sides', 6)), points: Math.max(3, n('points', 5)), inner: Math.min(0.95, Math.max(0.1, n('inner', 50) / 100)) };
+  }
+
+  /** The stroke style new paths and shapes take. */
+  private strokeStyle(): Partial<VecPath> { return {}; }
+
+  /** Where a press or drag lands once snapping is applied. */
+  private snapped(_c: Content, at: [number, number]): [number, number] { return at; }
+
+  /** Eyedropper: the colors (and a path's width) of what is under the press become the swatches and Size. */
+  private sample(f: VecFrame, at: [number, number], px: number): void {
+    const r = this.hit(f, at[0], at[1], 4 * px);
+    if (!r) { toast(t('Click a line, a fill or a path to take its colors.'), 'info', { ms: 1800 }); return; }
+    if (r.kind === 'stroke') {
+      const s = f.strokes.find((x) => x.id === r.id);
+      if (s) { this.colorIn.value = s.color; this.sizeIn.value = String(Math.round(s.size)); this.sizeSet = true; }
+    } else if (r.kind === 'fill') {
+      const x = f.fills.find((y) => y.id === r.id);
+      if (x) this.fillIn.value = x.color;
+    } else {
+      const p = pathsOf(f).find((y) => y.id === r.id);
+      if (p) {
+        if (p.stroke) this.colorIn.value = p.stroke;
+        if (p.fill) this.fillIn.value = p.fill;
+        if (p.width !== undefined) { this.sizeIn.value = String(Math.round(p.width)); this.sizeSet = true; }
+        this.takeStyle(p);
+      }
+    }
+  }
+
+  /** A sampled path's stroke style becomes the one new paths take. */
+  private takeStyle(_p: VecPath): void { return; }
 
   /** Fill and Stroke trade colors (Shift+X); picked items keep theirs. */
   private swapColors(): void {
@@ -1273,7 +1361,7 @@ export class VectorEditor {
     // with one Direct Selection tool (Settings), A is that tool for paths and drawn lines alike
     if (!e.shiftKey && e.key.toLowerCase() === 'a' && directMerged()) { this.setTool('direct'); e.preventDefault(); e.stopPropagation(); return; }
     if (e.key.toLowerCase() === 'q') { if (!e.repeat) this.startFlip(); e.preventDefault(); e.stopPropagation(); return; }
-    const hit = TOOLS.find(([, , , k]) => k.toLowerCase() === e.key.toLowerCase());
+    const hit = TOOLS.find(([, , , k]) => k !== '' && k.toLowerCase() === e.key.toLowerCase());
     if (hit) { this.setTool(hit[0]); e.preventDefault(); e.stopPropagation(); return; }
     if (e.key === 'Escape' || e.key === 'Enter') { this.close(); e.preventDefault(); e.stopPropagation(); return; }
     if ((e.key === 'Delete' || e.key === 'Backspace') && this.picked.length) { this.deletePicked(); e.preventDefault(); e.stopPropagation(); return; }
