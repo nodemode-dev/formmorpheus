@@ -92,10 +92,10 @@ export class StageNav {
     active = this;
     this.host = root.parentElement ?? root;
     this.cluster = el(`<div class="fm-nav" role="toolbar" aria-label="${t('Stage view')}">
+      <button type="button" class="fm-nav-btn" data-cmd="stage-fit">${NAV_ICONS.fit}</button>
       <button type="button" class="fm-nav-btn" data-cmd="stage-zoom-out">${NAV_ICONS.out}</button>
       <button type="button" class="fm-nav-zoom" aria-label="${t('Zoom')}" title="${t('Zoom')}"></button>
       <button type="button" class="fm-nav-btn" data-cmd="stage-zoom-in">${NAV_ICONS.in}</button>
-      <button type="button" class="fm-nav-btn" data-cmd="stage-fit">${NAV_ICONS.fit}</button>
       <button type="button" class="fm-nav-btn" data-cmd="stage-rotate-reset" hidden>${NAV_ICONS.rot}</button>
       <button type="button" class="fm-nav-btn" data-cmd="stage-fullscreen">${NAV_ICONS.full}</button>
     </div>`);
