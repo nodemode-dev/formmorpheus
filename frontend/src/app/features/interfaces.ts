@@ -157,9 +157,9 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   // frame-by-frame: while a drawing is open its drawings are worked here, one interval apart
   const fbf = el(`<span class="fm-fr-fbf" role="group" aria-label="${t('Frame by frame')}" hidden>
 <span class="fm-fr-fbfn"></span>
-<button class="fm-fr-txt" type="button" data-run="fbf-new-frame">${t('New Frame')}</button>
-<button class="fm-fr-txt" type="button" data-run="fbf-duplicate-frame">${t('Duplicate Frame')}</button>
-<button class="fm-fr-txt" type="button" data-run="fbf-delete-frame">${t('Delete Frame')}</button>
+<button class="fm-fr-txt" type="button" data-run="fbf-new-frame" aria-label="${t('New Frame')}" title="${t('New Frame')}">${icon('add', 14)}<span>${t('New Frame')}</span></button>
+<button class="fm-fr-txt" type="button" data-run="fbf-duplicate-frame" aria-label="${t('Duplicate Frame')}" title="${t('Duplicate Frame')}">${icon('duplicate', 14)}<span>${t('Duplicate Frame')}</span></button>
+<button class="fm-fr-txt" type="button" data-run="fbf-delete-frame" aria-label="${t('Delete Frame')}" title="${t('Delete Frame')}">${icon('delete', 14)}<span>${t('Delete Frame')}</span></button>
 <label class="fm-fr-fbfiv" title="${t('Frame interval: how many frames each new drawing holds (ones, twos, threes, fours)')}"><select data-f="interval"><option value="1">1s</option><option value="2">2s</option><option value="3">3s</option><option value="4">4s</option></select></label>
 </span>`);
   q(grid.root, '.fm-fr-ease').after(fbf);

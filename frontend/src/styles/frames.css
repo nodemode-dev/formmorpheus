@@ -296,6 +296,24 @@
 .fm-fr-bar:has(.fm-fr-fbf:not([hidden])) .fm-fr-mode > span:not(.icon) { display: none; }
 /* only the words go: the glyph is a span too */
 @container (max-width: 1160px) { .fm-fr-mode > span:not(.icon) { display: none; } .fm-fr-ease { display: none; } }
+/* the frame-by-frame buttons carry a glyph and a word; below 1160 px the words go, and the Timeline tabs show their
+   icons, so the bar stays one row instead of wrapping (names stay in aria-label and title) */
+.fm-fr-fbf .fm-fr-txt { display: inline-flex; align-items: center; gap: var(--space-1); }
+.fm-fr-fbf .fm-fr-txt > .icon { flex: none; }
+@container (max-width: 1400px) {
+  .fm-fr-fbf .fm-fr-txt > span:not(.icon) { display: none; }
+  .fm-fr-fbf .fm-fr-txt { padding-inline: 6px; }
+  .fm-fr-bar .fm-tlx-tabs .fm-tlx-tab { padding: 0 var(--space-2); }
+  .fm-fr-bar .fm-tlx-tabs .fm-tlx-tab > .icon { display: block; }
+  .fm-fr-bar .fm-tlx-tab > span:not(.icon) { display: none; }
+}
+/* narrower still: the same buttons, smaller and closer, so the row still holds */
+@container (max-width: 1000px) {
+  .fm-fr-bar { gap: 2px; padding-inline: var(--space-1); }
+  .fm-fr-bar .fm-fr-btn, .fm-fr-bar .fm-fr-txt, .fm-fr-bar .fm-fr-mode { min-width: calc(var(--ctl-sm) - 4px); height: calc(var(--ctl-sm) - 4px); padding-inline: 4px; }
+  .fm-fr-fbfn { font-size: var(--fs-11); }
+  .fm-fr-fbf { padding-inline: var(--space-1); }
+}
 .fm-fr-modes { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-md); background: var(--surface-2); }
 .fm-fr-mode {
   display: inline-flex;
