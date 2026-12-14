@@ -11,6 +11,7 @@ import { layerPick } from './layer-pick';
 import { t } from './i18n';
 import { icon } from './icons';
 import { openGroups } from './group-open';
+import { followPick } from './follow-pick';
 
 /** What the Layers panel asks of the window: a layer's right-click menu, and a Library row let go on it. */
 export interface LayersTreeHooks {
@@ -167,17 +168,17 @@ export class LayersTree {
 
   /** The layer and what is on it are one choice: its block at the Playhead is picked with it. */
   private activate(n: LayerNode): void {
+    // the Playhead comes to the layer first (Settings, Timeline), so the block at the Playhead is the one shown
+    followPick(this.engine, null, n.track.id);
     const c = this.blockAt(n);
     if (n.group) {
       if (c) this.engine.select([c.id]);
       else this.engine.select([n.group.id]);
       return;
     }
-    if (c) this.engine.select([c.id], n.track.id);
-    else this.engine.select([], n.track.id);
-    // a movie layer is the layer itself: a part still picked inside its group (a child layer chosen before) lets go,
-    // so the group can be chosen again straight after one of its own layers
-    if (groupCtx.picked) this.engine.pick(null);
+    // a movie layer is the layer itself: a part still picked inside its group lets go, so the group can be chosen
+    // again straight after one of its own layers
+    this.engine.selectOwn(c ? [c.id] : [], n.track.id);
   }
 
   private click(e: MouseEvent): void {
