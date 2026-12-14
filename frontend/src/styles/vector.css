@@ -18,23 +18,28 @@
 
 /* the vector workspace docked as in vector apps: the Stage area makes room for a tools panel down its left and a
    control bar along its top, so nothing lies over the drawing; the Stage refits once as it opens */
-.fm-stage-wrap { --fm-vec-row-h: calc(var(--ctl-sm) + var(--space-1) * 2 + 2px); --fm-vec-tools-w: 0px; }
-.fm-stage-wrap.vec-columns { --fm-vec-tools-w: calc(var(--ctl-sm) * 2 + var(--space-1) * 2 + 2px); }
-.fm-stage-wrap.vec-grouped { --fm-vec-tools-w: calc(var(--ctl-sm) + var(--space-1) * 2 + 2px); }
-.fm-stage-wrap.is-vec-docked { position: relative; padding-top: calc(var(--fm-vec-row-h) + var(--space-2) * 2); padding-inline-start: calc(var(--fm-vec-tools-w) + var(--space-2) * 2); }
-.fm-stage-wrap.is-vec-docked.vec-bar { padding-top: calc(var(--fm-vec-row-h) * 2 + var(--space-2) * 2 + var(--space-1)); }
+/* --fm-vec-panel-w is the tools panel's own width; --fm-vec-tools-w the room the Stage area keeps for it on the left
+   (none while it floats). The control bar runs the full width along the very top, over the tools column; the column
+   sits flush against the left edge under it. */
+.fm-stage-wrap { --fm-vec-row-h: calc(var(--ctl-sm) + var(--space-1) * 2 + 2px); --fm-vec-panel-w: 0px; --fm-vec-tools-w: 0px; }
+.fm-stage-wrap.vec-columns { --fm-vec-panel-w: calc(var(--ctl-sm) * 2 + var(--space-1) * 2 + 2px); }
+.fm-stage-wrap.vec-grouped { --fm-vec-panel-w: calc(var(--ctl-sm) + var(--space-1) * 2 + 2px); }
+.fm-stage-wrap:not(.vec-tools-float) { --fm-vec-tools-w: var(--fm-vec-panel-w); }
+.fm-stage-wrap.is-vec-docked { position: relative; padding-top: calc(var(--fm-vec-row-h) + var(--space-1)); padding-inline-start: calc(var(--fm-vec-tools-w) + var(--space-1)); }
+.fm-stage-wrap.is-vec-docked.vec-bar { padding-top: calc(var(--fm-vec-row-h) * 2 + var(--space-1)); }
+/* in Frames the tool rail's column closes too, so the vector tools sit at the window's far left */
+.cv-main.fm-main.is-frames.is-vec-docked { --fm-fr-tools-w: 0px; }
 .cv-main.fm-main.is-frames.is-vec-docked > .fm-fr-tools { display: none; }
 .fm-vec-bar {
   position: absolute;
-  inset-block-start: var(--space-2);
-  inset-inline: calc(var(--fm-vec-tools-w) + var(--space-2) * 2) var(--space-2);
-  z-index: var(--z-raised);
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: var(--z-selected);
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
   white-space: nowrap;
 }
-.fm-stage-wrap.vec-bar .fm-vec-bar { inset-inline-start: var(--space-2); }
+.fm-vec-bar .fm-vec-row { border-radius: 0; box-shadow: inset 0 -1px 0 var(--border-color); }
 /* one row each, never wrapped: what does not fit in the control row waits in its More menu */
 .fm-vec-row {
   display: flex;
@@ -74,20 +79,33 @@
 /* the tools panel: two columns with every tool, or one column of slots that show their last-used tool */
 .fm-vec-tools {
   position: absolute;
-  inset-block: calc(var(--fm-vec-row-h) + var(--space-2) * 2) var(--space-2);
-  inset-inline-start: var(--space-2);
-  width: var(--fm-vec-tools-w);
+  inset-block: var(--fm-vec-row-h) 0;
+  inset-inline-start: 0;
+  width: var(--fm-vec-panel-w);
   z-index: var(--z-raised);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-1);
-  border-radius: var(--radius-lg);
   background: var(--glass-solid-bg, var(--surface-1));
-  box-shadow: inset 0 0 0 1px var(--border-color);
+  box-shadow: inset -1px 0 0 var(--border-color);
   overflow-y: auto;
   scrollbar-width: none;
 }
+.fm-stage-wrap.vec-bar .fm-vec-tools { display: none; }
+/* the grip along the panel's top: drag it to float the panel; a click on Dock, a double-click on the grip, or a drop
+   against the left edge puts it back */
+.fm-vec-tools-grip { display: flex; align-items: center; justify-content: space-between; flex: none; height: 14px; margin: calc(var(--space-1) * -1) calc(var(--space-1) * -1) 0; padding: 0 2px; cursor: grab; touch-action: none; color: var(--text-muted); }
+.fm-vec-tools-grip:hover { color: var(--text-secondary); }
+.fm-vec-tools-grip .fm-vec-gripmark { flex: 1; height: 4px; margin: 0 4px; border-block: 1px solid currentColor; opacity: 0.6; }
+.fm-vec-tools-dock { display: none; width: 14px; height: 14px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; cursor: pointer; }
+.fm-vec-tools-dock:hover { color: var(--text-primary); background: var(--bg-hover); }
+.fm-vec-tools.is-float { inset-block: auto; height: auto; max-height: calc(100% - var(--fm-vec-row-h) - var(--space-2)); z-index: var(--z-selected); border-radius: var(--radius-lg); box-shadow: inset 0 0 0 1px var(--border-color), 0 8px 24px var(--shadow-color); }
+.fm-vec-tools.is-float .fm-vec-tools-grip { cursor: move; }
+.fm-vec-tools.is-float .fm-vec-tools-dock { display: inline-grid; place-items: center; }
+.fm-vec-tools.is-float .fm-vec-tools-foot { margin-top: var(--space-1); }
+.fm-vec-tools.is-dragging { opacity: 0.92; }
+.fm-stage-wrap.vec-dock-hint::before { content: ''; position: absolute; inset-block: var(--fm-vec-row-h) 0; inset-inline-start: 0; width: var(--fm-vec-panel-w); z-index: var(--z-raised); background: color-mix(in srgb, var(--accent-color) 18%, transparent); box-shadow: inset -2px 0 0 var(--accent-color); pointer-events: none; }
 .fm-vec-tools > .fm-vec-group[data-g="tools"] { display: grid; grid-template-columns: repeat(2, var(--ctl-sm)); gap: 2px; }
 .fm-vec-tools > .fm-vec-group.is-grouped { grid-template-columns: var(--ctl-sm); }
 .fm-vec-tools .fm-vec-btn { padding: 0; }

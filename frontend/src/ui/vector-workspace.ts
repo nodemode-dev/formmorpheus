@@ -1,4 +1,5 @@
 import { el, q, setClass, setHidden } from './dom';
+import { icon } from './icons';
 import { t } from './i18n';
 import { directMerged, onWorkflowPrefs, vecLayout, type VecLayout } from './workflow-prefs';
 
@@ -18,8 +19,20 @@ const SLOTS: string[][] = [
   ['fill', 'gap'],
   ['eyedropper'],
 ];
+/** Whether the tools panel floats, and where (px from the Stage area's top-left); kept between visits. */
+interface Place { float: boolean; x: number; y: number }
+const PLACE_KEY = 'formmorpheus.vecToolsPlace';
+function readPlace(): Place {
+  try {
+    const r = JSON.parse(localStorage.getItem(PLACE_KEY) ?? 'null') as Partial<Place> | null;
+    if (r && typeof r.float === 'boolean') return { float: r.float, x: Number(r.x) || 0, y: Number(r.y) || 0 };
+  } catch { return { float: false, x: 0, y: 0 }; }
+  return { float: false, x: 0, y: 0 };
+}
+function writePlace(p: Place): void { try { localStorage.setItem(PLACE_KEY, JSON.stringify(p)); } catch { return; } }
+
 /** The control bar's sections, in the order they give way to the More menu when the bar runs out of room. */
-const GIVE_WAY = ['tween', 'shapes', 'drawings', 'tool'];
+const GIVE_WAY = ['tween', 'shapes', 'stroke', 'drawings', 'tool'];
 
 /**
  * The vector workspace laid out as in vector apps: the tools in a panel docked down the left of the Stage (two
@@ -44,6 +57,9 @@ export class VecWorkspace {
   private tool = '';
   private readonly current = new Map<number, string>();
   private hold = 0;
+  private readonly grip: HTMLElement;
+  private readonly place: Place;
+  private drag: { id: number; sx: number; sy: number; ox: number; oy: number; moved: boolean } | null = null;
 
   constructor(private readonly bar: HTMLElement, stage: HTMLElement, onClick: (e: MouseEvent) => void) {
     this.wrap = stage.parentElement ?? stage;
@@ -53,7 +69,9 @@ export class VecWorkspace {
     this.tools = q(bar, '[data-g="tools"]');
     this.swatches = q(bar, '.fm-vec-swatches');
     this.secs = Array.from(this.row2.querySelectorAll<HTMLElement>('.fm-vec-sec'));
-    this.panel = el(`<nav class="fm-vec-tools" aria-label="${t('Vector tools')}" hidden><div class="fm-vec-tools-foot"></div><div class="fm-vec-fly" role="menu" hidden></div></nav>`);
+    this.panel = el(`<nav class="fm-vec-tools" aria-label="${t('Vector tools')}" hidden><div class="fm-vec-tools-grip" title="${t('Drag to move the tools anywhere; double-click or drop at the left edge to dock them')}"><span class="fm-vec-gripmark" aria-hidden="true"></span><button class="fm-vec-tools-dock" type="button" title="${t('Dock the tools')}" aria-label="${t('Dock the tools')}">${icon('chevronLeft', 12)}</button></div><div class="fm-vec-tools-foot"></div><div class="fm-vec-fly" role="menu" hidden></div></nav>`);
+    this.grip = q(this.panel, '.fm-vec-tools-grip');
+    this.place = readPlace();
     this.foot = q(this.panel, '.fm-vec-tools-foot');
     this.fly = q(this.panel, '.fm-vec-fly');
     this.more = el<HTMLButtonElement>(`<button class="fm-vec-txt fm-vec-more" type="button" aria-haspopup="true" aria-expanded="false" hidden>${t('More')}</button>`);
@@ -78,6 +96,19 @@ export class VecWorkspace {
       this.hold = window.setTimeout(() => this.openFly(b), 420);
     });
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave'] as const) this.panel.addEventListener(ev, () => window.clearTimeout(this.hold));
+    // the grip: a drag floats the panel and moves it; a drop against the left edge, Dock or a double-click docks it
+    q(this.grip, '.fm-vec-tools-dock').addEventListener('click', (e) => { e.stopPropagation(); this.setFloat(false); });
+    this.grip.addEventListener('dblclick', () => this.setFloat(!this.place.float));
+    this.grip.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || (e.target as HTMLElement).closest('.fm-vec-tools-dock')) return;
+      e.preventDefault();
+      const wr = this.wrap.getBoundingClientRect(), pr = this.panel.getBoundingClientRect();
+      this.drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: pr.left - wr.left, oy: pr.top - wr.top, moved: false };
+    });
+    window.addEventListener('pointermove', (e) => this.dragMove(e));
+    window.addEventListener('pointerup', (e) => this.dragEnd(e));
+    window.addEventListener('pointercancel', () => this.dragEnd(null));
+    window.addEventListener('resize', () => { if (this.place.float && this.shown) this.position(); });
     this.more.addEventListener('click', (e) => {
       e.stopPropagation();
       const open = this.morePop.hidden;
@@ -91,6 +122,8 @@ export class VecWorkspace {
     }, true);
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.fit()).observe(this.bar);
     onWorkflowPrefs(() => this.apply());
+    setClass(this.panel, 'is-float', this.place.float);
+    setClass(this.wrap, 'vec-tools-float', this.place.float);
     this.apply();
   }
 
@@ -101,7 +134,10 @@ export class VecWorkspace {
     if (this.main) setClass(this.main, 'is-vec-docked', on);
     setHidden(this.panel, !on || this.layout === 'bar');
     if (!on) { this.closeFly(); setHidden(this.morePop, true); }
-    else requestAnimationFrame(() => this.fit());
+    else {
+      if (this.place.float) this.setFloat(true);
+      requestAnimationFrame(() => this.fit());
+    }
   }
 
   /** The tool in use: the slots, the one Direct Selection tool and its mark follow it. */
@@ -167,6 +203,54 @@ export class VecWorkspace {
   }
 
   private closeFly(): void { if (!this.fly.hidden) setHidden(this.fly, true); }
+
+  /** Floating: the panel lies over the Stage at its kept place and the Stage takes back the left room; docked: flush left. */
+  private setFloat(on: boolean): void {
+    this.place.float = on;
+    setClass(this.panel, 'is-float', on);
+    setClass(this.wrap, 'vec-tools-float', on);
+    if (on) this.position();
+    else { this.panel.style.removeProperty('left'); this.panel.style.removeProperty('top'); }
+    writePlace(this.place);
+  }
+
+  /** The floating panel kept inside the Stage area, under the control bar. */
+  private position(): void {
+    const ww = this.wrap.clientWidth, wh = this.wrap.clientHeight;
+    if (ww <= 0 || wh <= 0) return;
+    const top = this.bar.offsetHeight;
+    const pw = this.panel.offsetWidth || 64, ph = this.panel.offsetHeight || 200;
+    this.place.x = Math.max(0, Math.min(this.place.x, ww - pw));
+    this.place.y = Math.max(top, Math.min(this.place.y, wh - ph));
+    this.panel.style.left = `${Math.round(this.place.x)}px`;
+    this.panel.style.top = `${Math.round(this.place.y)}px`;
+  }
+
+  private dragMove(e: PointerEvent): void {
+    const d = this.drag;
+    if (!d || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+    if (!d.moved && Math.hypot(dx, dy) < 5) return;
+    if (!d.moved) {
+      d.moved = true;
+      setClass(this.panel, 'is-dragging', true);
+      if (!this.place.float) { this.place.x = d.ox; this.place.y = d.oy; this.setFloat(true); }
+    }
+    this.place.x = d.ox + dx;
+    this.place.y = d.oy + dy;
+    this.position();
+    // near the left edge the dock lights up: a drop there puts the panel back
+    setClass(this.wrap, 'vec-dock-hint', this.place.x < 24);
+  }
+
+  private dragEnd(e: PointerEvent | null): void {
+    const d = this.drag;
+    if (!d || (e && d.id !== e.pointerId)) return;
+    this.drag = null;
+    setClass(this.panel, 'is-dragging', false);
+    setClass(this.wrap, 'vec-dock-hint', false);
+    if (d.moved) { if (this.place.x < 24) this.setFloat(false); else writePlace(this.place); }
+  }
 
   /** One row, never wrapped or scrolled: the sections that do not fit wait in the More menu, last ones first. */
   private fit(): void {
