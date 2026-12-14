@@ -2,10 +2,24 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.65.0
-Last updated: 2026-12-13 · Vector erase and fill
+Current build version: v0.66.0
+Last updated: 2026-12-13 · Vector select and transform
 
 ---
+
+## 0.66.0 · Vector select and transform
+
+- refers-to: engine/vector-xform.ts (new); engine/vector-brush.ts :: radiusAt pressure cap; ui/vector-editor.ts :: TOOLS (width), bar (select group, erase group), vecClip, Drag lassoPick/xform/width, pickBox, boxHandles, boxAffine, itemAction, clipAction, down (select, width), moveEv, up, draw (transform box), key (Ctrl keys), patchBar
+- kind: feature
+- logged: 2026-12-13
+
+- **Sources.** Moho's Line Width tool changes a line's width as it passes through a point (lostmarble.com/moho/manual/fill_tools.html). Lasso pick, the transform box with corner, edge and turn handles, and Shift for proportion or angle steps follow the common editor convention in this app's own Stage transform. Paste in place keeps the place, which frame-by-frame work wants (a part copied from one drawing into the next stays registered).
+- **Transform.** One affine per drag, computed from the drawing as it was at the press (`orig`) and applied fresh on every move under one merge key. Repeated moves do not compound rounding, and the drag is one undo step. A line's width scales by the square root of the area scale, so a uniform scale scales it exactly and a stretch takes the mean. Fills go through their parsed path segments, so curves stay curves. Paths map their points, handles and every point key.
+- **Lasso rule.** Wholly inside, as the box pick already was: every sample of a line, every flattened point of a fill (6 px steps) and every point of a path as shown.
+- **Width tool.** Pressure carries width only when `thin` is 1. On the first press a line is rewritten so its pressure is its relative width (thin 1, same look) and samples are no further apart than half the width; then a cosine falloff along the arc length adds to the pressure. A pen's pressure stays at most 1, but `radiusAt` now allows up to 4, so a line can be widened past its own Size.
+- **Smooth Lines.** A moving average along the samples (open lines keep their ends), then the point drop at a looser tolerance.
+- **Clipboard.** It is module level, so it survives switching drawings and blocks. Ctrl keys are taken in the editor's capture listener only when there is something to copy or paste; otherwise the app's own copy and paste of blocks runs.
+- **Dropdown bug.** The app dresses each select in a dropdown of its own beside it (`cv-dd-native`), so hiding the select left that dropdown showing. The eraser menu now sits in a group that is hidden instead, as the brush group already did.
 
 ## 0.65.0 · Vector erase and fill
 

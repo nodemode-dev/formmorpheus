@@ -21,7 +21,8 @@ type S = [number, number, number];
 /** Radius of a stroke at one pen sample. */
 function radiusAt(s: VecStroke, p: number): number {
   const thin = s.thin ?? VEC_THIN;
-  return Math.max(0.25, (s.size / 2) * (1 - thin + thin * Math.max(0, Math.min(1, p))));
+  // a pen gives at most 1; the width tool may push a sample past it, up to four times the width
+  return Math.max(0.25, (s.size / 2) * (1 - thin + thin * Math.max(0, Math.min(4, p))));
 }
 
 function samples(s: VecStroke): S[] {

@@ -175,6 +175,11 @@ Double-click a vector block, or use Content > Draw on Vector Drawing, to open it
   A cut end is blunt, and an end the eraser did not reach keeps its taper.
 - **Close Gap** (G): draw a short line across an opening in your lines. The two line ends nearest to it are joined by an invisible gap line, so Fill finds a closed area there. Gap lines show dashed while the drawing is open, are never drawn on the Stage or in what you export, and the Eraser removes them like any line.
 - **Select Strokes** (V) picks strokes and fills (Shift adds to the pick); drag to move them, Delete to remove them. The color well recolors what is picked.
+  - **Box or Lasso.** Sets how a drag on an empty spot picks: a box, or a lasso drawn around the items (Alt-drag lassos either way). An item is picked when it lies wholly inside.
+  - **Transform box.** Around the pick, drag a corner or an edge handle to scale (Shift keeps the proportions) or the round knob above to turn it (Shift turns in 15 degree steps). Line widths scale with the items.
+  - **Bar buttons.** **Flip H** and **Flip V** mirror the pick. **Smooth Lines** takes the wobble out of the picked lines. **Thicker** and **Thinner** widen or narrow them.
+  - **Copy, Cut, Paste.** Ctrl+C (Cmd+C), Ctrl+X and Ctrl+V copy, cut and paste the picked items in place, in the same drawing or another one; Ctrl+D duplicates them a little down and to the right.
+- **Line Width** (W): press on a brush line and drag up to widen it there or down to narrow it, fading smoothly along the line.
 - **Edit Points** (A) shows the points of the stroke you click; drag one to bend the stroke.
 - **Fill** (K) fills the closed area under the click with the color. Click a fill that is already there to recolor it. Hold Shift and drag a lasso to fill every closed area it reaches, each as its own fill. Fill gaps lets lines that do not quite meet still close an area; when no closed area is found, a notice says so.
 - **Add, Subtract, Intersect and Exclude** join the picked items into one fill: their outlines merged, the ones above cut out of the lowest one, only where they overlap, or everywhere but where they overlap.
