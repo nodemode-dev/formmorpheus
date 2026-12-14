@@ -286,6 +286,22 @@ export class Engine extends Emitter<EngineEvents> {
     this.emit('selection', this.selection);
   }
 
+  /**
+   * Selects exactly what was clicked: a click on a group means the group itself, so a part picked inside it is let go
+   * (select keeps that part when the group is selected on its behalf).
+   */
+  selectOwn(ids: string[], track: string | null = null): void {
+    const m = this.movie;
+    const top = !!m && ids.length === 1 && !!locate(m, ids[0]);
+    if (top && groupCtx.picked) {
+      groupCtx.picked = null;
+      this.selection = { content: ids, track: track ?? locate(m, ids[0])?.track.id ?? this.selection.track };
+      this.emit('selection', this.selection);
+      return;
+    }
+    this.select(ids, track);
+  }
+
   /** Picks a content inside the selected group (null: none), or leaves it; tells the views like a selection change. */
   pick(id: string | null): void {
     if (groupCtx.picked === id) return;
