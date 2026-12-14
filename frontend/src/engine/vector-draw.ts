@@ -1,7 +1,7 @@
 // Draws one drawing of a Vector block: fills, then strokes, each a filled path in movie pixels. Paths are made once
 // per stroke or fill object (the model is immutable, so a changed item is a new object and gets a new path).
 import type { VecFill, VecFrame, VecStroke } from './vector-types';
-import { strokeD } from './vector';
+import { strokeRings } from './vector-brush';
 import { drawPaths } from './vector-paths';
 import { pathAt } from './vector-path-keys';
 
@@ -12,8 +12,20 @@ const paths = new WeakMap<VecStroke | VecFill, Path2D>();
 export function pathOf(item: VecStroke | VecFill): Path2D {
   let p = paths.get(item);
   if (!p) {
-    p = new Path2D('d' in item ? item.d : strokeD(item));
+    p = 'd' in item ? new Path2D(item.d) : ringsPath(strokeRings(item));
     paths.set(item, p);
+  }
+  return p;
+}
+
+/** A stroke's outline rings straight into a path, without writing and parsing an SVG path string. */
+function ringsPath(rings: Array<Array<[number, number]>>): Path2D {
+  const p = new Path2D();
+  for (const r of rings) {
+    if (r.length < 2) continue;
+    p.moveTo(r[0][0], r[0][1]);
+    for (let k = 1; k < r.length; k++) p.lineTo(r[k][0], r[k][1]);
+    p.closePath();
   }
   return p;
 }

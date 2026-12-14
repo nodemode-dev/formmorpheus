@@ -18,6 +18,7 @@ import { fillAllIn, fillAt } from './vector-fill';
 import { eraseFrame, gapLine, type EraseMode } from '../engine/vector-erase';
 import { onionPlan, reverseDrawings, setHold } from '../engine/vector-fbf';
 import { insertInbetweens, type TweenEase } from '../engine/vector-tween';
+import { SkinCache } from './vector-skin-cache';
 import { affineAbout, bendWidth, copyItems, lassoPick, pasteItems, scaleWidth, smoothStrokes, transformItems, widthReady, type Affine, type VecClip } from '../engine/vector-xform';
 
 /** What Copy or Cut last kept from a drawing; Paste lays it into whichever drawing is open. */
@@ -112,6 +113,8 @@ export class VectorEditor {
   private onion = true;
   /** The light table: the rest of the Stage washed out while drawing. */
   private light = false;
+  /** The onion skins, each drawn once and copied while it does not change. */
+  private readonly skinCache = new SkinCache();
   /** Flipping (Q held): the frame to come back to and the timer stepping through the drawings. */
   private flip: { home: number; timer: number; step: number } | null = null;
   /** Edits of paths that are not yet animated make their first point keys (paths with keys always key). */
@@ -445,6 +448,8 @@ export class VectorEditor {
     this.id = null;
     this.drag = null;
     this.paths.reset();
+    this.skinCache.clear();
+    this.stopFlip();
     setHidden(this.overlay, true);
     setHidden(this.bar, true);
     setClass(this.host, 'fm-vec-editing', false);
@@ -681,11 +686,12 @@ export class VectorEditor {
       // the movie's onion settings: how many drawings before and after, their colors and opacity, fading with distance
       const o = m?.onion;
       const plan = onionPlan(i, c.vec.frames.length, Math.min(5, o?.backFrames ?? 1), Math.min(5, o?.foreFrames ?? 1), Math.max(0.1, Math.min(0.8, (o?.opacity ?? 0.4) * 0.75)));
+      this.skinCache.begin();
       for (const sk of plan) {
-        ctx.globalAlpha = sk.alpha;
         const col = sk.side === 'back' ? (o?.backColor ?? (cs.getPropertyValue('--danger').trim() || '#ef4444')) : (o?.foreColor ?? accent);
-        drawVectorFrame(ctx, c.vec.frames[sk.index], o?.tint === false ? undefined : col);
+        this.skinCache.draw(ctx, c.vec.frames[sk.index], o?.tint === false ? undefined : col, sk.alpha);
       }
+      this.skinCache.end();
       ctx.globalAlpha = 1;
     }
     if (this.light && i >= 0) drawVectorFrame(ctx, c.vec.frames[i], undefined, this.drawLocal(c, i));

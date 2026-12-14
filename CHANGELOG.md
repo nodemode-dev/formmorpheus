@@ -2,6 +2,17 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.69.0 · 2026-12-13
+
+Vector speed and words.
+
+### Faster
+- Onion skins in the vector editor are drawn once and then copied on each redraw, until their drawing, color or the view changes. With several skins of many lines, drawing and dragging stay smooth.
+- Brush lines are turned into shapes about four times faster the first time they are shown.
+
+### Languages
+- Every word added to the vector tools from 0.64.0 to 0.69.0 is now in all 27 languages, along with the Fill gaps choices and the Intersect and Exclude buttons, which had stayed in English.
+
 ## 0.68.0 · 2026-12-13
 
 Vector in-betweens.
