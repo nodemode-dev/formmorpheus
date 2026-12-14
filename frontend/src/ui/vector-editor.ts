@@ -169,6 +169,7 @@ export class VectorEditor {
 <div class="fm-vec-row fm-vec-row2">
 <label class="fm-vec-num" title="${t('Brush size')}"><span>${t('Size')}</span><input type="range" min="1" max="120" value="8" data-v="size"></label>
 <label class="fm-vec-num" title="${t('Smoothing')}"><span>${t('Smooth')}</span><input type="range" min="0" max="100" value="45" data-v="smooth"></label>
+<button class="fm-vec-btn fm-vec-snap" type="button" data-act="snap" aria-pressed="true" title="${t('Snap: shapes and Pen points snap to path points, line ends and the frame edges and centre')} (;)" aria-label="${t('Snap')}"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 2.5v5a4 4 0 0 0 8 0v-5M4 5h2.5M9.5 5H12"/></svg></button>
 <div class="fm-vec-sec" data-sec="tool">
 <div class="fm-vec-group fm-vec-brush" data-g="brush">
 <select class="fm-vec-sel" data-v="preset" title="${t('Brush preset: how the pressure thins the line and how its ends taper')}"></select>
@@ -295,7 +296,8 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     this.paths = new PathTools(engine, {
       content: () => this.content(),
       index: (c) => this.index(c),
-      local: (c, e) => this.local(c, e),
+      // Pen and Curvature points snap (when Snap is on), as the shape tools do
+      local: (c, e) => { const p = this.local(c, e); return p && (this.tool === 'pen' || this.tool === 'curve') ? this.snapped(c, p) : p; },
       pixel: (c) => this.pixel(c),
       style: () => ({ color: this.colorIn.value, width: Number(this.sizeIn.value), extra: this.strokeStyle() }),
       schedule: () => { this.patchBar(); this.schedule(); },
@@ -744,6 +746,9 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
               : !lines;
       if (b.disabled !== off) b.disabled = off;
     }
+    const snapBtn = q(this.bar, '[data-act="snap"]');
+    setClass(snapBtn, 'is-on', this.snapOn);
+    if (snapBtn.getAttribute('aria-pressed') !== String(this.snapOn)) snapBtn.setAttribute('aria-pressed', String(this.snapOn));
     for (const b of Array.from(this.bar.querySelectorAll<HTMLElement>('[data-opt]'))) {
       const on = !!this.brushOpt[b.dataset.opt as keyof typeof this.brushOpt];
       setClass(b, 'is-on', on);
@@ -874,6 +879,14 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       ctx.strokeStyle = accent;
       ctx.lineWidth = 1 * px;
       ctx.stroke(p);
+    }
+    // the point the drag snapped to
+    if (this.snapHit && (d?.kind === 'shape' || this.tool === 'pen' || this.tool === 'curve')) {
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.5 * px;
+      ctx.beginPath();
+      ctx.arc(this.snapHit[0], this.snapHit[1], 6 * px, 0, Math.PI * 2);
+      ctx.stroke();
     }
     ctx.lineWidth = 1.25 * px;
     ctx.strokeStyle = accent;
@@ -1292,8 +1305,34 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     })));
   }
 
-  /** Where a press or drag lands once snapping is applied. */
-  private snapped(_c: Content, at: [number, number]): [number, number] { return at; }
+  /** Snap on or off (the magnet in the control bar, or ;), kept between visits. */
+  private snapOn = (() => { try { return localStorage.getItem('formmorpheus.vecSnap') !== '0'; } catch { return true; } })();
+  /** The point the last press or drag snapped to, ringed on the overlay. */
+  private snapHit: [number, number] | null = null;
+
+  /**
+   * Where a press or drag lands once snapping is applied: the nearest path point, line end, or corner, edge middle or
+   * centre of the movie frame within 8 screen pixels.
+   */
+  private snapped(c: Content, at: [number, number]): [number, number] {
+    this.snapHit = null;
+    const m = this.engine.movie, i = this.index(c);
+    if (!this.snapOn || !m || !c.vec || i < 0) return at;
+    const f = c.vec.frames[i], reach = 8 * this.pixel(c);
+    let best: [number, number] | null = null, bd = reach;
+    const consider = (x: number, y: number): void => { const d = Math.hypot(x - at[0], y - at[1]); if (d < bd) { bd = d; best = [x, y]; } };
+    for (const p of pathsOf(f)) for (const a of this.pathPoints(c, p)) consider(a.x, a.y);
+    for (const s of f.strokes) { if (s.pts.length >= 3) { consider(s.pts[0], s.pts[1]); consider(s.pts[s.pts.length - 3], s.pts[s.pts.length - 2]); } }
+    for (const x of [0, m.width / 2, m.width]) for (const y of [0, m.height / 2, m.height]) consider(x, y);
+    this.snapHit = best;
+    return best ?? at;
+  }
+
+  private toggleSnap(): void {
+    this.snapOn = !this.snapOn;
+    try { localStorage.setItem('formmorpheus.vecSnap', this.snapOn ? '1' : '0'); } catch { /* this visit only */ }
+    this.patchBar();
+  }
 
   /** Eyedropper: the colors (and a path's width) of what is under the press become the swatches and Size. */
   private sample(f: VecFrame, at: [number, number], px: number): void {
@@ -1375,6 +1414,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     if (opt) { this.brushOpt[opt] = !this.brushOpt[opt]; this.saveBrush(); this.patchBar(); return; }
     const act = tgt.closest<HTMLElement>('[data-act]')?.dataset.act;
     if (act === 'swapcolors') { this.swapColors(); return; }
+    if (act === 'snap') { this.toggleSnap(); return; }
     if (act === 'done') this.close();
     else if (act === 'delete') this.deletePicked();
     else if (act === 'topath') this.toPath();
@@ -1482,6 +1522,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     if (this.paths.key(e, this.tool)) { e.preventDefault(); e.stopPropagation(); return; }
     if (e.shiftKey && e.key.toLowerCase() === 'k') { this.toggleAnimPoints(); e.preventDefault(); e.stopPropagation(); return; }
     if (e.shiftKey && e.key.toLowerCase() === 'x') { this.swapColors(); e.preventDefault(); e.stopPropagation(); return; }
+    if (e.key === ';' && !e.ctrlKey && !e.metaKey) { this.toggleSnap(); e.preventDefault(); e.stopPropagation(); return; }
     // with one Direct Selection tool (Settings), A is that tool for paths and drawn lines alike
     if (!e.shiftKey && e.key.toLowerCase() === 'a' && directMerged()) { this.setTool('direct'); e.preventDefault(); e.stopPropagation(); return; }
     if (e.key.toLowerCase() === 'q') { if (!e.repeat) this.startFlip(); e.preventDefault(); e.stopPropagation(); return; }
