@@ -27,14 +27,15 @@ import { affineAbout, bendWidth, copyItems, lassoPick, pasteItems, scaleWidth, s
 let vecClip: VecClip | null = null;
 import { PATH_TOOLS, PathTools, type PathTool } from './vector-path-tools';
 import { addPath, drawPaths, newPath, pathBox, pathsOf, tracePath, updatePath } from '../engine/vector-paths';
-import { fillToPaths, strokeToPath } from '../engine/vector-path-ops';
+import { fillToPaths, reversePts, strokeToPath } from '../engine/vector-path-ops';
+import { alignMoves, offsetPts, type AlignHow } from '../engine/vector-arrange';
 import { keyAt, pathAt, removeKey, sortedKeys, writePoints } from '../engine/vector-path-keys';
 import { el, q, setClass, setHidden, setText, setValue } from './dom';
 import { tf } from './i18n-fill';
 import { t } from './i18n';
 import { icon } from './icons';
 import { toast } from './toast';
-import { shapeFromDrag, type ShapeKind, type ShapeOpts } from '../engine/vector-shapes';
+import { roundCorners, shapeFromDrag, type ShapeKind, type ShapeOpts } from '../engine/vector-shapes';
 
 export type VecTool = 'brush' | 'eraser' | 'select' | 'points' | 'width' | 'fill' | 'gap' | 'eyedropper' | ShapeKind | PathTool;
 const SHAPE_TOOLS = new Set<string>(['rect', 'ellipse', 'polygon', 'star', 'line']);
@@ -72,6 +73,20 @@ const TOOLS: Array<[VecTool, string, string, string]> = [
   ['star', 'shStar', 'Star: drag from the centre (Shift upright)', ''],
   ['line', 'shLine', 'Line: drag its two ends (Shift in 45 degree steps)', '\\'],
   ['eyedropper', 'tEyedropper', 'Eyedropper: click a line, a fill or a path to take its colors and its stroke style', 'I'],
+];
+const arrIc = (body: string): string => `<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
+/** Align, Distribute and the quarter turns, as in FormPath's Align panel: a line where the items meet, the items as bars. */
+const ARRANGE: Array<[string, string, string]> = [
+  ['al-left', 'Align left edges', arrIc('<path d="M2.5 2v12"/><rect x="4.5" y="4" width="8" height="3" rx=".5"/><rect x="4.5" y="9" width="5" height="3" rx=".5"/>')],
+  ['al-hcenter', 'Align centers across', arrIc('<path d="M8 2v12"/><rect x="3.5" y="4" width="9" height="3" rx=".5"/><rect x="5" y="9" width="6" height="3" rx=".5"/>')],
+  ['al-right', 'Align right edges', arrIc('<path d="M13.5 2v12"/><rect x="3.5" y="4" width="8" height="3" rx=".5"/><rect x="6.5" y="9" width="5" height="3" rx=".5"/>')],
+  ['al-top', 'Align top edges', arrIc('<path d="M2 2.5h12"/><rect x="4" y="4.5" width="3" height="8" rx=".5"/><rect x="9" y="4.5" width="3" height="5" rx=".5"/>')],
+  ['al-vcenter', 'Align middles', arrIc('<path d="M2 8h12"/><rect x="4" y="3.5" width="3" height="9" rx=".5"/><rect x="9" y="5" width="3" height="6" rx=".5"/>')],
+  ['al-bottom', 'Align bottom edges', arrIc('<path d="M2 13.5h12"/><rect x="4" y="3.5" width="3" height="8" rx=".5"/><rect x="9" y="6.5" width="3" height="5" rx=".5"/>')],
+  ['al-hspace', 'Distribute: equal gaps across (three or more)', arrIc('<path d="M2 3v10M14 3v10"/><rect x="6.5" y="5" width="3" height="6" rx=".5"/>')],
+  ['al-vspace', 'Distribute: equal gaps down (three or more)', arrIc('<path d="M3 2h10M3 14h10"/><rect x="5" y="6.5" width="6" height="3" rx=".5"/>')],
+  ['rotl', 'Turn 90 degrees left', arrIc('<path d="M5 3.5H3.5V5M3.8 4.2A5 5 0 1 1 3 8"/>')],
+  ['rotr', 'Turn 90 degrees right', arrIc('<path d="M11 3.5h1.5V5M12.2 4.2A5 5 0 1 0 13 8"/>')],
 ];
 const OPS: Array<[AreaOp, string]> = [['union', 'Add'], ['subtract', 'Subtract'], ['intersect', 'Intersect'], ['exclude', 'Exclude']];
 const GAPS: Array<[number, string]> = [[0, 'No gap'], [3, 'Small gaps'], [8, 'Medium gaps'], [16, 'Large gaps']];
@@ -187,6 +202,13 @@ export class VectorEditor {
 <div class="fm-vec-group" data-g="ops"></div>
 <button class="fm-vec-txt" type="button" data-act="topath" title="${t('Turns the picked brush strokes and fills into editable paths')}">${t('To Path')}</button>
 <button class="fm-vec-btn" type="button" data-act="delete" title="${t('Delete')}">${icon('delete', 16)}</button>
+</div>
+<div class="fm-vec-sec" data-sec="arrange" role="group" aria-label="${t('Arrange')}">
+${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button" data-xact="${act}" title="${t(label)}" aria-label="${t(label)}">${glyph}</button>`).join('')}
+<button class="fm-vec-txt" type="button" data-xact="round" title="${t('Round Corners: rounds the corner points of the picked paths by the Corners value (or twice the Size)')}">${t('Round')}</button>
+<button class="fm-vec-txt" type="button" data-xact="grow" title="${t('Offset Path: grows the picked paths outward by the Size')}">${t('Grow')}</button>
+<button class="fm-vec-txt" type="button" data-xact="shrink" title="${t('Offset Path: shrinks the picked paths inward by the Size')}">${t('Shrink')}</button>
+<button class="fm-vec-txt" type="button" data-xact="reverse" title="${t('Reverse Path: the points in the opposite order, so dashes and line ends run the other way')}">${t('Reverse Path')}</button>
 </div>
 <div class="fm-vec-sec" data-sec="stroke" role="group" aria-label="${t('Stroke')}">
 <select class="fm-vec-sel" data-v="cap" title="${t('Line ends of paths and shapes')}"><option value="round">${t('Round ends')}</option><option value="butt">${t('Flat ends')}</option><option value="square">${t('Square ends')}</option></select>
@@ -346,6 +368,14 @@ export class VectorEditor {
   }
 
   /** The bounds of everything picked, in movie pixels, or null. */
+  /** One picked item's box. */
+  private itemBox(c: Content, f: VecFrame, r: VecRef): { x: number; y: number; w: number; h: number } | null {
+    const ph = r.kind === 'path' ? pathsOf(f).find((x) => x.id === r.id) : null;
+    const st = r.kind === 'stroke' ? f.strokes.find((x) => x.id === r.id) : null;
+    const fl = r.kind === 'fill' ? f.fills.find((x) => x.id === r.id) : null;
+    return ph ? PathTools.box({ ...ph, pts: this.pathPoints(c, ph) }) : st ? strokeBounds(st) : fl ? fillBounds(fl) : null;
+  }
+
   private pickBox(c: Content, f: VecFrame): { x: number; y: number; w: number; h: number } | null {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const r of this.picked) {
@@ -394,6 +424,31 @@ export class VectorEditor {
     if ((act === 'fliph' || act === 'flipv') && b) {
       const m = affineAbout(b.x + b.w / 2, b.y + b.h / 2, act === 'fliph' ? -1 : 1, act === 'flipv' ? -1 : 1, 0);
       this.engine.run(act === 'fliph' ? 'Flip Horizontal' : 'Flip Vertical', (mv) => editFrame(mv, c.id, i, (fr) => transformItems(fr, refs, m)));
+    } else if ((act === 'rotl' || act === 'rotr') && b) {
+      const m = affineAbout(b.x + b.w / 2, b.y + b.h / 2, 1, 1, act === 'rotr' ? Math.PI / 2 : -Math.PI / 2);
+      this.engine.run('Turn 90 Degrees', (mv) => editFrame(mv, c.id, i, (fr) => transformItems(fr, refs, m)));
+    } else if (act.startsWith('al-')) {
+      // Align and Distribute: each picked item moves on its own, so the line-up is of the items, not of one box
+      const how = act.slice(3) as AlignHow;
+      const boxes = refs.map((r) => this.itemBox(c, f, r));
+      const moves = alignMoves(boxes.map((x) => x ?? { x: 0, y: 0, w: 0, h: 0 }), how);
+      if (moves.every(([dx, dy]) => Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6)) return;
+      this.engine.run(how.endsWith('space') ? 'Distribute' : 'Align', (mv) => editFrame(mv, c.id, i, (fr) => refs.reduce((acc, r, k) => (boxes[k] ? transformItems(acc, [r], [1, 0, 0, 1, moves[k][0], moves[k][1]]) : acc), fr)));
+    } else if (act === 'round' || act === 'grow' || act === 'shrink' || act === 'reverse') {
+      // path edits: still paths only (a path with point keys would lose the match between its keys)
+      const pids = new Set(refs.filter((r) => r.kind === 'path').map((r) => r.id));
+      const still = pathsOf(f).filter((p) => pids.has(p.id) && !p.keys?.length);
+      if (!still.length) { toast(t('Pick one or more paths without point keys.'), 'info', { ms: 2000 }); return; }
+      const r = Math.max(1, Number(q<HTMLInputElement>(this.bar, '[data-v="radius"]').value) || Number(this.sizeIn.value) * 2);
+      const d = Math.max(1, Number(this.sizeIn.value));
+      const label = act === 'round' ? 'Round Corners' : act === 'reverse' ? 'Reverse Path' : 'Offset Path';
+      const edit = (p: VecPath): VecPath => {
+        if (act === 'round') return { ...p, pts: roundCorners(p.pts, p.closed, r) };
+        if (act === 'reverse') return { ...p, pts: reversePts(p.pts) };
+        return { ...p, pts: offsetPts(p.pts, p.closed, act === 'grow' ? d : -d) };
+      };
+      const keep = new Set(still.map((p) => p.id));
+      this.engine.run(label, (mv) => editFrame(mv, c.id, i, (fr) => ({ ...fr, paths: (fr.paths ?? []).map((p) => (keep.has(p.id) ? edit(p) : p)) })));
     } else if (act === 'smooth') this.engine.run('Smooth Lines', (mv) => editFrame(mv, c.id, i, (fr) => smoothStrokes(fr, ids, 1)));
     else if (act === 'thicker' || act === 'thinner') this.engine.run(act === 'thicker' ? 'Thicker Lines' : 'Thinner Lines', (mv) => editFrame(mv, c.id, i, (fr) => scaleWidth(fr, ids, act === 'thicker' ? 1.25 : 0.8)));
     this.patchBar();
@@ -680,7 +735,13 @@ export class VectorEditor {
     setHidden(q(this.bar, '[data-g="keys"]'), !PATH_TOOLS.has(this.tool) && this.tool !== 'select' && this.tool !== 'points');
     const lines = this.picked.some((r) => r.kind === 'stroke' || r.kind === 'path');
     for (const b of Array.from(this.bar.querySelectorAll<HTMLButtonElement>('[data-xact]'))) {
-      const off = b.dataset.xact === 'fliph' || b.dataset.xact === 'flipv' ? !this.picked.length : !lines;
+      const x = b.dataset.xact ?? '';
+      const paths = this.picked.some((r) => r.kind === 'path');
+      const off = x === 'fliph' || x === 'flipv' || x === 'rotl' || x === 'rotr' ? !this.picked.length
+        : x === 'al-hspace' || x === 'al-vspace' ? this.picked.length < 3
+          : x.startsWith('al-') ? this.picked.length < 2
+            : x === 'round' || x === 'grow' || x === 'shrink' || x === 'reverse' ? !paths
+              : !lines;
       if (b.disabled !== off) b.disabled = off;
     }
     for (const b of Array.from(this.bar.querySelectorAll<HTMLElement>('[data-opt]'))) {

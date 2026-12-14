@@ -32,7 +32,7 @@ function readPlace(): Place {
 function writePlace(p: Place): void { try { localStorage.setItem(PLACE_KEY, JSON.stringify(p)); } catch { return; } }
 
 /** The control bar's sections, in the order they give way to the More menu when the bar runs out of room. */
-const GIVE_WAY = ['tween', 'shapes', 'stroke', 'drawings', 'tool'];
+const GIVE_WAY = ['tween', 'arrange', 'shapes', 'stroke', 'drawings', 'tool'];
 
 /**
  * The vector workspace laid out as in vector apps: the tools in a panel docked down the left of the Stage (two
