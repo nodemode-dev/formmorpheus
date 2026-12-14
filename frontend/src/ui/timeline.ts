@@ -793,6 +793,8 @@ export class TimelineView {
     // a scroll set while the Timeline was hidden (its height 1) is held to what fits now
     const m = this.engine.movie;
     if (m) this.scrollY = this.clampScroll(this.scrollY, m);
+    // a smaller Timeline can put the pick (and its Action pill) under the zoom buttons: it comes back into view
+    this.revealSelected();
     this.draw();
   }
 
@@ -1194,7 +1196,13 @@ export class TimelineView {
     // kept whole at frame 0 and at the right edge instead of being cut off by the panel
     const left = Math.max(2, Math.min(spot.x - 32, this.width - 66));
     // on a key the pill rides just above the lane so the key stays visible and tappable
-    const top = !perf && keyed ? Math.max(0, spot.y - 49) : spot.y - 20;
+    let top = !perf && keyed ? Math.max(0, spot.y - 49) : spot.y - 20;
+    // never under the floating zoom buttons: over them, the pill rides just above their top instead
+    const zr = this.zoomEl.getBoundingClientRect(), lr = this.lanes.getBoundingClientRect();
+    if (zr.width > 0) {
+      const zl = zr.left - lr.left, zt = zr.top - lr.top, zrgt = zr.right - lr.left;
+      if (left < zrgt + 4 && left + 64 > zl - 4 && top + 40 > zt - 4) top = Math.max(0, zt - 44);
+    }
     const at = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
     if (at !== this.keyPillAt) { this.keyPillAt = at; this.keyPill.style.transform = at; }
     setHidden(this.keyPill, false);

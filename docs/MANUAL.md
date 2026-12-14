@@ -31,7 +31,7 @@ Drag the Timeline with the wheel: the wheel scrolls tracks, Shift+wheel or a sid
 
 Whatever you pick comes into view in the Timeline: a block, a layer or a part inside an opened group, picked in the Layers panel, Objects, the Stage or anywhere else, scrolls the tracks up or down to its row, and along the frames when it lies outside the frames in view.
 
-On a narrow window the right column opens over the Stage only, so the Timeline and the end of its bar stay in reach.
+On a narrow window the right column opens over the Stage only, so the Timeline and the end of its bar stay in reach. The Timeline's top row also makes room as the window narrows: the level meter goes first, then the frame readout and the Preview button (the timecode on the Stage still shows the frame), and then Theater shows its icon only.
 
 ### The Build panel
 

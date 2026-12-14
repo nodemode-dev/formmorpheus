@@ -108,6 +108,23 @@
   .cv-main:is(.is-frames, .is-dream) .fm-mode { justify-content: center; width: calc(var(--ctl) - 6px); padding: 0; }
   .cv-main:is(.is-frames, .is-dream) .fm-mode > span:not(.icon) { display: none; }
 }
+/* The head row never runs its groups into each other: measured at 1920 px, the left group with the four tabs and the
+   modes as glyphs is about 611 px, Play's group 152, the right group 356 (level meter 176, frame readout 132, Add 32),
+   the padding 24. As the Timeline narrows the right group gives way first, then the step buttons and the Theater
+   word, the way the iPad rules do; Play stays in the middle of what is left. */
+.fm-timeline { container: fm-tl / inline-size; }
+@container fm-tl (max-width: 1180px) {
+  .fm-master-meter { display: none; }
+  .fm-transport { grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr); }
+}
+@container fm-tl (max-width: 980px) {
+  .fm-frame-readout { display: none; }
+  .fm-transport-mid .fm-preview-btn { display: none; }
+}
+@container fm-tl (max-width: 840px) {
+  .fm-home-btn { font-size: 0; gap: 0; padding: 0 var(--space-2); }
+  .fm-transport-left { gap: var(--space-1); }
+}
 /* touch: each segment takes the touch target (gestures.css), so the switch hugs them and still fits the head row */
 @media (pointer: coarse) { .fm-modes { height: auto; padding: 0; gap: 0; } }
 .fm-mode.is-active .icon { color: var(--accent-color); }
