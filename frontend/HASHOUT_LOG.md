@@ -2,10 +2,23 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.73.0
-Last updated: 2026-12-13 · Objects
+Current build version: v0.74.0
+Last updated: 2026-12-14 · Layout audit
 
 ---
+
+## 0.74.0 · Layout audit
+
+- refers-to: styles/morpheus.css :: .fm-timeline container fm-tl and its three @container steps; styles/shell-f3s.css :: .cv-tb-doc; styles/vector.css :: .fm-vec-editing .fm-tc-bar, .fm-vec-bar; styles/stage-box.css :: .fm-tc-bar .fm-timecode; ui/timeline.ts :: resize, placeKeyPill
+- **Method.** A page script checks every visible control in a scene for four faults: covered (the point under its centre and four inner points belongs to another element), clipped (cut by an ancestor that hides overflow and does not scroll; a scrolling ancestor counts as reachable), offscreen (beyond the window with no scroll ancestor) and spill (text wider than its box with overflow visible and no ellipsis). With a menu or dialog open, only the top layer is checked. Scenes: Dream with each Timeline tab and each dock tab, a shape picked, the File menu, Settings, Frames, Frames drawing on a vector layer, Board. Widths 1920, 1440, 1280, 1100, 900; English, German, Arabic.
+- **Timeline head row.** Measured at 1920: left group 611 px (783 with the mode words), Play group 152, right group 356 (meter 176, readout 132, Add 32). Below about 1143 px of Timeline the right group ran over Play. A container query on the Timeline (`fm-tl`) drops the meter at 1180, the frame readout and Preview at 980 (the timecode on the Stage still shows the frame), and the Theater words at 840. The grid's outer columns become `minmax(min-content, 1fr)` so the middle never overlaps a side.
+- **Title.** The title was centred on the window by absolute position, so at 1100 and below it sat on the interface switch. It now lives in the free grid column and is capped at 320 px with an ellipsis.
+- **Undo/Redo while drawing.** The vector overlay canvas sits at `--z-raised` over the Stage, above the timecode bar; while editing, the bar is raised to `--z-selected`.
+- **Action pill.** `placeKeyPill` moves the pill above the zoom group when the two would meet; `resize` calls `revealSelected` so a smaller Timeline does not leave the pick under the zoom buttons.
+- **Vector bar.** It was centred with left 50% and a -50% shift, so its available width was half the Stage and it wrapped into four rows over the drawing. It now takes both insets with auto margins and `fit-content`, so it uses the full Stage width before wrapping.
+- **Timecode.** A white picture under the timecode made it hard to read; the compact iPad pill ground is now the default.
+- **Results.** Before: covered Undo/Redo in every width, meter over Play at 1280/1100/900, readout over Preview at 900, title over the switch at 900, Action pill under zoom at 1280. After: zero findings and no console errors in all scenes, widths and the three languages.
+- **Seen, not changed.** What's New (`ui/whats-new-data.ts`) stops at 0.58.0, and its German entries are mostly English.
 
 ## 0.73.0 · Objects
 

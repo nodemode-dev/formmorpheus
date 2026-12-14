@@ -2,6 +2,18 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.74.0 · 2026-12-14
+
+Things kept inside their own areas.
+
+### Fixed
+- On a smaller window the Dream Timeline's top row ran together: the level meter and frame readout slid over Play and the step buttons. The row now gives way as it narrows: first the meter goes, then the frame readout and Preview, then Theater shows its icon only.
+- The movie's title in the window bar could sit on top of the Dream, Frames and Board switch. It now keeps to the free space beside it and shortens with an ellipsis.
+- While drawing on a vector layer, the Stage's Undo and Redo buttons were covered by the drawing surface and could not be clicked.
+- In Keyframe mode the Action pill on the playhead could sit under the Timeline's zoom buttons. It moves above them, and the picked block is scrolled back into view when the Timeline changes size.
+- The vector drawing bar could only use half the Stage's width, so it folded into a tall block over the drawing. It now spreads across the Stage before it wraps.
+- The timecode in the Stage's corner was hard to read where a wide picture reached under it. It has a soft ground now.
+
 ## 0.73.0 · 2026-12-13
 
 Objects.
