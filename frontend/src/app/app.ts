@@ -278,6 +278,7 @@ export function startApp(): void {
     edit: (c) => editContent(c),
     scrubSpeed: () => (prefs.scrubSpeed === 'precise' ? 0.4 : prefs.scrubSpeed === 'fast' ? 2 : 1),
     graph: (id, kind, channel) => graphEditor.open(id, kind, channel),
+    zoom: (act) => graphEditor.zoomAct(act),
     actStrip: (x, y, id, index) => actions.openStrip(x, y, id, index),
   });
   const graphEditor = new GraphEditor(timeline.root, engine);
@@ -802,13 +803,14 @@ export function startApp(): void {
     { id: 'mode-keyframe', label: 'Keyframe', keys: ['Mod+3'], enabled: has, checked: () => engine.mode === 'keyframe', run: () => engine.setMode('keyframe') },
     { id: 'multi-select', label: 'Multi-select', keys: ['Shift+M'], enabled: has, run: () => timeline?.toggleMulti() },
     // Ctrl/Cmd + = - 0 go to whichever of the Stage and the Timeline the pointer rests over
-    { id: 'timeline-in', label: 'Zoom Timeline In', keys: ['Mod+='], enabled: has, run: () => { if (stageHovered()) stage?.nav.zoomBy(1.25); else timeline?.zoomBy(1.4); } },
-    { id: 'timeline-out', label: 'Zoom Timeline Out', keys: ['Mod+-'], enabled: has, run: () => { if (stageHovered()) stage?.nav.zoomBy(0.8); else timeline?.zoomBy(1 / 1.4); } },
-    { id: 'timeline-in-h', label: 'Zoom Timeline In (Time Only)', keys: ['Shift+Mod+='], enabled: has, run: () => timeline?.zoomBy(1.4) },
-    { id: 'timeline-out-h', label: 'Zoom Timeline Out (Time Only)', keys: ['Shift+Mod+-'], enabled: has, run: () => timeline?.zoomBy(1 / 1.4) },
-    { id: 'timeline-in-v', label: 'Taller Tracks', keys: ['Alt+Shift+='], enabled: has, run: () => timeline?.zoomRows(1.25) },
-    { id: 'timeline-out-v', label: 'Shorter Tracks', keys: ['Alt+Shift+-'], enabled: has, run: () => timeline?.zoomRows(0.8) },
-    { id: 'timeline-fit', label: 'Fit Timeline', keys: ['Mod+0'], enabled: has, run: () => { if (stageHovered()) stage?.nav.fit(); else timeline?.fit(); } },
+    // with the Graph open, the Timeline's zoom commands zoom the Graph (time, and values for the track-height ones)
+    { id: 'timeline-in', label: 'Zoom Timeline In', keys: ['Mod+='], enabled: has, run: () => { if (stageHovered()) stage?.nav.zoomBy(1.25); else if (!graphEditor.zoomAct('zh-in')) timeline?.zoomBy(1.4); } },
+    { id: 'timeline-out', label: 'Zoom Timeline Out', keys: ['Mod+-'], enabled: has, run: () => { if (stageHovered()) stage?.nav.zoomBy(0.8); else if (!graphEditor.zoomAct('zh-out')) timeline?.zoomBy(1 / 1.4); } },
+    { id: 'timeline-in-h', label: 'Zoom Timeline In (Time Only)', keys: ['Shift+Mod+='], enabled: has, run: () => { if (!graphEditor.zoomAct('zh-in')) timeline?.zoomBy(1.4); } },
+    { id: 'timeline-out-h', label: 'Zoom Timeline Out (Time Only)', keys: ['Shift+Mod+-'], enabled: has, run: () => { if (!graphEditor.zoomAct('zh-out')) timeline?.zoomBy(1 / 1.4); } },
+    { id: 'timeline-in-v', label: 'Taller Tracks', keys: ['Alt+Shift+='], enabled: has, run: () => { if (!graphEditor.zoomAct('zv-in')) timeline?.zoomRows(1.25); } },
+    { id: 'timeline-out-v', label: 'Shorter Tracks', keys: ['Alt+Shift+-'], enabled: has, run: () => { if (!graphEditor.zoomAct('zv-out')) timeline?.zoomRows(0.8); } },
+    { id: 'timeline-fit', label: 'Fit Timeline', keys: ['Mod+0'], enabled: has, run: () => { if (stageHovered()) stage?.nav.fit(); else if (!graphEditor.zoomAct('fit')) timeline?.fit(); } },
     { id: 'stage-zoom-in', label: 'Zoom Stage In', keys: ['Alt+Mod+='], enabled: has, run: () => stage?.nav.zoomBy(1.25) },
     { id: 'stage-zoom-out', label: 'Zoom Stage Out', keys: ['Alt+Mod+-'], enabled: has, run: () => stage?.nav.zoomBy(0.8) },
     { id: 'stage-fit', label: 'Fit Stage', keys: ['Alt+Mod+0'], enabled: has, run: () => stage?.nav.fit() },
@@ -1065,7 +1067,7 @@ export function startApp(): void {
     e.preventDefault();
     if (!e.repeat || /^(undo|redo|prev-frame|next-frame)$/.test(cmd.id)) commands.run(cmd.id);
   });
-  installHeldZoom((e) => commands.forEvent(e)?.id, (f) => { if (stageHovered()) stage?.nav.zoomBy(f); else timeline?.zoomBy(f); });
+  installHeldZoom((e) => commands.forEvent(e)?.id, (f) => { if (stageHovered()) stage?.nav.zoomBy(f); else if (!graphEditor.zoomAct(f > 1 ? 'zh-in' : 'zh-out', f)) timeline?.zoomBy(f); });
   // two-finger tap undoes, three-finger tap redoes (held: repeats); pinch, hold and the rest live in ui/gestures.ts
   gestures.actions = { undo: () => { engine.undo(); }, redo: () => { engine.redo(); } };
   gestures.install();

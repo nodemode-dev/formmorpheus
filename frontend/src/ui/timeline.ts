@@ -98,6 +98,8 @@ export interface TimelineHooks {
   scrubSpeed(): number;
   /** Open the Graph on a lane (the Graph button on an expanded lane). */
   graph?(id: string, kind: KeyKind, channel: string | null): void;
+  /** A zoom button (zh-in, zh-out, zh-fit, zv-in, zv-out, zv-fit) taken by a view over the Timeline (the Graph); true when taken. */
+  zoom?(act: string): boolean;
   /** A press on an action strip of a character block (`index` into its spans). */
   actStrip?(x: number, y: number, id: string, index: number): void;
 }
@@ -674,6 +676,7 @@ export class TimelineView {
     else if (act === 'camera') cameraMode.toggle();
     // from the first frame: the full-screen preview plays on from where the Playhead stands
     else if (act === 'movie-preview') { if (this.engine.movie) { this.engine.stop(); this.engine.seek(0); document.dispatchEvent(new CustomEvent('fm:command', { detail: 'stage-fullscreen' })); } }
+    else if (/^z[hv]-/.test(act) && this.hooks.zoom?.(act)) this.schedule();
     else if (act === 'zh-fit') this.fit();
     else if (act === 'zv-fit') { const m = this.engine.movie; this.setRowHeight(44); if (m) this.scrollY = this.clampScroll(this.scrollY, m); this.schedule(); }
     else if (act === 'zh-in') this.zoomBy(1.4);
