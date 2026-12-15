@@ -69,7 +69,7 @@ export class VecWorkspace {
     this.tools = q(bar, '[data-g="tools"]');
     this.swatches = q(bar, '.fm-vec-swatches');
     this.secs = Array.from(this.row2.querySelectorAll<HTMLElement>('.fm-vec-sec'));
-    this.panel = el(`<nav class="fm-vec-tools" aria-label="${t('Vector tools')}" hidden><div class="fm-vec-tools-grip" title="${t('Drag to move the tools anywhere; double-click or drop at the left edge to dock them')}"><span class="fm-vec-gripmark" aria-hidden="true"></span><button class="fm-vec-tools-dock" type="button" title="${t('Dock the tools')}" aria-label="${t('Dock the tools')}">${icon('chevronLeft', 12)}</button></div><div class="fm-vec-tools-foot"></div><div class="fm-vec-fly" role="menu" hidden></div></nav>`);
+    this.panel = el(`<nav class="fm-vec-tools" aria-label="${t('Vector tools')}" hidden><div class="fm-vec-tools-grip" title="${t('Drag to move the tools; double-click or drop at the left edge to dock them')}"><span class="fm-vec-gripmark" aria-hidden="true"></span><button class="fm-vec-tools-dock" type="button" title="${t('Dock the tools')}" aria-label="${t('Dock the tools')}">${icon('chevronLeft', 12)}</button></div><div class="fm-vec-tools-foot"></div><div class="fm-vec-fly" role="menu" hidden></div></nav>`);
     this.grip = q(this.panel, '.fm-vec-tools-grip');
     this.place = readPlace();
     this.foot = q(this.panel, '.fm-vec-tools-foot');

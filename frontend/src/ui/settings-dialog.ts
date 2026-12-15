@@ -181,8 +181,8 @@ export class SettingsDialog extends Dialog {
     add('Timeline',
       grp('History', this.undoRow.el, nt('Undo steps are saved inside the movie file, so more steps make the file larger.'), this.recentRow.el, nt('The newest share of the steps stays one by one; the older rest is thinned so Undo reaches further back. 100% keeps every step.'), this.stageUndoRow.el),
       grp('Keyboard', this.keysBtn, nt('See every command with its keys, change them, and set them back.')),
-      grp('Playhead', this.scrubRow.el, this.pickRow.el, nt('A pick in the Layers or Objects panel, or of a layer name in the Timeline, can bring the Playhead to what you picked so the Stage shows it. The first choice moves it only when the pick is not on the Stage at the current frame; the second always moves it to the middle of the pick.')),
-      grp('Vector Drawing', this.vecLayoutRow.el, nt('Two columns show every tool at once, as in animation apps. One column groups related tools in a slot, as in illustration apps: hold or right-click a slot for the others. The bar keeps the tools in a row across the top of the Stage.'), this.vecMergedRow.el, nt('On, A picks and moves the points of paths and of drawn lines alike, and Edit Points leaves the tools.')),
+      grp('Playhead', this.scrubRow.el, this.pickRow.el, nt('A pick in the Layers or Objects panel, or of a layer name in the Timeline, can bring the Playhead to it so the Stage shows it.')),
+      grp('Vector Drawing', this.vecLayoutRow.el, nt('Two columns show every tool at once. One column groups related tools: right-click a slot for the others. The bar puts the tools across the top.'), this.vecMergedRow.el, nt('On, A edits the points of paths and of drawn lines alike.')),
       grp('Gestures', this.gesturesRow.el, this.rotatePinchRow.el, this.secondFingerRow.el, this.touchHoldRow.el, this.multiFingerRow.el, this.penHoverRow.el, this.penRollRow.el, this.penPlayRow.el, this.fingerPaintRow.el),
       grp('Editing', this.confirmDeleteRow.el, this.snapAlwaysRow.el, this.showTipsRow.el));
     add('Pen and Tablet', ...this.penPage.groups);

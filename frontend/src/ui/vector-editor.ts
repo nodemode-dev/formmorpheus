@@ -72,7 +72,7 @@ const TOOLS: Array<[VecTool, string, string, string]> = [
   ['polygon', 'shPolygon', 'Polygon: drag from the centre (Shift upright)', ''],
   ['star', 'shStar', 'Star: drag from the centre (Shift upright)', ''],
   ['line', 'shLine', 'Line: drag its two ends (Shift in 45 degree steps)', '\\'],
-  ['eyedropper', 'tEyedropper', 'Eyedropper: click a line, a fill or a path to take its colors and its stroke style', 'I'],
+  ['eyedropper', 'tEyedropper', 'Eyedropper: takes the colors and style of what you click', 'I'],
 ];
 const arrIc = (body: string): string => `<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
 /** Align, Distribute and the quarter turns, as in FormPath's Align panel: a line where the items meet, the items as bars. */
@@ -161,8 +161,8 @@ export class VectorEditor {
 <div class="fm-vec-row fm-vec-row1">
 <div class="fm-vec-group" data-g="tools"></div>
 <div class="fm-vec-swatches" role="group" aria-label="${t('Fill and Stroke')}">
-<label class="fm-vec-color fm-vec-fillsw" title="${t('Fill color: what Fill, Auto Fill and closed shapes fill with')}"><input type="color" value="#5b7cfa" data-v="fill"></label>
-<label class="fm-vec-color fm-vec-strokesw" title="${t('Stroke color: lines, paths and shape outlines')}"><input type="color" value="#1b1b1f"></label>
+<label class="fm-vec-color fm-vec-fillsw" title="${t('Fill color')}"><input type="color" value="#5b7cfa" data-v="fill"></label>
+<label class="fm-vec-color fm-vec-strokesw" title="${t('Stroke color')}"><input type="color" value="#1b1b1f"></label>
 <button class="fm-vec-swap" type="button" data-act="swapcolors" title="${t('Swap Fill and Stroke')} (Shift+X)" aria-label="${t('Swap Fill and Stroke')}">${icon('swap', 12)}</button>
 </div>
 </div>
@@ -170,7 +170,7 @@ export class VectorEditor {
 <span class="fm-vec-current" role="status" aria-live="polite"><span class="fm-vec-current-ic" aria-hidden="true"></span><span class="fm-vec-current-name"></span></span>
 <label class="fm-vec-num" title="${t('Brush size')}"><span>${t('Size')}</span><input type="range" min="1" max="120" value="8" data-v="size"></label>
 <label class="fm-vec-num" title="${t('Smoothing')}"><span>${t('Smooth')}</span><input type="range" min="0" max="100" value="45" data-v="smooth"></label>
-<button class="fm-vec-btn fm-vec-snap" type="button" data-act="snap" aria-pressed="true" title="${t('Snap: shapes and Pen points snap to path points, line ends and the frame edges and centre')} (;)" aria-label="${t('Snap')}"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 2.5v5a4 4 0 0 0 8 0v-5M4 5h2.5M9.5 5H12"/></svg></button>
+<button class="fm-vec-btn fm-vec-snap" type="button" data-act="snap" aria-pressed="true" title="${t('Snap to path points, line ends and the frame edges')} (;)" aria-label="${t('Snap')}"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 2.5v5a4 4 0 0 0 8 0v-5M4 5h2.5M9.5 5H12"/></svg></button>
 <div class="fm-vec-sec" data-sec="tool">
 <div class="fm-vec-group fm-vec-brush" data-g="brush">
 <select class="fm-vec-sel" data-v="preset" title="${t('Brush preset: how the pressure thins the line and how its ends taper')}"></select>
@@ -207,17 +207,17 @@ export class VectorEditor {
 </div>
 <div class="fm-vec-sec" data-sec="arrange" role="group" aria-label="${t('Arrange')}">
 ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button" data-xact="${act}" title="${t(label)}" aria-label="${t(label)}">${glyph}</button>`).join('')}
-<button class="fm-vec-txt" type="button" data-xact="round" title="${t('Round Corners: rounds the corner points of the picked paths by the Corners value (or twice the Size)')}">${t('Round')}</button>
-<button class="fm-vec-txt" type="button" data-xact="grow" title="${t('Offset Path: grows the picked paths outward by the Size')}">${t('Grow')}</button>
-<button class="fm-vec-txt" type="button" data-xact="shrink" title="${t('Offset Path: shrinks the picked paths inward by the Size')}">${t('Shrink')}</button>
-<button class="fm-vec-txt" type="button" data-xact="reverse" title="${t('Reverse Path: the points in the opposite order, so dashes and line ends run the other way')}">${t('Reverse Path')}</button>
+<button class="fm-vec-txt" type="button" data-xact="round" title="${t('Round Corners: by the Corners value, or twice the Size')}">${t('Round')}</button>
+<button class="fm-vec-txt" type="button" data-xact="grow" title="${t('Grow: offsets the picked paths outward by the Size')}">${t('Grow')}</button>
+<button class="fm-vec-txt" type="button" data-xact="shrink" title="${t('Shrink: offsets the picked paths inward by the Size')}">${t('Shrink')}</button>
+<button class="fm-vec-txt" type="button" data-xact="reverse" title="${t('Reverse Path: runs the path the other way')}">${t('Reverse Path')}</button>
 </div>
 <div class="fm-vec-sec" data-sec="stroke" role="group" aria-label="${t('Stroke')}">
 <select class="fm-vec-sel" data-v="cap" title="${t('Line ends of paths and shapes')}"><option value="round">${t('Round ends')}</option><option value="butt">${t('Flat ends')}</option><option value="square">${t('Square ends')}</option></select>
 <select class="fm-vec-sel" data-v="join" title="${t('Corners of paths and shapes')}"><option value="round">${t('Round corners')}</option><option value="miter">${t('Sharp corners')}</option><option value="bevel">${t('Beveled corners')}</option></select>
 <select class="fm-vec-sel" data-v="dash" title="${t('Dashes along the line')}"><option value="">${t('Solid')}</option><option value="dash">${t('Dashed')}</option><option value="dot">${t('Dotted')}</option><option value="long">${t('Long dashes')}</option></select>
 <select class="fm-vec-sel" data-v="align" title="${t('Where the line sits on the edge of a closed shape')}"><option value="center">${t('Line on the edge')}</option><option value="inside">${t('Line inside')}</option><option value="outside">${t('Line outside')}</option></select>
-<select class="fm-vec-sel" data-v="grad" title="${t('Fill closed shapes with a gradient from the Fill color to the second color')}"><option value="">${t('Plain fill')}</option><option value="linear">${t('Linear gradient')}</option><option value="radial">${t('Radial gradient')}</option></select>
+<select class="fm-vec-sel" data-v="grad" title="${t('Fill closed shapes with a gradient')}"><option value="">${t('Plain fill')}</option><option value="linear">${t('Linear gradient')}</option><option value="radial">${t('Radial gradient')}</option></select>
 <label class="fm-vec-color" data-g="grad2" title="${t('Second gradient color')}"><input type="color" value="#ffffff" data-v="grad2"></label>
 </div>
 <div class="fm-vec-sec" data-sec="drawings">
@@ -1265,7 +1265,8 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     const row = TOOLS.find(([id]) => id === tool);
     if (!row) return;
     q(this.bar, '.fm-vec-current-ic').innerHTML = icon(row[1], 16);
-    setText(q(this.bar, '.fm-vec-current-name'), t(row[2]).split(':')[0]);
+    // the short name is the label up to its colon (a full-width one in Chinese and Japanese)
+    setText(q(this.bar, '.fm-vec-current-name'), t(row[2]).split(/[:：]/)[0].trim());
     q(this.bar, '.fm-vec-current').title = t(row[2]);
   }
 
