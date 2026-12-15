@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.core import agent_key, config, partsweep, window_key
+from app.core import agent_key, config, keys, partsweep, window_key
 from app.core.guard import GuardMiddleware
 from app.core.page_policy import PagePolicy
 from app import penlink
@@ -74,6 +74,10 @@ def _start_keys() -> None:
     # the outside agents' key for this run, the window's kept claim after a dev reload, and the claim address on a terminal
     agent_key.issue(config.data_dir())
     window_key.restore(config.data_dir())
+    try:
+        keys.ready()
+    except keys.SecretsError as err:
+        log.error("the key store cannot be used, so saved keys are not read or written: %s", err)
     port = (os.environ.get("FORMMORPHEUS_PORT") or "").strip()
     window_key.announce(os.environ.get("FORMMORPHEUS_WINDOW_URL", "").strip() or f"http://127.0.0.1:{port if port.isdigit() and port != '0' else config.BACKEND_PORT}")
 
