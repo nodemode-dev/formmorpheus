@@ -44,8 +44,9 @@ export function ownMatrix(a: Animated, movie: Movie): Mat {
   const cx = movie.width / 2 + (a.px ?? 0), cy = movie.height / 2 + (a.py ?? 0);
   const r = (a.rotation * Math.PI) / 180, cs = Math.cos(r), sn = Math.sin(r);
   const sx = a.scaleX * (a.flipH ? -1 : 1), sy = a.scaleY * (a.flipV ? -1 : 1);
-  // T(pivot + move) R S T(-pivot), multiplied out
-  const m0 = cs * sx, m1 = sn * sx, m2 = -sn * sy, m3 = cs * sy;
+  // T(pivot + move) R K S T(-pivot), multiplied out; K is the skew [1 tan(skewX); tan(skewY) 1] (none: the identity)
+  const kx = a.skewX ? Math.tan((a.skewX * Math.PI) / 180) : 0, ky = a.skewY ? Math.tan((a.skewY * Math.PI) / 180) : 0;
+  const m0 = cs * sx - sn * ky * sx, m1 = sn * sx + cs * ky * sx, m2 = cs * kx * sy - sn * sy, m3 = sn * kx * sy + cs * sy;
   return [m0, m1, m2, m3, cx + a.x - (m0 * cx + m2 * cy), cy + a.y - (m1 * cx + m3 * cy)];
 }
 
@@ -312,15 +313,19 @@ export function parentProblem(movie: Movie, childId: string, parentId: string): 
   return null;
 }
 
-/** Splits a matrix into the Move and Scale values that rebuild it around the pivot (any shear is dropped). */
-export function decompose(m: Mat, movie: Movie, px: number, py: number): { x: number; y: number; scaleX: number; scaleY: number; rotation: number; flipH: boolean } {
+/** Splits a matrix into the Move, Scale and Skew X values that rebuild it around the pivot (any shear is read as Skew X). */
+export function decompose(m: Mat, movie: Movie, px: number, py: number): { x: number; y: number; scaleX: number; scaleY: number; skewX: number; rotation: number; flipH: boolean } {
   const sx = Math.hypot(m[0], m[1]);
   const det = m[0] * m[3] - m[1] * m[2];
   const flip = det < 0;
-  const sy = Math.hypot(m[2], m[3]);
-  // a mirrored matrix is read as flipH: the second column then still points along the rotated y axis
-  const rot = flip ? Math.atan2(-m[2], m[3]) : Math.atan2(m[1], m[0]);
+  // the turn is the first column's direction; a mirrored matrix is read as flipH, whose first column points backwards
+  const rot = flip ? Math.atan2(-m[1], -m[0]) : Math.atan2(m[1], m[0]);
+  const cs = Math.cos(rot), sn = Math.sin(rot);
+  // the second column with the turn taken off is (tan(skewX) * scaleY, scaleY)
+  const ux = cs * m[2] + sn * m[3], uy = -sn * m[2] + cs * m[3];
+  const sy = Math.abs(uy) > 1e-12 ? Math.abs(uy) : Math.hypot(m[2], m[3]);
+  const skew = Math.abs(uy) > 1e-12 ? (Math.atan(ux / uy) * 180) / Math.PI : 0;
   const cx = movie.width / 2 + px, cy = movie.height / 2 + py;
   const lx = m[0] * cx + m[2] * cy, ly = m[1] * cx + m[3] * cy;
-  return { x: m[4] + lx - cx, y: m[5] + ly - cy, scaleX: sx, scaleY: sy, rotation: (rot * 180) / Math.PI, flipH: flip };
+  return { x: m[4] + lx - cx, y: m[5] + ly - cy, scaleX: sx, scaleY: sy, skewX: skew, rotation: (rot * 180) / Math.PI, flipH: flip };
 }

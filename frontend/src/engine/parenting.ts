@@ -57,13 +57,15 @@ function keepPose(movie: Movie, next: Movie, childId: string, frame: number): Mo
   // one scale plus a Y stretch carries a non-uniform parent (a stretched parent), so the pose stays exact
   const t = { x: round(d.x, 100), y: round(d.y, 100), scale: round(d.scaleX, 10000), rotation: round(d.rotation, 100) };
   const stretchY = d.scaleX > 1e-9 ? round(d.scaleY / d.scaleX, 10000) : 1;
+  // a skewed child, or a turned child under a stretched parent, keeps its slant as Skew X
+  const skewX = round(d.skewX, 100);
   return update(free, childId, (c) => {
-    const { stretchX: _sx, stretchY: _sy, ...rest } = c.transform;
-    const tr = { ...rest, x: t.x, y: t.y, scale: t.scale, rotation: t.rotation, flipH: d.flipH, flipV: false, ...(Math.abs(stretchY - 1) > 1e-6 ? { stretchY } : {}) };
+    const { stretchX: _sx, stretchY: _sy, skewX: _kx, skewY: _ky, ...rest } = c.transform;
+    const tr = { ...rest, x: t.x, y: t.y, scale: t.scale, rotation: t.rotation, flipH: d.flipH, flipV: false, ...(Math.abs(stretchY - 1) > 1e-6 ? { stretchY } : {}), ...(Math.abs(skewX) > 1e-3 ? { skewX } : {}) };
     let out: Content = { ...c, transform: tr };
     if ((c.keys ?? []).some((l) => l.kind === 'move')) {
       const at = Math.max(0, Math.min(c.duration - 1, local));
-      out = keyOps.setKeys(out, 'move', at, { x: t.x, y: t.y, scaleX: t.scale, scaleY: t.scale, rotation: t.rotation });
+      out = keyOps.setKeys(out, 'move', at, { x: t.x, y: t.y, scaleX: t.scale, scaleY: t.scale, rotation: t.rotation, skewX, skewY: 0 });
     }
     return out;
   });

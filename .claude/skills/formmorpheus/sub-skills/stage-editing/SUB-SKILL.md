@@ -1,6 +1,6 @@
 ---
 name: stage-editing
-description: "How the FormMorpheus Stage boxes, picks and edits content: the hugged box of a Group, Drawing, Flipbook or Vector drawing, picking only where a drawing paints, a part picked inside an animated group keeping its box, and where that code lives. Use when a selection box is the wrong size or in the wrong place, a click picks the wrong content, a box lags behind its group, or when changing ui/stage-view.ts, ui/stage-world.ts, ui/inner-pick.ts, ui/vector-hit.ts or engine/vector-bounds.ts."
+description: "How the FormMorpheus Stage boxes, picks and edits content: the hugged box of a Group, Drawing, Flipbook or Vector drawing, picking only where a drawing paints, a part picked inside an animated group keeping its box, free scaling, one-way stretch and skew (the handles, Properties, the matrix order), and where that code lives. Use when a selection box is the wrong size or in the wrong place, a click picks the wrong content, a box lags behind its group, a squash, stretch or skew misbehaves, or when changing ui/stage-compose.ts, engine/transform.ts, ui/stage-view.ts, ui/stage-world.ts, ui/inner-pick.ts, ui/vector-hit.ts or engine/vector-bounds.ts."
 ---
 
 # Stage editing
@@ -32,8 +32,22 @@ The Warp and Distort mesh area is a different thing: `contentRect` in `engine/wa
 
 `screenMat` in `ui/stage-world.ts` is the matrix from a content's parent space to the screen. It is null only when nothing is above the content: no camera, no parent link, and not inside a group (`inGroup` in `engine/transform.ts`). For a part in a group it is the group chain's world matrix at the current frame, so the box, handles, pivot, motion path and drags follow the group's own animation. `postMatrix` follows the same rule for the Warp handles and the motion path. The renderer calls `postMatrix` only for top-level content or nested inside a group's draw, where the group is already applied, so its pictures do not change.
 
+## Transforms: free scale, stretch and skew
+
+A content's own transform is T(pivot + move) R K S T(-pivot): scale, then skew, then turn, about its pivot (`ownMatrix` in `engine/transform.ts`). `Transform` holds `scale`, `stretchX`, `stretchY` (one axis's own share), `skewX` and `skewY` in degrees (absent: 0, held to 85 either way by `normalize`); the Move and Scale lane keys `scaleX`, `scaleY`, `skewX` (KX) and `skewY` (KY), and the keys hold the scale without the stretch, which multiplies them. Skew channels are keyed only once a content is skewed (`baseValues`, `setKeys`). Every place that maps a picture point to the Stage must use the same order: `ownMatrix`, `localToStage` and `stageToLocal` (Warp, Distort), `corners`, `keepCentre`, `toCentre` and `fromCentre` (`ui/stage-compose.ts`), the pivot overlay (`lin` in `ui/path-view.ts`) and `decompose`, which reads a shear back as Skew X so Parent and Move out of group keep the look.
+
+The Stage's handles (`ui/stage-view.ts`):
+
+| Handle | Plain drag | Shift | Ctrl or Cmd |
+| --- | --- | --- | --- |
+| Corner | scales each axis on its own, read along the turned axes | keeps the proportions | |
+| Side node | stretches that one axis (every kind, Groups too) | scales the whole content about the opposite side | skews along that side: top and bottom Skew X, left and right Skew Y; Shift with it steps by 15 degrees |
+
+In Keyframe and Perform an edit writes Move keys at the Playhead about the pivot; in Compose it sets the transform about the hugged box centre, or moves the whole motion (`composeMotion`, which shifts the slant too) when the content has Move keys. Properties shows Scale X %, Scale Y %, Skew X and Skew Y. An agent sets the same values with the `transform_content` MCP tool (`app/agent-transform.ts`), with the same rules.
+
 ## Checking a change
 
 - Draw a small Vector drawing in Frames (new frame-by-frame layer, a scribble and a rectangle, Done): its box must hug the ink, and a click on content beside it must pick that content.
 - Animate a group (Keyframe mode, move it between two frames), pick a part from the Layers panel at the later frame: the part's box must sit on the part.
+- Drag a corner sideways: only the width changes; with Shift both do. Ctrl-drag a side node: the picture and its box slant together, and Undo puts both back. Do it in Compose and Keyframe, and on a content with an anchor away from its centre.
 - Run the layout audit and `npx vitest run` from `frontend/`.

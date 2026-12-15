@@ -24,7 +24,7 @@ export function resetTransform(movie: Movie, ids: string[]): Movie {
 }
 
 export function isDefaultTransform(t: Transform): boolean {
-  return t.x === 0 && t.y === 0 && t.scale === 1 && t.rotation === 0 && !t.flipH && !t.flipV && (t.stretchX ?? 1) === 1 && (t.stretchY ?? 1) === 1;
+  return t.x === 0 && t.y === 0 && t.scale === 1 && t.rotation === 0 && !t.flipH && !t.flipV && (t.stretchX ?? 1) === 1 && (t.stretchY ?? 1) === 1 && !t.skewX && !t.skewY;
 }
 
 /** Move by whole movie pixels in the content's parent space. */

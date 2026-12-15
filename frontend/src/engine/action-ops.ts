@@ -16,7 +16,8 @@ import { VISEME_NAMES, type Viseme } from '../media/lipsync';
 /** The kinds of lane an action carries. */
 const KINDS: ReadonlySet<KeyKind> = new Set<KeyKind>(['move', 'bones']);
 const SCALES = new Set(['scaleX', 'scaleY']);
-const MIRRORED = new Set(['x', 'rotation', 'px']);
+// a left-right mirror turns the other way and slants the other way, so both skews change sign too
+const MIRRORED = new Set(['x', 'rotation', 'px', 'skewX', 'skewY']);
 const PIXELS = new Set(['x', 'y', 'px', 'py']);
 /** The starter actions' pixel values are drawn for a leg this long from hip to sole, or a figure this tall. */
 const REF_LEG = 344;
@@ -233,6 +234,8 @@ function restOf(c: Content, kind: KeyKind, id: string): number {
     case 'y': return t.y;
     case 'rotation': return t.rotation;
     case 'scaleX': case 'scaleY': return t.scale;
+    case 'skewX': return t.skewX ?? 0;
+    case 'skewY': return t.skewY ?? 0;
     case 'px': return c.pivot?.x ?? 0;
     case 'py': return c.pivot?.y ?? 0;
     default: return 0;

@@ -58,7 +58,8 @@ INSTRUCTIONS = ("FormMorpheus is an animation studio on this computer; its movie
                 "Start with get_context. list_movies, get_movie and get_movie_picture read; manage_movie creates, renames, duplicates, "
                 "deletes (to Recently Deleted) and restores movies; list_characters reads the saved characters; list_voices reads the AI voices and "
                 "whether each is ready; list_subtitles reads a movie's subtitles; comfy_status, comfy_workflows and comfy_job read the person's Comfy server, "
-                "and comfy_generate makes video with it; export_movie, import_file, add_character, add_voice, set_subtitles and comfy_generate are carried out by the open "
+                "and comfy_generate makes video with it; transform_content moves, scales, skews or turns one content (get_movie gives each id); "
+                "export_movie, import_file, add_character, add_voice, set_subtitles, comfy_generate and transform_content are carried out by the open "
                 "FormMorpheus window after the person agrees there. list_commands lists the other commands and run_command runs one. Changes need the "
                 "person's yes: outside agents are off until they allow them in the window.")
 NO_WINDOW = "Open FormMorpheus first: the FormMorpheus window does this ({what}), and none is open. Ask the person to open FormMorpheus, then retry."
@@ -223,6 +224,25 @@ TOOLS = [
            "movie": {"type": "string", "description": "A movie's name, as list_movies gives it (default the movie open in the window)"}},
           ["mode"],
           readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True),
+    _tool("transform_content", "asks", "Move, scale, skew or turn a content", "Asks first: the person approves in the FormMorpheus window, which then sets one content's "
+          "Move and Scale values in the movie open there (or in movie, which it opens) and saves the movie. content is a content's id from get_movie, or a name "
+          "only one content has (a group's parts included). x and y are the move in movie pixels from the frame's centre; scale_x and scale_y are percent of the "
+          "content's own size (unequal for squash and stretch, negative to mirror); skew_x and skew_y slant it in degrees (at most 85 either way); rotation is "
+          "degrees. frame is the movie frame (default the playhead). mode key writes Move keys at that frame, base sets the unkeyed transform, auto (default) keys "
+          "a content that already has Move keys and sets the transform of one that has none. Give at least one value. The answer gives the values shown "
+          "afterwards. Waits up to 90 seconds for the answer and 2 minutes for the work.",
+          {"content": {"type": "string", "description": "A content's id, as get_movie gives it, or a name only one content has"},
+           "movie": {"type": "string", "description": "A movie's name, as list_movies gives it (default the movie open in the window)"},
+           "frame": {"type": "integer", "minimum": 0, "description": "Movie frame (default the playhead)"},
+           "mode": {"type": "string", "enum": ["auto", "key", "base"], "description": "Default auto"},
+           "x": {"type": "number", "minimum": -20000, "maximum": 20000}, "y": {"type": "number", "minimum": -20000, "maximum": 20000},
+           "scale_x": {"type": "number", "minimum": -2000, "maximum": 2000, "description": "Percent"},
+           "scale_y": {"type": "number", "minimum": -2000, "maximum": 2000, "description": "Percent"},
+           "skew_x": {"type": "number", "minimum": -85, "maximum": 85, "description": "Degrees"},
+           "skew_y": {"type": "number", "minimum": -85, "maximum": 85, "description": "Degrees"},
+           "rotation": {"type": "number", "minimum": -3600, "maximum": 3600, "description": "Degrees"}},
+          ["content"],
+          readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     _tool("list_commands", "reads", "List the other commands", "Reads the commands that are not tools: id, class (reads, changes the library) and what each does; id returns one with its parameters.",
           {"id": _S},
           readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
@@ -470,7 +490,7 @@ def _track_lines(tracks: list, depth: int = 0) -> list[str]:
     for t in tracks:
         out.append(f"{'  ' * depth}{t['name']}{' (hidden)' if t['hidden'] else ''}: {t['content']} item{'s' if t['content'] != 1 else ''}")
         for c in t["items"]:
-            out.append(f"{'  ' * depth}  {c['name']} · {c['kind']} · frames {c['start']} to {c['start'] + c['duration']}")
+            out.append(f"{'  ' * depth}  {c['name']} · {c['kind']} · frames {c['start']} to {c['start'] + c['duration']}" + (f" · id {c['id']}" if c.get("id") else ""))
             if c.get("tracks"):
                 out.extend(_track_lines(c["tracks"], depth + 2))
     return out
@@ -995,6 +1015,52 @@ async def t_comfy_generate(a: Agent, args: dict) -> dict:
     note = str(out.get("text") or "")
     return _ok(f"Made {blocks} block{'s' if blocks != 1 else ''} with Comfy ({mode})" + (f" in {into}" if into else "") + (", and the movie was saved." if out.get("saved") else "; the movie is not saved yet.") + (f" {note}" if note else ""),
                {"mode": mode, "blocks": blocks, "movie": into or None, "saved": bool(out.get("saved")), "text": note or None})
+
+
+TRANSFORM_KEYS = {"x": (-20000, 20000, "px"), "y": (-20000, 20000, "px"), "scale_x": (-2000, 2000, "%"), "scale_y": (-2000, 2000, "%"),
+                  "skew_x": (-85, 85, " degrees"), "skew_y": (-85, 85, " degrees"), "rotation": (-3600, 3600, " degrees")}
+
+
+async def t_transform_content(a: Agent, args: dict) -> dict:
+    content = str(args.get("content") or "").strip()
+    if not content or len(content) > 200:
+        raise ToolError("content is a content's id from get_movie, or a name only one content has.")
+    payload: dict = {"content": content}
+    doing = []
+    for key, (lo, hi, unit) in TRANSFORM_KEYS.items():
+        v = args.get(key)
+        if v is None:
+            continue
+        if not lo <= v <= hi:
+            raise ToolError(f"{key} is from {lo} to {hi}.")
+        if key in ("scale_x", "scale_y") and v == 0:
+            raise ToolError(f"{key} of 0 would hide the content; use a value above or below 0.")
+        payload[key] = v
+        doing.append(f"{key} {v:g}{unit}")
+    if not doing:
+        raise ToolError("Give at least one of x, y, scale_x, scale_y, skew_x, skew_y or rotation.")
+    mode = args.get("mode") if args.get("mode") is not None else "auto"
+    payload["mode"] = mode
+    if args.get("frame") is not None:
+        if args["frame"] < 0:
+            raise ToolError("frame is a movie frame, 0 or more.")
+        payload["frame"] = int(args["frame"])
+    movie = str(args.get("movie") or "").strip()
+    if movie:
+        payload["movie"] = _movie(movie).stem
+    where = f"the movie {payload['movie']}" if movie else "the movie open in the window"
+    at = f" at frame {payload['frame']}" if "frame" in payload else " at the playhead"
+    how = {"key": " as Move keys", "base": " without keys", "auto": ""}[mode]
+    out = await _window(a, "transform_content", payload, f"set {', '.join(doing)} on {content} in {where}{at}{how}", IMPORT_WAIT, args=args)
+    vals = out.get("values") if isinstance(out.get("values"), dict) else {}
+    shown = ", ".join(f"{k} {vals[k]:g}" for k in ("x", "y", "scale_x", "scale_y", "skew_x", "skew_y", "rotation") if isinstance(vals.get(k), (int, float)))
+    used = "as Move keys" if out.get("mode") == "key" else "on its transform"
+    note = " It has Move keys, which still drive it; use mode key to change what it shows at that frame." if out.get("mode") == "base" and out.get("keyed") else ""
+    into = str(out.get("movie") or payload.get("movie") or "")
+    return _ok(f"Set {str(out.get('content') or content)} {used} at frame {out.get('frame')}" + (f" in {into}" if into else "") + (f": now {shown}." if shown else ".")
+               + note + (" The movie was saved." if out.get("saved") else " The movie is not saved yet."),
+               {"content": out.get("content"), "id": out.get("id"), "frame": out.get("frame"), "mode": out.get("mode"), "values": vals,
+                "movie": into or None, "saved": bool(out.get("saved"))})
 
 
 async def t_list_commands(a: Agent, args: dict) -> dict:

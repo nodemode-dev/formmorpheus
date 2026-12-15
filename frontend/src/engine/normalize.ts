@@ -96,6 +96,14 @@ function content(c: unknown): Obj | null {
   c.highlight = str(c.highlight, 'none');
   const t = isObj(c.transform) ? c.transform : {};
   c.transform = { ...t, x: num(t.x, 0), y: num(t.y, 0), scale: num(t.scale, 1), rotation: num(t.rotation, 0), flipH: bool(t.flipH, false), flipV: bool(t.flipV, false) };
+  // a skew is a number held to 85 degrees either way; anything else is dropped (none)
+  const tr = c.transform as Record<string, unknown>;
+  for (const k of ['skewX', 'skewY'] as const) {
+    const v = tr[k];
+    if (v === undefined) continue;
+    if (typeof v !== 'number' || !Number.isFinite(v) || v === 0) delete tr[k];
+    else tr[k] = Math.max(-85, Math.min(85, v));
+  }
   if (c.asset === undefined) c.asset = null;
   c.layers = layerList(c.layers);
   // a v0.3 Flipbook kept one row of frames on the content itself

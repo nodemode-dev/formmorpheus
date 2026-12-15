@@ -2,10 +2,23 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.78.0
-Last updated: 2026-12-15 · Boxes that hug and follow
+Current build version: v0.79.0
+Last updated: 2026-12-15 · Free transform and skew
 
 ---
+
+## 0.79.0 · Free transform and skew
+
+- refers-to: engine/types.ts :: Transform.skewX, skewY; engine/keys.ts :: Animated, MOVE channels skewX and skewY, animateRaw, baseValues; engine/key-ops.ts :: setKeys, ComposePose, composeMotion; engine/transform.ts :: ownMatrix, decompose; engine/warp-draw.ts :: localToStage, stageToLocal; engine/parenting.ts :: keepPose; engine/normalize.ts :: skew; engine/transform-ops.ts :: isDefault; engine/action-ops.ts :: MIRRORED, restOf; ui/stage-view.ts :: Pose, tanDeg, pose, corners, keepCentre, store, scale grab, stretchTo, skew grab, skewTo; ui/stage-compose.ts :: matrix, lever, toCentre, fromCentre; ui/stage-hud.ts :: skew readout; ui/path-view.ts :: Basis, lin; ui/frames-dock.ts :: scaleX, scaleY, skewX, skewY fields; app/agent-transform.ts (new); app/agent-bridge.ts :: transform job; ui/i18n.ts :: LATE_PACKS; ui/i18n/transform/ (new); styles/stage-box.css :: is-skew; ui/stage-nav.ts :: contextmenu
+- **Matrix order.** Own matrix is T(pivot + move) R K S T(-pivot), with K = [1 tan kx; tan ky 1]: scale, then skew, then turn, so the skew stays in the content's own axes as it turns. Every place that maps local to Stage uses the same order; a mismatch shows as a box that slants against its picture, so `corners`, `toCentre`/`fromCentre`, `localToStage`/`stageToLocal` and the pivot overlay's `lin` were all moved together.
+- **Decompose.** A general 2x2 is read as turn from the first column (negated when flipped) and Skew X from the second column with the turn removed; Skew Y comes back as 0 because one shear is enough to rebuild any matrix. `keepPose` writes that skew, so Parent and Move out of group keep a slanted content's look.
+- **Skew lanes only when used.** `baseValues` lists skew only when it is non-zero and `setKeys` skips skew channels until the value differs from the transform, so existing movies gain no KX or KY lanes and the Graph's chips stay as they were until a content is skewed.
+- **Free corner scale.** The grab stores the pointer's start along the turned axes (`u0`, `w0`); each axis's ratio is its own. Shift, or a drag within a few pixels of an axis, gives one ratio for both. Keyed content writes scaleX and scaleY keys. In Compose on unkeyed content the scale stays and each axis's ratio goes into its own stretch (`tops.withStretch`): writing a new scale and dividing the other axis's stretch rounded Y to 100.1 percent.
+- **Side node modifiers.** Shift on a side node is the old whole-content scale from that side (`scaleFromSide`). Alt on a side node was the one-way stretch; plain drag now is, so Alt no longer changes anything there.
+- **Skew grab.** Ctrl or Meta on `.fm-box-s` starts it; top and bottom write Skew X from the pointer's travel along the side over the box's height, left and right Skew Y. Held to 85 degrees (tan grows without bound near 90), Shift snaps to 15. Keyframe and Perform write 'Skew Keyframe' keys about the pivot; Compose patches the transform and keeps the box centre with `keepCentre`. Recording (Perform) leaves skew out, as a held key is a stretch of one take. The sign follows CSS: dragging the top side right gives a negative Skew X.
+- **Mac Ctrl-click.** macOS fires `contextmenu` on a Ctrl press, which would open the Stage menu over a Ctrl-drag skew; `stage-nav`'s handler skips it when the press is on a side node (`.fm-box-s`) with Ctrl held. Ctrl-click anywhere else still opens the menu, and Cmd-drag skews without it.
+- **Agent transform.** `t_transform_content` checks ranges and asks with the values spelled out; the window resolves the content by id, else by a name only one content has (a shared name is refused with the ids), opens the movie, writes keys or the base exactly as the Stage does (`transformContent`), saves, and answers with the values shown afterwards. `get_movie` items gained `id`, `transform` and `keyed`; the track lines end with the id. The MCP test's tool count went from 19 to 20 with the new tool; no other test changed.
+- **Late i18n packs.** Rather than an eighth loader slot, packs from 0.79.0 are named in `LATE_PACKS` and merged under the older packs, so a key they share keeps its older translation; a missing file gives an empty table rather than an error.
 
 ## 0.78.0 · Boxes that hug and follow
 

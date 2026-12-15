@@ -138,7 +138,10 @@ export function localToStage(a: Animated, w: number, h: number, x: number, y: nu
   const sx = a.scaleX * (a.flipH ? -1 : 1), sy = a.scaleY * (a.flipV ? -1 : 1);
   const r = (a.rotation * Math.PI) / 180, cos = Math.cos(r), sin = Math.sin(r);
   const cx = w / 2 + (a.px ?? 0), cy = h / 2 + (a.py ?? 0);
-  const px = (x - cx) * sx, py = (y - cy) * sy;
+  // scale, then skew, then turn, as ownMatrix does (engine/transform.ts)
+  const kx = a.skewX ? Math.tan((a.skewX * Math.PI) / 180) : 0, ky = a.skewY ? Math.tan((a.skewY * Math.PI) / 180) : 0;
+  const ux = (x - cx) * sx, uy = (y - cy) * sy;
+  const px = ux + kx * uy, py = uy + ky * ux;
   out[0] = cx + a.x + px * cos - py * sin;
   out[1] = cy + a.y + px * sin + py * cos;
   const m = stagePost;
@@ -153,8 +156,12 @@ export function stageToLocal(a: Animated, w: number, h: number, x: number, y: nu
   const iv = stagePostInv;
   if (iv) { const ix = x, iy = y; x = iv[0] * ix + iv[2] * iy + iv[4]; y = iv[1] * ix + iv[3] * iy + iv[5]; }
   const qx = x - cx - a.x, qy = y - cy - a.y;
-  out[0] = cx + (qx * cos + qy * sin) / sx;
-  out[1] = cy + (-qx * sin + qy * cos) / sy;
+  const kx = a.skewX ? Math.tan((a.skewX * Math.PI) / 180) : 0, ky = a.skewY ? Math.tan((a.skewY * Math.PI) / 180) : 0;
+  // turn back, take the skew off, then the scale
+  const rx = qx * cos + qy * sin, ry = -qx * sin + qy * cos;
+  const det = 1 - kx * ky || 1e-6;
+  out[0] = cx + (rx - kx * ry) / det / sx;
+  out[1] = cy + (ry - ky * rx) / det / sy;
 }
 
 const scratch = new Map<string, Float32Array>();
