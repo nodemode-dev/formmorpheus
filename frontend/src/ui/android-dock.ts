@@ -35,12 +35,12 @@ export function mountTermux(host: HTMLElement): () => void {
   const paint = (st: TermuxState | null): void => {
     if (!st) { setText(said, b ? t('Asking Termux which agents it has.') : t('This window is not inside FormMorpheus for Android.')); return; }
     const none = st.answered && !st.agents.length ? t('Termux answered, and none of Claude Code, Codex, OpenCode or Grok Build is installed in it. Install one inside Termux, then Check again.') : ' ';
-    setText(said, !st.installed ? t('Termux is not installed. Install it from F-Droid or its GitHub releases, then Check again.') : st.note || none);
+    setText(said, !st.installed ? t('Termux is not installed. Install it from F-Droid or its GitHub releases, then Check again.') : st.note ? t(st.note) : none);
     setHidden(steps, !st.installed || !st.steps.length);
     const lines = st.steps.join('\n');
     if (steps.dataset.lines !== lines) {
       steps.dataset.lines = lines;
-      steps.replaceChildren(...st.steps.map((line) => Object.assign(document.createElement('li'), { textContent: line })));
+      steps.replaceChildren(...st.steps.map((line) => Object.assign(document.createElement('li'), { textContent: t(line) })));
     }
     setHidden(allow, !st.installed || st.permitted);
     const ids = st.agents.map((a) => a.id).join(',');
