@@ -371,6 +371,7 @@ export class StageNav {
     root.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       if (this.previewing || (e.target as Element).closest('.fm-nav, .fm-pv')) return;
+      if (e.ctrlKey && (e.target as Element).closest('.fm-box-s')) return;
       this.onContext?.(e.clientX, e.clientY);
     });
     this.zoomBtn.addEventListener('click', () => { if (Math.abs(this.geom().scale - 1) < 0.005) this.fit(); else this.zoomTo(1); });
