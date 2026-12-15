@@ -2,6 +2,31 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.81.0 · 2026-12-15
+
+FormMorpheus for Android, language model providers and the Assistant, OpenCode, Grok Build and Ollama in the terminal panel, and FormMorpheus's own titlebar on Windows and Linux.
+
+### Added
+- FormMorpheus for Android 14 and newer: the same window and engine as on a computer, the desktop layout on a wide window with a mouse and touch-sized controls on tablets and phones. Movies, pictures, video and sound open from other apps through Open with and Share, and exports go out through Android's save sheet or Send.
+- On Android the terminal panel has the Assistant, Termux agents (Claude Code, Codex, OpenCode or Grok Build installed in Termux, started there, or the two steps that let FormMorpheus start them) and Ollama, reached by its address on your network or in Termux.
+- Preferences · Providers: choose the language model for the Assistant from OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama, LM Studio or your own OpenAI-compatible provider, with its address, model and key. List Models fills the model list from the provider.
+- The Assistant (Window · Assistant): ask in words and it runs FormMorpheus's own menu commands, one at a time, in the open window, where you see each change and can undo it. It is off until you turn it on in Preferences · Providers.
+- OpenCode and Ollama in the terminal panel, its More agents menu and Install Agent Program. OpenCode's tab works on the open movie through FormMorpheus's tools, as the other agents do; Ollama runs the model chosen for it.
+- A Window menu with the Graph Editor, the Media Bin, Characters, the Build panel and the terminal panel.
+- `./formmorpheus agents install` also sets up OpenCode.
+- What's New has the 0.81.0 additions.
+
+### Changed
+- On Windows and Linux FormMorpheus draws its own titlebar from the moment the window opens: the app icon, the menus, the movie's name, minimise, maximise or restore and close, with resize edges on Linux. On Linux, View · Use the Desktop's Titlebar keeps your desktop's instead, with the menus in a row under it.
+- On macOS the menus are only in the menu bar at the top of the screen. Menus in Window and Custom Title Bar are gone.
+- Grok is called Grok Build everywhere. Cursor and Antigravity are also found by their other program names.
+- Keys (the Comfy sign-in key, the voice keys and the providers' keys) are kept in your computer's keychain, or, where there is none, in an encrypted file only you can read, with its key kept apart from it. Keys kept before move over by themselves. A key file that will not open is reported instead of being treated as empty.
+- The installed app answers MCP over standard input and output with its engine program and `mcp`, and opens FormMorpheus when it is not running.
+
+### Languages
+- The providers, the Assistant, the Window menu, the titlebar setting, the new agent programs and Termux agents are in all 27 languages.
+- The Termux agents and Ollama tabs, their setup steps and messages, the providers' note and What's New for 0.81.0 are translated too.
+
 ## 0.80.0 · 2026-12-15
 
 Picking keys as in any list, and stretching them in time.

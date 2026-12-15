@@ -2,8 +2,8 @@
 
 Living log of comment content, rationale, TODOs & removed code for the engine service. Read this first, then edit code surgically.
 
-Current build version: v0.80.0
-Last updated: 2026-12-15 · transform_content and retime_keys
+Current build version: v0.81.0
+Last updated: 2026-12-15 · the key store, providers and the Assistant, the engine on Android
 
 ---
 
