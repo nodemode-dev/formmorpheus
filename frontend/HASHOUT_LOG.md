@@ -2,10 +2,21 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.79.0
-Last updated: 2026-12-15 · Free transform and skew
+Current build version: v0.80.0
+Last updated: 2026-12-15 · Key picks and key stretch
 
 ---
+
+## 0.80.0 · Key picks and key stretch
+
+- refers-to: engine/key-select-ops.ts :: keyZero, keyBounds, stretchKeys; ui/key-stretch.ts (new) :: KeyStretch; ui/frames-grid.ts :: keyAnchor, stretch, keySpot, stretchStart, cellDown key branch, lasso flip, move, up, draw bracket; ui/timeline.ts :: keyAnchor, keystretch drag, keyDown range, keysUnder inside; app/agent-retime.ts (new); app/agent-bridge.ts :: retime job; ui/whats-new-data.ts :: 0.80.0; ui/i18n.ts :: LATE_PACKS keys; ui/i18n/keys/ (new)
+- **Movie time for keys.** Picks hold block-local frames; a stretch across blocks and groups needs one clock. `keyZero` is `c.start - localFrame(m, c.id, 0)`, the movie frame of the block's own frame 0 through every group around it, so a part's keys line up with the grid's columns (`line.base + c.start + f`).
+- **stretchKeys.** Each picked key goes to `round(anchor + (at - anchor) * ratio)`. Order is kept (ratio above 0) but two keys can round onto one frame, so the targets are checked per lane for duplicates, for leaving the block and for landing on an unpicked key. Lanes are rebuilt channel by channel with the mapped frames, rather than through `moveKey` one at a time, because a stretch can move a key onto the place another picked key is leaving.
+- **No drift.** `KeyStretch` keeps the movie and pick from the press and recomputes from them on every move, patching the changed blocks into the live movie under one run tag; repeated rounding never piles up, and the drag is one Undo step. When the pointer's frame does not fit, it walks back toward the last frame that did, so a fast drag settles at the limit instead of stopping short.
+- **Which end.** Only the first or last picked key (in movie time) starts a stretch, and only when the pick spans two frames or more; Alt elsewhere is an ordinary press. In the Sequencer Alt was the "no snap" modifier of a group drag; it still is after the press, but an Alt press on an end key of several chosen keys stretches.
+- **Picks.** Channels: Shift with an anchor uses `keysIn` over the box from the anchor's diamond (`keySpot`, found again from the rows each time so opened rows or scrolls do not matter) to this one; Ctrl or Cmd toggles (Cmd only on a Mac, where Ctrl-click is the context menu); Shift without an anchor toggles as before. A Ctrl press on a key used to fall through to a plain pick, so the lasso started only from empty spots; it still does. The Sequencer stores its anchor as frame, track row and offset down the row (scroll-free) and passes a box test to `keysUnder`.
+- **Bracket.** Drawn on the cells canvas in the same pass as the lasso, from the anchor to the dragged end at the top of the view; nothing is added to the DOM. The readout reuses `keyTip`, one element shown and moved by transform.
+- **retime_keys.** The window takes the content's keys (one lane, or every lane but time; a from and to range in the content's own frames), works out the ratio from percent or from length (both ends counted: `(length - 1) / span`), stretches about the first or last key, and reports spans in the content's own frames, the units `get_movie` now lists. The engine's `_walk` adds `keys` per lane (sorted, at most 200 per lane) and the text lines show up to 12. The MCP test's tool count went from 20 to 21 with the new tool; no other test changed.
 
 ## 0.79.0 · Free transform and skew
 

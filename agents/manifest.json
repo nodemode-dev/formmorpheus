@@ -22,6 +22,7 @@
       "comfy_job",
       "comfy_generate",
       "transform_content",
+      "retime_keys",
       "list_commands",
       "run_command"
     ],
@@ -47,6 +48,7 @@
       "set_subtitles",
       "comfy_generate",
       "transform_content",
+      "retime_keys",
       "run_command"
     ],
     "asks_first": [
@@ -56,7 +58,8 @@
       "add_voice",
       "set_subtitles",
       "comfy_generate",
-      "transform_content"
+      "transform_content",
+      "retime_keys"
     ],
     "commands": [
       {
@@ -105,6 +108,7 @@
         "export",
         "fmo-and-engine",
         "ipad-build",
+        "key-editing",
         "mcp-tools",
         "releasing",
         "stage-editing",

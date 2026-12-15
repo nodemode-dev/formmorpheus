@@ -17,6 +17,8 @@ import { ActionMenu, CLAPPER, LaneMenu, newKeyState } from './action-menu';
 import { keyHome, keyTip, snapKeyFrame } from './key-snap';
 import { openKeyField } from './key-inline';
 import { KeyGroupDrag } from './key-group';
+import { KeyStretch } from './key-stretch';
+import { findContent } from '../engine/transform';
 import { keyChosen } from './key-state';
 import { mods, perform, REC_GLYPH } from './perform-ui';
 import { el, isMac, q, setClass, setHidden, setHtml, setText, setTitle } from './dom';
@@ -120,7 +122,8 @@ type Drag =
   | { kind: 'lane'; id: string; tag: string; moved: boolean }
   | { kind: 'pan'; x0: number; start0: number; y0: number; scroll0: number; tap?: number }
   | { kind: 'key'; id: string; lk: KeyKind; channel: string | null; from0: number; cur: number; base: Content; x0: number; tag: string }
-  | { kind: 'keygroup'; g: KeyGroupDrag; id: string; lk: KeyKind; key: number };
+  | { kind: 'keygroup'; g: KeyGroupDrag; id: string; lk: KeyKind; key: number }
+  | { kind: 'keystretch'; s: KeyStretch };
 
 interface Palette {
   keyBar: string;
@@ -218,6 +221,8 @@ export class TimelineView {
   private frameReq = 0;
   private fitted = false;
   private multi = false;
+  /** The key a Shift-click picks a range from (the last key pressed without Shift): its block, lane and frame, its track's row and how far down that row it sits. */
+  private keyAnchor: { id: string; kind: KeyKind; frame: number; row: number; dy: number } | null = null;
   private readonly freeBanner = q(this.root, '.fm-freetrim');
   private altDown = false;
   private readonly keySel: KeySelection = keyChosen;
@@ -1827,6 +1832,13 @@ export class TimelineView {
     const lh = this.laneHit(e);
     // a press on one of several chosen keys drags them all (keyDown); any other press drops the choice
     const onChosen = !!lh && lh.hit.key !== null && this.keySel.size > 1 && this.keySel.has(lh.c.id, lh.hit.slot.lane.kind, lh.hit.key);
+    // Alt on the first or last of several chosen keys stretches them in time about the other end
+    if (lh && onChosen && lh.hit.key !== null && e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && !lh.track.locked) {
+      const refs = this.keySel.ids().flatMap((id) => this.keySel.refs(id).map((k) => ({ id, ...k })));
+      const s = KeyStretch.start(this.engine, refs, { id: lh.c.id, kind: lh.hit.slot.lane.kind, frame: lh.hit.key });
+      if (s) { this.tracksCanvas.setPointerCapture(e.pointerId); this.drag = { kind: 'keystretch', s }; return; }
+    }
+    if (lh && lh.hit.key !== null && !e.shiftKey) this.keyAnchor = { id: lh.c.id, kind: lh.hit.slot.lane.kind, frame: lh.hit.key, row: this.laneAt(e.clientY - r.top), dy: e.clientY - r.top - this.laneTop(this.laneAt(e.clientY - r.top)) };
     if (lh && !this.addsToSelection(e) && !onChosen) { this.keySel.clear(); this.laneDown(e, lh); return; }
     const additive = this.addsToSelection(e);
     if (lh) { this.keyDown(e, lh, x, e.clientY - r.top); return; }
@@ -2027,6 +2039,17 @@ export class TimelineView {
         this.drag = { kind: 'keygroup', g: new KeyGroupDrag(this.engine, this.keySel, { id: c.id, kind: lk, frame: hit.key }, e.clientX), id: c.id, lk, key: hit.key };
         return;
       }
+      // Shift picks every key from the last key pressed to this one, across the lanes and tracks between
+      const a = e.shiftKey ? this.keyAnchor : null, m = this.engine.movie;
+      const ac = a && m ? findContent(m, a.id) : null;
+      if (a && ac && m) {
+        const ax = this.fx(ac.start + a.frame), ay = this.laneTop(a.row) + a.dy;
+        const lo = Math.min(ax, x) - 2, hi = Math.max(ax, x) + 2, top = Math.min(ay, y) - 2, bot = Math.max(ay, y) + 2;
+        this.keySel.set(this.keysUnder([], m, (kx, ky) => kx >= lo && kx <= hi && ky >= top && ky <= bot));
+        if (!this.engine.selection.content.includes(c.id)) this.engine.toggleSelect(c.id);
+        this.schedule();
+        return;
+      }
       this.keySel.toggle(c.id, hit.slot.lane.kind, hit.key);
       if (!this.engine.selection.content.includes(c.id)) this.engine.toggleSelect(c.id);
       this.schedule();
@@ -2037,8 +2060,8 @@ export class TimelineView {
     this.drag = { kind: 'keylasso', pts: [[x, y]], base };
   }
 
-  /** Keys whose glyph the lasso encloses or crosses, per content. */
-  private keysUnder(pts: readonly Pt[], m: Movie): Map<string, KeyRef[]> {
+  /** Keys whose glyph the lasso encloses or crosses (or, with `inside`, whose middle it accepts), per content. */
+  private keysUnder(pts: readonly Pt[], m: Movie, inside?: (x: number, y: number) => boolean): Map<string, KeyRef[]> {
     const out = new Map<string, KeyRef[]>();
     if (this.engine.mode === 'compose') return out;
     m.tracks.forEach((t, i) => {
@@ -2054,7 +2077,7 @@ export class TimelineView {
               const k = `${slot.lane.kind}:${f}`;
               if (seen.has(k)) continue;
               const kx = this.fx(c.start + f);
-              if (inPoly(pts, kx, cy) || nearTrail(pts, kx, cy, 8)) { seen.add(k); (out.get(c.id) ?? out.set(c.id, []).get(c.id)!).push({ kind: slot.lane.kind, frame: f }); }
+              if (inside ? inside(kx, cy) : inPoly(pts, kx, cy) || nearTrail(pts, kx, cy, 8)) { seen.add(k); (out.get(c.id) ?? out.set(c.id, []).get(c.id)!).push({ kind: slot.lane.kind, frame: f }); }
             }
           }
         }
@@ -2109,6 +2132,15 @@ export class TimelineView {
       }
     } else if (d.kind === 'keygroup') {
       d.g.move(e.clientX, e.clientY, e.altKey, this.ppf);
+    } else if (d.kind === 'keystretch') {
+      const cr = this.tracksCanvas.getBoundingClientRect();
+      const refs = d.s.move(Math.max(0, Math.round(this.xf(e.clientX - cr.left))), e.clientX, e.clientY);
+      if (refs) {
+        const next = new Map<string, KeyRef[]>();
+        for (const r of refs) next.set(r.id, [...(next.get(r.id) ?? []), { kind: r.kind, frame: r.frame }]);
+        this.keySel.set(next);
+      }
+      this.schedule();
     } else if (d.kind === 'lane') {
       const cr = this.tracksCanvas.getBoundingClientRect();
       const to = Math.max(0, Math.min(m.tracks.length - 1, this.laneAt(e.clientY - cr.top)));
@@ -2357,6 +2389,7 @@ export class TimelineView {
       }
     }
     if (d.kind === 'key') keyTip.hide();
+    if (d.kind === 'keystretch') d.s.end();
     if (d.kind === 'keygroup') {
       d.g.end();
       if (!d.g.moved && e.type === 'pointerup') this.keySel.toggle(d.id, d.lk, d.key);
@@ -2420,7 +2453,7 @@ export class TimelineView {
     gestureRegion(this.root, {
       dragging: () => {
         const k = this.drag?.kind;
-        return k === 'move' || k === 'trim' || k === 'key' || k === 'duration' || k === 'box' || k === 'lasso' || k === 'keylasso' || k === 'actspan';
+        return k === 'move' || k === 'trim' || k === 'key' || k === 'duration' || k === 'box' || k === 'lasso' || k === 'keylasso' || k === 'actspan' || k === 'keystretch';
       },
       holdOwn: (target, x, y) => target === this.tracksCanvas && !!this.laneHit({ clientX: x, clientY: y }),
       begin: (_n, cx) => {

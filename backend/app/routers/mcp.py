@@ -58,8 +58,9 @@ INSTRUCTIONS = ("FormMorpheus is an animation studio on this computer; its movie
                 "Start with get_context. list_movies, get_movie and get_movie_picture read; manage_movie creates, renames, duplicates, "
                 "deletes (to Recently Deleted) and restores movies; list_characters reads the saved characters; list_voices reads the AI voices and "
                 "whether each is ready; list_subtitles reads a movie's subtitles; comfy_status, comfy_workflows and comfy_job read the person's Comfy server, "
-                "and comfy_generate makes video with it; transform_content moves, scales, skews or turns one content (get_movie gives each id); "
-                "export_movie, import_file, add_character, add_voice, set_subtitles, comfy_generate and transform_content are carried out by the open "
+                "and comfy_generate makes video with it; transform_content moves, scales, skews or turns one content (get_movie gives each id), and "
+                "retime_keys stretches or squeezes its keys in time (get_movie lists them); export_movie, import_file, add_character, add_voice, "
+                "set_subtitles, comfy_generate, transform_content and retime_keys are carried out by the open "
                 "FormMorpheus window after the person agrees there. list_commands lists the other commands and run_command runs one. Changes need the "
                 "person's yes: outside agents are off until they allow them in the window.")
 NO_WINDOW = "Open FormMorpheus first: the FormMorpheus window does this ({what}), and none is open. Ask the person to open FormMorpheus, then retry."
@@ -243,6 +244,23 @@ TOOLS = [
            "rotation": {"type": "number", "minimum": -3600, "maximum": 3600, "description": "Degrees"}},
           ["content"],
           readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    _tool("retime_keys", "asks", "Stretch or squeeze a content's keys in time", "Asks first: the person approves in the FormMorpheus window, which then spreads or "
+          "squeezes one content's keyframes in time, as an Alt-drag of picked keys does in Channels and the Sequencer, and saves the movie. content is a content's "
+          "id from get_movie, or a name only one content has. get_movie lists each content's keys per lane, in frames counted from the content's own start; lane "
+          "takes one lane (default every lane but time), from and to take only the keys between those frames. Give percent (200 doubles the time between the first "
+          "and last key, 50 halves it) or length (frames from the first key to the last, both counted). keep start (default) holds the first key where it is, end "
+          "the last. Keys land on whole frames, keep their values and eases, and never leave the content or meet; a change that would is refused. Waits up to 90 "
+          "seconds for the answer and 2 minutes for the work.",
+          {"content": {"type": "string", "description": "A content's id, as get_movie gives it, or a name only one content has"},
+           "movie": {"type": "string", "description": "A movie's name, as list_movies gives it (default the movie open in the window)"},
+           "lane": {"type": "string", "maxLength": 64, "description": "A lane as get_movie names it, such as move or opacity (default every lane but time)"},
+           "from": {"type": "integer", "minimum": 0, "description": "Only keys at or after this frame, counted from the content's start"},
+           "to": {"type": "integer", "minimum": 0, "description": "Only keys at or before this frame, counted from the content's start"},
+           "percent": {"type": "number", "exclusiveMinimum": 0, "maximum": 10000, "description": "New time between the first and last key, percent of now"},
+           "length": {"type": "integer", "minimum": 2, "maximum": 100000, "description": "New span in frames, the first and last key both counted"},
+           "keep": {"type": "string", "enum": ["start", "end"], "description": "The key that stays: the first (default) or the last"}},
+          ["content"],
+          readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     _tool("list_commands", "reads", "List the other commands", "Reads the commands that are not tools: id, class (reads, changes the library) and what each does; id returns one with its parameters.",
           {"id": _S},
           readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
@@ -490,7 +508,8 @@ def _track_lines(tracks: list, depth: int = 0) -> list[str]:
     for t in tracks:
         out.append(f"{'  ' * depth}{t['name']}{' (hidden)' if t['hidden'] else ''}: {t['content']} item{'s' if t['content'] != 1 else ''}")
         for c in t["items"]:
-            out.append(f"{'  ' * depth}  {c['name']} · {c['kind']} · frames {c['start']} to {c['start'] + c['duration']}" + (f" · id {c['id']}" if c.get("id") else ""))
+            out.append(f"{'  ' * depth}  {c['name']} · {c['kind']} · frames {c['start']} to {c['start'] + c['duration']}" + (f" · id {c['id']}" if c.get("id") else "")
+                       + "".join(f" · {k} keys at {', '.join(str(x) for x in v[:12])}{' ...' if len(v) > 12 else ''}" for k, v in (c.get("keys") or {}).items()))
             if c.get("tracks"):
                 out.extend(_track_lines(c["tracks"], depth + 2))
     return out
@@ -1061,6 +1080,47 @@ async def t_transform_content(a: Agent, args: dict) -> dict:
                + note + (" The movie was saved." if out.get("saved") else " The movie is not saved yet."),
                {"content": out.get("content"), "id": out.get("id"), "frame": out.get("frame"), "mode": out.get("mode"), "values": vals,
                 "movie": into or None, "saved": bool(out.get("saved"))})
+
+
+async def t_retime_keys(a: Agent, args: dict) -> dict:
+    content = str(args.get("content") or "").strip()
+    if not content or len(content) > 200:
+        raise ToolError("content is a content's id from get_movie, or a name only one content has.")
+    payload: dict = {"content": content, "keep": args.get("keep") or "start"}
+    if args.get("percent") is not None and args.get("length") is not None:
+        raise ToolError("Give percent or length, not both.")
+    if args.get("percent") is not None:
+        if not 0 < args["percent"] <= 10000:
+            raise ToolError("percent is above 0 and at most 10000.")
+        payload["percent"] = args["percent"]
+        doing = f"to {args['percent']:g}% of their time"
+    elif args.get("length") is not None:
+        if args["length"] < 2:
+            raise ToolError("length is 2 frames or more: the first and last key both count.")
+        payload["length"] = int(args["length"])
+        doing = f"to span {payload['length']} frames"
+    else:
+        raise ToolError("Give percent (200 doubles the time between the first and last key) or length (the new span in frames).")
+    for k in ("from", "to"):
+        if args.get(k) is not None:
+            payload[k] = int(args[k])
+    if "from" in payload and "to" in payload and payload["from"] > payload["to"]:
+        raise ToolError("from is at or before to.")
+    lane = str(args.get("lane") or "").strip()
+    if lane:
+        payload["lane"] = lane
+    movie = str(args.get("movie") or "").strip()
+    if movie:
+        payload["movie"] = _movie(movie).stem
+    where = f"the movie {payload['movie']}" if movie else "the movie open in the window"
+    which = (f"the {lane} keys" if lane else "the keys") + (f" from frame {payload['from']}" if "from" in payload else "") + (f" to frame {payload['to']}" if "to" in payload else "")
+    out = await _window(a, "retime_keys", payload, f"retime {which} of {content} in {where} {doing}, keeping the {payload['keep']} key", IMPORT_WAIT, args=args)
+    into = str(out.get("movie") or payload.get("movie") or "")
+    was, now = out.get("was") or [], out.get("now") or []
+    span = f": they ran from frame {was[0]} to {was[1]} and now run from {now[0]} to {now[1]}" if len(was) == 2 and len(now) == 2 else ""
+    return _ok(f"Retimed {out.get('keys')} key{'s' if out.get('keys') != 1 else ''} of {str(out.get('content') or content)}" + (f" in {into}" if into else "") + span + "."
+               + (" The movie was saved." if out.get("saved") else " The movie is not saved yet."),
+               {"content": out.get("content"), "id": out.get("id"), "keys": out.get("keys"), "was": was, "now": now, "movie": into or None, "saved": bool(out.get("saved"))})
 
 
 async def t_list_commands(a: Agent, args: dict) -> dict:
