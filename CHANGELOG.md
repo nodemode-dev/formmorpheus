@@ -2,6 +2,23 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.79.0 · 2026-12-15
+
+Squash, stretch and skew for every content, on the Stage, in Properties and for agents.
+
+### Added
+- Corner handles scale each way on their own, so a group, a drawing or any content can be squashed and stretched; Shift keeps the proportions, as in Animate and Illustrator.
+- Side nodes stretch one way on every kind of content, groups and drawings included; Shift scales the whole content from that side, as the side nodes on a group used to.
+- Skew: hold Ctrl (Cmd on a Mac) and drag a side node. Top and bottom slant the content sideways, left and right up and down, and Shift steps by 15 degrees. The box slants with the picture, the readout shows the skew, and Undo puts it back in one step.
+- Skew X and Skew Y are Move channels (KX and KY in the Graph), keyed at the Playhead in Keyframe and Perform like the other channels, so a slant can be animated and eased. They show in the Graph once a content is skewed.
+- Properties shows Scale X %, Scale Y %, Skew X and Skew Y beside the place, scale and turn.
+- Parent to and Move out of group keep a slanted look, and Mirror an action mirrors its skew.
+
+### For agents
+- New MCP tool `transform_content`: it asks first, then sets one content's place, Scale X and Y, Skew X and Y and turn, as Move keys at a frame or as its unkeyed place, and saves the movie. `get_movie` now lists each content's id, its current place, scale, stretch and skew, and whether it has Move keys, so an agent can name a content exactly.
+- The skill pack's stage-editing sub-skill covers transforms (the handles, the order scale, skew, turn, and where each piece lives), and mcp-tools covers `transform_content`.
+- Every new word is in the 27 languages.
+
 ## 0.78.0 · 2026-12-15
 
 Boxes that hug what is drawn and follow their groups, and the Build panel in Frames.
