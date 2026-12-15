@@ -1,7 +1,7 @@
 // Stage helpers for parenting and the camera. A content's handles are drawn and dragged in its own local
 // space (the space its Move and Scale values live in); the matrix here carries that space to the screen,
 // so a drag under a rotated parent still follows the pointer. No DOM.
-import { hasWorldFx, invert, levelFrameOf, mul, parentWorld, worldMatrix, type Mat } from '../engine/transform';
+import { hasWorldFx, inGroup, invert, levelFrameOf, mul, parentWorld, worldMatrix, type Mat } from '../engine/transform';
 import type { Content, Movie } from '../engine/types';
 import { canvasOf } from '../engine/canvas';
 import { end, flipIndexAt } from '../engine/model';
@@ -26,9 +26,13 @@ export function stageMovie(m: Movie, noCamera: boolean): Movie {
   return s;
 }
 
-/** Screen pixels as the content's parent space shows them, to real screen pixels; null when nothing is above the content. */
+/**
+ * Screen pixels as the content's parent space shows them, to real screen pixels; null when nothing is above the content.
+ * A part inside a group always has its group above it, camera or parent links or not, so its box and handles move,
+ * turn and scale with the group at every frame.
+ */
 export function screenMat(m: Movie, c: Content, frame: number, v: ViewLike): Mat | null {
-  if (!hasWorldFx(m)) return null;
+  if (!hasWorldFx(m) && !inGroup(m, c)) return null;
   const pw = parentWorld(m, c, frame);
   const vm: Mat = [v.scale, 0, 0, v.scale, v.ox, v.oy];
   const vi = invert(vm);
