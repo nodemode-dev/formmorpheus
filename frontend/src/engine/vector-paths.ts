@@ -248,7 +248,7 @@ export function gradientOf(ctx: CanvasRenderingContext2D | OffscreenCanvasRender
  * every pointer move, and a still path need not be traced again each time.
  */
 const traced = new WeakMap<VecAnchor[], { closed: boolean; p: Path2D }>();
-function pathCache(p: VecPath, pts: VecAnchor[]): Path2D {
+export function pathCache(p: VecPath, pts: VecAnchor[]): Path2D {
   const hit = traced.get(pts);
   if (hit && hit.closed === p.closed) return hit.p;
   const path = new Path2D();
