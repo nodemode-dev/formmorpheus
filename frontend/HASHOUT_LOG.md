@@ -2,10 +2,32 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.75.0
-Last updated: 2026-12-14 · Timeline row and vector bar
+Current build version: v0.76.0
+Last updated: 2026-12-14 · Picks, parts and the vector workspace
 
 ---
+
+## 0.76.0 · Picks, parts and the vector workspace
+
+- refers-to: engine/span.ts (new); engine/engine.ts :: selectOwn; engine/group-inner-ops.ts :: innerBase; ui/workflow-prefs.ts (new); ui/follow-pick.ts (new); ui/settings-dialog.ts :: pick, vector layout and merged rows; ui/layers-tree.ts :: activate; ui/frames-dock.ts :: objClick; ui/frames-grid.ts :: lines, pickBlock, cellDown, nameClick; ui/timeline-heads.ts; ui/timeline-inner.ts; app/part-commands.ts (new); app/app.ts :: split; app/features/interfaces.ts :: part menus, fbf buttons, scrollHints; ui/scroll-hints.ts (new); ui/stage-nav.ts :: NAV_ICONS.full, pill order; ui/vector-workspace.ts (new, replaces ui/vector-bar-layout.ts); ui/vector-editor.ts; engine/vector-shapes.ts (new); engine/vector-arrange.ts (new); engine/vector-types.ts; engine/vector-paths.ts; engine/vector.ts :: pathSvg; ui/icons.ts; ui/i18n.ts :: WORKSPACE pack; ui/i18n/workspace/*.ts (new, 27)
+- **Times through groups.** `span.ts` is the one place that maps a part to movie frames: `spanOf` walks the groups around a part from the outside in, cutting to each group's window (offset to offset + duration) and moving by start less offset; `localFrame` goes the other way; `blockOfLayer` picks the block of a layer nearest a frame by its span, not its local start (Objects compared local starts with the movie frame, which was the offset bug). It ignores retime speed, as `innerBase` does; a retimed group is rare and the Stage still uses `srcFrame`.
+- **innerBase and trims.** It added group starts only, so after a group's start was trimmed (offset grows, ops.ts trim start) its parts drew, keyed and hit-tested late by the offset. Now start less offset per group. Checked against `srcFrame` on a group with start 10 and offset 4: the Stage shows frames 12 to 22, the old base gave 16 to 26, the new one 12 to 22.
+- **Playhead on a pick.** `followPick` reads the pref (`outside` default, `middle`, `off`) and `followFrame` returns the block middle or nothing. `outside` leaves the Playhead alone when it is already inside the span, so a pick never jumps the view needlessly; the owner chose this with a setting for always. Keys in localStorage: `formmorpheus.pickPlayhead`, `formmorpheus.vecToolLayout`, `formmorpheus.vecDirectMerged`, read in try/catch; setters dispatch `fm:workflow-prefs` so open views patch.
+- **selectOwn.** `select` keeps `groupCtx.picked` when the outer group is selected again (the Stage relies on that to keep a part picked through re-selects). A click on the group's own row or block must let go of the part, so those paths call `selectOwn`. The `around` set in `lines()` keeps the rows of the groups around the picked part in Channels; without it the group row vanished once a part was picked.
+- **Part commands.** `part-commands.ts` keeps Split at Playhead and the part actions out of `app.ts`. `canSplit` and `splitAtPlayhead` take the picked part first (split inside its owner via `withinOwner` at `localFrame`), else the picked block. One command id (`split`, Mod+B) so the Edit menu, Channels and Layers menus and the keyboard agree; block menus say "Split at Playhead" for the same reason.
+- **Workspace, not bar.** The tester asked for a familiar layout. `VectorWorkspace` owns the tools panel (docked flush left under a full-width bar via `--fm-vec-panel-w` and `--fm-vec-tools-w`, or floating with `vec-tools-float`), the flyouts (right-click or a 420 ms hold) for grouped mode, and `fit()`, which moves whole sections into the More popover in `GIVE_WAY` order until row two fits, so the bar never wraps. `patch(tool)` refits when the tool changes (a tool with more controls clipped "Add / Subtract" before). Grouped mode remembers the last tool per slot for the session (a map in memory, not saved). Place in `formmorpheus.vecToolsPlace`; drop at x < 24 docks; double-click on the grip toggles.
+- **Shapes from FormPath.** `vector-shapes.ts` ports rect, ellipse, polygon, star, `shapeFromDrag` and `roundCorners` from FormPath (Apache-2.0, same owner). Shapes are ordinary paths so every path tool, point animation and SVG export works on them.
+- **Stroke styles.** `VecPath` gains `grad`, `cap`, `join`, `dash`, `align`. Inside and outside alignment draw a doubled width clipped to (or out of) the path. `pathCache` is a WeakMap from path object to Path2D, so an unchanged path is not re-built every frame (paths are immutable in the engine, so identity is a safe key).
+- **Arrange.** `vector-arrange.ts`: `alignMoves` from item boxes; `offsetPts` offsets a closed path along vertex normals with round joins (Grow and Shrink therefore round sharp corners; noted to the owner). Paths with point keys are skipped: offsetting each key would need matched point counts.
+- **Snap.** Candidates are path points, stroke ends and a 3 by 3 grid on the frame (corners, edge middles, centre), within 8 screen px; a ring shows the hit. It applies to the pen, curvature, shape drags and point drags. Pref in `formmorpheus.vecSnap`.
+- **Fill and Stroke.** `fillIn` is the one source for fills (Fill, the lasso, Auto Fill, closed shapes); `recolor` leaves fills alone so changing the stroke color does not repaint fills. Shift+X swaps.
+- **Merged Direct Selection.** In `down()`, with the pref on, A routes a hit on a path point to Direct Selection and otherwise to Edit Points; the two tools stay separate by default as the owner asked.
+- **Tool badge.** `.fm-vec-current` shows the tool's icon and the label up to its colon (`/[:：]/`, the full-width colon for Chinese and Japanese).
+- **Frames bar.** `flex-wrap: nowrap` and hidden scrollbar; `scrollHints` adds start and end arrows with fades that show only when there is more that way, click to scroll by most of a view, wheel scrolls sideways, and the sides swap in right-to-left. Container queries at 1400 and 1000 turn the fbf buttons to icons.
+- **Zoom pill.** Two buttons looked alike: Fit Stage kept the corners glyph, Full Screen got two diagonal arrows. Order per owner: Full Screen, out, percent, in, Fit.
+- **Not done from the plan.** A vector section in Properties was planned; the Stroke and Arrange controls live in the control bar instead, beside the tools they act on, so Properties stays about the block.
+- **Process note.** One import line in `layers-tree.ts` was first added with `sed`; it was reverted and re-made by hand with the editor before commit.
+- **Words.** A WORKSPACE pack per language (74 strings); earlier packs win on a shared key.
 
 ## 0.75.0 · Timeline row and vector bar
 

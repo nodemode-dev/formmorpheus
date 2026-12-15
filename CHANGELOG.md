@@ -2,6 +2,39 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.76.0 · 2026-12-14
+
+Picks that bring the Playhead along, Split at Playhead for parts in groups, and Vector Drawing as a full workspace.
+
+### Added
+- Vector Drawing opens as a workspace: the tools sit in a column at the far left of the window and the control bar runs the full width above the column and the Stage. The column can be dragged off to float anywhere and docked again by dropping it at the left edge, double-clicking its grip or pressing its dock arrow.
+- Preferences · Timeline · Vector tools picks the layout: two columns with every tool (the default), one column with grouped tools (right-click or hold a slot for its others), or the earlier bar across the top.
+- Preferences · Timeline · One Direct Selection tool for path points and drawn-line points makes A edit both.
+- Fill and Stroke swatches under the tools, with Swap (Shift+X). Fill colors fills and closed shapes; Stroke colors lines.
+- Shape tools: Rectangle (S) with rounded corners, Ellipse (O), Polygon, Star and Line (\), each an editable path, with a preview while you drag.
+- Eyedropper (I) takes the colors and stroke style of a line, fill or path.
+- A Stroke section: line ends, corners, dashes, where the line sits on a closed shape's edge, and linear or radial gradient fills. They show on the Stage and in SVG export.
+- An Arrange section: align, distribute, turn 90 degrees, Round Corners, Grow, Shrink and Reverse Path.
+- Snap (the magnet, or ;) to path points, line ends, and the frame's corners, edge middles and centre.
+- The control bar starts with the icon and name of the tool in use. Sections that do not fit move into More, so the bar stays one row.
+- Split at Playhead, Hide Part, Move out of group and Delete Part on the Channels and Layers menus when a part inside a group is picked. Ctrl+B splits a part at any depth.
+- Preferences · Timeline · When you pick from a list, the Playhead: moves to it when it is not on the Stage (the default), always moves to its middle, or stays where it is.
+
+### Changed
+- The zoom pill reads Full Screen, zoom out, the percentage, zoom in, Fit Stage, and Full Screen has its own icon so it is not taken for Fit.
+- The Frames bar stays one row at every width. It scrolls sideways with an arrow and a fade where there is more, and its buttons turn to icons on a narrow window.
+- "Split Content" on block menus is now "Split at Playhead", as in the Edit menu.
+
+### Fixed
+- Picking a layer, group or part in the Layers panel, Objects, Channels or the Sequencer left the Playhead where it was, so the Stage could show nothing of the pick. The Playhead now comes to the middle of its block.
+- Objects measured a part's frames in a nested group from the wrong place.
+- After a group was trimmed at its start, Channels drew its parts, and Properties keyed them, as many frames late as the trim. They now sit where the Stage shows them.
+- Split at Playhead was missing for parts inside groups and for blocks in the Channels view.
+- After picking a part, clicking its group in Channels did not pick the group again, and the group's row could drop out of Channels.
+
+### Languages
+- Every new word is in all 27 languages.
+
 ## 0.75.0 · 2026-12-14
 
 The Timeline's top row and the vector bar.
