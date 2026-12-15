@@ -60,6 +60,9 @@ export interface Transform {
   /** One-axis stretch from a Stage side node, multiplying `scale` along that axis (1 when absent). */
   stretchX?: number;
   stretchY?: number;
+  /** Skew in degrees, applied after the scale and before the turn: X slants the picture sideways, Y up and down (0 when absent). */
+  skewX?: number;
+  skewY?: number;
 }
 
 export interface DrawingLayer {

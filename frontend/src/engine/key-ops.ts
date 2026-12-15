@@ -82,6 +82,8 @@ export function setKeys(c: Content, kind: KeyKind, at: number, values: Record<st
     const list = channels[spec.id] ?? [];
     // the pivot channels are keyed only once the pivot is moved from its unkeyed value
     if (!list.length && kind === 'move' && (spec.id === 'px' || spec.id === 'py') && v === (c.pivot?.[spec.id === 'px' ? 'x' : 'y'] ?? 0)) continue;
+    // and the skew channels once the content is skewed away from its unkeyed slant
+    if (!list.length && kind === 'move' && (spec.id === 'skewX' || spec.id === 'skewY') && v === (c.transform[spec.id] ?? 0)) continue;
     const existing = list.find((k) => k.frame === frame);
     const e = ease ?? existing?.ease ?? easeBefore(list, frame) ?? 'linear';
     if (existing && existing.value === v && existing.ease === e) continue;

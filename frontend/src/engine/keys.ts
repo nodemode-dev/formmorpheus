@@ -129,6 +129,9 @@ export const KEY_KINDS: KindSpec[] = [
       // signed: a negative scale mirrors the content (a side node pulled past the opposite one)
       ch('scaleX', 'Scale X', 'SX', -20, 20, 0.01, '%', 100, 1),
       ch('scaleY', 'Scale Y', 'SY', -20, 20, 0.01, '%', 100, 1),
+      // slant in degrees, held short of 90 where the picture would collapse to a line
+      ch('skewX', 'Skew X', 'KX', -85, 85, 0.1, 'deg', 1, 0),
+      ch('skewY', 'Skew Y', 'KY', -85, 85, 0.1, 'deg', 1, 0),
       ch('rotation', 'Rotation', 'R', -3600, 3600, 0.1, 'deg', 1, 0),
       // pivot offset from the movie centre (Content.pivot is its unkeyed value)
       ch('px', 'Pivot X', 'PX', -20000, 20000, 1, 'px', 1, 0),
@@ -328,6 +331,9 @@ export function baseValues(c: Content, kind: KeyKind): Record<string, number> {
     out.y = c.transform.y;
     out.scaleX = c.transform.scale;
     out.scaleY = c.transform.scale;
+    // skew is keyed only once the content is skewed, so a new lane does not grow two empty rows
+    if (c.transform.skewX) out.skewX = c.transform.skewX;
+    if (c.transform.skewY) out.skewY = c.transform.skewY;
     out.rotation = c.transform.rotation;
     out.px = c.pivot?.x ?? 0;
     out.py = c.pivot?.y ?? 0;
@@ -536,6 +542,9 @@ export interface Animated {
   py?: number;
   scaleX: number;
   scaleY: number;
+  /** Skew in degrees (absent: none), between the scale and the turn (engine/transform.ts ownMatrix). */
+  skewX?: number;
+  skewY?: number;
   rotation: number;
   flipH: boolean;
   flipV: boolean;
@@ -601,6 +610,8 @@ export function animate(c: Content, local: number): Animated {
   if (!Number.isFinite(a.x)) a.x = 0;
   if (!Number.isFinite(a.y)) a.y = 0;
   if (!Number.isFinite(a.rotation)) a.rotation = 0;
+  if (a.skewX !== undefined && !Number.isFinite(a.skewX)) a.skewX = 0;
+  if (a.skewY !== undefined && !Number.isFinite(a.skewY)) a.skewY = 0;
   if (a.px !== undefined && !Number.isFinite(a.px)) a.px = 0;
   if (a.py !== undefined && !Number.isFinite(a.py)) a.py = 0;
   return a;
@@ -615,6 +626,8 @@ function animateRaw(c: Content, local: number): Animated {
     py: c.pivot?.y ?? 0,
     scaleX: t.scale * (t.stretchX ?? 1),
     scaleY: t.scale * (t.stretchY ?? 1),
+    skewX: t.skewX ?? 0,
+    skewY: t.skewY ?? 0,
     rotation: t.rotation,
     flipH: t.flipH,
     flipV: t.flipV,
@@ -649,6 +662,8 @@ function animateRaw(c: Content, local: number): Animated {
         a.py = chv(lane, 'py', local, c.pivot?.y ?? 0);
         a.scaleX = chv(lane, 'scaleX', local, t.scale) * (t.stretchX ?? 1);
         a.scaleY = chv(lane, 'scaleY', local, t.scale) * (t.stretchY ?? 1);
+        a.skewX = chv(lane, 'skewX', local, t.skewX ?? 0);
+        a.skewY = chv(lane, 'skewY', local, t.skewY ?? 0);
         a.rotation = chv(lane, 'rotation', local, t.rotation);
         break;
       case 'warp': {
