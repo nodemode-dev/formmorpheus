@@ -11,6 +11,8 @@ import type { ChannelSpec } from '../engine/keys';
 import type { Content, Ease, Key, KeyKind } from '../engine/types';
 import { el, q, setClass, setHidden, setText } from './dom';
 import { t } from './i18n';
+import { SpacePan } from './timeline-nav';
+import { wheelAlong, wheelPixels } from './wheel-delta';
 
 const PL = 56;
 const PT = 26;
@@ -41,6 +43,11 @@ const PRESETS: { id: Ease; label: string }[] = [
   { id: 'elastic', label: 'Elastic' },
   { id: 'overshoot', label: 'Overshoot' },
   { id: 'custom', label: 'Custom' },
+];
+
+const GRAPH_ZOOM: Array<[string, string]> = [
+  ['zh-fit', 'Fit the keys in time'], ['zh-out', 'Zoom the Graph out (time)'], ['zh-in', 'Zoom the Graph in (time)'],
+  ['zv-fit', 'Fit the values'], ['zv-out', 'Zoom the Graph out (values)'], ['zv-in', 'Zoom the Graph in (values)'],
 ];
 
 const CHEV = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
@@ -99,9 +106,12 @@ export class GraphEditor {
   private handles: HandlePt[] = [];
   private fitted = false;
   private chanKey = '';
+  /** Space held over the plot: a drag pans, as on the Timeline, and the Space does not start playback. */
+  private readonly space: SpacePan;
 
   constructor(host: HTMLElement, private readonly engine: Engine) {
     host.appendChild(this.root);
+    this.space = new SpacePan(engine, this.plot, this.root, () => this.isOpen);
     for (const p of PRESETS) {
       const b = el<HTMLButtonElement>('<button class="fm-gr-btn" type="button"></button>');
       b.textContent = p.label;
@@ -155,13 +165,35 @@ export class GraphEditor {
     if (first && lane) this.sel = { channel: first, frame: lane.channels[first][0].frame };
     this.fitted = false;
     setHidden(this.root, false);
+    this.labelZoom(true);
     this.schedule();
   }
 
   close(): void {
     this.drag = null;
     setHidden(this.root, true);
+    this.labelZoom(false);
     this.id = null;
+  }
+
+  /** While open, the Timeline's zoom buttons say what they do to the Graph; their own titles come back on close. */
+  private zoomTitles: Map<HTMLElement, string> | null = null;
+  private labelZoom(on: boolean): void {
+    const host = this.root.parentElement;
+    if (!host) return;
+    if (on && !this.zoomTitles) {
+      this.zoomTitles = new Map();
+      for (const [act, label] of GRAPH_ZOOM) {
+        const b = host.querySelector<HTMLElement>(`.fm-tl-zoom [data-act="${act}"]`);
+        if (!b) continue;
+        this.zoomTitles.set(b, b.title);
+        b.title = t(label);
+        b.setAttribute('aria-label', t(label));
+      }
+    } else if (!on && this.zoomTitles) {
+      for (const [b, was] of this.zoomTitles) { b.title = was; b.setAttribute('aria-label', was); }
+      this.zoomTitles = null;
+    }
   }
 
   private find(id: string): Content | null {
@@ -341,6 +373,7 @@ export class GraphEditor {
     const [x, y] = this.local(e);
     this.canvas.setPointerCapture(e.pointerId);
     if (e.button === 1) { this.beginPan(e); return; }
+    if (this.space.held) { this.space.take(); this.beginPan(e); return; }
     if (y < PT) { this.drag = { kind: 'scrub' }; this.scrubTo(x); return; }
     if (this.mode === 'value') {
       for (const hp of this.handles) {
@@ -449,21 +482,64 @@ export class GraphEditor {
     this.schedule();
   }
 
+  /**
+   * The Timeline's wheel rules: a plain wheel or a two-finger swipe pans (sideways along time, up and down along the
+   * values), Shift turns a mouse wheel sideways, Ctrl or Cmd (and a trackpad pinch) zooms time at the pointer, and Alt
+   * or Ctrl+Shift zooms the values at the pointer.
+   */
   private wheel(e: WheelEvent): void {
     e.preventDefault();
     const [x, y] = this.local(e);
-    const f = Math.exp(-e.deltaY * 0.0015);
-    if (e.shiftKey || e.altKey) {
-      const w = this.views[this.mode];
-      const anchor = this.yv(y);
-      const sc = Math.min(1e7, Math.max(1e-5, w.sc * f));
-      this.views[this.mode] = { sc, vc: anchor - (PT + this.ph / 2 - y) / sc };
-    } else {
-      const anchor = this.fx(x);
-      this.ppf = Math.min(400, Math.max(0.2, this.ppf * f));
-      this.t0 = anchor - (x - PL) / this.ppf;
-    }
+    const d = wheelPixels(e), along = wheelAlong(e);
+    const f = Math.exp(-along * 0.002);
+    if (e.altKey || (e.shiftKey && (e.ctrlKey || e.metaKey))) this.zoomValue(f, y);
+    else if (e.ctrlKey || e.metaKey) this.zoomTime(f, x);
+    else if (e.shiftKey || Math.abs(d.x) > Math.abs(d.y)) this.t0 += (e.shiftKey ? along : d.x) / this.ppf;
+    else { const w = this.views[this.mode]; this.views[this.mode] = { vc: w.vc - d.y / w.sc, sc: w.sc }; }
     this.schedule();
+  }
+
+  /** Time zoom by `f`, keeping the frame under `x` (default: the plot's middle) in place. */
+  zoomTime(f: number, x = PL + (this.w - PL - PR) / 2): void {
+    const anchor = this.fx(x);
+    this.ppf = Math.min(400, Math.max(0.2, this.ppf * f));
+    this.t0 = anchor - (x - PL) / this.ppf;
+    this.schedule();
+  }
+
+  /** Value zoom by `f`, keeping the value under `y` (default: the plot's middle) in place. */
+  zoomValue(f: number, y = PT + this.ph / 2): void {
+    const w = this.views[this.mode];
+    const anchor = this.yv(y);
+    const sc = Math.min(1e7, Math.max(1e-5, w.sc * f));
+    this.views[this.mode] = { sc, vc: anchor - (PT + this.ph / 2 - y) / sc };
+    this.schedule();
+  }
+
+  /** Fit only the frames (`time`) or only the values of the active channel, keeping the other axis as it is. */
+  fitAxis(axis: 'time' | 'value'): void {
+    const keepT = { t0: this.t0, ppf: this.ppf }, keepV = { ...this.views[this.mode] };
+    this.fit();
+    if (axis === 'time') this.views[this.mode] = keepV;
+    else { this.t0 = keepT.t0; this.ppf = keepT.ppf; }
+    this.schedule();
+  }
+
+  /**
+   * The Timeline's zoom controls while the Graph is open (the − ↔ + and − ↕ + buttons and the View zoom commands):
+   * time and value instead of the hidden Sequencer's time and track height. False when the Graph is closed.
+   */
+  zoomAct(act: string, factor?: number): boolean {
+    if (!this.isOpen || !this.content()) return false;
+    if (act === 'zh-in') this.zoomTime(factor ?? 1.4);
+    else if (act === 'zh-out') this.zoomTime(factor ?? 1 / 1.4);
+    else if (act === 'zh-fit') this.fitAxis('time');
+    else if (act === 'zv-in') this.zoomValue(factor ?? 1.25);
+    else if (act === 'zv-out') this.zoomValue(factor ?? 0.8);
+    else if (act === 'zv-fit') this.fitAxis('value');
+    else if (act === 'fit') this.fit();
+    else return false;
+    return true;
   }
 
   // ---- drawing -----------------------------------------------------------

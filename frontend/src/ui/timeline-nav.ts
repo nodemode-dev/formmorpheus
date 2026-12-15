@@ -38,11 +38,12 @@ export class SpacePan {
   private used = false;
   private over = false;
 
-  constructor(private readonly engine: Engine, body: HTMLElement, root: HTMLElement) {
+  /** `active`: whether `body` can take the Space now (a panel that hides while the pointer is over it gets no pointerleave). */
+  constructor(private readonly engine: Engine, body: HTMLElement, root: HTMLElement, active: () => boolean = () => true) {
     body.addEventListener('pointerenter', () => { this.over = true; });
     body.addEventListener('pointerleave', () => { this.over = false; });
     window.addEventListener('keydown', (e) => {
-      if (e.code !== 'Space' || !this.over || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !engine.movie) return;
+      if (e.code !== 'Space' || !this.over || !active() || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !engine.movie) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;   // a focused button does not block the hand (pointer is over the lanes)
       e.preventDefault();
