@@ -1,10 +1,10 @@
 ---
 name: formmorpheus
-description: "Works with FormMorpheus, the Form family's animation studio (Vite interface in frontend/, FastAPI engine in backend/, Tauri 2 shell in src-tauri/, iPad build in ios/). Use when driving FormMorpheus through its MCP server, reading or writing .fmo movie files or calling the engine's routes, choosing between browser and ffmpeg exports, adding an AI voice (voice-over, narration) or subtitles (captions), changing how the Stage boxes, picks or edits content, building the iPad app, or cutting a release. Trigger on FormMorpheus, formmorpheus, .fmo, ./formmorpheus, port 9494 or 5194, the formmorpheus MCP tools (get_context, list_movies, get_movie, get_movie_picture, manage_movie, export_movie, import_file, list_characters, add_character, list_voices, add_voice, list_subtitles, set_subtitles, comfy_status, comfy_workflows, comfy_job, comfy_generate, transform_content, list_commands, run_command), a selection box, skew or squash on the Stage, the window key, the dock, or ios/project.yml."
+description: "Works with FormMorpheus, the Form family's animation studio (Vite interface in frontend/, FastAPI engine in backend/, Tauri 2 shell in src-tauri/, iPad build in ios/). Use when driving FormMorpheus through its MCP server, reading or writing .fmo movie files or calling the engine's routes, choosing between browser and ffmpeg exports, adding an AI voice (voice-over, narration) or subtitles (captions), changing how the Stage or keyframes are edited, building the iPad app, or cutting a release. Trigger on FormMorpheus, formmorpheus, .fmo, ./formmorpheus, port 9494 or 5194, the formmorpheus MCP tools (get_context, list_movies, get_movie, get_movie_picture, manage_movie, export_movie, import_file, list_characters, add_character, list_voices, add_voice, list_subtitles, set_subtitles, comfy_status, comfy_workflows, comfy_job, comfy_generate, transform_content, retime_keys, list_commands, run_command), a selection box, skew or squash on the Stage, key stretch, the window key, the dock, or ios/project.yml."
 license: Apache-2.0
 metadata:
   author: nodemode-ai
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 # FormMorpheus
@@ -25,6 +25,7 @@ Load the one sub-skill that matches the task. Each folder holds a `SUB-SKILL.md`
 | Giving a movie a spoken voice: list_voices, add_voice, the three engines, `/api/voice` | `sub-skills/ai-voice` |
 | Subtitles on a movie: list_subtitles, set_subtitles, lines from AI voices, .srt and .vtt, the style | `sub-skills/subtitles` |
 | The Stage's boxes, picking and transforms: what box a content draws, parts inside animated groups, free scale, stretch and skew | `sub-skills/stage-editing` |
+| Picking, moving and stretching keyframes in Channels and the Sequencer, and retime_keys | `sub-skills/key-editing` |
 | Building and running the iPad app | `sub-skills/ipad-build` |
 | Cutting a release: version sites, changelog, commits | `sub-skills/releasing` |
 
