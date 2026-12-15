@@ -85,6 +85,9 @@ def start_engine() -> bool:
     if STATE["started"] or os.environ.get("FORMMORPHEUS_MCP_AUTOSTART", "1") == "0" or os.environ.get("FORMMORPHEUS_MCP_URL"):
         return False
     STATE["started"] = True
+    app = os.environ.get("FORMMORPHEUS_MCP_APP", "")
+    if app:
+        return start_app(app)
     backend = ROOT / "backend"
     py = next((p for p in (backend / "venv" / "bin" / "python", backend / "venv" / "Scripts" / "python.exe") if p.is_file()), None)
     if py is None:
@@ -106,6 +109,25 @@ def start_engine() -> bool:
         time.sleep(0.4)
         if ours(f"http://127.0.0.1:{port}", 1):
             STATE["base"] = f"http://127.0.0.1:{port}"
+            return True
+    return False
+
+
+def start_app(app: str) -> bool:
+    """The installed app's bridge (formmorpheus-engine mcp): no engine answers, so the app beside it is opened, and its
+    engine is waited for on the desktop app's ports."""
+    from app.core import startup
+
+    say(f"opening {app}; its engine answers once its window is up")
+    if not startup.open_app(Path(app)):
+        say("FormMorpheus could not be opened")
+        return False
+    deadline = time.time() + 60
+    while time.time() < deadline:
+        time.sleep(0.5)
+        found = next((b for b in candidates() if ours(b, 1)), None)
+        if found:
+            STATE["base"] = found
             return True
     return False
 

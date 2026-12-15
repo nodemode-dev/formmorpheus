@@ -98,6 +98,7 @@ pyinstaller --noconfirm --clean "$mode" --name formmorpheus-engine \
   --add-data "$src/frontend/dist${sep}frontend_dist" \
   --add-data "$src/backend/app/penlink_static${sep}app/penlink_static" \
   --add-data "$src/THIRD-PARTY-NOTICES.txt${sep}." \
+  --add-data "$src/setup/mcp_stdio.py${sep}." \
   --collect-submodules app --collect-submodules uvicorn --collect-submodules keyring --exclude-module readline \
   "${extra[@]}" \
   "$src/backend/formmorpheus_engine.py"
