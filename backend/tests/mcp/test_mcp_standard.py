@@ -305,7 +305,7 @@ def test_there_is_no_restore_without_a_claim_code(data_dir, monkeypatch):
 
 def test_every_tool_has_a_title_four_hints_and_no_extra_arguments(client):
     listed = rpc(client, "tools/list").json()["result"]["tools"]
-    assert len(listed) == 20
+    assert len(listed) == 21
     for t in listed:
         assert t["title"] and t["title"] != t["name"], t["name"]
         assert t["annotations"]["title"] == t["title"]

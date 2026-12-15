@@ -18,6 +18,7 @@ MAX_SIDE = 3840
 MIN_SIDE = 16
 MAX_FPS = 120
 ITEMS_PER_TRACK = 40
+KEYS_PER_LANE = 200
 
 
 class NotAMovie(ValueError):
@@ -60,6 +61,16 @@ def _walk(tracks, depth: int, counts: dict) -> list[dict]:
                 if isinstance(t.get(k), (int, float)) and not isinstance(t.get(k), bool) and t.get(k) not in (0, 1 if k.startswith("stretch") else 0):
                     item["transform"][k] = round(float(t[k]), 4)
             item["keyed"] = any(isinstance(l, dict) and l.get("kind") == "move" for l in c.get("keys") or [])
+            # each lane's key frames, counted from the content's own start, as retime_keys takes them
+            lanes = {}
+            for lane in c.get("keys") or []:
+                if not isinstance(lane, dict) or not isinstance(lane.get("channels"), dict):
+                    continue
+                frames = sorted({int(_num(k.get("frame"), 0)) for ch in lane["channels"].values() if isinstance(ch, list) for k in ch if isinstance(k, dict)})
+                if frames:
+                    lanes[str(lane.get("kind") or "")] = frames[:KEYS_PER_LANE]
+            if lanes:
+                item["keys"] = lanes
             if kind == "flipbook":
                 rows = [r for r in c.get("flip") or [] if isinstance(r, dict)]
                 item["flipRows"] = len(rows)
