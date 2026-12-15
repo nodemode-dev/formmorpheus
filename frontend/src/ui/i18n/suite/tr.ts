@@ -64,4 +64,13 @@ export const table: Record<string, string> = {
   "Termux did not answer: allow-external-apps may not be set.": "Termux yanıt vermedi: allow-external-apps ayarlanmamış olabilir.",
   "Termux did not run the command.": "Termux komutu çalıştırmadı.",
   "Termux refused the command: allow-external-apps is not set.": "Termux komutu reddetti: allow-external-apps ayarlanmamış.",
+  "Android, providers and the Assistant": "Android, sağlayıcılar ve Asistan",
+  "FormMorpheus on Android": "Android'de FormMorpheus",
+  "The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android's sheets.": "Bilgisayardaki pencere ve motorun aynısı, Android 14 ve sonrasında. Diğer uygulamalardan dosya açın ve dışa aktarımları Android sayfalarıyla gönderin.",
+  "The Assistant": "Asistan",
+  "Ask in words and it runs FormMorpheus's own commands in the open window, each one undoable. Turn it on in Preferences, Providers.": "Sözcüklerle isteyin, açık pencerede FormMorpheus'un kendi komutlarını çalıştırır; her biri geri alınabilir. Tercihler, Sağlayıcılar'dan açın.",
+  "Choose your language model": "Dil modelinizi seçin",
+  "Preferences, Providers picks the provider, model and key for the Assistant, from OpenCode and Anthropic to Ollama or your own.": "Tercihler, Sağlayıcılar Asistan için sağlayıcıyı, modeli ve anahtarı seçer; OpenCode ve Anthropic'ten Ollama'ya ya da kendinizinkine.",
+  "Own titlebar and a Window menu": "Kendi başlık çubuğu ve bir Pencere menüsü",
+  "On Windows and Linux FormMorpheus draws its own titlebar, and a new Window menu holds the panels and the terminal panel.": "Windows ve Linux'ta FormMorpheus kendi başlık çubuğunu çizer, yeni Pencere menüsü panelleri ve terminal panelini içerir.",
 };

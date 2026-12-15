@@ -64,4 +64,13 @@ export const table: Record<string, string> = {
   "Termux did not answer: allow-external-apps may not be set.": "Termux 沒有回應：可能未設定 allow-external-apps。",
   "Termux did not run the command.": "Termux 未執行該命令。",
   "Termux refused the command: allow-external-apps is not set.": "Termux 拒絕了該命令：未設定 allow-external-apps。",
+  "Android, providers and the Assistant": "Android、提供者與助理",
+  "FormMorpheus on Android": "Android 版 FormMorpheus",
+  "The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android's sheets.": "在 Android 14 及更新版本上，與電腦相同的視窗和引擎。可從其他 App 開啟檔案，並透過 Android 的面板傳送匯出內容。",
+  "The Assistant": "助理",
+  "Ask in words and it runs FormMorpheus's own commands in the open window, each one undoable. Turn it on in Preferences, Providers.": "用文字提出要求，它會在開啟的視窗中執行 FormMorpheus 自己的指令，每一步都可復原。在偏好設定的提供者中開啟。",
+  "Choose your language model": "選擇語言模型",
+  "Preferences, Providers picks the provider, model and key for the Assistant, from OpenCode and Anthropic to Ollama or your own.": "偏好設定的提供者用於選擇助理的提供者、模型和金鑰，從 OpenCode、Anthropic 到 Ollama 或你自己的。",
+  "Own titlebar and a Window menu": "自有標題列和視窗選單",
+  "On Windows and Linux FormMorpheus draws its own titlebar, and a new Window menu holds the panels and the terminal panel.": "在 Windows 和 Linux 上，FormMorpheus 繪製自己的標題列，新的視窗選單收納各面板和終端機面板。",
 };

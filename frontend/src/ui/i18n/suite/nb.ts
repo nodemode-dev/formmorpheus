@@ -64,4 +64,13 @@ export const table: Record<string, string> = {
   "Termux did not answer: allow-external-apps may not be set.": "Termux svarte ikke: allow-external-apps er kanskje ikke satt.",
   "Termux did not run the command.": "Termux kjørte ikke kommandoen.",
   "Termux refused the command: allow-external-apps is not set.": "Termux avviste kommandoen: allow-external-apps er ikke satt.",
+  "Android, providers and the Assistant": "Android, leverandører og Assistenten",
+  "FormMorpheus on Android": "FormMorpheus på Android",
+  "The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android's sheets.": "Samme vindu og motor som på en datamaskin, på Android 14 og nyere. Åpne filer fra andre apper, og send eksporter gjennom Androids ark.",
+  "The Assistant": "Assistenten",
+  "Ask in words and it runs FormMorpheus's own commands in the open window, each one undoable. Turn it on in Preferences, Providers.": "Spør med ord, så kjører den FormMorpheus sine egne kommandoer i det åpne vinduet, og hver kan angres. Slå den på under Innstillinger, Leverandører.",
+  "Choose your language model": "Velg språkmodell",
+  "Preferences, Providers picks the provider, model and key for the Assistant, from OpenCode and Anthropic to Ollama or your own.": "Innstillinger, Leverandører velger leverandør, modell og nøkkel for Assistenten, fra OpenCode og Anthropic til Ollama eller din egen.",
+  "Own titlebar and a Window menu": "Egen tittellinje og en Vindu-meny",
+  "On Windows and Linux FormMorpheus draws its own titlebar, and a new Window menu holds the panels and the terminal panel.": "På Windows og Linux tegner FormMorpheus sin egen tittellinje, og en ny Vindu-meny samler panelene og terminalpanelet.",
 };

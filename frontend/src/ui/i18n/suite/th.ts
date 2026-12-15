@@ -64,4 +64,13 @@ export const table: Record<string, string> = {
   "Termux did not answer: allow-external-apps may not be set.": "Termux ไม่ตอบ: อาจยังไม่ได้ตั้งค่า allow-external-apps",
   "Termux did not run the command.": "Termux ไม่ได้รันคำสั่ง",
   "Termux refused the command: allow-external-apps is not set.": "Termux ปฏิเสธคำสั่ง: ยังไม่ได้ตั้งค่า allow-external-apps",
+  "Android, providers and the Assistant": "Android ผู้ให้บริการ และผู้ช่วย",
+  "FormMorpheus on Android": "FormMorpheus บน Android",
+  "The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android's sheets.": "หน้าต่างและเอนจินเดียวกับบนคอมพิวเตอร์ บน Android 14 ขึ้นไป เปิดไฟล์จากแอปอื่นและส่งงานส่งออกผ่านแผ่นงานของ Android",
+  "The Assistant": "ผู้ช่วย",
+  "Ask in words and it runs FormMorpheus's own commands in the open window, each one undoable. Turn it on in Preferences, Providers.": "ขอเป็นคำพูด แล้วผู้ช่วยจะรันคำสั่งของ FormMorpheus เองในหน้าต่างที่เปิดอยู่ ทุกคำสั่งเลิกทำได้ เปิดได้ที่การตั้งค่า ผู้ให้บริการ",
+  "Choose your language model": "เลือกโมเดลภาษา",
+  "Preferences, Providers picks the provider, model and key for the Assistant, from OpenCode and Anthropic to Ollama or your own.": "การตั้งค่า ผู้ให้บริการ ใช้เลือกผู้ให้บริการ โมเดล และคีย์ของผู้ช่วย ตั้งแต่ OpenCode และ Anthropic ไปจนถึง Ollama หรือของคุณเอง",
+  "Own titlebar and a Window menu": "แถบชื่อเรื่องของตัวเองและเมนูหน้าต่าง",
+  "On Windows and Linux FormMorpheus draws its own titlebar, and a new Window menu holds the panels and the terminal panel.": "บน Windows และ Linux FormMorpheus วาดแถบชื่อเรื่องของตัวเอง และเมนูหน้าต่างใหม่รวมแผงต่างๆ และแผงเทอร์มินัล",
 };

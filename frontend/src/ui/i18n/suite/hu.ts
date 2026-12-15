@@ -64,4 +64,13 @@ export const table: Record<string, string> = {
   "Termux did not answer: allow-external-apps may not be set.": "A Termux nem válaszolt: lehet, hogy az allow-external-apps nincs beállítva.",
   "Termux did not run the command.": "A Termux nem futtatta a parancsot.",
   "Termux refused the command: allow-external-apps is not set.": "A Termux elutasította a parancsot: az allow-external-apps nincs beállítva.",
+  "Android, providers and the Assistant": "Android, szolgáltatók és az Asszisztens",
+  "FormMorpheus on Android": "FormMorpheus Androidon",
+  "The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android's sheets.": "Ugyanaz az ablak és motor, mint a számítógépen, Android 14 és újabb rendszeren. Nyisson meg fájlokat más alkalmazásokból, és küldje az exportokat az Android lapjain át.",
+  "The Assistant": "Az Asszisztens",
+  "Ask in words and it runs FormMorpheus's own commands in the open window, each one undoable. Turn it on in Preferences, Providers.": "Kérje szavakkal, és a FormMorpheus saját parancsait futtatja a nyitott ablakban, mindegyik visszavonható. Kapcsolja be a Beállítások, Szolgáltatók alatt.",
+  "Choose your language model": "Válasszon nyelvi modellt",
+  "Preferences, Providers picks the provider, model and key for the Assistant, from OpenCode and Anthropic to Ollama or your own.": "A Beállítások, Szolgáltatók választja ki az Asszisztens szolgáltatóját, modelljét és kulcsát, az OpenCode-tól és az Anthropictól az Ollamáig vagy a sajátjáig.",
+  "Own titlebar and a Window menu": "Saját címsor és Ablak menü",
+  "On Windows and Linux FormMorpheus draws its own titlebar, and a new Window menu holds the panels and the terminal panel.": "Windowson és Linuxon a FormMorpheus saját címsort rajzol, az új Ablak menü pedig a paneleket és a terminálpanelt tartalmazza.",
 };

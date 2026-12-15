@@ -64,4 +64,13 @@ export const table: Record<string, string> = {
   "Termux did not answer: allow-external-apps may not be set.": "Termux ने जवाब नहीं दिया: शायद allow-external-apps सेट नहीं है।",
   "Termux did not run the command.": "Termux ने कमांड नहीं चलाया।",
   "Termux refused the command: allow-external-apps is not set.": "Termux ने कमांड अस्वीकार किया: allow-external-apps सेट नहीं है।",
+  "Android, providers and the Assistant": "Android, प्रदाता और सहायक",
+  "FormMorpheus on Android": "Android पर FormMorpheus",
+  "The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android's sheets.": "कंप्यूटर जैसी ही विंडो और इंजन, Android 14 और नए पर। दूसरे ऐप्स से फ़ाइलें खोलें और Android की शीट से एक्सपोर्ट भेजें।",
+  "The Assistant": "सहायक",
+  "Ask in words and it runs FormMorpheus's own commands in the open window, each one undoable. Turn it on in Preferences, Providers.": "शब्दों में पूछें और यह खुली विंडो में FormMorpheus के अपने कमांड चलाता है, हर एक पूर्ववत किया जा सकता है। इसे प्राथमिकताएँ, प्रदाता में चालू करें।",
+  "Choose your language model": "अपना भाषा मॉडल चुनें",
+  "Preferences, Providers picks the provider, model and key for the Assistant, from OpenCode and Anthropic to Ollama or your own.": "प्राथमिकताएँ, प्रदाता सहायक के लिए प्रदाता, मॉडल और कुंजी चुनता है, OpenCode और Anthropic से Ollama या आपके अपने तक।",
+  "Own titlebar and a Window menu": "अपनी टाइटल बार और विंडो मेनू",
+  "On Windows and Linux FormMorpheus draws its own titlebar, and a new Window menu holds the panels and the terminal panel.": "Windows और Linux पर FormMorpheus अपनी टाइटल बार बनाता है, और नया विंडो मेनू पैनल और टर्मिनल पैनल रखता है।",
 };

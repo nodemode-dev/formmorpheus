@@ -64,4 +64,13 @@ export const table: Record<string, string> = {
   "Termux did not answer: allow-external-apps may not be set.": "Termux nije odgovorio: možda allow-external-apps nije podešeno.",
   "Termux did not run the command.": "Termux nije izvršio komandu.",
   "Termux refused the command: allow-external-apps is not set.": "Termux je odbio komandu: allow-external-apps nije podešeno.",
+  "Android, providers and the Assistant": "Android, dobavljači i Asistent",
+  "FormMorpheus on Android": "FormMorpheus na Androidu",
+  "The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android's sheets.": "Isti prozor i isti mehanizam kao na računaru, na Androidu 14 i novijem. Otvarajte datoteke iz drugih aplikacija i šaljite izvoze kroz Androidove listove.",
+  "The Assistant": "Asistent",
+  "Ask in words and it runs FormMorpheus's own commands in the open window, each one undoable. Turn it on in Preferences, Providers.": "Zatražite rečima i on pokreće FormMorpheusove komande u otvorenom prozoru, svaku je moguće opozvati. Uključite ga u Podešavanjima, Dobavljači.",
+  "Choose your language model": "Izaberite jezički model",
+  "Preferences, Providers picks the provider, model and key for the Assistant, from OpenCode and Anthropic to Ollama or your own.": "Podešavanja, Dobavljači biraju dobavljača, model i ključ za Asistenta, od OpenCode i Anthropic do Ollama ili vašeg.",
+  "Own titlebar and a Window menu": "Sopstvena naslovna traka i meni Prozor",
+  "On Windows and Linux FormMorpheus draws its own titlebar, and a new Window menu holds the panels and the terminal panel.": "Na Windowsu i Linuxu FormMorpheus crta sopstvenu naslovnu traku, a novi meni Prozor sadrži panele i panel terminala.",
 };

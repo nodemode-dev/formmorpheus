@@ -64,4 +64,13 @@ export const table: Record<string, string> = {
   "Termux did not answer: allow-external-apps may not be set.": "لم يرد Termux: ربما لم يُضبط allow-external-apps.",
   "Termux did not run the command.": "لم يشغّل Termux الأمر.",
   "Termux refused the command: allow-external-apps is not set.": "رفض Termux الأمر: لم يُضبط allow-external-apps.",
+  "Android, providers and the Assistant": "Android والمزوّدون والمساعد",
+  "FormMorpheus on Android": "FormMorpheus على Android",
+  "The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android's sheets.": "النافذة والمحرّك نفسهما كما على الحاسوب، على Android 14 وما بعده. افتح الملفات من التطبيقات الأخرى وأرسل الصادرات عبر أوراق Android.",
+  "The Assistant": "المساعد",
+  "Ask in words and it runs FormMorpheus's own commands in the open window, each one undoable. Turn it on in Preferences, Providers.": "اطلب بالكلمات فينفّذ أوامر FormMorpheus نفسها في النافذة المفتوحة، ويمكن التراجع عن كل منها. شغّله من التفضيلات، المزوّدون.",
+  "Choose your language model": "اختر نموذج اللغة",
+  "Preferences, Providers picks the provider, model and key for the Assistant, from OpenCode and Anthropic to Ollama or your own.": "تختار التفضيلات، المزوّدون المزوّد والنموذج والمفتاح للمساعد، من OpenCode وAnthropic إلى Ollama أو مزوّدك الخاص.",
+  "Own titlebar and a Window menu": "شريط عنوان خاص وقائمة نافذة",
+  "On Windows and Linux FormMorpheus draws its own titlebar, and a new Window menu holds the panels and the terminal panel.": "على Windows وLinux يرسم FormMorpheus شريط عنوانه الخاص، وتضم قائمة نافذة الجديدة اللوحات ولوحة الطرفية.",
 };

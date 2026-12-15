@@ -64,4 +64,13 @@ export const table: Record<string, string> = {
   "Termux did not answer: allow-external-apps may not be set.": "Termux hat nicht geantwortet: allow-external-apps ist vielleicht nicht gesetzt.",
   "Termux did not run the command.": "Termux hat den Befehl nicht ausgeführt.",
   "Termux refused the command: allow-external-apps is not set.": "Termux hat den Befehl abgelehnt: allow-external-apps ist nicht gesetzt.",
+  "Android, providers and the Assistant": "Android, Anbieter und der Assistent",
+  "FormMorpheus on Android": "FormMorpheus auf Android",
+  "The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android's sheets.": "Dasselbe Fenster und dieselbe Engine wie am Computer, auf Android 14 und neuer. Dateien aus anderen Apps öffnen und Exporte über die Android-Dialoge senden.",
+  "The Assistant": "Der Assistent",
+  "Ask in words and it runs FormMorpheus's own commands in the open window, each one undoable. Turn it on in Preferences, Providers.": "Fragen Sie in Worten, und er führt die Befehle von FormMorpheus im offenen Fenster aus, jeder lässt sich rückgängig machen. Einschalten unter Einstellungen, Anbieter.",
+  "Choose your language model": "Sprachmodell wählen",
+  "Preferences, Providers picks the provider, model and key for the Assistant, from OpenCode and Anthropic to Ollama or your own.": "Einstellungen, Anbieter legt Anbieter, Modell und Schlüssel für den Assistenten fest, von OpenCode und Anthropic bis Ollama oder einem eigenen.",
+  "Own titlebar and a Window menu": "Eigene Titelleiste und ein Fenster-Menü",
+  "On Windows and Linux FormMorpheus draws its own titlebar, and a new Window menu holds the panels and the terminal panel.": "Unter Windows und Linux zeichnet FormMorpheus eine eigene Titelleiste, und ein neues Fenster-Menü enthält die Bedienfelder und das Terminal-Bedienfeld.",
 };

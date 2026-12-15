@@ -64,4 +64,13 @@ export const table: Record<string, string> = {
   "Termux did not answer: allow-external-apps may not be set.": "Termux neodpověděl: allow-external-apps možná není nastaveno.",
   "Termux did not run the command.": "Termux příkaz nespustil.",
   "Termux refused the command: allow-external-apps is not set.": "Termux příkaz odmítl: allow-external-apps není nastaveno.",
+  "Android, providers and the Assistant": "Android, poskytovatelé a Asistent",
+  "FormMorpheus on Android": "FormMorpheus na Androidu",
+  "The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android's sheets.": "Stejné okno a jádro jako na počítači, na Androidu 14 a novějším. Otevírejte soubory z jiných aplikací a posílejte exporty přes nabídky Androidu.",
+  "The Assistant": "Asistent",
+  "Ask in words and it runs FormMorpheus's own commands in the open window, each one undoable. Turn it on in Preferences, Providers.": "Požádejte slovy a spustí vlastní příkazy FormMorpheus v otevřeném okně, každý lze vrátit zpět. Zapněte jej v Předvolbách, Poskytovatelé.",
+  "Choose your language model": "Zvolte jazykový model",
+  "Preferences, Providers picks the provider, model and key for the Assistant, from OpenCode and Anthropic to Ollama or your own.": "Předvolby, Poskytovatelé volí poskytovatele, model a klíč pro Asistenta, od OpenCode a Anthropic po Ollama nebo vlastního.",
+  "Own titlebar and a Window menu": "Vlastní titulní lišta a nabídka Okno",
+  "On Windows and Linux FormMorpheus draws its own titlebar, and a new Window menu holds the panels and the terminal panel.": "Ve Windows a Linuxu kreslí FormMorpheus vlastní titulní lištu a nová nabídka Okno obsahuje panely a panel terminálu.",
 };

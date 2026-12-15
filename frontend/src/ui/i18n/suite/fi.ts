@@ -64,4 +64,13 @@ export const table: Record<string, string> = {
   "Termux did not answer: allow-external-apps may not be set.": "Termux ei vastannut: allow-external-apps ei ehkä ole asetettu.",
   "Termux did not run the command.": "Termux ei suorittanut komentoa.",
   "Termux refused the command: allow-external-apps is not set.": "Termux hylkäsi komennon: allow-external-apps ei ole asetettu.",
+  "Android, providers and the Assistant": "Android, palveluntarjoajat ja Avustaja",
+  "FormMorpheus on Android": "FormMorpheus Androidilla",
+  "The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android's sheets.": "Sama ikkuna ja moottori kuin tietokoneella, Android 14:ssä ja uudemmissa. Avaa tiedostoja muista sovelluksista ja lähetä viennit Androidin valikoiden kautta.",
+  "The Assistant": "Avustaja",
+  "Ask in words and it runs FormMorpheus's own commands in the open window, each one undoable. Turn it on in Preferences, Providers.": "Pyydä sanoin, niin se suorittaa FormMorpheuksen omia komentoja avoimessa ikkunassa, ja jokaisen voi kumota. Ota se käyttöön kohdassa Asetukset, Palveluntarjoajat.",
+  "Choose your language model": "Valitse kielimalli",
+  "Preferences, Providers picks the provider, model and key for the Assistant, from OpenCode and Anthropic to Ollama or your own.": "Asetukset, Palveluntarjoajat valitsee Avustajan palveluntarjoajan, mallin ja avaimen, OpenCodesta ja Anthropicista Ollamaan tai omaasi.",
+  "Own titlebar and a Window menu": "Oma otsikkopalkki ja Ikkuna-valikko",
+  "On Windows and Linux FormMorpheus draws its own titlebar, and a new Window menu holds the panels and the terminal panel.": "Windowsissa ja Linuxissa FormMorpheus piirtää oman otsikkopalkkinsa, ja uusi Ikkuna-valikko sisältää paneelit ja pääteikkunapaneelin.",
 };

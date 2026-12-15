@@ -64,4 +64,13 @@ export const table: Record<string, string> = {
   "Termux did not answer: allow-external-apps may not be set.": "Termux no respondió: puede que allow-external-apps no esté definido.",
   "Termux did not run the command.": "Termux no ejecutó el comando.",
   "Termux refused the command: allow-external-apps is not set.": "Termux rechazó el comando: allow-external-apps no está definido.",
+  "Android, providers and the Assistant": "Android, proveedores y el Asistente",
+  "FormMorpheus on Android": "FormMorpheus en Android",
+  "The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android's sheets.": "La misma ventana y el mismo motor que en un ordenador, en Android 14 y posteriores. Abre archivos desde otras apps y envía exportaciones con las hojas de Android.",
+  "The Assistant": "El Asistente",
+  "Ask in words and it runs FormMorpheus's own commands in the open window, each one undoable. Turn it on in Preferences, Providers.": "Pide con palabras y ejecuta los propios comandos de FormMorpheus en la ventana abierta, cada uno se puede deshacer. Actívalo en Preferencias, Proveedores.",
+  "Choose your language model": "Elige tu modelo de lenguaje",
+  "Preferences, Providers picks the provider, model and key for the Assistant, from OpenCode and Anthropic to Ollama or your own.": "Preferencias, Proveedores elige el proveedor, el modelo y la clave del Asistente, desde OpenCode y Anthropic hasta Ollama o el tuyo propio.",
+  "Own titlebar and a Window menu": "Barra de título propia y un menú Ventana",
+  "On Windows and Linux FormMorpheus draws its own titlebar, and a new Window menu holds the panels and the terminal panel.": "En Windows y Linux FormMorpheus dibuja su propia barra de título, y un nuevo menú Ventana reúne los paneles y el panel de terminal.",
 };

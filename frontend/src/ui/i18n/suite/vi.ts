@@ -64,4 +64,13 @@ export const table: Record<string, string> = {
   "Termux did not answer: allow-external-apps may not be set.": "Termux không trả lời: có thể chưa đặt allow-external-apps.",
   "Termux did not run the command.": "Termux không chạy lệnh.",
   "Termux refused the command: allow-external-apps is not set.": "Termux từ chối lệnh: chưa đặt allow-external-apps.",
+  "Android, providers and the Assistant": "Android, nhà cung cấp và Trợ lý",
+  "FormMorpheus on Android": "FormMorpheus trên Android",
+  "The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android's sheets.": "Cùng cửa sổ và bộ máy như trên máy tính, trên Android 14 trở lên. Mở tệp từ ứng dụng khác và gửi bản xuất qua bảng chia sẻ của Android.",
+  "The Assistant": "Trợ lý",
+  "Ask in words and it runs FormMorpheus's own commands in the open window, each one undoable. Turn it on in Preferences, Providers.": "Yêu cầu bằng lời và nó chạy các lệnh của chính FormMorpheus trong cửa sổ đang mở, lệnh nào cũng hoàn tác được. Bật trong Tùy chọn, Nhà cung cấp.",
+  "Choose your language model": "Chọn mô hình ngôn ngữ",
+  "Preferences, Providers picks the provider, model and key for the Assistant, from OpenCode and Anthropic to Ollama or your own.": "Tùy chọn, Nhà cung cấp chọn nhà cung cấp, mô hình và khóa cho Trợ lý, từ OpenCode và Anthropic đến Ollama hoặc của riêng bạn.",
+  "Own titlebar and a Window menu": "Thanh tiêu đề riêng và menu Cửa sổ",
+  "On Windows and Linux FormMorpheus draws its own titlebar, and a new Window menu holds the panels and the terminal panel.": "Trên Windows và Linux FormMorpheus vẽ thanh tiêu đề riêng, và menu Cửa sổ mới chứa các bảng và bảng dòng lệnh.",
 };

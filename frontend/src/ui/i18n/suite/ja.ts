@@ -64,4 +64,13 @@ export const table: Record<string, string> = {
   "Termux did not answer: allow-external-apps may not be set.": "Termux が応答しません: allow-external-apps が設定されていない可能性があります。",
   "Termux did not run the command.": "Termux はコマンドを実行しませんでした。",
   "Termux refused the command: allow-external-apps is not set.": "Termux がコマンドを拒否しました: allow-external-apps が設定されていません。",
+  "Android, providers and the Assistant": "Android、プロバイダ、アシスタント",
+  "FormMorpheus on Android": "Android 版 FormMorpheus",
+  "The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android's sheets.": "Android 14 以降で、コンピュータと同じウインドウとエンジンが動きます。ほかのアプリからファイルを開き、書き出しは Android のシートで送れます。",
+  "The Assistant": "アシスタント",
+  "Ask in words and it runs FormMorpheus's own commands in the open window, each one undoable. Turn it on in Preferences, Providers.": "言葉で頼むと、開いているウインドウで FormMorpheus 自身のコマンドを実行します。どれも取り消せます。環境設定のプロバイダでオンにします。",
+  "Choose your language model": "言語モデルを選ぶ",
+  "Preferences, Providers picks the provider, model and key for the Assistant, from OpenCode and Anthropic to Ollama or your own.": "環境設定のプロバイダで、アシスタントのプロバイダ、モデル、キーを選びます。OpenCode や Anthropic から Ollama や独自のものまで。",
+  "Own titlebar and a Window menu": "独自のタイトルバーとウインドウメニュー",
+  "On Windows and Linux FormMorpheus draws its own titlebar, and a new Window menu holds the panels and the terminal panel.": "Windows と Linux では FormMorpheus が独自のタイトルバーを描き、新しいウインドウメニューにパネルとターミナルパネルがまとまります。",
 };

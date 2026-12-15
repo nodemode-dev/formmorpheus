@@ -64,4 +64,13 @@ export const table: Record<string, string> = {
   "Termux did not answer: allow-external-apps may not be set.": "Το Termux δεν απάντησε: ίσως δεν έχει οριστεί το allow-external-apps.",
   "Termux did not run the command.": "Το Termux δεν εκτέλεσε την εντολή.",
   "Termux refused the command: allow-external-apps is not set.": "Το Termux απέρριψε την εντολή: δεν έχει οριστεί το allow-external-apps.",
+  "Android, providers and the Assistant": "Android, πάροχοι και ο Βοηθός",
+  "FormMorpheus on Android": "Το FormMorpheus στο Android",
+  "The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android's sheets.": "Το ίδιο παράθυρο και η ίδια μηχανή όπως σε υπολογιστή, σε Android 14 και νεότερο. Ανοίξτε αρχεία από άλλες εφαρμογές και στείλτε εξαγωγές μέσω των φύλλων του Android.",
+  "The Assistant": "Ο Βοηθός",
+  "Ask in words and it runs FormMorpheus's own commands in the open window, each one undoable. Turn it on in Preferences, Providers.": "Ζητήστε με λέξεις και εκτελεί τις εντολές του FormMorpheus στο ανοιχτό παράθυρο, καθεμία αναιρέσιμη. Ενεργοποιήστε τον στις Προτιμήσεις, Πάροχοι.",
+  "Choose your language model": "Επιλέξτε γλωσσικό μοντέλο",
+  "Preferences, Providers picks the provider, model and key for the Assistant, from OpenCode and Anthropic to Ollama or your own.": "Οι Προτιμήσεις, Πάροχοι ορίζουν πάροχο, μοντέλο και κλειδί για τον Βοηθό, από το OpenCode και την Anthropic ως το Ollama ή δικό σας.",
+  "Own titlebar and a Window menu": "Δική του γραμμή τίτλου και μενού Παράθυρο",
+  "On Windows and Linux FormMorpheus draws its own titlebar, and a new Window menu holds the panels and the terminal panel.": "Σε Windows και Linux το FormMorpheus σχεδιάζει δική του γραμμή τίτλου, και ένα νέο μενού Παράθυρο περιέχει τα πάνελ και το πάνελ τερματικού.",
 };

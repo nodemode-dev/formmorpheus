@@ -64,4 +64,13 @@ export const table: Record<string, string> = {
   "Termux did not answer: allow-external-apps may not be set.": "Termux가 응답하지 않았습니다: allow-external-apps가 설정되지 않았을 수 있습니다.",
   "Termux did not run the command.": "Termux가 명령을 실행하지 않았습니다.",
   "Termux refused the command: allow-external-apps is not set.": "Termux가 명령을 거부했습니다: allow-external-apps가 설정되지 않았습니다.",
+  "Android, providers and the Assistant": "Android, 제공자, 어시스턴트",
+  "FormMorpheus on Android": "Android의 FormMorpheus",
+  "The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android's sheets.": "Android 14 이상에서 컴퓨터와 같은 창과 엔진이 동작합니다. 다른 앱에서 파일을 열고 Android 시트로 내보내기를 보낼 수 있습니다.",
+  "The Assistant": "어시스턴트",
+  "Ask in words and it runs FormMorpheus's own commands in the open window, each one undoable. Turn it on in Preferences, Providers.": "말로 요청하면 열린 창에서 FormMorpheus 자체 명령을 실행하며, 각각 실행 취소할 수 있습니다. 환경설정의 제공자에서 켭니다.",
+  "Choose your language model": "언어 모델 선택",
+  "Preferences, Providers picks the provider, model and key for the Assistant, from OpenCode and Anthropic to Ollama or your own.": "환경설정의 제공자에서 어시스턴트의 제공자, 모델, 키를 고릅니다. OpenCode와 Anthropic부터 Ollama나 직접 설정한 것까지.",
+  "Own titlebar and a Window menu": "자체 제목 표시줄과 창 메뉴",
+  "On Windows and Linux FormMorpheus draws its own titlebar, and a new Window menu holds the panels and the terminal panel.": "Windows와 Linux에서 FormMorpheus가 자체 제목 표시줄을 그리고, 새 창 메뉴에 패널과 터미널 패널이 모여 있습니다.",
 };

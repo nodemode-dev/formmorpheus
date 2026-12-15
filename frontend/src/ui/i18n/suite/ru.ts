@@ -64,4 +64,13 @@ export const table: Record<string, string> = {
   "Termux did not answer: allow-external-apps may not be set.": "Termux не ответил: возможно, не задан allow-external-apps.",
   "Termux did not run the command.": "Termux не выполнил команду.",
   "Termux refused the command: allow-external-apps is not set.": "Termux отклонил команду: allow-external-apps не задан.",
+  "Android, providers and the Assistant": "Android, провайдеры и Ассистент",
+  "FormMorpheus on Android": "FormMorpheus на Android",
+  "The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android's sheets.": "То же окно и тот же движок, что на компьютере, на Android 14 и новее. Открывайте файлы из других приложений и отправляйте экспорт через меню Android.",
+  "The Assistant": "Ассистент",
+  "Ask in words and it runs FormMorpheus's own commands in the open window, each one undoable. Turn it on in Preferences, Providers.": "Попросите словами, и он выполнит собственные команды FormMorpheus в открытом окне, каждую можно отменить. Включите его в Настройках, Провайдеры.",
+  "Choose your language model": "Выберите языковую модель",
+  "Preferences, Providers picks the provider, model and key for the Assistant, from OpenCode and Anthropic to Ollama or your own.": "Настройки, Провайдеры задают провайдера, модель и ключ для Ассистента, от OpenCode и Anthropic до Ollama или своего.",
+  "Own titlebar and a Window menu": "Собственная строка заголовка и меню Окно",
+  "On Windows and Linux FormMorpheus draws its own titlebar, and a new Window menu holds the panels and the terminal panel.": "В Windows и Linux FormMorpheus рисует собственную строку заголовка, а новое меню Окно содержит панели и панель терминала.",
 };
