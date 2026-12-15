@@ -34,6 +34,8 @@
 .cv-main.fm-main.is-frames.has-build.fr-build > .fm-split,
 .cv-main.fm-main.is-frames.has-build.fr-build > .fm-fr-grid,
 .cv-main.fm-main.is-frames.has-build.fr-build.is-seq > .fm-tl-host { grid-column: 1 / 4; }
+/* the shape strip floats over the Stage's top, so it moves with the Stage when the Build panel takes column 2 */
+.cv-main.fm-main.is-frames.has-build.fr-build > .fm-fr-shapebar:not([hidden]) { grid-column: 3; }
 
 /* the Timeline's tabs: Channels, Sequencer, Graph */
 .fm-tlx-tabs { display: inline-flex; flex: none; gap: 2px; padding: 2px; border-radius: var(--radius-md); background: var(--bg-tertiary); box-shadow: inset 0 0 0 1px var(--border-color); }
