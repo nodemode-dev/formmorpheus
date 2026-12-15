@@ -2,10 +2,21 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.77.0
-Last updated: 2026-12-15 · Groups in every mode, Graph navigation
+Current build version: v0.78.0
+Last updated: 2026-12-15 · Boxes that hug and follow
 
 ---
+
+## 0.78.0 · Boxes that hug and follow
+
+- refers-to: engine/vector-bounds.ts (new); engine/vector-paths.ts :: pathCache exported; ui/vector-hit.ts (new); ui/stage-world.ts :: leafBox, hugBox, screenMat; ui/inner-pick.ts :: ownBox, paints, drawnAt; ui/stage-view.ts :: pick; engine/transform.ts :: inGroup, postMatrix; styles/frames.css :: shape strip with the Build panel; ui/vector-editor.ts :: fm-vec-build; styles/vector.css
+- **Vector boxes.** `hugBox` returned early for `vector`, so a Vector drawing fell to `canvasOf`, the full frame; `leafBox` and `ownBox` had no vector case, so it added nothing to a group's box and was hit anywhere in the frame inside a group. `vecFrameBox` is the union of fills (`fillBounds`), brush strokes (`strokeBounds`, the outline already has the width) and paths (`pathBox` plus `linePad`: half the width, all of it for an Outside line, none for Inside, doubled for square ends or miter joins, a bound rather than the exact miter). Kept in a WeakMap per frame object and time; only drawings with keyed paths depend on time. `vectorFrameAt` mirrors the renderer's call (`srcFrame`, `vecIndexAt`, time since that drawing's start) so the box and the picture use the same pose.
+- **Blank drawings.** A null box keeps the full frame (hugBox's existing rule) and `drawnAt` answers true for them, so a new, empty drawing can still be clicked; inside a group an empty part is no target.
+- **Precise pick.** `vectorPaints` tests the renderer's own Path2D objects (`pathOf`, `pathCache`) with `isPointInPath` and, for path lines, `isPointInStroke` at the line's width plus the slop, on one 1x1 OffscreenCanvas context. Fills and brush outlines are sampled at the point and eight around it at the slop distance. `onSelected` still lets a press anywhere in a selected drawing's box drag it, so a hairline drawing is easy to move.
+- **Warp area unchanged.** `contentRect` (the Warp and Distort mesh space) stays the full canvas for Vector drawings: saved mesh offsets are in that space and moving it would bend existing warps.
+- **Parts in animated groups.** `screenMat` and `postMatrix` returned null unless `hasWorldFx` (camera or parent links), and for a member that dropped the group chain that `baseTop` already includes. `inGroup` lets a member always take it. Renderer calls are top-level (`e.container` null) or nested in a group's draw (`nested` true), so they keep returning null as before.
+- **Shape strip.** It is placed in grid column 2, the Stage's column; `.fr-build` moves the Stage to column 3 but had no rule for the strip.
+- **Build toggle in the vector bar.** Frames hides `.fm-fr-tools` while a drawing is docked, taking the Build button with it. A second `button[data-cmd="frames-build"]` in the control row goes through the app's global data-cmd handler and `syncChrome` (title, disabled), hidden outside Frames, lit with the panel open.
 
 ## 0.77.0 · Groups in every mode, Graph navigation
 
