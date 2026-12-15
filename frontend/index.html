@@ -149,6 +149,11 @@
     root.classList.add('has-caption-buttons', 'has-own-titlebar');
     if (/Linux/.test(navigator.platform)) root.classList.add('has-resize-edges');
   }
+  var form = window.__FORM_PLATFORM__;
+  if (form && form.os === 'android') {
+    root.setAttribute('data-platform', 'android');
+    root.setAttribute('data-form', form.form === 'desktop' || form.form === 'tablet' ? form.form : 'phone');
+  }
 })();
   </script>
   <link rel="stylesheet" href="/src/styles/fonts.css">
@@ -184,6 +189,7 @@
   <link rel="stylesheet" href="/src/dock/dock.css">
   <link rel="stylesheet" href="/src/styles/terminal.css">
   <link rel="stylesheet" href="/src/styles/dock-host.css">
+  <link rel="stylesheet" href="/src/styles/android.css">
 </head>
 <body>
   <div id="app"></div>

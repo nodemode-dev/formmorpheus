@@ -66,6 +66,9 @@ import '../ui/icons-morph';
 import { ASSISTANT, mountAssistant } from '../ui/assistant';
 import { PROVIDERS_SECTION } from '../ui/providers-settings';
 import type { DockAppTab } from '../dock/adapter';
+import { OLLAMA, TERMUX, mountOllama, mountTermux } from '../ui/android-dock';
+import { onAndroid } from '../platform/android';
+import { installAndroidShell } from '../platform/android-shell';
 import { MenuBar, PopupMenu, setMenuStyle, type MenuDef } from '../ui/menu';
 import { CreateMenu, type CreateItem } from '../ui/create-menu';
 import { openPaintOnCreate, setOpenPaintOnCreate } from '../ui/create-pref';
@@ -900,6 +903,10 @@ export function startApp(): void {
   reserveDock(platform.kind === 'ipad');
   const ownTabs: DockAppTab[] = [
     { id: ASSISTANT.id, label: t(ASSISTANT.label), icon: ICONS.agentChat, mount: (h) => mountAssistant(h, commands, () => menus, () => settings.show(PROVIDERS_SECTION)) },
+    ...(onAndroid() ? [
+      { id: TERMUX.id, label: t(TERMUX.label), icon: ICONS.terminal, mount: (h: HTMLElement) => mountTermux(h) },
+      { id: OLLAMA.id, label: t(OLLAMA.label), icon: ICONS.genNodes, mount: (h: HTMLElement) => mountOllama(h) },
+    ] : []),
   ];
   const showOwnTab = (id: string): void => {
     if (!dock) return;
@@ -924,6 +931,13 @@ export function startApp(): void {
     commands.add(
       { id: 'view-terminal', label: 'Terminal', icon: 'terminal', keys: ['Mod+`'], checked: () => dock.isOpen(), run: () => dock.toggle() },
       { id: 'assistant', label: 'Assistant', icon: 'agentChat', group: 'View', description: "Opens the Assistant in the terminal panel: ask in words, and it runs FormMorpheus's own commands with the provider chosen in Preferences, Providers.", run: () => showOwnTab(ASSISTANT.id) },
+    );
+    // Android runs no terminal or agent program in the app: Termux agents and Ollama are tabs of their own there
+    if (onAndroid()) commands.add(
+      { id: 'termux-agents', label: 'Termux Agents', icon: 'terminal', group: 'View', description: 'Opens the Termux agents tab: Claude Code, Codex, OpenCode or Grok Build started in Termux on this device.', run: () => showOwnTab(TERMUX.id) },
+      { id: 'ollama-tab', label: 'Ollama', icon: 'genNodes', group: 'View', description: 'Opens the Ollama tab: an Ollama server reached by its address, and the model the Assistant uses.', run: () => showOwnTab(OLLAMA.id) },
+    );
+    else commands.add(
       { id: 'new-terminal', label: 'New Terminal', icon: 'terminal', run: () => { void dock.newTerminal(); } },
       { id: 'claude-code', label: 'Claude Code', icon: 'agent', keys: ['Shift+Mod+`', 'Shift+Mod+~'], run: () => { void dock.show('claude'); } },
       ...INSTALLS.map(([kind, label]) => ({ id: `install-${kind}`, label, icon: 'terminal', group: 'View', run: () => { void dock.install(kind); } })),
@@ -956,7 +970,7 @@ export function startApp(): void {
     { label: 'Movie', items: ['movie-settings', 'fit-to-content', '-', 'play', 'prev-frame', 'next-frame', 'go-start', 'go-end', '-', 'loop-in', 'loop-out', 'loop-clear'] },
     { label: 'Content', items: [{ label: 'Add', items: ['add-drawing', 'add-flipbook', FLIP_FPS_MENU, 'add-text', ...SHAPE_CREATE_ITEMS, 'add-track', 'add-starter-scene', '-', 'import-photo', 'import-video', 'import-audio', 'import-file', '-', 'record-audio', 'ai-voice', 'subtitles'] }, '-', 'split', 'fill-duration', 'push-content-left', 'push-content-right', 'flip-order', '-', { label: 'Size on Stage', items: ['size-fit', 'size-fill', 'size-original', '-', { label: 'Default on import', items: ['import-size-fit', 'import-size-fill', 'import-size-original'] }] }, { label: 'Speed', items: ['reverse-clip', 'freeze-frame', 'speed-reset'] }, { label: 'Keyframe tools', items: ['key-reverse', '-', 'keys-loop', 'keys-pingpong', 'keys-cycle', '-', 'keys-orient', 'keys-thin'] }, '-', 'group', 'ungroup', 'character.make', 'character.save', 'character.mouth', 'character.builder', 'character.builder-edit', { label: 'Actions', items: ACTION_MENU_ITEMS }] },
     { label: 'View', items: ['home', '-', 'mode-compose', 'mode-perform', 'mode-keyframe', '-', 'multi-select', 'timeline-in', 'timeline-out', 'timeline-in-h', 'timeline-out-h', 'timeline-in-v', 'timeline-out-v', 'timeline-fit', 'timeline-zoom-selection', 'timeline-zoom-loop', 'timeline-headers', 'timeline-collapse', 'timeline-expand', 'track-lock', 'timeline-snap', 'snap-seconds', 'timeline-ruler-drag', 'preview-sounds', 'marker-add', 'marker-prev', 'marker-next', 'beat-markers', 'marker-clear', '-', 'stage-options', { label: 'Stage', items: ['stage-zoom-in', 'stage-zoom-out', 'stage-fit', 'stage-zoom-100', '-', 'stage-rotate-left', 'stage-rotate-right', 'stage-rotate-reset', '-', 'stage-background', 'stage-timecode'] }, 'stage-fullscreen', SCALE_MENU, '-', 'search', ...(platform.kind === 'ipad' ? [] : ['-', 'chrome-hide-menu', 'chrome-hide-status', ...(onLinuxDesktop() ? ['desktop-titlebar'] : [])])] },
-    { label: 'Window', items: ['graph-editor', 'media-bin', 'characters-panel', 'build-panel', ...(dock ? ['-', 'view-terminal', 'assistant', 'new-terminal', 'claude-code', INSTALL_MENU] : [])] },
+    { label: 'Window', items: ['graph-editor', 'media-bin', 'characters-panel', 'build-panel', ...(!dock ? [] : onAndroid() ? ['-', 'view-terminal', 'assistant', 'termux-agents', 'ollama-tab'] : ['-', 'view-terminal', 'assistant', 'new-terminal', 'claude-code', INSTALL_MENU])] },
     { label: 'Help', items: ['help-center', 'help', 'help-tutorials', 'help-idea', 'help-web', 'whats-new', 'tour', '-', 'reset-examples', '-', 'about'] },
   );
   const syncRecentCommands = (): void => {
@@ -1010,6 +1024,9 @@ export function startApp(): void {
   if (platform.kind === 'ipad') {
     installIpadMenu({ commands, menus: () => menus, paintOpen: () => paint.isOpen(), onChange: (fn) => { for (const ev of ['movie', 'selection', 'history', 'mode', 'playing', 'projects', 'saved'] as const) engine.on(ev, fn); } });
     installIpadShell({ engine, openFromLibrary, openFromPath, importFile: (file) => importFiles([file], { preview: true }) });
+  }
+  if (onAndroid()) {
+    installAndroidShell({ engine, openFromPath, importFile: (file) => importFiles([file], { preview: true }) });
   }
 
   new TitleTools(q(root, '.cv-titlebar'), { commands });

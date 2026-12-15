@@ -1,4 +1,5 @@
-import type { ConsentChoice, ConsentRequest, DockAdapter, DockAgentStatus, DockAppTab, DockChannel, DockProgram, DockState, DockTerminal, PtyKind, StoredChoice, StoredChoiceState } from './dock/adapter';
+import type { ConsentChoice, ConsentRequest, DockAdapter, DockAgentStatus, DockAppTab, DockChannel, DockOpen, DockProgram, DockState, DockTerminal, PtyKind, StoredChoice, StoredChoiceState } from './dock/adapter';
+import { onAndroid } from './platform/android';
 import { socketUrl, windowKey } from './io/window-key';
 import { isMac } from './ui/dom';
 import { t } from './ui/i18n';
@@ -171,7 +172,7 @@ export function formmorpheusDock(host: DockHost): DockAdapter<OwnKind> {
     isDockChord: (e) => mod(e) && !e.altKey && !e.shiftKey && e.code === 'Backquote' && !(host.layerOpen() && !inDock(e)),
     chordLabel: () => `${isMac ? 'Cmd' : 'Ctrl'}+\``,
     passKey: (e) => mod(e) && e.shiftKey && !e.altKey && e.code === 'Backquote',
-    tabs: () => ({ builtin: ['shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'], own: host.own() }),
+    tabs: () => ({ builtin: onAndroid() ? [] : ['shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'], own: host.own() }),
     classes: { iconButton: 'cv-tt-btn', button: 'cv-btn', primaryButton: 'cv-btn-primary', input: 'cv-input', select: 'cv-input', note: 'cv-note' },
     t: (_key, english) => t(english),
     onTheme: (handler) => { document.addEventListener('nm:ui-settings-changed', handler); },
@@ -187,7 +188,7 @@ export function formmorpheusDock(host: DockHost): DockAdapter<OwnKind> {
         return err.status === 502 || err.status === 503 || err.status === 504 ? 'unreachable' : null;
       },
     },
-    firstRun: () => host.firstRun(),
+    firstRun: () => host.firstRun() && !onAndroid(),
     terminal: {
       list: async () => (await call<{ terminals: EngineTerminal[] }>('/api/terminal')).terminals.map(record),
       open: async (kind, o) => {
@@ -204,6 +205,7 @@ export function formmorpheusDock(host: DockHost): DockAdapter<OwnKind> {
     },
     agentStatus: async () => {
       let said: Partial<Record<DockProgram | OwnKind, { installed?: unknown; version?: unknown; install?: unknown; signedIn?: unknown; said?: unknown; label?: unknown }>>;
+      if (onAndroid()) return null;
       try { said = await call('/api/agent/status'); } catch { return null; }
       const out: DockAgentStatus<OwnKind> = {};
       for (const kind of PROGRAM_KINDS) {
@@ -212,7 +214,7 @@ export function formmorpheusDock(host: DockHost): DockAdapter<OwnKind> {
       }
       return out;
     },
-    install: async (kind, o) => record(await call<EngineTerminal>('/api/agents/install', 'POST', { kind, cols: o.cols, rows: o.rows })),
+    ...(onAndroid() ? {} : { install: async (kind: DockProgram | OwnKind, o: DockOpen) => record(await call<EngineTerminal>('/api/agents/install', 'POST', { kind, cols: o.cols, rows: o.rows })) }),
     consent: { subscribe: (add, withdraw) => outsideAgents.subscribe(add, withdraw), answer: (id, answer) => outsideAgents.answer(id, answer) },
     storedChoice: { get: () => outsideAgents.get(), set: (value) => outsideAgents.set(value) },
     openSettings: () => host.openSettings(),
