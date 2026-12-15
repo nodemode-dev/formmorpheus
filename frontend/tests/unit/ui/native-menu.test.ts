@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { MENUS_IN_WINDOW_KEY, accelerator, menusInWindow, textFieldFocused } from '@src/ui/native-menu';
+import { accelerator, textFieldFocused } from '@src/ui/native-menu';
 
 describe('accelerator', () => {
   it('returns null when there is no key combination', () => {
@@ -38,18 +38,6 @@ describe('accelerator', () => {
     expect(accelerator('Mod+ArrowLeft')).toBeNull();
     expect(accelerator('Mod+/')).toBeNull();
     expect(accelerator('Mod+ab')).toBeNull();
-  });
-});
-
-describe('menusInWindow', () => {
-  afterEach(() => { localStorage.clear(); });
-
-  it('is on only when the saved flag is 1', () => {
-    expect(menusInWindow()).toBe(false);
-    localStorage.setItem(MENUS_IN_WINDOW_KEY, '1');
-    expect(menusInWindow()).toBe(true);
-    localStorage.setItem(MENUS_IN_WINDOW_KEY, '0');
-    expect(menusInWindow()).toBe(false);
   });
 });
 

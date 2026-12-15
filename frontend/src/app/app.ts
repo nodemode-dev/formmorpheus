@@ -31,7 +31,7 @@ import { ShapePanel } from '../ui/shape-panel';
 import { shapeCommands, SHAPE_CREATE_ITEMS } from '../ui/shape-commands';
 import { characterCommands, selectedCharacter } from '../ui/character-commands';
 import { setupSourceLink } from './source-link';
-import { CaptionButtons, wantsCustomTitleBar } from '../ui/caption-buttons';
+import { CaptionButtons, onLinuxDesktop } from '../ui/caption-buttons';
 import { CommandPalette } from '../ui/command-palette';
 import { Commands, type Command } from '../ui/commands';
 import { ContentMenu } from '../ui/content-menu';
@@ -70,7 +70,7 @@ import { MenuBar, PopupMenu, setMenuStyle, type MenuDef } from '../ui/menu';
 import { CreateMenu, type CreateItem } from '../ui/create-menu';
 import { openPaintOnCreate, setOpenPaintOnCreate } from '../ui/create-pref';
 import { MovieSettings } from '../ui/movie-settings';
-import { MENUS_IN_WINDOW_KEY, NativeMenus, menusInWindow, wantsNativeMenus } from '../ui/native-menu';
+import { NativeMenus, wantsNativeMenus } from '../ui/native-menu';
 import { NewMovieDialog } from '../ui/new-movie-dialog';
 import { StarterSceneDialog } from '../ui/starter-scene-dialog';
 import { addStarterSceneToMovie, buildSceneMovie } from '../io/starter-scenes';
@@ -160,9 +160,6 @@ const SCALE_MENU = { label: 'Interface Size', items: ['ui-zoom-in', 'ui-zoom-out
 /** The Create menu: what to make, then what to bring in. */
 /** Under the card's More row: what the four tiles and three rows leave out. */
 const CREATE_MORE: CreateItem[] = [FLIP_FPS_MENU, 'add-vector', ...SHAPE_CREATE_ITEMS, '-', 'import-audio', 'record-audio', 'ai-voice', 'subtitles', ...(platform.kind === 'ipad' ? [] : ['-', 'comfy-generate']), '-', 'create-opens-paint'];
-const CUSTOM_TITLE_KEY ='formmorpheus.customTitleBar';
-const stored = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
-const store = (k: string, v: string): void => { try { localStorage.setItem(k, v); } catch { /* this session only */ } };
 
 export function startApp(): void {
   const host = document.getElementById('app') as HTMLElement;
@@ -830,8 +827,7 @@ export function startApp(): void {
     { id: 'movie-settings', label: 'Movie Settings...', keys: ['Mod+J'], enabled: has, run: () => movieSettings.toggle(q(root, '[data-act="settings"]')) },
     { id: 'fit-to-content', label: 'Fit Duration to Content', enabled: has, run: () => engine.run('Fit to Content', (m) => ops.fitToContent(m)) },
     { id: 'recovery', label: 'Restore Last Recovery Point', enabled: () => engine.history.recovery.length > 0, run: () => { const r = engine.history.recovery[0]; if (r) engine.restoreRecovery(r.id); } },
-    { id: 'menus-in-window', label: 'Menus in Window', enabled: () => '__TAURI_INTERNALS__' in window && /Mac/.test(navigator.platform), checked: menusInWindow, run: () => { const on = !menusInWindow(); store(MENUS_IN_WINDOW_KEY, on ? '1' : '0'); toast(on ? 'The menus stay in the window from the next start.' : 'The menus go to the menu bar from the next start.'); } },
-    { id: 'custom-title-bar', label: 'Custom Title Bar', enabled: wantsCustomTitleBar, checked: () => stored(CUSTOM_TITLE_KEY) === '1', run: () => { store(CUSTOM_TITLE_KEY, stored(CUSTOM_TITLE_KEY) === '1' ? '0' : '1'); captions.sync(); } },
+    { id: 'desktop-titlebar', label: "Use the Desktop's Titlebar", group: 'View', description: "Linux: the desktop's own title bar instead of FormMorpheus's, with the menus in a row of their own under it.", enabled: onLinuxDesktop, checked: () => !captions.active, run: () => { void captions.useDesktopTitlebar(captions.active); } },
     { id: 'help', label: 'FormMorpheus Manual', keys: ['F1'], run: () => { helpView ??= new HelpView((c) => { commands.run(c); }); helpView.show(); } },
     { id: 'about', label: 'About FormMorpheus', run: () => aboutDialog.show() },
   ];
@@ -959,7 +955,8 @@ export function startApp(): void {
     { label: 'Edit', items: ['undo', 'redo', '-', 'cut', 'copy', 'paste', 'duplicate', 'duplicate-after', 'delete', '-', 'select-all', 'deselect', '-', 'recovery', 'recovery-points', 'recover-lost', '-', 'shortcuts', ...(platform.features.penLink ? ['pen-link'] : []), 'settings'] },
     { label: 'Movie', items: ['movie-settings', 'fit-to-content', '-', 'play', 'prev-frame', 'next-frame', 'go-start', 'go-end', '-', 'loop-in', 'loop-out', 'loop-clear'] },
     { label: 'Content', items: [{ label: 'Add', items: ['add-drawing', 'add-flipbook', FLIP_FPS_MENU, 'add-text', ...SHAPE_CREATE_ITEMS, 'add-track', 'add-starter-scene', '-', 'import-photo', 'import-video', 'import-audio', 'import-file', '-', 'record-audio', 'ai-voice', 'subtitles'] }, '-', 'split', 'fill-duration', 'push-content-left', 'push-content-right', 'flip-order', '-', { label: 'Size on Stage', items: ['size-fit', 'size-fill', 'size-original', '-', { label: 'Default on import', items: ['import-size-fit', 'import-size-fill', 'import-size-original'] }] }, { label: 'Speed', items: ['reverse-clip', 'freeze-frame', 'speed-reset'] }, { label: 'Keyframe tools', items: ['key-reverse', '-', 'keys-loop', 'keys-pingpong', 'keys-cycle', '-', 'keys-orient', 'keys-thin'] }, '-', 'group', 'ungroup', 'character.make', 'character.save', 'character.mouth', 'character.builder', 'character.builder-edit', { label: 'Actions', items: ACTION_MENU_ITEMS }] },
-    { label: 'View', items: ['home', '-', 'mode-compose', 'mode-perform', 'mode-keyframe', '-', 'multi-select', 'timeline-in', 'timeline-out', 'timeline-in-h', 'timeline-out-h', 'timeline-in-v', 'timeline-out-v', 'timeline-fit', 'timeline-zoom-selection', 'timeline-zoom-loop', 'timeline-headers', 'timeline-collapse', 'timeline-expand', 'track-lock', 'timeline-snap', 'snap-seconds', 'timeline-ruler-drag', 'preview-sounds', 'marker-add', 'marker-prev', 'marker-next', 'beat-markers', 'marker-clear', 'graph-editor', 'media-bin', 'characters-panel', 'build-panel', '-', 'stage-options', { label: 'Stage', items: ['stage-zoom-in', 'stage-zoom-out', 'stage-fit', 'stage-zoom-100', '-', 'stage-rotate-left', 'stage-rotate-right', 'stage-rotate-reset', '-', 'stage-background', 'stage-timecode'] }, 'stage-fullscreen', SCALE_MENU, ...(dock ? ['-', 'view-terminal', 'assistant', 'new-terminal', 'claude-code', INSTALL_MENU] : []), '-', 'search', ...(platform.kind === 'ipad' ? [] : ['-', 'chrome-hide-menu', 'chrome-hide-status', 'menus-in-window', 'custom-title-bar'])] },
+    { label: 'View', items: ['home', '-', 'mode-compose', 'mode-perform', 'mode-keyframe', '-', 'multi-select', 'timeline-in', 'timeline-out', 'timeline-in-h', 'timeline-out-h', 'timeline-in-v', 'timeline-out-v', 'timeline-fit', 'timeline-zoom-selection', 'timeline-zoom-loop', 'timeline-headers', 'timeline-collapse', 'timeline-expand', 'track-lock', 'timeline-snap', 'snap-seconds', 'timeline-ruler-drag', 'preview-sounds', 'marker-add', 'marker-prev', 'marker-next', 'beat-markers', 'marker-clear', '-', 'stage-options', { label: 'Stage', items: ['stage-zoom-in', 'stage-zoom-out', 'stage-fit', 'stage-zoom-100', '-', 'stage-rotate-left', 'stage-rotate-right', 'stage-rotate-reset', '-', 'stage-background', 'stage-timecode'] }, 'stage-fullscreen', SCALE_MENU, '-', 'search', ...(platform.kind === 'ipad' ? [] : ['-', 'chrome-hide-menu', 'chrome-hide-status', ...(onLinuxDesktop() ? ['desktop-titlebar'] : [])])] },
+    { label: 'Window', items: ['graph-editor', 'media-bin', 'characters-panel', 'build-panel', ...(dock ? ['-', 'view-terminal', 'assistant', 'new-terminal', 'claude-code', INSTALL_MENU] : [])] },
     { label: 'Help', items: ['help-center', 'help', 'help-tutorials', 'help-idea', 'help-web', 'whats-new', 'tour', '-', 'reset-examples', '-', 'about'] },
   );
   const syncRecentCommands = (): void => {
@@ -1006,7 +1003,7 @@ export function startApp(): void {
   const menubar = new MenuBar(q(root, '.cv-menubar'), commands, menus);
   if (wantsNativeMenus()) {
     const native = new NativeMenus(commands, () => menus);
-    void native.build().catch(() => undefined);
+    void native.build().catch(() => toast(t('The menu bar could not be built; every command is still in Search Commands (Cmd+K).'), 'error'));
     for (const ev of ['movie', 'selection', 'history', 'mode', 'playing'] as const) engine.on(ev, () => native.refresh());
     engine.on('projects', () => { void native.build().catch(() => undefined); });
   }
@@ -1016,7 +1013,7 @@ export function startApp(): void {
   }
 
   new TitleTools(q(root, '.cv-titlebar'), { commands });
-  const captions = new CaptionButtons(q(root, '.cv-titlebar'), () => stored(CUSTOM_TITLE_KEY) === '1');
+  const captions = new CaptionButtons(q(root, '.cv-titlebar'));
   enhanceAllSelects();
 
   const docTitle = q(root, '.cv-tb-doc');

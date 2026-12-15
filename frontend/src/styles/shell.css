@@ -554,6 +554,21 @@ body.narrow-options { --cv-options-h: 32px; }
 .cv-caption-btn { width: var(--cv-titlebar-h); height: 100%; display: grid; place-items: center; border: 0; background: transparent; color: var(--text-secondary); cursor: default; }
 .cv-caption-btn:hover { background: var(--border-light); color: var(--text-primary); }
 .cv-caption-btn.is-close:hover { background: var(--danger); color: var(--text-on-danger); }
+/* The app icon at the start of the own title bar, and the resize edges of the frameless window on Linux. */
+.fm-tb-icon { display: none; }
+.has-own-titlebar .fm-tb-icon { display: block; position: absolute; inset-inline-start: var(--space-3); top: 50%; width: 18px; height: 18px; transform: translateY(-50%); pointer-events: none; }
+.has-own-titlebar .cv-titlebar { padding-inline-start: calc(var(--space-3) * 2 + 18px); }
+.fm-resize-edges { display: none; }
+.has-resize-edges .fm-resize-edges { display: block; }
+.fm-resize { position: fixed; z-index: var(--z-debug); }
+.fm-resize[data-dir="North"] { top: 0; left: 6px; right: 6px; height: 4px; cursor: n-resize; }
+.fm-resize[data-dir="South"] { bottom: 0; left: 6px; right: 6px; height: 4px; cursor: s-resize; }
+.fm-resize[data-dir="West"] { left: 0; top: 6px; bottom: 6px; width: 4px; cursor: w-resize; }
+.fm-resize[data-dir="East"] { right: 0; top: 6px; bottom: 6px; width: 4px; cursor: e-resize; }
+.fm-resize[data-dir="NorthWest"] { top: 0; left: 0; width: 6px; height: 6px; cursor: nw-resize; }
+.fm-resize[data-dir="NorthEast"] { top: 0; right: 0; width: 6px; height: 6px; cursor: ne-resize; }
+.fm-resize[data-dir="SouthWest"] { bottom: 0; left: 0; width: 6px; height: 6px; cursor: sw-resize; }
+.fm-resize[data-dir="SouthEast"] { bottom: 0; right: 0; width: 6px; height: 6px; cursor: se-resize; }
 /* A select shown as the target's menu (ui/dropdown.ts; s21, s23): the button, a rounded list, grey headings, a tick. */
 .cv-dd-native { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0; pointer-events: none; }
 .cv-dd-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; height: 28px; padding: 0 8px 0 10px; border: 1px solid var(--line-2); border-radius: var(--radius-md); background: var(--surface-2); color: var(--text-primary); font: inherit; font-size: 13px; cursor: pointer; }

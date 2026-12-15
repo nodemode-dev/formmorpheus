@@ -141,6 +141,16 @@
   } catch (e) { root.setAttribute('data-ft-dock', 'closed'); }
 })();
   </script>
+  <script>
+(function () {
+  var root = document.documentElement, tauri = '__TAURI_INTERNALS__' in window;
+  if (tauri && /Mac/.test(navigator.platform)) root.classList.add('has-overlay-titlebar', 'has-native-menus');
+  else if (tauri && window.__FORMMORPHEUS_TITLEBAR === 'own') {
+    root.classList.add('has-caption-buttons', 'has-own-titlebar');
+    if (/Linux/.test(navigator.platform)) root.classList.add('has-resize-edges');
+  }
+})();
+  </script>
   <link rel="stylesheet" href="/src/styles/fonts.css">
   <link rel="stylesheet" href="/src/styles/tokens.css">
   <link rel="stylesheet" href="/src/styles/shell.css">
