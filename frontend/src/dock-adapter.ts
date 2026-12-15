@@ -1,4 +1,4 @@
-import type { ConsentChoice, ConsentRequest, DockAdapter, DockAgentStatus, DockChannel, DockProgram, DockState, DockTerminal, PtyKind, StoredChoice, StoredChoiceState } from './dock/adapter';
+import type { ConsentChoice, ConsentRequest, DockAdapter, DockAgentStatus, DockAppTab, DockChannel, DockProgram, DockState, DockTerminal, PtyKind, StoredChoice, StoredChoiceState } from './dock/adapter';
 import { socketUrl, windowKey } from './io/window-key';
 import { isMac } from './ui/dom';
 import { t } from './ui/i18n';
@@ -13,6 +13,8 @@ const NOTES = ['You can turn this off any time in Preferences, Agents.'];
 
 export interface DockHost {
   context(): string;
+  /** The app's own tabs beside the terminals: the Assistant everywhere, and Termux agents and Ollama on Android. */
+  own(): DockAppTab[];
   openSettings(): void;
   layerOpen(): boolean;
   firstRun(): boolean;
@@ -164,7 +166,7 @@ export function formmorpheusDock(host: DockHost): DockAdapter<OwnKind> {
     isDockChord: (e) => mod(e) && !e.altKey && !e.shiftKey && e.code === 'Backquote' && !(host.layerOpen() && !inDock(e)),
     chordLabel: () => `${isMac ? 'Cmd' : 'Ctrl'}+\``,
     passKey: (e) => mod(e) && e.shiftKey && !e.altKey && e.code === 'Backquote',
-    tabs: () => ({ builtin: ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'] }),
+    tabs: () => ({ builtin: ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'], own: host.own() }),
     classes: { iconButton: 'cv-tt-btn', button: 'cv-btn', primaryButton: 'cv-btn-primary', input: 'cv-input', select: 'cv-input', note: 'cv-note' },
     t: (_key, english) => t(english),
     onTheme: (handler) => { document.addEventListener('nm:ui-settings-changed', handler); },
