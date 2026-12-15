@@ -7,7 +7,7 @@ Last updated: 2026-11-22 · the release builds for macOS and Linux finish
 
 ---
 
-## v0.78.0 · the window's own titlebar decided when the window is built
+## v0.81.0 · the window's own titlebar decided when the window is built
 
 - refers-to: src/titlebar.rs (new) :: FILE, desktop_titlebar, decorated, script, titlebar_get, titlebar_set; src/main.rs :: mod titlebar, build_main (initialization_script, decorations), invoke_handler; build.rs :: APP_COMMANDS; capabilities/default.json :: allow-titlebar-get, allow-titlebar-set, core:window:allow-start-resize-dragging
 - kind: decision

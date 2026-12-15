@@ -55,12 +55,12 @@ def _move_legacy() -> None:
         try:
             form_secrets.migrate_plain(name, old)
         except form_secrets.SecretsError as err:
-            log.warning("a key kept before 0.78.0 (%s) stays where it was: %s", name, err)
+            log.warning("a key kept before 0.81.0 (%s) stays where it was: %s", name, err)
             continue
         try:
             ring.delete_password(LEGACY_SERVICE, account)
         except Exception:
-            log.warning("a key kept before 0.78.0 (%s) was moved, and its old copy could not be removed", name)
+            log.warning("a key kept before 0.81.0 (%s) was moved, and its old copy could not be removed", name)
 
 
 def ready() -> None:

@@ -1,4 +1,4 @@
-// Providers, the Assistant, the terminal panel's new programs, the titlebar and Android (0.78.0).
+// Providers, the Assistant, the terminal panel's new programs, the titlebar and Android (0.81.0).
 export const table: Record<string, string> = {
   "Providers": "服务提供方",
   "Assistant": "助手",

@@ -1,8 +1,8 @@
 # android · HASHOUT log
 
-Current build version: v0.78.0
+Current build version: v0.81.0
 
-## 0.78.0 · The Android shell
+## 0.81.0 · The Android shell
 
 - FormPDF's shell with FormMorpheus's names: Kotlin, Chaquopy 17.2.0 with Python 3.13, the app's own window in a
   WebView. minSdk 34 (Android 14 is the floor the owner set), targetSdk and compileSdk 35, arm64-v8a only.
