@@ -25,6 +25,10 @@ MAX_JOB_AUDIO_BYTES = 1024 * 1024 * 1024
 JOB_MAX_AGE_SECONDS = 24 * 3600
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 REPO_DIR = BACKEND_DIR.parent
+# Set by backend/formmorpheus_android.py: the engine runs inside the Android app, where no program can be started
+ANDROID = os.environ.get("FORMMORPHEUS_PLATFORM") == "android"
+ANDROID_NOTE = ("Not available on Android: terminals and the agent programs run on a computer. On Android, start Claude Code, "
+                "Codex, OpenCode or Grok Build in Termux from the Termux agents tab, or use the Assistant tab with a provider.")
 
 
 def _ensure(path: Path) -> Path:
@@ -141,6 +145,9 @@ NOTICES_NAME = "THIRD-PARTY-NOTICES.txt"
 
 def notices_path() -> Path:
     """The full third-party licence texts: frozen into the engine (bundled at its root), or at the repository root."""
+    given = os.environ.get("FORMMORPHEUS_NOTICES", "")
+    if given and Path(given).is_file():
+        return Path(given)
     bundle = getattr(sys, "_MEIPASS", None)
     return Path(bundle) / NOTICES_NAME if getattr(sys, "frozen", False) and bundle else REPO_DIR / NOTICES_NAME
 

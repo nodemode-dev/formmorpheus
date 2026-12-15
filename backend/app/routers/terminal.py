@@ -68,6 +68,8 @@ async def open_terminal(body: OpenBody, request: Request) -> dict:
     terminal.bind(asyncio.get_running_loop())
     try:
         return terminal.open_session(body.cwd, body.cols, body.rows, body.title).describe()
+    except LookupError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
     except OSError as exc:

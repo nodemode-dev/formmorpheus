@@ -11,6 +11,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app.core import config
 from app.services import ffmpeg_fetch
 
 HEVC_ORDER = ["hevc_videotoolbox", "hevc_nvenc", "hevc_qsv", "hevc_vaapi", "libx265"]
@@ -45,6 +46,8 @@ def _run(path: str, *args: str) -> str:
 
 
 def find_ffmpeg() -> str | None:
+    if config.ANDROID:
+        return None
     exe = "ffmpeg.exe" if sys.platform.startswith("win") else "ffmpeg"
     raw = os.environ.get("FORMMORPHEUS_FFMPEG", "").strip()
     if raw:

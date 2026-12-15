@@ -39,6 +39,8 @@ def claude_signed_in(path: str) -> bool | None:
 
 
 def status(fresh: bool = False) -> dict:
+    if config.ANDROID:
+        return {}
     if not fresh and _cache["value"] is not None and time.time() - _cache["at"] < 60:
         return _cache["value"]
     found = claude_code.located("claude", fresh)

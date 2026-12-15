@@ -114,6 +114,16 @@ def health() -> dict:
 NOTICES_CAP = 16 * 1024 * 1024
 
 
+@router.get("/system/outbox")
+def outbox() -> dict:
+    """Android: the folder an export is written to before the app hands it to Android's save sheet or Send."""
+    if not config.ANDROID:
+        raise HTTPException(404, "There is no outbox on this system.")
+    folder = config.data_dir() / "Outbox"
+    folder.mkdir(parents=True, exist_ok=True)
+    return {"dir": str(folder)}
+
+
 @router.get("/notices", response_class=PlainTextResponse)
 def notices() -> PlainTextResponse:
     """THIRD-PARTY-NOTICES.txt for About, Third-party notices; 404 when a build does not carry it."""
