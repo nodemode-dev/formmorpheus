@@ -44,6 +44,7 @@ import { PopupMenu, type MenuItem } from '../../ui/menu';
 import { promptName } from '../../ui/dialogs';
 import { toast } from '../../ui/toast';
 import { el, q, setClass, setHidden, setText, setTitle } from '../../ui/dom';
+import { scrollHints } from '../../ui/scroll-hints';
 import { t } from '../../ui/i18n';
 import { icon } from '../../ui/icons';
 import { platform } from '../../platform';
@@ -123,6 +124,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   // strip in each bar, kept in step
   const tabs = new TimelineTabs('formmorpheus.timeline.tab.frames', 'channels');
   q(grid.root, '.fm-fr-bar').prepend(tabs.make());
+  // the bar is one row: what does not fit scrolls, with an arrow at the end that has more
+  scrollHints(q(grid.root, '.fm-fr-bar'));
   q(root, '.fm-tl-host .fm-transport-left').prepend(tabs.make());
   // the Schematic tab: its own view in the Timeline's place, with its own copy of the tabs
   const sch = installSchematic(kit);

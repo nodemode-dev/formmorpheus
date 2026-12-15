@@ -261,8 +261,20 @@
 .fm-fr-cells { position: sticky; inset-block-start: 22px; inset-inline-start: 0; display: block; cursor: default; }
 
 /* the mode tabs in the frame grid's bar (Compose, Perform, Keyframe), the same modes as the Dream Timeline's */
-/* nothing in the bar is ever cut off or slid under the Layers panel: when the row is full, the frame buttons wrap to a second row */
-.fm-fr-bar { flex-wrap: wrap; row-gap: var(--space-1); min-width: 0; }
+/* the bar is one row and never wraps: when its buttons are wider than it, it scrolls sideways with the scrollbar
+   hidden, and an arrow at either end shows there is more that way (ui/scroll-hints.ts) */
+.fm-fr-bar { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.fm-fr-bar::-webkit-scrollbar { display: none; }
+/* the more-this-way arrows over a one-row bar's ends, fading the buttons under them */
+.fm-sh-host { position: relative; }
+.fm-sh { position: absolute; z-index: var(--z-local-2); display: inline-grid; place-items: center; width: 28px; padding: 0; border: 0; color: var(--text-primary); cursor: pointer; }
+.fm-sh[hidden] { display: none; }
+.fm-sh-start { inset-inline-start: 0; background: linear-gradient(to right, var(--bg-secondary) 55%, transparent); }
+.fm-sh-end { inset-inline-end: 0; background: linear-gradient(to left, var(--bg-secondary) 55%, transparent); }
+:dir(rtl) .fm-sh-start, [dir="rtl"] .fm-sh-start { background: linear-gradient(to left, var(--bg-secondary) 55%, transparent); }
+:dir(rtl) .fm-sh-end, [dir="rtl"] .fm-sh-end { background: linear-gradient(to right, var(--bg-secondary) 55%, transparent); }
+[dir="rtl"] .fm-sh .icon { transform: scaleX(-1); }
+.fm-sh:hover { color: var(--accent-color); }
 .fm-fr-bar > * { flex: none; }
 .fm-fr-bar > .fm-fr-gap { flex: 1 1 0; min-width: 0; }
 .fm-fr-frameops { display: inline-flex; gap: var(--space-1); }
