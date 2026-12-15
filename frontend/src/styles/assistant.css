@@ -16,6 +16,7 @@
 .fm-assist-ask .cv-btn { display: inline-flex; align-items: center; gap: var(--space-1); }
 .fm-prov-split { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .fm-prov-split > .cv-input { flex: 1 1 180px; min-width: 0; }
+.fm-prov-split > [hidden] { display: none; }
 .fm-prov-line { margin: 0; min-height: 1lh; color: var(--text-secondary); font-size: var(--fs-12); overflow-wrap: anywhere; }
 .fm-termux { display: flex; flex-direction: column; gap: var(--space-2); height: 100%; min-height: 0; padding: var(--space-2) var(--space-3); overflow-y: auto; box-sizing: border-box; }
 .fm-termux p, .fm-termux ol, .fm-termux ul { margin: 0; }
