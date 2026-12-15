@@ -2,10 +2,19 @@
 
 Living log of comment content, rationale, TODOs & removed code for the engine service. Read this first, then edit code surgically.
 
-Current build version: v0.38.1
-Last updated: 2026-11-29 · the fixes of 0.38.1
+Current build version: v0.80.0
+Last updated: 2026-12-15 · transform_content and retime_keys
 
 ---
+
+## v0.79.0 and v0.80.0 · transform_content, retime_keys, ids, transforms and keys in get_movie
+
+- refers-to: routers/mcp.py :: INSTRUCTIONS, TOOLS transform_content and retime_keys, TRANSFORM_KEYS, t_transform_content, t_retime_keys, _track_lines; services/movies.py :: _walk, KEYS_PER_LANE; tests/mcp/test_mcp_standard.py :: tool count
+- **Window jobs.** Both tools only check and phrase: ranges, the question the person sees, the answer. The window does the work (`app/agent-transform.ts`, `app/agent-retime.ts`) with the same rules as the Stage handles and the Alt stretch, opens the named movie, and saves, so the engine never edits a movie file itself.
+- **Names and ids.** A content is named by id from `get_movie` or by a name only one content has; a shared name is refused by the window with the ids, because guessing would change the wrong content.
+- **get_movie.** Items carry `id`, the unkeyed `transform` (x, y, scale, rotation, plus stretch and skew when not neutral), `keyed` (a Move lane exists) and `keys`: each lane's key frames counted from the content's own start, sorted, at most 200 per lane, the units `retime_keys` takes. The text lines end with the id and up to 12 key frames per lane.
+- **retime_keys arguments.** `percent` or `length`, never both; `length` counts both ends (2 is the least). `from` and `to` are in the content's own frames. The tool is not idempotent (a second 200 doubles again), unlike transform_content.
+- **Test count.** The tool contract test pins the number of tools; it went from 19 to 20 (transform_content) and 20 to 21 (retime_keys). No other test changed.
 
 ## v0.51.0 · the MCP standard: claimed window key, agent key, exact paths, consent per call and per tool, tool annotations
 

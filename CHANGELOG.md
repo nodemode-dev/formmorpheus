@@ -2,6 +2,23 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.80.0 · 2026-12-15
+
+Picking keys as in any list, and stretching them in time.
+
+### Added
+- In Channels and the Sequencer, Shift-click picks every key from the last key clicked to this one, across the rows, lanes and tracks between.
+- Alt-drag the first or last picked key to spread or squeeze the pick in time about the other end. Keys keep their values and easing, land on whole frames, and stop before two would meet or one would leave its block; a readout shows the span and the percent, Channels draws a bracket over the frames, and one Undo puts them back.
+- What's New lists the 0.78.0 to 0.80.0 additions, each with Show Me.
+- The keyboard shortcuts in the manual list the key picks, the stretch, and the Stage's Shift and Ctrl handles.
+
+### Changed
+- In Channels, Ctrl-click (Cmd-click on a Mac) adds or drops one key, and Shift-click picks a range; before, Shift added and removed and a Ctrl press on a key replaced the pick. A Ctrl or Cmd lasso now flips each key it takes in or out of the pick.
+
+### For agents
+- New MCP tool `retime_keys`: it asks first, then stretches or squeezes one content's keys (one lane or a range of frames) to a percent or a number of frames, holding the first or last key, and saves the movie. `get_movie` lists each content's key frames per lane.
+- The skill pack gains a key-editing sub-skill; mcp-tools covers `retime_keys`.
+
 ## 0.79.0 · 2026-12-15
 
 Squash, stretch and skew for every content, on the Stage, in Properties and for agents.
