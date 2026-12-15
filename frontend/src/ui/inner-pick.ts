@@ -11,6 +11,8 @@ import { outline, resolveShape, trimmed, trimOutline, type ShapeVals, type Sub }
 import { stageBox } from '../engine/shape-ops';
 import { invert, levelFrameOf, mul, viewMat, worldMatrix, type Mat } from '../engine/transform';
 import type { Content, Movie } from '../engine/types';
+import { vectorBox } from '../engine/vector-bounds';
+import { vectorPaints } from './vector-hit';
 
 export interface Picked {
   group: Content;
@@ -67,6 +69,8 @@ function ownBox(c: Content, lf: number, m: Movie): Rect | null {
   }
   const a = c.kind === 'image' && c.asset ? m.assets[c.asset] : undefined;
   if (a) return [(m.width - a.width) / 2, (m.height - a.height) / 2, (m.width + a.width) / 2, (m.height + a.height) / 2];
+  // a Vector drawing by what it draws (a blank drawing is no target)
+  if (c.kind === 'vector') return vectorBox(c, lf - c.start);
   const k = canvasOf(c, m);
   return [k.x, k.y, k.x + k.w, k.y + k.h];
 }
@@ -138,7 +142,7 @@ function shapePaints(c: Content, lf: number, m: Movie, x: number, y: number, slo
   return slop > 0 && d.fill !== null && v.fillA > 0 && nearRun(closed, u, w, slop);
 }
 
-/** Whether a drawn block paints the Stage point (x, y) through `s` (its picture space to the Stage): a Shape by its outline and stroke, anything else by its box. */
+/** Whether a drawn block paints the Stage point (x, y) through `s` (its picture space to the Stage): a Shape by its outline and stroke, a Vector drawing by its fills, strokes and paths, anything else by its box. */
 function paints(m: Movie, l: { c: Content; box: Rect }, frame: number, s: Mat, x: number, y: number, slopPx: number): boolean {
   const i = invert(s);
   if (!i) return false;
@@ -147,6 +151,7 @@ function paints(m: Movie, l: { c: Content; box: Rect }, frame: number, s: Mat, x
   const scale = Math.sqrt(Math.abs(s[0] * s[3] - s[1] * s[2]));
   const slop = scale > 0 ? slopPx / scale : 0;
   if (u < b[0] - slop || u > b[2] + slop || v < b[1] - slop || v > b[3] + slop) return false;
+  if (l.c.kind === 'vector') return vectorPaints(l.c, levelFrameOf(m, l.c, frame) - l.c.start, u, v, slop);
   if (l.c.kind !== 'shape' || !l.c.shape) return true;
   return shapePaints(l.c, levelFrameOf(m, l.c, frame), m, u, v, slop);
 }
@@ -165,6 +170,20 @@ export function partAt(m: Movie, group: Content, frame: number, view: { scale: n
   }
   for (const slop of [0, HIT_SLOP_PX]) for (const d of drawn) if (paints(m, d.l, frame, d.s, x, y, slop)) return d.id;
   return null;
+}
+
+/**
+ * Whether a top-level block draws at the Stage point (x, y), for picking: a Vector drawing by its fills, strokes and paths
+ * (a blank one anywhere, so it can still be found), any other kind wherever its box is. `m` is the movie as the Stage draws it.
+ */
+export function drawnAt(m: Movie, c: Content, frame: number, view: { scale: number; ox: number; oy: number }, x: number, y: number): boolean {
+  if (c.kind !== 'vector' || !vectorBox(c, frame - c.start)) return true;
+  const s = mul(viewMat(view), worldMatrix(m, c, frame));
+  const i = invert(s);
+  if (!i) return true;
+  const [u, v] = apply(i, x, y);
+  const scale = Math.sqrt(Math.abs(s[0] * s[3] - s[1] * s[2]));
+  return vectorPaints(c, frame - c.start, u, v, scale > 0 ? HIT_SLOP_PX / scale : 0);
 }
 
 /** A group part's box in its own picture space, round what it draws now ({w, h} and the centre's offset from the movie centre). */

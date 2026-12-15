@@ -145,6 +145,11 @@ export function hasWorldFx(movie: Movie): boolean {
   return indexOf(movie).fx;
 }
 
+/** Whether `c` sits inside a group, whose own move, scale and turn then carry it. */
+export function inGroup(movie: Movie, c: Content): boolean {
+  return !!indexOf(movie).byId.get(c.id)?.container;
+}
+
 /** The container-aware parent of an entry: same group for a member; any content outside its own subtree for a top-level one. */
 function parentOf(idx: Index, e: Entry): Entry | null {
   const id = e.c.parent;
@@ -248,9 +253,9 @@ export function memberMatrix(movie: Movie, c: Content, f: number, a: Animated): 
 /** What localToStage applies after a content's own transform when it draws Warp / Distort or bones: the parents and the camera. Null when nothing. */
 export function postMatrix(movie: Movie, c: Content, frame: number, nested: boolean, f: number): Mat | null {
   const idx = indexOf(movie);
-  if (!idx.fx) return null;
   const e = idx.byId.get(c.id);
-  if (!e) return null;
+  // a group part seen from the Stage (not nested in a group's draw) has its groups above it even with no camera or parent links
+  if (!e || (!idx.fx && (nested || !e.container))) return null;
   let m: Mat;
   if (nested) {
     const p = parentOf(idx, e);

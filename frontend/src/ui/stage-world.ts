@@ -1,13 +1,14 @@
 // Stage helpers for parenting and the camera. A content's handles are drawn and dragged in its own local
 // space (the space its Move and Scale values live in); the matrix here carries that space to the screen,
 // so a drag under a rotated parent still follows the pointer. No DOM.
-import { hasWorldFx, invert, levelFrameOf, mul, parentWorld, worldMatrix, type Mat } from '../engine/transform';
+import { hasWorldFx, inGroup, invert, levelFrameOf, mul, parentWorld, worldMatrix, type Mat } from '../engine/transform';
 import type { Content, Movie } from '../engine/types';
 import { canvasOf } from '../engine/canvas';
 import { end, flipIndexAt } from '../engine/model';
 import { srcFrame } from '../engine/retime';
 import { stageBox } from '../engine/shape-ops';
 import { layoutText } from '../engine/text-layout';
+import { vectorBox } from '../engine/vector-bounds';
 
 interface ViewLike { scale: number; ox: number; oy: number }
 
@@ -25,9 +26,13 @@ export function stageMovie(m: Movie, noCamera: boolean): Movie {
   return s;
 }
 
-/** Screen pixels as the content's parent space shows them, to real screen pixels; null when nothing is above the content. */
+/**
+ * Screen pixels as the content's parent space shows them, to real screen pixels; null when nothing is above the content.
+ * A part inside a group always has its group above it, camera or parent links or not, so its box and handles move,
+ * turn and scale with the group at every frame.
+ */
 export function screenMat(m: Movie, c: Content, frame: number, v: ViewLike): Mat | null {
-  if (!hasWorldFx(m)) return null;
+  if (!hasWorldFx(m) && !inGroup(m, c)) return null;
   const pw = parentWorld(m, c, frame);
   const vm: Mat = [v.scale, 0, 0, v.scale, v.ox, v.oy];
   const vi = invert(vm);
@@ -70,6 +75,7 @@ function leafBox(m: Movie, c: Content, local: number, ink: InkOf): R4 | null | u
   }
   if (c.kind === 'text' && c.text) { const r = layoutText(c.text, m).inner; return [r.x, r.y, r.x + r.w, r.y + r.h]; }
   if (c.kind === 'drawing') return layersInk(c.layers, canvasOf(c, m), ink);
+  if (c.kind === 'vector') return vectorBox(c, local);
   if (c.kind === 'flipbook') {
     const k = canvasOf(c, m), f = srcFrame(c, local);
     let out: R4 | null = null;
@@ -157,13 +163,13 @@ export interface Hug { w: number; h: number; cx: number; cy: number }
 const hugMemo = new WeakMap<Content, { frame: number; fonts: number; out: Hug | null }>();
 
 /**
- * The box a Group, Drawing or Flipbook draws at movie frame `frame`, as {w, h} and its centre's offset from the movie
- * centre, in the content's own picture space. A Group is the union of its parts' drawn boxes; a Drawing or Flipbook its
- * ink. Null for any other kind, and for nothing drawn (the caller keeps the full canvas). Kept per content object
+ * The box a Group, Drawing, Flipbook or Vector drawing draws at movie frame `frame`, as {w, h} and its centre's offset
+ * from the movie centre, in the content's own picture space. A Group is the union of its parts' drawn boxes; a Drawing
+ * or Flipbook its ink; a Vector drawing its fills, strokes and paths (engine/vector-bounds.ts). Null for any other kind, and for nothing drawn (the caller keeps the full canvas). Kept per content object
  * (a new object on every edit) and frame, so a redraw costs nothing; a picture still decoding is not kept.
  */
 export function hugBox(m: Movie, c: Content, frame: number, ink: InkOf, fonts: number): Hug | null {
-  if (c.kind !== 'group' && c.kind !== 'drawing' && c.kind !== 'flipbook') return null;
+  if (c.kind !== 'group' && c.kind !== 'drawing' && c.kind !== 'flipbook' && c.kind !== 'vector') return null;
   const memo = hugMemo.get(c);
   if (memo && memo.frame === frame && memo.fonts === fonts) return memo.out;
   let r: R4 | null | undefined;

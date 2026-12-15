@@ -132,7 +132,7 @@ Each drawing shows in the Channels tab as its own cel, and Onion skin shows the 
 
 ### Build in Frames
 
-The person button at the foot of the tools column opens the Build panel (characters, actions, starter scenes, props, effects, Create and the camera) between the tools and the Stage, so a character can be added without leaving Frames. The button again closes it; Frames remembers which you chose.
+The person button at the foot of the tools column opens the Build panel (characters, actions, starter scenes, props, effects, Create and the camera) between the tools and the Stage, so a character can be added without leaving Frames. The button again closes it; Frames remembers which you chose. While a vector drawing is open, the tools column gives way to the vector tools, and the same toggle leads the vector control bar. With the panel open, the shape bar sits over the Stage, beside the panel.
 
 ### The shape bar
 
@@ -334,7 +334,7 @@ In Compose you build the structure of the movie.
 - **Right-click** a track name for track options: rename, show all, hide all, add track above, move up or down, remove an empty section, delete.
 - **Right-click** content on the Stage for the same menu as its block. A right-click on empty Stage opens the Stage's own menu. The menu has Duplicate and Delete, and an **Arrange** group: **Bring to Front**, **Bring Forward**, **Send Backward** and **Send to Back**. They move the content's track in the stack, since the track higher up is drawn in front, and each is one undo step. On a character the menu also has **Apply Action...** (see Actions).
 
-On the Stage, the selection box hugs what is drawn: a character's box is the character, and a drawing's box is its ink, not the whole movie frame. A click picks the content under the pointer, and a click on empty Stage selects nothing, even inside where an old big box was. A drag that starts on the selected content moves it and never selects something else; a plain click there picks what is on top. Drag a selected block to move it, drag a corner handle to scale, and drag the rotate handle to turn it. In Compose the corner and rotate handles work about the box's centre. Side nodes on a character or a group scale it whole and keep its proportions; hold Alt to stretch one way. Shift snaps rotation to 15 degrees. Moves snap to the centre and quarter lines.
+On the Stage, the selection box hugs what is drawn: a character's box is the character, a drawing's box is its ink, and a vector drawing's box is its lines, fills and paths (the shapes drawn with the vector editor's own tools included), not the whole movie frame. A blank vector drawing keeps the frame-sized box, so it can still be found. A click picks the content under the pointer, and a click on empty Stage selects nothing, even inside where an old big box was. A vector drawing is picked only where it draws, so a click in an empty part of its box picks what lies under it. A drag that starts on the selected content moves it and never selects something else; a plain click there picks what is on top. Drag a selected block to move it, drag a corner handle to scale, and drag the rotate handle to turn it. In Compose the corner and rotate handles work about the box's centre. Side nodes on a character or a group scale it whole and keep its proportions; hold Alt to stretch one way. Shift snaps rotation to 15 degrees. Moves snap to the centre and quarter lines.
 
 **Content options**: opacity, 26 blend modes (and passthrough for groups), clipping, alpha and luminance masks with invert, and highlight colors for finding blocks.
 
@@ -627,6 +627,7 @@ To move, turn or key one part of a character, such as an arm, pick that part.
 - **Go back.** A press on the character away from every part goes back to the whole character. Escape leaves the part and keeps the character selected; a second Escape deselects.
 - **What it changes.** While a part is picked, Move, rotate, scale, the pivot (Edit anchor, or dragging it), motion path nodes and the keys written in Keyframe mode apply to that part only, and the character's other parts do not move. A part on a locked track is not grabbed.
 - **Its lanes.** In Keyframe mode the Timeline shows the picked part's own lanes under the character's block, in place of the character's, and a key you drag there belongs to the part.
+- **It follows the group.** The part's box, handles, pivot and motion path sit on the part at every frame while the character or group moves, turns and scales, and a drag of the part follows the pointer under a turned or scaled group.
 - **Not yet.** Flip, Reset and Warp in the box menu, Bones and the effect tools on the Stage still act on the whole character.
 
 ### The Characters panel

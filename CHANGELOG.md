@@ -2,6 +2,21 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.78.0 · 2026-12-15
+
+Boxes that hug what is drawn and follow their groups, and the Build panel in Frames.
+
+### Fixed
+- A drawing made with the Vector Brush, Pen, Curvature or the vector editor's own shape tools had a box the size of the whole movie frame, so a click anywhere picked it and what lay under it could not be reached. Its box now hugs its lines, fills and paths, at the top level and inside groups, and it is picked only where it draws. A blank vector drawing keeps the frame-sized box so it can still be found.
+- A part picked inside an animated group kept its box where the part was when the group stood still: the box, handles, pivot and motion path now move, turn and scale with the group at every frame, and dragging the part follows the pointer under a turned or scaled group.
+- With the Build panel open in Frames, the shape bar (Add, Subtract, Clip and the rest) covered the panel's tabs. It now sits over the Stage.
+
+### Added
+- While a vector drawing is open in Frames, the Build panel's toggle leads the vector control bar, since the tools column that holds it gives way to the vector tools.
+
+### For agents
+- The skill pack gains a stage-editing sub-skill (boxes and picking), and its description is back under the 1024 characters the skill surfaces accept.
+
 ## 0.77.0 · 2026-12-15
 
 Groups open in every Timeline mode, and the Graph pans, zooms and switches channels as it should.
