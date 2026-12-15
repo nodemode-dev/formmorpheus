@@ -63,7 +63,10 @@ const boxed = (c: Content): boolean => c.kind !== 'audio' && !(c.kind === 'adjus
 const SIDES: ReadonlyArray<{ axis: 'x' | 'y'; sign: 1 | -1 }> = [{ axis: 'y', sign: -1 }, { axis: 'x', sign: 1 }, { axis: 'y', sign: 1 }, { axis: 'x', sign: -1 }];
 
 /** Where a content sits on the Stage: its transform, or its animated values in Keyframe and Perform modes. */
-interface Pose { x: number; y: number; sx: number; sy: number; rot: number; px?: number; py?: number; kx: number; ky: number; fx: 1 | -1; fy: 1 | -1; /** The content's stored anchor (Compose edits about the centre but keeps it). */ p0x: number; p0y: number }
+interface Pose { x: number; y: number; sx: number; sy: number; rot: number; px?: number; py?: number; kx: number; ky: number; fx: 1 | -1; fy: 1 | -1; /** The content's stored anchor (Compose edits about the centre but keeps it). */ p0x: number; p0y: number; /** Skew X and Y in degrees. */ skx: number; sky: number }
+
+/** tan of a skew angle in degrees (none: 0). */
+const tanDeg = (d: number): number => (d ? Math.tan((d * Math.PI) / 180) : 0);
 
 /** A Perform gesture in flight: what is recorded, and the pen twist so far. */
 interface Rec {
@@ -94,8 +97,9 @@ interface Rec {
 
 type Grab =
   | { kind: 'move'; x0: number; y0: number; ids: string[]; base: Map<string, Pose>; anchors: Map<string, { s: [number, number]; w: [number, number] }>; tag: string; rec?: Rec; snap?: { box: Box; xs: number[]; ys: number[] } }
-  | { kind: 'scale'; id: string; base: Pose; d0: number; tag: string; rec?: Rec; click?: { x: number; y: number; i: number }; /** The point scaled about, parent space (screen pixels). */ at: [number, number] }
+  | { kind: 'scale'; id: string; base: Pose; d0: number; /** The pressed corner from the scale centre along the content's own turned axes (screen pixels). */ u0: number; w0: number; tag: string; rec?: Rec; click?: { x: number; y: number; i: number }; /** The point scaled about, parent space (screen pixels). */ at: [number, number] }
   | { kind: 'stretch'; id: string; base: Pose; axis: 'x' | 'y'; sign: 1 | -1; tag: string; rec?: undefined }
+  | { kind: 'skew'; id: string; base: Pose; axis: 'x' | 'y'; sign: 1 | -1; /** Where the press was, parent space (screen pixels). */ p0: [number, number]; /** Half the box across the dragged side, screen pixels. */ half: number; tag: string; rec?: undefined }
   | { kind: 'rotate'; id: string; base: Pose; a0: number; tag: string; rec?: Rec; /** The point turned about, parent space (screen pixels). */ at: [number, number] };
 
 const MOVE_CHANNELS = ['x', 'y', 'scaleX', 'scaleY', 'rotation'];
@@ -106,7 +110,7 @@ export class StageView {
   readonly root = el(`<div class="fm-stage" aria-label="Stage">
     <div class="fm-stage-space">
     <canvas class="fm-stage-canvas"></canvas>
-    <svg class="fm-stage-box" hidden><polygon class="fm-box-line"/><line class="fm-box-stem"/><circle class="fm-box-rot" r="6"/><circle class="fm-box-ring" r="17"/><circle class="fm-box-h" data-h="0" r="6"/><circle class="fm-box-h" data-h="1" r="6"/><circle class="fm-box-h" data-h="2" r="6"/><circle class="fm-box-h" data-h="3" r="6"/><rect class="fm-box-s" data-s="0" x="-4" y="-4" width="8" height="8" rx="2"/><rect class="fm-box-s" data-s="1" x="-4" y="-4" width="8" height="8" rx="2"/><rect class="fm-box-s" data-s="2" x="-4" y="-4" width="8" height="8" rx="2"/><rect class="fm-box-s" data-s="3" x="-4" y="-4" width="8" height="8" rx="2"/><g class="fm-box-more"><title>Transform options</title><circle r="11"/><circle class="d" cx="-5" r="1.4"/><circle class="d" r="1.4"/><circle class="d" cx="5" r="1.4"/></g><line class="fm-snap-v"/><line class="fm-snap-h"/></svg>
+    <svg class="fm-stage-box" hidden><polygon class="fm-box-line"/><line class="fm-box-stem"/><circle class="fm-box-rot" r="6"/><circle class="fm-box-ring" r="17"/>${[0, 1, 2, 3].map((i) => `<circle class="fm-box-h" data-h="${i}" r="6"><title>Scale freely (Shift: keep proportions)</title></circle>`).join('')}${[0, 1, 2, 3].map((i) => `<rect class="fm-box-s" data-s="${i}" x="-4" y="-4" width="8" height="8" rx="2"><title>Stretch one way (Shift: scale whole, Ctrl or Cmd: skew)</title></rect>`).join('')}<g class="fm-box-more"><title>Transform options</title><circle r="11"/><circle class="d" cx="-5" r="1.4"/><circle class="d" r="1.4"/><circle class="d" cx="5" r="1.4"/></g><line class="fm-snap-v"/><line class="fm-snap-h"/></svg>
     </div>
     <div class="fm-tc-bar"><div class="fm-timecode"></div><div class="fm-stage-undo"><button class="fm-stage-ubtn" type="button" data-cmd="undo" title="Undo" aria-label="Undo">${icon('undo', 14)}</button><button class="fm-stage-ubtn" type="button" data-cmd="redo" title="Redo" aria-label="Redo">${icon('redo', 14)}</button></div></div>
     <div class="fm-stage-empty" hidden></div>
@@ -207,6 +211,11 @@ export class StageView {
     window.addEventListener('keydown', (e) => this.recKey(e, true), true);
     window.addEventListener('keyup', (e) => this.recKey(e, false), true);
     window.addEventListener('blur', () => { this.modsHeld.r = false; this.modsHeld.s = false; });
+    // Ctrl or Cmd held: the side nodes skew, and their cursor says which way
+    const skewMod = (e: KeyboardEvent): void => setClass(this.box as unknown as HTMLElement, 'is-skew', e.ctrlKey || e.metaKey);
+    window.addEventListener('keydown', skewMod, true);
+    window.addEventListener('keyup', skewMod, true);
+    window.addEventListener('blur', () => setClass(this.box as unknown as HTMLElement, 'is-skew', false));
     this.warp = new WarpOverlay(this.space, engine);
     this.paths = new PathView(this.space, engine);
     this.multi = new MultiBox(this.space, engine, { corners: (c) => this.corners(this.engine.movie as Movie, c), local: (e) => this.nav.local(e) });
@@ -480,18 +489,18 @@ export class StageView {
     if (this.keyedFor(c)) {
       const a = animate(c, this.engine.frame - c.start);
       const kx = c.transform.stretchX ?? 1, ky = c.transform.stretchY ?? 1;
-      return { x: a.x, y: a.y, sx: a.scaleX / kx, sy: a.scaleY / ky, rot: a.rotation, px: a.px, py: a.py, kx, ky, fx: a.flipH ? -1 : 1, fy: a.flipV ? -1 : 1, p0x: a.px ?? 0, p0y: a.py ?? 0 };
+      return { x: a.x, y: a.y, sx: a.scaleX / kx, sy: a.scaleY / ky, rot: a.rotation, px: a.px, py: a.py, kx, ky, fx: a.flipH ? -1 : 1, fy: a.flipV ? -1 : 1, p0x: a.px ?? 0, p0y: a.py ?? 0, skx: a.skewX ?? 0, sky: a.skewY ?? 0 };
     }
     // Compose turns and scales about the content centre whatever the anchor: the pose is the same picture seen about the centre
     const t = c.transform, kx = t.stretchX ?? 1, ky = t.stretchY ?? 1, fx = t.flipH ? -1 : 1, fy = t.flipV ? -1 : 1;
     const p0x = c.pivot?.x ?? 0, p0y = c.pivot?.y ?? 0;
-    const [x, y] = toCentre(t.x, t.y, t.rotation, t.scale * kx * fx, t.scale * ky * fy, p0x, p0y);
-    return { x, y, sx: t.scale, sy: t.scale, rot: t.rotation, kx, ky, fx, fy, p0x, p0y };
+    const [x, y] = toCentre(t.x, t.y, t.rotation, t.scale * kx * fx, t.scale * ky * fy, p0x, p0y, t.skewX ?? 0, t.skewY ?? 0);
+    return { x, y, sx: t.scale, sy: t.scale, rot: t.rotation, kx, ky, fx, fy, p0x, p0y, skx: t.skewX ?? 0, sky: t.skewY ?? 0 };
   }
 
   /** Compose: the stored x and y for a transform edited about the content centre (the anchor is kept, the picture lands where the edit put it). */
-  private store(b: Pose, x0: number, y0: number, rot: number, mx: number, my: number): { x: number; y: number } {
-    const [x, y] = fromCentre(x0, y0, rot, mx, my, b.p0x, b.p0y);
+  private store(b: Pose, x0: number, y0: number, rot: number, mx: number, my: number, skx = b.skx, sky = b.sky): { x: number; y: number } {
+    const [x, y] = fromCentre(x0, y0, rot, mx, my, b.p0x, b.p0y, skx, sky);
     return { x: Math.round(x), y: Math.round(y) };
   }
 
@@ -537,10 +546,13 @@ export class StageView {
     const a = (t.rot * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
     const S = this.sm(m, c);
     const dc = this.boxCentre(m, c);
+    const tx = tanDeg(t.skx), ty = tanDeg(t.sky);
     return [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([x0, y0]) => {
       // the box centre is the canvas centre, which sits off the movie centre for a Drawing with its own canvas
       const x = x0 + (dc.x * v.scale - pvx) * t.sx * t.kx * t.fx, y = y0 + (dc.y * v.scale - pvy) * t.sy * t.ky * t.fy;
-      return mapPt(S, cx + x * cos - y * sin, cy + x * sin + y * cos);
+      // skewed after the scale and before the turn, as the picture is (engine/transform.ts ownMatrix): the box is its parallelogram
+      const u = x + tx * y, w = y + ty * x;
+      return mapPt(S, cx + u * cos - w * sin, cy + u * sin + w * cos);
     });
   }
 
@@ -571,14 +583,15 @@ export class StageView {
     return [v.ox + (m.width / 2 + (p.px ?? 0) + p.x) * v.scale, v.oy + (m.height / 2 + (p.py ?? 0) + p.y) * v.scale];
   }
 
-  /** Compose: the move that keeps the box centre where it is when the content's scale or turn changes from the pose `b` to (rot, sx, sy). */
-  private keepCentre(m: Movie, c: Content, b: Pose, rot: number, sx: number, sy: number): [number, number] {
+  /** Compose: the move that keeps the box centre where it is when the content's scale, turn or skew changes from the pose `b` to (rot, sx, sy, skx, sky). */
+  private keepCentre(m: Movie, c: Content, b: Pose, rot: number, sx: number, sy: number, skx = b.skx, sky = b.sky): [number, number] {
     const d = this.boxCentre(m, c);
-    const at = (r: number, kx: number, ky: number): [number, number] => {
-      const a = (r * Math.PI) / 180, ox = d.x * kx * b.kx * b.fx, oy = d.y * ky * b.ky * b.fy;
+    const at = (r: number, kx: number, ky: number, gx: number, gy: number): [number, number] => {
+      const a = (r * Math.PI) / 180, sx0 = d.x * kx * b.kx * b.fx, sy0 = d.y * ky * b.ky * b.fy;
+      const ox = sx0 + tanDeg(gx) * sy0, oy = sy0 + tanDeg(gy) * sx0;
       return [ox * Math.cos(a) - oy * Math.sin(a), ox * Math.sin(a) + oy * Math.cos(a)];
     };
-    const o0 = at(b.rot, b.sx, b.sy), o1 = at(rot, sx, sy);
+    const o0 = at(b.rot, b.sx, b.sy, b.skx, b.sky), o1 = at(rot, sx, sy, skx, sky);
     return [b.x + o0[0] - o1[0], b.y + o0[1] - o1[1]];
   }
 
@@ -667,7 +680,13 @@ export class StageView {
       e.preventDefault();
       return;
     }
-    if (sel.length === 1 && target.classList.contains('fm-box-s')) {
+    if (sel.length === 1 && target.classList.contains('fm-box-s') && (e.ctrlKey || e.metaKey)) {
+      // Ctrl (Cmd on a Mac) on a side node: drag along the side to skew; top and bottom slant it sideways (Skew X), left and right up and down (Skew Y)
+      const side = SIDES[Number((target as SVGElement).dataset.s)] ?? SIDES[0];
+      const c = sel[0], p = this.pose(c), ext = this.extent(m, c);
+      const half = (side.axis === 'y' ? (ext.h / 2) * Math.abs(p.sy * p.ky) : (ext.w / 2) * Math.abs(p.sx * p.kx)) * v.scale;
+      this.grab = { kind: 'skew', id: c.id, base: p, axis: side.axis, sign: side.sign, p0: this.parentPt(m, c.id, x, y), half: Math.max(4, half), tag };
+    } else if (sel.length === 1 && target.classList.contains('fm-box-s')) {
       const side = SIDES[Number((target as SVGElement).dataset.s)] ?? SIDES[0];
       this.grab = { kind: 'stretch', id: sel[0].id, base: this.pose(sel[0]), axis: side.axis, sign: side.sign, tag };
     } else if (sel.length === 1 && (target.classList.contains('fm-box-rot') || target.classList.contains('fm-box-ring'))) {
@@ -677,7 +696,8 @@ export class StageView {
     } else if (sel.length === 1 && target.classList.contains('fm-box-h')) {
       const c = sel[0], p = this.pose(c), [cx, cy] = this.turnCentre(m, v, c, p);
       const [qx, qy] = this.parentPt(m, c.id, x, y);
-      this.grab = { kind: 'scale', id: c.id, base: p, d0: Math.hypot(qx - cx, qy - cy) || 1, tag, click: { x: e.clientX, y: e.clientY, i: Number((target as SVGElement).dataset.h) }, at: [cx, cy] };
+      const th = (p.rot * Math.PI) / 180, dx = qx - cx, dy = qy - cy;
+      this.grab = { kind: 'scale', id: c.id, base: p, d0: Math.hypot(dx, dy) || 1, u0: dx * Math.cos(th) + dy * Math.sin(th), w0: -dx * Math.sin(th) + dy * Math.cos(th), tag, click: { x: e.clientX, y: e.clientY, i: Number((target as SVGElement).dataset.h) }, at: [cx, cy] };
     } else {
       const top = this.pick(m, x, y);
       // a press on the selected content's box drags it, even where another content lies over it; a click there with no drag picks the one on top (see up)
@@ -742,7 +762,7 @@ export class StageView {
   /** Perform mode: a drag on one content records. The movie plays from the Playhead while the pen is down. */
   private beginRec(e: PointerEvent): void {
     const g = this.grab, m = this.engine.movie;
-    if (!g || !m || this.engine.mode !== 'perform' || g.kind === 'stretch') return;
+    if (!g || !m || this.engine.mode !== 'perform' || g.kind === 'stretch' || g.kind === 'skew') return;
     // several selected blocks: the first is the lead the pen drives, the rest follow it (ui/perform-multi.ts)
     const id = g.kind === 'move' ? (g.ids[0] ?? null) : g.id;
     const at = id ? locate(m, id) : null;
@@ -980,26 +1000,40 @@ export class StageView {
         return out;
       }, g.tag);
     } else if (g.kind === 'stretch') {
-      this.stretchTo(g, m, v, x, y, e.altKey);
+      this.stretchTo(g, m, v, x, y, e.shiftKey);
+    } else if (g.kind === 'skew') {
+      this.skewTo(g, m, x, y, snapMod(e));
     } else if (g.kind === 'scale') {
       const b = g.base;
       const [cx, cy] = g.at;
-      const ratio = Math.hypot(x - cx, y - cy) / g.d0;
+      // a corner scales each axis on its own, read along the content's turned axes; Shift keeps the proportions
+      // (one ratio from the distance, as before), and so does a press too close to an axis to read it
+      const th = (b.rot * Math.PI) / 180, dx = x - cx, dy = y - cy;
+      const uni = Math.hypot(dx, dy) / g.d0;
+      const keep = e.shiftKey || Math.abs(g.u0) < 4 || Math.abs(g.w0) < 4;
+      const rx = keep ? uni : Math.max(0.01, (dx * Math.cos(th) + dy * Math.sin(th)) / g.u0);
+      const ry = keep ? uni : Math.max(0.01, (-dx * Math.sin(th) + dy * Math.cos(th)) / g.w0);
       this.hud.snapping(false);
       if (this.keyedIds([g.id])) {
         // a flipped (negative) scale stays flipped while it is scaled
-        const sx = Math.round(Math.sign(b.sx || 1) * Math.max(0.01, Math.abs(b.sx) * ratio) * 1000) / 1000, sy = Math.round(Math.sign(b.sy || 1) * Math.max(0.01, Math.abs(b.sy) * ratio) * 1000) / 1000;
-        this.hud.show(e.clientX, e.clientY, { x: b.x, y: b.y, sx, sy, rot: b.rot });
+        const sx = Math.round(Math.sign(b.sx || 1) * Math.max(0.01, Math.abs(b.sx) * rx) * 1000) / 1000, sy = Math.round(Math.sign(b.sy || 1) * Math.max(0.01, Math.abs(b.sy) * ry) * 1000) / 1000;
+        this.hud.show(e.clientX, e.clientY, { x: b.x, y: b.y, sx, sy, rot: b.rot, skx: b.skx, sky: b.sky });
         this.writeKeys('Scale Keyframe', [g.id], () => ({ x: b.x, y: b.y, scaleX: sx, scaleY: sy, rotation: b.rot }), g.tag);
         return;
       }
-      const k = Math.round(Math.max(0.01, ratio * b.sx) * 1000) / 1000;
-      // about the hugged box centre: the content keeps its proportions and its box stays centred under the handles
+      // Compose, proportions kept: the scale changes and the stretch stays. Free: the scale stays and each axis's own
+      // stretch takes its ratio, so an axis that was not pulled keeps its exact size
+      const k = keep ? Math.round(Math.max(0.01, rx * b.sx) * 1000) / 1000 : b.sx;
+      const kx = keep ? b.kx : b.kx * rx, ky = keep ? b.ky : b.ky * ry;
+      // about the hugged box centre: the box stays centred under the handles
       const sc = this.find(m, g.id)?.content;
-      const [nx, ny] = sc ? this.keepCentre(m, sc, b, b.rot, k, k) : [b.x, b.y];
-      this.hud.show(e.clientX, e.clientY, { x: nx, y: ny, sx: k, sy: k, rot: b.rot });
+      const [nx, ny] = sc ? this.keepCentre(m, sc, b, b.rot, k * (kx / b.kx), k * (ky / b.ky)) : [b.x, b.y];
+      this.hud.show(e.clientX, e.clientY, { x: nx, y: ny, sx: k * kx, sy: k * ky, rot: b.rot, skx: b.skx, sky: b.sky });
       this.composeNote([g.id]);
-      this.engine.run('Scale', (mv) => this.patchT(mv, g.id, { ...this.store(b, nx, ny, b.rot, k * b.kx * b.fx, k * b.ky * b.fy), scale: k }), g.tag);
+      this.engine.run('Scale', (mv) => updateAny(mv, g.id, (cc) => {
+        const at = this.store(b, nx, ny, b.rot, k * kx * b.fx, k * ky * b.fy);
+        return { ...cc, transform: tops.withStretch({ ...cc.transform, x: at.x, y: at.y, scale: k }, kx, ky) };
+      }), g.tag);
     } else {
       const b = g.base;
       const [cx, cy] = g.at;
@@ -1053,8 +1087,8 @@ export class StageView {
     return { box: toMovie(this.corners(m, first)), xs, ys };
   }
 
-  /** Drag a side node: that axis stretches while the opposite side stays put; past it the content flips. A group (a character) scales whole, keeping its proportions, unless Alt is held. */
-  private stretchTo(g: Extract<Grab, { kind: 'stretch' }>, m: Movie, v: View, x: number, y: number, free = false): void {
+  /** Drag a side node: that axis stretches while the opposite side stays put; past it the content flips. With Shift (`whole`) the content scales whole about the opposite side, keeping its proportions, as a character did before. */
+  private stretchTo(g: Extract<Grab, { kind: 'stretch' }>, m: Movie, v: View, x: number, y: number, whole = false): void {
     const c = this.find(m, g.id)?.content;
     if (!c) return;
     const b = g.base, ext = this.extent(m, c);
@@ -1073,7 +1107,7 @@ export class StageView {
     const aOpp = base * k * (keyedNow ? 1 : f) * (opposite - pv);
     let s = (u - aOpp) / (grabbed - opposite);
     const floor = 0.02 * Math.abs(base);
-    if (c.kind === 'group' && !free) { this.scaleFromSide(g, m, c, b, Math.max(0.02, s / (base * k * (keyedNow ? 1 : f) || 1)), dcAll, opposite, keyedNow); return; }
+    if (whole) { this.scaleFromSide(g, m, c, b, Math.max(0.02, s / (base * k * (keyedNow ? 1 : f) || 1)), dcAll, opposite, keyedNow); return; }
     // the side may cross the opposite one: the content flips (a negative scale in Keyframe and Perform, a flip in Compose); only a sliver is held back
     if (Math.abs(s) < floor) s = (s < 0 ? -1 : 1) * floor;
     const shift = aOpp - s * (opposite - pv);
@@ -1099,7 +1133,37 @@ export class StageView {
     }), g.tag);
   }
 
-  /** A side node on a group: the whole content scales by `r` about the middle of the opposite side, so a character is never squeezed. */
+  /**
+   * Ctrl or Cmd with a side node: the drag along that side slants the content. The top and bottom sides set Skew X,
+   * the left and right sides Skew Y, about the pivot in Keyframe and Perform and about the box centre in Compose.
+   * The snap modifier (Shift) steps by 15 degrees; the slant stops at 85 degrees either way.
+   */
+  private skewTo(g: Extract<Grab, { kind: 'skew' }>, m: Movie, x: number, y: number, snap: boolean): void {
+    const b = g.base;
+    const th = (b.rot * Math.PI) / 180, cs = Math.cos(th), sn = Math.sin(th);
+    const dx = x - g.p0[0], dy = y - g.p0[1];
+    // the drag along the side, in the content's own turned axes
+    const along = g.axis === 'y' ? dx * cs + dy * sn : -dx * sn + dy * cs;
+    const t0 = tanDeg(g.axis === 'y' ? b.skx : b.sky);
+    // a side at -half (top, left) moves against the slant, one at +half with it
+    let deg = (Math.atan(t0 + (g.sign * along) / g.half) * 180) / Math.PI;
+    if (snap) deg = Math.round(deg / 15) * 15;
+    deg = Math.round(Math.max(-85, Math.min(85, deg)) * 10) / 10;
+    const skx = g.axis === 'y' ? deg : b.skx, sky = g.axis === 'x' ? deg : b.sky;
+    this.hud.snapping(snap);
+    if (this.keyedIds([g.id])) {
+      this.hud.show(this.lastClient[0], this.lastClient[1], { x: b.x, y: b.y, sx: b.sx * b.kx, sy: b.sy * b.ky, rot: b.rot, skx, sky });
+      this.writeKeys('Skew Keyframe', [g.id], () => ({ x: b.x, y: b.y, scaleX: b.sx, scaleY: b.sy, rotation: b.rot, skewX: skx, skewY: sky }), g.tag);
+      return;
+    }
+    const c = this.find(m, g.id)?.content;
+    const [nx, ny] = c ? this.keepCentre(m, c, b, b.rot, b.sx, b.sy, skx, sky) : [b.x, b.y];
+    this.hud.show(this.lastClient[0], this.lastClient[1], { x: nx, y: ny, sx: b.sx * b.kx, sy: b.sy * b.ky, rot: b.rot, skx, sky });
+    this.composeNote([g.id]);
+    this.engine.run('Skew', (mv) => this.patchT(mv, g.id, { ...this.store(b, nx, ny, b.rot, b.sx * b.kx * b.fx, b.sy * b.ky * b.fy, skx, sky), skewX: skx, skewY: sky }), g.tag);
+  }
+
+  /** A side node with Shift: the whole content scales by `r` about the middle of the opposite side, keeping its proportions. */
   private scaleFromSide(g: Extract<Grab, { kind: 'stretch' }>, m: Movie, c: Content, b: Pose, r: number, dc: { x: number; y: number }, opposite: number, keyedNow: boolean): void {
     // the opposite side's middle in picture space, from the pivot (Keyframe and Perform) or the centre (Compose)
     const qx = (g.axis === 'x' ? dc.x + opposite : dc.x) - (keyedNow ? b.px ?? 0 : 0), qy = (g.axis === 'y' ? dc.y + opposite : dc.y) - (keyedNow ? b.py ?? 0 : 0);

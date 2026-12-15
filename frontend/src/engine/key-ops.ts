@@ -326,7 +326,7 @@ export function offsetKeys(c: Content, kind: KeyKind, by: Record<string, { add?:
 }
 
 /** A pose a Compose edit asks for at one frame: place, turn, and scale without the content's stretch (as the Stage's box reads it). */
-export interface ComposePose { x: number; y: number; scaleX: number; scaleY: number; rotation: number }
+export interface ComposePose { x: number; y: number; scaleX: number; scaleY: number; rotation: number; skewX: number; skewY: number }
 
 const round2 = (v: number): number => Math.round(v * 100) / 100;
 
@@ -367,7 +367,13 @@ export function composeMotion(c: Content, local: number, want: Partial<ComposePo
     if (!has('scaleX')) { base.stretchX = Math.round(kx * Math.abs(sx) * 1000) / 1000; if (sx < 0) base.flipH = !t.flipH; }
     if (!has('scaleY')) { base.stretchY = Math.round(ky * Math.abs(sy) * 1000) / 1000; if (sy < 0) base.flipV = !t.flipV; }
   }
-  if (!lane) return { ...c, transform: base };
+  if (!lane) {
+    for (const id of ['skewX', 'skewY'] as const) {
+      const by = (want[id] ?? (now[id] ?? 0)) - (now[id] ?? 0);
+      if (by) base[id] = Math.max(-85, Math.min(85, round2((t[id] ?? 0) + by)));
+    }
+    return { ...c, transform: base };
+  }
   const channels: Record<string, Key[]> = { ...lane.channels };
   const xs = lane.channels.x ?? [], ys = lane.channels.y ?? [];
   if (xs.length || ys.length) {
@@ -393,6 +399,13 @@ export function composeMotion(c: Content, local: number, want: Partial<ComposePo
     }
   }
   if (turn && channels.rotation) channels.rotation = channels.rotation.map((k) => ({ ...k, value: round2(k.value + turn) }));
+  // a skew shifts the whole slant: its keys when keyed, else the unkeyed value
+  for (const id of ['skewX', 'skewY'] as const) {
+    const by = (want[id] ?? (now[id] ?? 0)) - (now[id] ?? 0);
+    if (!by) continue;
+    if (channels[id]?.length) channels[id] = channels[id].map((k) => ({ ...k, value: Math.max(-85, Math.min(85, round2(k.value + by))) }));
+    else base[id] = Math.max(-85, Math.min(85, round2((t[id] ?? 0) + by)));
+  }
   const scaleKeys = (id: 'scaleX' | 'scaleY', by: number): void => {
     if (by !== 1 && channels[id]) channels[id] = channels[id].map((k) => ({ ...k, value: Math.round(k.value * by * 1000) / 1000 }));
   };

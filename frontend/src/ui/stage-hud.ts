@@ -1,9 +1,11 @@
 // Stage readouts while a box handle is dragged: a numeric label by the pointer (X, Y, scale, angle) and a
 // "Snapping on" chip at the top of the Stage while the snap modifier is held. Both are built once and patched.
 import { el, setHidden, setText } from './dom';
+import { t } from './i18n';
 import '../styles/stage-hud.css';
 
-export interface HudValues { x: number; y: number; sx: number; sy: number; rot: number }
+/** skx and sky: the skew in degrees, shown only when there is some. */
+export interface HudValues { x: number; y: number; sx: number; sy: number; rot: number; skx?: number; sky?: number }
 
 export class StageHud {
   private readonly read = el('<div class="fm-hud" hidden></div>');
@@ -23,7 +25,9 @@ export class StageHud {
     const r = this.host.getBoundingClientRect();
     const sx = Math.round(v.sx / this.base * 1000) / 10, sy = Math.round(v.sy / this.base * 1000) / 10;
     const scale = Math.abs(sx - sy) < 0.05 ? `${sx}%` : `${sx}% x ${sy}%`;
-    const text = `X ${Math.round(v.x)}  Y ${Math.round(v.y)}  ·  ${scale}  ·  ${Math.round(v.rot * 10) / 10}°`;
+    const kx = Math.round((v.skx ?? 0) * 10) / 10, ky = Math.round((v.sky ?? 0) * 10) / 10;
+    const skew = kx || ky ? `  ·  ${t('Skew')} ${kx}° ${ky}°` : '';
+    const text = `X ${Math.round(v.x)}  Y ${Math.round(v.y)}  ·  ${scale}  ·  ${Math.round(v.rot * 10) / 10}°${skew}`;
     if (text !== this.last) { this.last = text; setText(this.read, text); }
     setHidden(this.read, false);
     const w = this.read.offsetWidth || 160;
