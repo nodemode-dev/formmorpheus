@@ -105,6 +105,7 @@
       "name": "formmorpheus",
       "sub_skills": [
         "ai-voice",
+        "android-providers-menus",
         "export",
         "fmo-and-engine",
         "ipad-build",

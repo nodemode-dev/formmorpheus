@@ -1,6 +1,6 @@
 ---
 name: formmorpheus
-description: "Works with FormMorpheus, the Form family's animation studio (Vite interface in frontend/, FastAPI engine in backend/, Tauri 2 shell in src-tauri/, iPad build in ios/). Use when driving FormMorpheus through its MCP server, reading or writing .fmo movie files or calling the engine's routes, choosing between browser and ffmpeg exports, adding an AI voice (voice-over, narration) or subtitles (captions), changing how the Stage or keyframes are edited, building the iPad app, or cutting a release. Trigger on FormMorpheus, formmorpheus, .fmo, ./formmorpheus, port 9494 or 5194, the formmorpheus MCP tools (get_context, list_movies, get_movie, get_movie_picture, manage_movie, export_movie, import_file, list_characters, add_character, list_voices, add_voice, list_subtitles, set_subtitles, comfy_status, comfy_workflows, comfy_job, comfy_generate, transform_content, retime_keys, list_commands, run_command), a selection box, skew or squash on the Stage, key stretch, the window key, the dock, or ios/project.yml."
+description: "Works with FormMorpheus, the Form family's animation studio (Vite interface in frontend/, FastAPI engine in backend/, Tauri 2 shell in src-tauri/, Android app in android/, iPad build in ios/). Use when driving FormMorpheus through its MCP server, reading or writing .fmo movie files or calling the engine's routes, choosing between browser and ffmpeg exports, adding an AI voice or subtitles, changing how the Stage or keyframes are edited, building the Android or iPad app, setting up language model providers, the Assistant or the agent dock (OpenCode, Grok Build, Ollama, Termux), changing the titlebar or menus, or cutting a release. Trigger on FormMorpheus, formmorpheus, .fmo, ./formmorpheus, formmorpheus-engine mcp, port 9494 or 5194, the formmorpheus MCP tools (get_context, get_movie, manage_movie, export_movie, import_file, add_voice, set_subtitles, comfy_generate, transform_content, retime_keys, run_command), skew or squash on the Stage, key stretch, the dock, setup/build_android or ios/project.yml."
 license: Apache-2.0
 metadata:
   author: nodemode-ai
@@ -27,6 +27,7 @@ Load the one sub-skill that matches the task. Each folder holds a `SUB-SKILL.md`
 | The Stage's boxes, picking and transforms: what box a content draws, parts inside animated groups, free scale, stretch and skew | `sub-skills/stage-editing` |
 | Picking, moving and stretching keyframes in Channels and the Sequencer, and retime_keys | `sub-skills/key-editing` |
 | Building and running the iPad app | `sub-skills/ipad-build` |
+| The Android app, language model providers and the Assistant, the agent dock's programs, the titlebar and menus | `sub-skills/android-providers-menus` |
 | Cutting a release: version sites, changelog, commits | `sub-skills/releasing` |
 
 ## Always
