@@ -52,7 +52,14 @@ def _walk(tracks, depth: int, counts: dict) -> list[dict]:
         for c in items:
             kind = str(c.get("kind") or "")
             counts[kind] = counts.get(kind, 0) + 1
-            item = {"name": str(c.get("name") or kind), "kind": kind, "start": int(_num(c.get("start"), 0)), "duration": int(_num(c.get("duration"), 1))}
+            item = {"id": str(c.get("id") or ""), "name": str(c.get("name") or kind), "kind": kind, "start": int(_num(c.get("start"), 0)), "duration": int(_num(c.get("duration"), 1))}
+            # the unkeyed transform an agent's transform_content starts from; Move keys, when there are any, drive what shows
+            t = c.get("transform") if isinstance(c.get("transform"), dict) else {}
+            item["transform"] = {k: round(_num(t.get(k), d), 4) for k, d in (("x", 0), ("y", 0), ("scale", 1), ("rotation", 0))}
+            for k in ("stretchX", "stretchY", "skewX", "skewY"):
+                if isinstance(t.get(k), (int, float)) and not isinstance(t.get(k), bool) and t.get(k) not in (0, 1 if k.startswith("stretch") else 0):
+                    item["transform"][k] = round(float(t[k]), 4)
+            item["keyed"] = any(isinstance(l, dict) and l.get("kind") == "move" for l in c.get("keys") or [])
             if kind == "flipbook":
                 rows = [r for r in c.get("flip") or [] if isinstance(r, dict)]
                 item["flipRows"] = len(rows)

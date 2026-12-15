@@ -21,6 +21,7 @@
       "comfy_workflows",
       "comfy_job",
       "comfy_generate",
+      "transform_content",
       "list_commands",
       "run_command"
     ],
@@ -45,6 +46,7 @@
       "add_voice",
       "set_subtitles",
       "comfy_generate",
+      "transform_content",
       "run_command"
     ],
     "asks_first": [
@@ -53,7 +55,8 @@
       "add_character",
       "add_voice",
       "set_subtitles",
-      "comfy_generate"
+      "comfy_generate",
+      "transform_content"
     ],
     "commands": [
       {
