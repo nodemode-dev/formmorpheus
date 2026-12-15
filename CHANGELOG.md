@@ -2,6 +2,21 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.77.0 · 2026-12-15
+
+Groups open in every Timeline mode, and the Graph pans, zooms and switches channels as it should.
+
+### Fixed
+- In the Sequencer, a group opened only in Compose. In Keyframe and Perform its arrow did nothing and a group opened elsewhere showed none of its layers. It now opens in every mode, with its own layers under its key lanes, and clicking a layer's block picks that part.
+- The Graph could not be panned with a trackpad: every wheel zoomed and a sideways swipe did nothing. It now follows the Sequencer: swipe or wheel to pan, Ctrl or Cmd with the wheel (or a pinch) to zoom time, Alt with the wheel to zoom the values.
+- Space held over the Graph started playback. It now turns a drag into a pan, as on the Sequencer.
+- The zoom buttons at the foot of the Graph (− ↔ + and − ↕ +) changed only the hidden Sequencer, so they seemed dead. They now zoom and fit the Graph's time and values, with tooltips that say so; Ctrl+=, Ctrl+- and Ctrl+0 zoom the Graph too while it is open.
+- Switching the Graph to Scale X, Scale Y or Opacity took about half a second and piled up the value labels. It is now as quick as the other channels, with one label every few steps.
+- Zoomed far in, the Graph's frame ruler repeated numbers (0 0 1 1). It now labels whole frames only.
+
+### Languages
+- The Graph's six zoom tooltips are in all 27 languages.
+
 ## 0.76.0 · 2026-12-14
 
 Picks that bring the Playhead along, Split at Playhead for parts in groups, and Vector Drawing as a full workspace.
