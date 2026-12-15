@@ -48,7 +48,7 @@ import { MultiBox } from './stage-multi';
 import { CameraPanel } from './camera-panel';
 import { Surround } from './stage-surround';
 import { updateAny } from '../engine/group-inner-ops';
-import { partAt, partBox, pickedPart, stageFind, stageTargets } from './inner-pick';
+import { drawnAt, partAt, partBox, pickedPart, stageFind, stageTargets } from './inner-pick';
 
 /** The text block's centre as an offset from the movie centre (it sits off-centre for left or right aligned text). */
 function textCentre(s: TextStyle, m: Movie): { x: number; y: number } {
@@ -906,8 +906,9 @@ export class StageView {
       if (t.hidden) continue;
       const c = t.content.find((it) => this.engine.frame >= it.start && this.engine.frame < end(it));
       if (!c || !boxed(c) || c.hidden) continue;
-      // the box hugs what the content draws (a character's parts, a drawing's ink), so what lies beside it can be reached
-      if (inside(this.corners(m, c), x, y)) return c.id;
+      // the box hugs what the content draws (a character's parts, a drawing's ink), so what lies beside it can be reached;
+      // a Vector drawing is picked only where it draws, so the empty parts of its box reach what is under it
+      if (inside(this.corners(m, c), x, y) && (!this.view || drawnAt(stageMovie(m, cameraMode.on), c, this.engine.frame, this.view, x, y))) return c.id;
     }
     return null;
   }
