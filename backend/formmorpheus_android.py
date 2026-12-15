@@ -36,7 +36,7 @@ def _environment(home: str, dist: str, notices: str, port: int) -> Path:
 
 
 def start(home: str, key) -> str:
-    if _HELD.get("address"):
+    if alive():
         return _HELD["address"]
     here = Path(__file__).resolve().parent
     port = _free_port()

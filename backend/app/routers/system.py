@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel
 
 from app.core import config
@@ -122,6 +122,18 @@ def outbox() -> dict:
     folder = config.data_dir() / "Outbox"
     folder.mkdir(parents=True, exist_ok=True)
     return {"dir": str(folder)}
+
+
+@router.get("/system/inbox")
+def inbox(path: str) -> FileResponse:
+    """Android: a file another app handed to FormMorpheus, copied by the app into the inbox; nothing outside it."""
+    if not config.ANDROID:
+        raise HTTPException(404, "There is no inbox on this system.")
+    folder = (config.data_dir() / "Inbox").resolve()
+    target = Path(path).resolve()
+    if folder not in target.parents or not target.is_file():
+        raise HTTPException(404, "No such file in the inbox.")
+    return FileResponse(target, media_type="application/octet-stream", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/notices", response_class=PlainTextResponse)
