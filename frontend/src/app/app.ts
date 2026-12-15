@@ -154,7 +154,7 @@ const SHELL = `<div class="cv-app fm-app">
 /** Create > Flipbook frame rates: the submenu under Flipbook. */
 const FLIP_RATES = [6, 8, 12, 15, 24, 30];
 const FLIP_FPS_MENU = { label: 'Flipbook at frame rate', items: FLIP_RATES.map((n) => `add-flipbook-${n}`) };
-const INSTALLS = [['claude', 'Install Claude Code'], ['codex', 'Install Codex'], ['cursor', 'Install Cursor'], ['antigravity', 'Install Antigravity'], ['grok', 'Install Grok']] as const;
+const INSTALLS = [['claude', 'Install Claude Code'], ['codex', 'Install Codex'], ['opencode', 'Install OpenCode'], ['grok', 'Install Grok Build'], ['cursor', 'Install Cursor'], ['antigravity', 'Install Antigravity'], ['ollama', 'Install Ollama']] as const;
 const INSTALL_MENU = { label: 'Install Agent Program', items: INSTALLS.map(([kind]) => `install-${kind}`) };
 const SCALE_MENU = { label: 'Interface Size', items: ['ui-zoom-in', 'ui-zoom-out', 'ui-zoom-reset'] };
 /** The Create menu: what to make, then what to bring in. */

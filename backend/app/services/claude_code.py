@@ -10,9 +10,11 @@ import time
 from pathlib import Path
 
 from app.core import config
-from app.services import agent_lookup, terminal
+from app.services import agent_extra, agent_lookup, terminal
 
-OVERRIDES = {"claude": ("FORMMORPHEUS_CLAUDE_BIN",), "codex": ("FORMMORPHEUS_CODEX_BIN",), "cursor": ("FORMMORPHEUS_CURSOR_BIN",), "antigravity": ("FORMMORPHEUS_ANTIGRAVITY_BIN",), "grok": ("FORMMORPHEUS_GROK_BIN",)}
+agent_extra.register(agent_lookup)
+OVERRIDES = {"claude": ("FORMMORPHEUS_CLAUDE_BIN",), "codex": ("FORMMORPHEUS_CODEX_BIN",), "cursor": ("FORMMORPHEUS_CURSOR_BIN",), "antigravity": ("FORMMORPHEUS_ANTIGRAVITY_BIN",), "grok": ("FORMMORPHEUS_GROK_BIN",),
+             "opencode": ("FORMMORPHEUS_OPENCODE_BIN",), "ollama": ("FORMMORPHEUS_OLLAMA_BIN",)}
 SHELL_WAIT = 10.0
 CHECK_WAIT = 15.0
 TOKENS: dict[str, Path | None] = {}
