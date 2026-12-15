@@ -703,7 +703,8 @@ export class GraphEditor {
     ctx.font = '500 10px Inter, system-ui, sans-serif';
     ctx.textBaseline = 'middle';
     // time
-    const fstep = niceStep(48 / this.ppf);
+    // whole frames only: zoomed in past one label per frame, the labels would repeat a frame number
+    const fstep = Math.max(1, niceStep(48 / this.ppf));
     ctx.fillStyle = P.surface;
     ctx.fillRect(0, 0, this.w, PT);
     ctx.textAlign = 'center';
@@ -721,12 +722,14 @@ export class GraphEditor {
     // value
     const disp = this.mode === 'value' ? (spec?.display ?? 1) : (spec?.display ?? 1);
     const sc = this.views[this.mode].sc;
-    const vstep = niceStep(34 / (sc * disp)) / disp;
+    // a line about every 34 px: sc is pixels per stored unit, so a shown unit (stored times disp) is sc / disp pixels
+    const sstep = niceStep((34 * disp) / sc), vstep = sstep / disp;
     ctx.textAlign = 'right';
     const vTop = this.yv(PT), vBot = this.yv(PT + this.ph);
     // the grid walks the shown numbers (a shifted channel like HSB gets round labels), then maps each back to the stored value
-    const sh = spec?.shift ?? 0, sstep = vstep * disp;
-    for (let s = Math.ceil((vBot * disp + sh) / sstep - 1e-9) * sstep; (s - sh) / disp <= vTop; s += sstep) {
+    const sh = spec?.shift ?? 0;
+    let lines = 0;
+    for (let s = Math.ceil((vBot * disp + sh) / sstep - 1e-9) * sstep; (s - sh) / disp <= vTop && lines++ < 400; s += sstep) {
       const v = (s - sh) / disp;
       const y = Math.round(this.vy(v)) + 0.5;
       ctx.strokeStyle = P.grid;
