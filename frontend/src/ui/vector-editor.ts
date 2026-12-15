@@ -167,6 +167,7 @@ export class VectorEditor {
 </div>
 </div>
 <div class="fm-vec-row fm-vec-row2">
+<button class="fm-vec-btn fm-vec-build" type="button" data-cmd="frames-build" aria-label="${t('Build')}">${icon('character', 16)}</button>
 <span class="fm-vec-current" role="status" aria-live="polite"><span class="fm-vec-current-ic" aria-hidden="true"></span><span class="fm-vec-current-name"></span></span>
 <label class="fm-vec-num" title="${t('Brush size')}"><span>${t('Size')}</span><input type="range" min="1" max="120" value="8" data-v="size"></label>
 <label class="fm-vec-num" title="${t('Smoothing')}"><span>${t('Smooth')}</span><input type="range" min="0" max="100" value="45" data-v="smooth"></label>
