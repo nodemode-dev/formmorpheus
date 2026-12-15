@@ -44,6 +44,7 @@ import { PopupMenu, type MenuItem } from '../../ui/menu';
 import { promptName } from '../../ui/dialogs';
 import { toast } from '../../ui/toast';
 import { el, q, setClass, setHidden, setText, setTitle } from '../../ui/dom';
+import { scrollHints } from '../../ui/scroll-hints';
 import { t } from '../../ui/i18n';
 import { icon } from '../../ui/icons';
 import { platform } from '../../platform';
@@ -123,6 +124,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   // strip in each bar, kept in step
   const tabs = new TimelineTabs('formmorpheus.timeline.tab.frames', 'channels');
   q(grid.root, '.fm-fr-bar').prepend(tabs.make());
+  // the bar is one row: what does not fit scrolls, with an arrow at the end that has more
+  scrollHints(q(grid.root, '.fm-fr-bar'));
   q(root, '.fm-tl-host .fm-transport-left').prepend(tabs.make());
   // the Schematic tab: its own view in the Timeline's place, with its own copy of the tabs
   const sch = installSchematic(kit);
@@ -157,9 +160,9 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   // frame-by-frame: while a drawing is open its drawings are worked here, one interval apart
   const fbf = el(`<span class="fm-fr-fbf" role="group" aria-label="${t('Frame by frame')}" hidden>
 <span class="fm-fr-fbfn"></span>
-<button class="fm-fr-txt" type="button" data-run="fbf-new-frame">${t('New Frame')}</button>
-<button class="fm-fr-txt" type="button" data-run="fbf-duplicate-frame">${t('Duplicate Frame')}</button>
-<button class="fm-fr-txt" type="button" data-run="fbf-delete-frame">${t('Delete Frame')}</button>
+<button class="fm-fr-txt" type="button" data-run="fbf-new-frame" aria-label="${t('New Frame')}" title="${t('New Frame')}">${icon('add', 14)}<span>${t('New Frame')}</span></button>
+<button class="fm-fr-txt" type="button" data-run="fbf-duplicate-frame" aria-label="${t('Duplicate Frame')}" title="${t('Duplicate Frame')}">${icon('duplicate', 14)}<span>${t('Duplicate Frame')}</span></button>
+<button class="fm-fr-txt" type="button" data-run="fbf-delete-frame" aria-label="${t('Delete Frame')}" title="${t('Delete Frame')}">${icon('delete', 14)}<span>${t('Delete Frame')}</span></button>
 <label class="fm-fr-fbfiv" title="${t('Frame interval: how many frames each new drawing holds (ones, twos, threes, fours)')}"><select data-f="interval"><option value="1">1s</option><option value="2">2s</option><option value="3">3s</option><option value="4">4s</option></select></label>
 </span>`);
   q(grid.root, '.fm-fr-ease').after(fbf);
@@ -891,8 +894,10 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       // what is picked decides the first items: a Flipbook or a Vector drawing opens for editing, a group shows its layers
       const c = engine.selected[0];
       const head: MenuItem[] = groupCtx.picked ? [] : c?.kind === 'flipbook' ? ['frames-edit-flipbook', '-'] : c?.kind === 'vector' ? ['frames-edit-drawing', '-'] : c?.kind === 'group' ? ['frames-show-inside', '-'] : [];
-      // a picked block can be split at the Playhead from here (Mod+B)
-      if (c && !groupCtx.picked) head.push('split', '-');
+      // a picked block, or a part picked inside a group, can be split at the Playhead from here (Mod+B); a part has
+      // the Sequencer's part items too
+      if (groupCtx.picked) head.push('split', 'part-hide', 'part-move-out', 'part-delete', '-');
+      else if (c) head.push('split', '-');
       const tail: MenuItem[] = inner ? ['frames-key', 'frames-unkey'] : LAYER_ITEMS;
       layerMenu.setItems([...head, ...tail]);
       menuLayer = inner ? null : id;
@@ -932,7 +937,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     layerMenu: (id, x, y, inner) => {
       const c = engine.selected[0];
       const head: MenuItem[] = groupCtx.picked ? [] : c?.kind === 'flipbook' ? ['frames-edit-flipbook', '-'] : c?.kind === 'vector' ? ['frames-edit-drawing', '-'] : [];
-      if (c && !groupCtx.picked) head.push('split', '-');
+      if (groupCtx.picked) head.push('split', 'part-hide', 'part-move-out', 'part-delete', '-');
+      else if (c) head.push('split', '-');
       layerMenu.setItems(inner ? [...head, 'frames-select-layer-keys', '-', 'frames-rename-layer', COLOR_MENU, TIMELINE_MENU, '-', 'frames-new-layer', 'frames-delete-layer'] : [...head, ...LAYER_ITEMS]);
       menuLayer = id;
       layerMenu.openAt(x, y);

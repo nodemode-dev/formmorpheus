@@ -261,8 +261,20 @@
 .fm-fr-cells { position: sticky; inset-block-start: 22px; inset-inline-start: 0; display: block; cursor: default; }
 
 /* the mode tabs in the frame grid's bar (Compose, Perform, Keyframe), the same modes as the Dream Timeline's */
-/* nothing in the bar is ever cut off or slid under the Layers panel: when the row is full, the frame buttons wrap to a second row */
-.fm-fr-bar { flex-wrap: wrap; row-gap: var(--space-1); min-width: 0; }
+/* the bar is one row and never wraps: when its buttons are wider than it, it scrolls sideways with the scrollbar
+   hidden, and an arrow at either end shows there is more that way (ui/scroll-hints.ts) */
+.fm-fr-bar { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.fm-fr-bar::-webkit-scrollbar { display: none; }
+/* the more-this-way arrows over a one-row bar's ends, fading the buttons under them */
+.fm-sh-host { position: relative; }
+.fm-sh { position: absolute; z-index: var(--z-local-2); display: inline-grid; place-items: center; width: 28px; padding: 0; border: 0; color: var(--text-primary); cursor: pointer; }
+.fm-sh[hidden] { display: none; }
+.fm-sh-start { inset-inline-start: 0; background: linear-gradient(to right, var(--bg-secondary) 55%, transparent); }
+.fm-sh-end { inset-inline-end: 0; background: linear-gradient(to left, var(--bg-secondary) 55%, transparent); }
+:dir(rtl) .fm-sh-start, [dir="rtl"] .fm-sh-start { background: linear-gradient(to left, var(--bg-secondary) 55%, transparent); }
+:dir(rtl) .fm-sh-end, [dir="rtl"] .fm-sh-end { background: linear-gradient(to right, var(--bg-secondary) 55%, transparent); }
+[dir="rtl"] .fm-sh .icon { transform: scaleX(-1); }
+.fm-sh:hover { color: var(--accent-color); }
 .fm-fr-bar > * { flex: none; }
 .fm-fr-bar > .fm-fr-gap { flex: 1 1 0; min-width: 0; }
 .fm-fr-frameops { display: inline-flex; gap: var(--space-1); }
@@ -296,6 +308,24 @@
 .fm-fr-bar:has(.fm-fr-fbf:not([hidden])) .fm-fr-mode > span:not(.icon) { display: none; }
 /* only the words go: the glyph is a span too */
 @container (max-width: 1160px) { .fm-fr-mode > span:not(.icon) { display: none; } .fm-fr-ease { display: none; } }
+/* the frame-by-frame buttons carry a glyph and a word; below 1160 px the words go, and the Timeline tabs show their
+   icons, so the bar stays one row instead of wrapping (names stay in aria-label and title) */
+.fm-fr-fbf .fm-fr-txt { display: inline-flex; align-items: center; gap: var(--space-1); }
+.fm-fr-fbf .fm-fr-txt > .icon { flex: none; }
+@container (max-width: 1400px) {
+  .fm-fr-fbf .fm-fr-txt > span:not(.icon) { display: none; }
+  .fm-fr-fbf .fm-fr-txt { padding-inline: 6px; }
+  .fm-fr-bar .fm-tlx-tabs .fm-tlx-tab { padding: 0 var(--space-2); }
+  .fm-fr-bar .fm-tlx-tabs .fm-tlx-tab > .icon { display: block; }
+  .fm-fr-bar .fm-tlx-tab > span:not(.icon) { display: none; }
+}
+/* narrower still: the same buttons, smaller and closer, so the row still holds */
+@container (max-width: 1000px) {
+  .fm-fr-bar { gap: 2px; padding-inline: var(--space-1); }
+  .fm-fr-bar .fm-fr-btn, .fm-fr-bar .fm-fr-txt, .fm-fr-bar .fm-fr-mode { min-width: calc(var(--ctl-sm) - 4px); height: calc(var(--ctl-sm) - 4px); padding-inline: 4px; }
+  .fm-fr-fbfn { font-size: var(--fs-11); }
+  .fm-fr-fbf { padding-inline: var(--space-1); }
+}
 .fm-fr-modes { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-md); background: var(--surface-2); }
 .fm-fr-mode {
   display: inline-flex;
@@ -371,5 +401,5 @@
 .fm-fr-shapegrp { display: inline-flex; gap: 2px; padding-inline-start: var(--space-2); border-inline-start: 1px solid var(--border-color); }
 .fm-fr-shapebar .fm-fr-txt { height: calc(var(--ctl-sm) - 2px); }
 .fm-fr-shapebar .fm-fr-txt[hidden] { display: none; }
-/* the vector editor's own bar sits under the shape bar in Frames */
-.cv-main.fm-main.is-frames .fm-vec-bar { inset-block-start: calc(var(--space-2) * 3 + var(--ctl-sm)); }
+/* while a drawing is open its own control bar takes the top of the Stage area: the shape bar gives way */
+.cv-main.fm-main.is-frames.is-vec-docked .fm-fr-shapebar { display: none; }

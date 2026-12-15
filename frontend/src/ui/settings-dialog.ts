@@ -20,6 +20,7 @@ import { THEMES, readChoice, setAccent, setIntensity, setTheme, themeSwatchesHtm
 import { VIDEO_TOOLS, VideoToolsPage } from './video-tools';
 import { COMFY_SECTION, ComfySettingsPage } from './comfy-settings';
 import { onEntryStatus, setEntry } from './desktop-entry';
+import { PICK_PLAYHEAD_CHOICES, VEC_LAYOUT_CHOICES, directMerged, pickPlayhead, setDirectMerged, setPickPlayhead, setVecLayout, vecLayout, type PickPlayhead, type VecLayout } from './workflow-prefs';
 
 const RAIL_KEY = 'formmorpheus.prefsRailCollapsed';
 const AUTOSAVE_CHOICES: ReadonlyArray<readonly [string, string]> = [['0', 'Off'], ['10', '10 s'], ['30', '30 s'], ['60', '1 min'], ['300', '5 min']];
@@ -79,6 +80,9 @@ export class SettingsDialog extends Dialog {
   private readonly noticeRow = selectRow('Notice time', NOTICE_CHOICES, (v) => this.change({ noticeSeconds: Number(v) }));
   private readonly undoRow = selectRow('Undo steps', UNDO_CHOICES, (v) => this.change({ undoDepth: Number(v) }));
   private readonly scrubRow = selectRow('Scrub speed', SCRUB_SPEEDS, (v) => this.change({ scrubSpeed: v as ScrubSpeed }));
+  private readonly pickRow = selectRow('When you pick from a list, the Playhead', PICK_PLAYHEAD_CHOICES, (v) => setPickPlayhead(v as PickPlayhead));
+  private readonly vecLayoutRow = selectRow('Vector tools', VEC_LAYOUT_CHOICES, (v) => setVecLayout(v as VecLayout));
+  private readonly vecMergedRow = checkRow('One Direct Selection tool for path points and drawn-line points', (v) => setDirectMerged(v));
   private readonly recentRow = sliderRow('Recent undo steps (%)', 10, 100, 5, (v) => this.change({ recentUndo: v }));
   private readonly stageUndoRow = checkRow('Undo and Redo buttons on the Stage', (v) => this.change({ stageUndoButtons: v }));
   private readonly keysBtn = el<HTMLButtonElement>('<button class="cv-btn" type="button">Keyboard Shortcuts...</button>');
@@ -177,7 +181,8 @@ export class SettingsDialog extends Dialog {
     add('Timeline',
       grp('History', this.undoRow.el, nt('Undo steps are saved inside the movie file, so more steps make the file larger.'), this.recentRow.el, nt('The newest share of the steps stays one by one; the older rest is thinned so Undo reaches further back. 100% keeps every step.'), this.stageUndoRow.el),
       grp('Keyboard', this.keysBtn, nt('See every command with its keys, change them, and set them back.')),
-      grp('Playhead', this.scrubRow.el),
+      grp('Playhead', this.scrubRow.el, this.pickRow.el, nt('A pick in the Layers or Objects panel, or of a layer name in the Timeline, can bring the Playhead to it so the Stage shows it.')),
+      grp('Vector Drawing', this.vecLayoutRow.el, nt('Two columns show every tool at once. One column groups related tools: right-click a slot for the others. The bar puts the tools across the top.'), this.vecMergedRow.el, nt('On, A edits the points of paths and of drawn lines alike.')),
       grp('Gestures', this.gesturesRow.el, this.rotatePinchRow.el, this.secondFingerRow.el, this.touchHoldRow.el, this.multiFingerRow.el, this.penHoverRow.el, this.penRollRow.el, this.penPlayRow.el, this.fingerPaintRow.el),
       grp('Editing', this.confirmDeleteRow.el, this.snapAlwaysRow.el, this.showTipsRow.el));
     add('Pen and Tablet', ...this.penPage.groups);
@@ -299,6 +304,9 @@ export class SettingsDialog extends Dialog {
     this.recentRow.set(p.recentUndo);
     this.stageUndoRow.set(p.stageUndoButtons);
     this.scrubRow.set(p.scrubSpeed);
+    this.pickRow.set(pickPlayhead());
+    this.vecLayoutRow.set(vecLayout());
+    this.vecMergedRow.set(directMerged());
     this.gesturesRow.set(p.undoGestures);
     this.rotatePinchRow.set(p.rotatePinch);
     this.secondFingerRow.set(p.secondFinger);

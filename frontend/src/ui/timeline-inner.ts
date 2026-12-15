@@ -3,6 +3,7 @@ import type { Engine } from '../engine/engine';
 import * as groupInner from '../engine/group-inner-ops';
 import { groupCtx } from '../engine/group-ctx';
 import { end, locate } from '../engine/model';
+import { localFrame } from '../engine/span';
 import type { Content } from '../engine/types';
 import { Popover, popRow, popSep } from './popover';
 import { toast } from './toast';
@@ -24,12 +25,13 @@ export class InnerMenu {
       this.pop.hide();
     });
     this.split.el.addEventListener('click', () => {
-      const c = this.item, g = this.group;
-      if (!c || !g) return;
-      const local = this.engine.frame - g.start + g.offset;
+      const c = this.item, m = this.engine.movie;
+      if (!c || !m) return;
+      // the part's own frame for the Playhead, through every group around it (not only the nearest)
+      const local = localFrame(m, c.id, this.engine.frame);
       this.pop.hide();
       if (local <= c.start || local >= end(c)) { toast('Put the Playhead inside the content to split it', 'info'); return; }
-      this.engine.run('Split Content', (m) => groupInner.splitInner(m, c.id, local));
+      this.engine.run('Split at Playhead', (mv) => groupInner.splitInner(mv, c.id, local));
     });
     this.out.el.addEventListener('click', () => {
       const c = this.item, g = this.group;
@@ -37,7 +39,7 @@ export class InnerMenu {
       const m = this.engine.movie, at = m ? locate(m, g.id) : null;
       this.pop.hide();
       if (!m || !at) return;
-      const frame = g.start + c.start - g.offset;
+      const frame = Math.max(0, c.start + this.engine.frame - localFrame(m, c.id, this.engine.frame));
       this.engine.run('Move out of group', (mv) => groupInner.moveOutOfGroup(mv, c.id, at.trackIndex, true, frame));
       groupCtx.picked = null;
     });

@@ -3,6 +3,8 @@ import * as ops from '../engine/ops';
 import { setTrackLocked } from '../engine/lock-ops';
 import { easeCurve, kindSpec, laneFrames, laneRank } from '../engine/keys';
 import { layerPick } from './layer-pick';
+import { followPick } from './follow-pick';
+import { blockOfLayer } from '../engine/span';
 import { keyEase, moveKeysBy, type KeyRef } from '../engine/key-select-ops';
 import type { Content, KeyKind, Mode, Movie, Track } from '../engine/types';
 import { timecode } from '../engine/time';
@@ -386,9 +388,19 @@ export class FrameGrid {
     // or every layer with All Layers), in the Layers panel's order, each as its row of blocks followed by one flat row
     // per keyed channel, the keys of all its blocks together; no blocks or groups as a tree under it
     const active = this.activeLayer(m);
+    // the layers whose groups hold the active one stay in the list above it, so its group can always be chosen again
+    const around = new Set<string>();
+    const find = (tracks: Track[], path: string[]): boolean => {
+      for (const t of tracks) {
+        if (t.id === active) { for (const p of path) around.add(p); return true; }
+        for (const c of t.content) if (c.kind === 'group' && find(c.tracks, [...path, t.id])) return true;
+      }
+      return false;
+    };
+    if (active) find(m.tracks, []);
     const visit = (tracks: Track[], base: number, inner: boolean): void => {
       for (const track of tracks) {
-        if (this.all || track.id === active || track.pinned || layerPick.has(track.id)) this.flatLayer(out, track, base, inner);
+        if (this.all || track.id === active || track.pinned || layerPick.has(track.id) || around.has(track.id)) this.flatLayer(out, track, base, inner);
         for (const c of track.content) if (c.kind === 'group' && c.tracks.length) visit(c.tracks, base + c.start, true);
       }
     };
@@ -685,7 +697,7 @@ export class FrameGrid {
     const was = m ? this.activeLayer(m) : null;
     if (layerPick.size && was && was !== line.track.id && !layerPick.has(was)) layerPick.toggle(was);
     if (line.inner) this.engine.select([c.id]);
-    else this.engine.select([c.id], line.track.id);
+    else this.engine.selectOwn([c.id], line.track.id);
   }
 
   private frameAt(clientX: number): number {
@@ -779,7 +791,7 @@ export class FrameGrid {
       return;
     }
     if (e.shiftKey) this.engine.toggleSelect(c.id);
-    else if (!this.engine.selected.some((s) => s.id === c.id) || groupCtx.picked) this.engine.select([c.id], track.id);
+    else if (!this.engine.selected.some((s) => s.id === c.id) || groupCtx.picked) this.engine.selectOwn([c.id], track.id);
     if (!track.locked) this.drag = { id: c.id, from: f, moved: 0, pointer: e.pointerId, inner: false };
   }
 
@@ -1053,7 +1065,7 @@ export class FrameGrid {
     const what = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
     if (line.kind === 'group') {
       if (what === 'fold') this.toggleTree(line.group.id);
-      else { this.keys = []; this.pickBlock(line, line.group); }
+      else { this.keys = []; followPick(this.engine, line.group.id); this.pickBlock(line, line.group); }
       return;
     }
     if (line.kind === 'points') { this.keys = []; this.pickBlock(line, line.owner); this.schedule(); return; }
@@ -1074,11 +1086,14 @@ export class FrameGrid {
     if (what === 'eye' && !line.inner) this.engine.run(track.hidden ? 'Show Layer' : 'Hide Layer', (m) => ops.setTrackHidden(m, track.id, !track.hidden));
     else if (what === 'lock' && !line.inner) this.engine.run(track.locked ? 'Unlock Layer' : 'Lock Layer', (m) => setTrackLocked(m, track.id, !track.locked));
     else if (!what) {
-      // the layer and what is on it are one choice: its block at the Playhead (else its first) is picked with it
-      const c = this.blockOn({ ...line, kind: 'track', track } as Line, this.engine.frame) ?? track.content[0];
+      // the layer and what is on it are one choice: the Playhead comes to it (Settings), and its block there is picked
+      // with it (else its nearest)
+      followPick(this.engine, null, track.id);
+      const m = this.engine.movie;
+      const c = this.blockOn({ ...line, kind: 'track', track } as Line, this.engine.frame) ?? (m ? blockOfLayer(m, track.id, this.engine.frame) : null);
       this.keys = [];
       if (c) this.pickBlock(line, c);
-      else if (!line.inner) this.engine.select([], track.id);
+      else if (!line.inner) this.engine.selectOwn([], track.id);
     }
   }
 

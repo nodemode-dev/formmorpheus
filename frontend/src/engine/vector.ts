@@ -5,7 +5,7 @@ import type { MultiPolygon } from 'polygon-clipping';
 import { uid } from './model';
 import { updateAny } from './group-inner-ops';
 import type { Content, Movie } from './types';
-import type { VecFill, VecFrame, VecRef, VecStroke, VectorDoc } from './vector-types';
+import type { VecFill, VecFrame, VecPath, VecRef, VecStroke, VectorDoc } from './vector-types';
 import { boundsOfRings, flatten, mapSegs, parsePath, ringsToD, segsToD, simplify, type Ring } from './vector-path';
 import { flattenPath, movePaths, pathD } from './vector-paths';
 import { pathAt } from './vector-path-keys';
@@ -242,11 +242,40 @@ export function freshIds(doc: VectorDoc): VectorDoc {
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch] as string);
 
+/**
+ * One path as SVG, with its gradient, caps, joins and dashes. A line inside the edge is twice as wide and clipped to
+ * the shape; one outside is twice as wide and painted under the fill (paint-order), which hides its inner half.
+ */
+function pathSvg(p: VecPath, frame: number): string {
+  const d = esc(pathD(pathAt(p, frame), p.closed));
+  const pre: string[] = [];
+  let fill = p.closed && p.fill ? esc(p.fill) : 'none';
+  if (p.closed && p.fill && p.grad && p.grad.stops.length >= 2) {
+    const g = p.grad, id = `g-${p.id}`;
+    const stops = g.stops.map((s) => `<stop offset="${Math.max(0, Math.min(1, s.at))}" stop-color="${esc(s.color)}"/>`).join('');
+    pre.push(g.type === 'radial'
+      ? `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${g.x1}" cy="${g.y1}" r="${Math.max(1, Math.hypot(g.x2 - g.x1, g.y2 - g.y1))}">${stops}</radialGradient>`
+      : `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${g.x1}" y1="${g.y1}" x2="${g.x2}" y2="${g.y2}">${stops}</linearGradient>`);
+    fill = `url(#${id})`;
+  }
+  let stroke = '';
+  if (p.stroke) {
+    const side = p.closed && p.align && p.align !== 'center' ? p.align : null;
+    const w = (p.width ?? 4) * (side ? 2 : 1);
+    stroke = ` stroke="${esc(p.stroke)}" stroke-width="${w}" stroke-linecap="${p.cap ?? 'round'}" stroke-linejoin="${p.join ?? 'round'}"`;
+    if (p.dash?.length) stroke += ` stroke-dasharray="${p.dash.join(' ')}"`;
+    if (side === 'outside') stroke += ' paint-order="stroke"';
+    if (side === 'inside') { pre.push(`<clipPath id="c-${p.id}"><path d="${d}"/></clipPath>`); stroke += ` clip-path="url(#c-${p.id})"`; }
+  }
+  const op = p.alpha !== undefined && p.alpha < 1 ? ` opacity="${p.alpha}"` : '';
+  return `${pre.join('')}<path d="${d}" fill="${fill}"${stroke}${op}/>`;
+}
+
 /** One drawing of the block as an SVG file of the movie's size: its fills, then its strokes as filled outlines. */
 export function frameSvg(f: VecFrame, movie: Movie, frame = -1): string {
   const body: string[] = [];
   for (const x of f.fills) body.push(`<path d="${esc(x.d)}" fill="${esc(x.color)}"${x.alpha !== undefined && x.alpha < 1 ? ` fill-opacity="${x.alpha}"` : ''} fill-rule="${x.rule ?? 'evenodd'}"/>`);
-  for (const p of f.paths ?? []) body.push(`<path d="${esc(pathD(pathAt(p, frame), p.closed))}" fill="${p.closed && p.fill ? esc(p.fill) : 'none'}"${p.stroke ? ` stroke="${esc(p.stroke)}" stroke-width="${p.width ?? 4}" stroke-linecap="round" stroke-linejoin="round"` : ''}${p.alpha !== undefined && p.alpha < 1 ? ` opacity="${p.alpha}"` : ''}/>`);
+  for (const p of f.paths ?? []) body.push(pathSvg(p, frame));
   for (const s of f.strokes) if (!s.guide) body.push(`<path d="${esc(strokeD(s))}" fill="${esc(s.color)}"${s.alpha !== undefined && s.alpha < 1 ? ` fill-opacity="${s.alpha}"` : ''}/>`);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${movie.width}" height="${movie.height}" viewBox="0 0 ${movie.width} ${movie.height}">\n${body.join('\n')}\n</svg>\n`;
 }

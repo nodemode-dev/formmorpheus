@@ -26,7 +26,8 @@ const NAV_ICONS = {
   in: svg('<path d="M3.5 8h9M8 3.5v9"/>'),
   fit: svg('<path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>'),
   rot: svg('<path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.5v3h3"/>'),
-  full: svg('<path d="M6 2.5H2.5V6M10 2.5h3.5V6M2.5 10v3.5H6M13.5 10v3.5H10"/>'),
+  // Full Screen: two arrows out to opposite corners, so it is not taken for Fit's four corners beside it
+  full: svg('<path d="M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9"/>'),
   play: '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M5 3l8 5-8 5z"/></svg>',
   pause: '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/></svg>',
   close: svg('<path d="M4 4l8 8M12 4l-8 8"/>'),
@@ -91,12 +92,12 @@ export class StageNav {
     active = this;
     this.host = root.parentElement ?? root;
     this.cluster = el(`<div class="fm-nav" role="toolbar" aria-label="${t('Stage view')}">
+      <button type="button" class="fm-nav-btn" data-cmd="stage-fullscreen">${NAV_ICONS.full}</button>
       <button type="button" class="fm-nav-btn" data-cmd="stage-zoom-out">${NAV_ICONS.out}</button>
       <button type="button" class="fm-nav-zoom" aria-label="${t('Zoom')}" title="${t('Zoom')}"></button>
       <button type="button" class="fm-nav-btn" data-cmd="stage-zoom-in">${NAV_ICONS.in}</button>
-      <button type="button" class="fm-nav-btn" data-cmd="stage-fit">${NAV_ICONS.fit}</button>
       <button type="button" class="fm-nav-btn" data-cmd="stage-rotate-reset" hidden>${NAV_ICONS.rot}</button>
-      <button type="button" class="fm-nav-btn" data-cmd="stage-fullscreen">${NAV_ICONS.full}</button>
+      <button type="button" class="fm-nav-btn" data-cmd="stage-fit">${NAV_ICONS.fit}</button>
     </div>`);
     this.zoomBtn = q<HTMLButtonElement>(this.cluster, '.fm-nav-zoom');
     this.rotBtn = q<HTMLButtonElement>(this.cluster, '[data-cmd="stage-rotate-reset"]');

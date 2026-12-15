@@ -2,7 +2,7 @@
 // make. Pure, no DOM. The Bezier geometry is ported from FormPath (nodemode-dev/formpath, engine/geometry.ts,
 // Apache-2.0, the same owner), cut down to what a drawing needs.
 import { uid } from './model';
-import type { VecAnchor, VecFrame, VecPath } from './vector-types';
+import type { VecAnchor, VecFrame, VecGradient, VecPath } from './vector-types';
 
 export interface P { x: number; y: number }
 export type Seg = [P, P, P, P];
@@ -234,22 +234,55 @@ export function movePaths(f: VecFrame, ids: Set<string>, dx: number, dy: number)
   return { ...f, paths: f.paths.map((p) => (ids.has(p.id) ? { ...p, pts: shift(p.pts), ...(p.keys ? { keys: p.keys.map((k) => ({ ...k, pts: shift(k.pts) })) } : {}) } : p)) };
 }
 
+/** A canvas gradient for a path's gradient fill. */
+export function gradientOf(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, g: VecGradient): CanvasGradient {
+  const out = g.type === 'radial'
+    ? ctx.createRadialGradient(g.x1, g.y1, 0, g.x1, g.y1, Math.max(1, Math.hypot(g.x2 - g.x1, g.y2 - g.y1)))
+    : ctx.createLinearGradient(g.x1, g.y1, g.x2, g.y2);
+  for (const s of g.stops) out.addColorStop(Math.max(0, Math.min(1, s.at)), s.color);
+  return out;
+}
+
+/**
+ * The traced outline of a path, kept while its points are the same array: a drawing is painted every frame and on
+ * every pointer move, and a still path need not be traced again each time.
+ */
+const traced = new WeakMap<VecAnchor[], { closed: boolean; p: Path2D }>();
+function pathCache(p: VecPath, pts: VecAnchor[]): Path2D {
+  const hit = traced.get(pts);
+  if (hit && hit.closed === p.closed) return hit.p;
+  const path = new Path2D();
+  tracePath(path, pts, p.closed);
+  traced.set(pts, { closed: p.closed, p: path });
+  return path;
+}
+
 /** Draws a frame's paths: the fill of a closed one, then its line. `tint` paints both in one colour. */
 export function drawPaths(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, paths: VecPath[], tint?: string, at?: (p: VecPath) => VecAnchor[]): void {
   const base = ctx.globalAlpha;
   for (const p of paths) {
     const pts = at ? at(p) : p.pts;
     if (pts.length < 2) continue;
-    const path = new Path2D();
-    tracePath(path, pts, p.closed);
+    const path = pathCache(p, pts);
     ctx.globalAlpha = base * (p.alpha ?? 1);
-    if (p.closed && p.fill) { ctx.fillStyle = tint ?? p.fill; ctx.fill(path, 'nonzero'); }
+    if (p.closed && p.fill) { ctx.fillStyle = tint ?? (p.grad ? gradientOf(ctx, p.grad) : p.fill); ctx.fill(path, 'nonzero'); }
     if (p.stroke) {
       ctx.strokeStyle = tint ?? p.stroke;
-      ctx.lineWidth = p.width ?? 4;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.stroke(path);
+      const w = p.width ?? 4;
+      ctx.lineCap = p.cap ?? 'round';
+      ctx.lineJoin = p.join ?? 'round';
+      ctx.setLineDash(p.dash?.length ? p.dash : []);
+      // inside or outside a closed path's edge: a line twice as wide, kept to one side of the edge by a clip
+      const side = p.closed && p.align && p.align !== 'center' ? p.align : null;
+      if (side) {
+        ctx.save();
+        if (side === 'inside') ctx.clip(path, 'nonzero');
+        else { const out = new Path2D(); out.rect(-1e6, -1e6, 2e6, 2e6); out.addPath(path); ctx.clip(out, 'evenodd'); }
+        ctx.lineWidth = w * 2;
+        ctx.stroke(path);
+        ctx.restore();
+      } else { ctx.lineWidth = w; ctx.stroke(path); }
+      ctx.setLineDash([]);
     }
   }
   ctx.globalAlpha = base;

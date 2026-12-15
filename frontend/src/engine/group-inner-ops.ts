@@ -28,10 +28,10 @@ export function updateAny(movie: Movie, id: string, fn: (c: Content) => Content)
   return movie.tracks.some((t) => t.content.some((c) => c.id === id)) ? ops.updateContent(movie, id, fn) : updateInner(movie, id, fn);
 }
 
-/** Where the tracks that hold `id` have their frame 0, in movie frames: the starts of the groups around it added up (0 at the top). */
+/** Where the tracks that hold `id` have their frame 0, in movie frames: each group's start less its trim offset, added up (0 at the top). */
 export function innerBase(tracks: Track[], id: string): number {
   const g = ownerGroup(tracks, id);
-  return g ? g.start + innerBase(tracks, g.id) : 0;
+  return g ? g.start - g.offset + innerBase(tracks, g.id) : 0;
 }
 
 /** Runs `fn` on the tracks that hold `id` as if they were the movie's (the movie itself for a top-level block). */

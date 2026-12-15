@@ -9,6 +9,8 @@ import type { Movie, Track } from '../engine/types';
 import { setMute, setSolo } from '../media/audio-edit';
 import { el, q, setClass, setHidden, setText, setTitle } from './dom';
 import '../styles/timeline-heads.css';
+import { followPick } from './follow-pick';
+import { blockOfLayer, spanOf } from '../engine/span';
 
 export type HeadsMode = 'off' | 'full' | 'slim';
 const KEY = 'fm.tl.heads';
@@ -97,8 +99,11 @@ export class TrackHeads {
     row.eye.addEventListener('click', () => { const x = track(); if (x) this.engine.run(x.hidden ? 'Show Layer' : 'Hide Layer', (mv) => setLayerHidden(mv, id, !x.hidden)); });
     row.lock.addEventListener('click', () => { const x = track(); if (x) this.engine.run(x.locked ? 'Unlock Layer' : 'Lock Layer', (mv) => setLayerLocked(mv, id, !x.locked)); });
     row.name.addEventListener('click', () => {
-      const x = track();
-      const c = x?.content[0];
+      // an inner layer's name: its block at the Playhead (else the nearest), with the Playhead brought to it (Settings)
+      const m = this.engine.movie;
+      if (!m || !track()) return;
+      followPick(this.engine, null, id);
+      const c = blockOfLayer(m, id, this.engine.frame);
       if (c) this.engine.select([c.id]);
     });
     row.name.addEventListener('dblclick', () => {
@@ -138,7 +143,14 @@ export class TrackHeads {
     row.lock.addEventListener('click', () => { const x = track(); if (x) this.engine.run(x.locked ? 'Unlock Track' : 'Lock Track', (mv) => setTrackLocked(mv, id, !x.locked)); });
     row.mute.addEventListener('click', () => { const x = track(); if (x) this.engine.run(x.mute ? 'Unmute Track' : 'Mute Track', (mv) => setMute(mv, id, !x.mute)); });
     row.solo.addEventListener('click', () => { const x = track(); if (x) this.engine.run(x.solo ? 'Unsolo Track' : 'Solo Track', (mv) => setSolo(mv, id, !x.solo)); });
-    row.name.addEventListener('click', () => this.engine.select([], id));
+    row.name.addEventListener('click', () => {
+      // a track's name picks the track; the Playhead comes to its block when none is at the Playhead (Settings)
+      const m = this.engine.movie;
+      followPick(this.engine, null, id);
+      const c = m ? blockOfLayer(m, id, this.engine.frame) : null;
+      const on = c && m ? (() => { const s = spanOf(m, c.id); return !!s && this.engine.frame >= s.from && this.engine.frame < s.to; })() : false;
+      this.engine.selectOwn(on && c ? [c.id] : [], id);
+    });
     node.addEventListener('contextmenu', (e) => { e.preventDefault(); this.geo.menu?.(e.clientX, e.clientY, id); });
     row.name.addEventListener('dblclick', () => this.rename(row, id));
     const commit = (): void => {

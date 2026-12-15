@@ -3,6 +3,7 @@ import { content as makeContent, flipTrack, textColorFor, uid } from '../engine/
 import * as ops from '../engine/ops';
 import * as groupInner from '../engine/group-inner-ops';
 import { groupCtx } from '../engine/group-ctx';
+import { canSplit, partCommands, splitAtPlayhead } from './part-commands';
 import { Renderer } from '../engine/render';
 import { convertToFlipbook } from '../ui/flip-convert';
 import { setFlipServices } from '../ui/flip-services';
@@ -769,7 +770,8 @@ export function startApp(): void {
     { id: 'paste', label: 'Paste', keys: ['Mod+V'], enabled: () => has() && engine.hasClipboard, run: () => engine.paste() },
     { id: 'duplicate', label: 'Duplicate', keys: ['Mod+D'], enabled: sel, run: () => { const id = engine.selection.content[0]; engine.run('Duplicate', (m) => { const r = ops.duplicateContent(m, id); return { movie: r.movie, select: [r.copy] }; }); } },
     { id: 'duplicate-after', label: 'Duplicate After', keys: ['Alt+Mod+D'], enabled: sel, run: () => { const id = engine.selection.content[0]; engine.run('Duplicate After', (m) => { const r = ops.duplicateAfter(m, id); return { movie: r.movie, select: [r.copy] }; }); } },
-    { id: 'split', label: 'Split Content', keys: ['Mod+B'], enabled: () => engine.selected.some((c) => engine.isOver(c)), run: () => { const c = engine.selected.find((x) => engine.isOver(x)); if (c) engine.run('Split Content', (m) => { const r = ops.splitContent(m, c.id, engine.frame); return { movie: r.movie, select: [r.right] }; }); } },
+    { id: 'split', label: 'Split at Playhead', keys: ['Mod+B'], enabled: () => canSplit(engine), run: () => splitAtPlayhead(engine) },
+    ...partCommands(engine),
     { id: 'fill-duration', label: 'Fill Duration', keys: ['Alt+Mod+F'], enabled: sel, run: () => { const id = engine.selection.content[0]; engine.run('Fill Duration', (m) => ops.fillDuration(m, id)); } },
     { id: 'delete', label: 'Delete Content', keys: ['Delete', 'Backspace'], enabled: sel, run: () => { if (deleteChosenKeys(engine)) return; void (async () => { if (prefs.confirmDelete && !(await confirmAction('Delete content', 'Delete the selected content?', 'Delete', true))) return; const ids = engine.selection.content.slice(); engine.run('Delete Content', (m) => ops.deleteContent(m, ids)); })(); } },
     { id: 'group', label: 'Group', keys: ['Mod+G'], enabled: sel, run: () => { const ids = engine.selection.content.slice(); engine.run('Group', (m) => { const r = ops.groupContent(m, ids); return { movie: r.movie, select: [r.group] }; }); } },

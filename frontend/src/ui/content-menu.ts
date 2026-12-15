@@ -173,7 +173,7 @@ export class ContentMenu {
     maskPanel.append(popSep(), this.invert.el);
     this.pop.attachSub(this.mask.el, maskPanel);
 
-    this.split = popRow('split', 'Split content');
+    this.split = popRow('split', 'Split at Playhead');
     this.after = popRow('duplicateAfter', 'Duplicate after');
     this.reverse = popRow(null, 'Reverse keyframes');
     this.reverse.el.addEventListener('click', () => {
@@ -377,7 +377,7 @@ export class ContentMenu {
     const hit = this.engine.selected.filter((c) => this.engine.isOver(c));
     if (hit.length !== 1) return;
     const id = hit[0].id, frame = this.engine.frame;
-    this.engine.run('Split Content', (m) => { const r = ops.splitContent(m, id, frame); return { movie: r.movie, select: [r.right] }; });
+    this.engine.run('Split at Playhead', (m) => { const r = ops.splitContent(m, id, frame); return { movie: r.movie, select: [r.right] }; });
     this.pop.hide();
   }
 

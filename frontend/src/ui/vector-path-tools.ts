@@ -33,7 +33,8 @@ export interface PathHost {
   index(c: Content): number;
   local(c: Content, e: { clientX: number; clientY: number }): [number, number] | null;
   pixel(c: Content): number;
-  style(): { color: string; width: number };
+  /** The line color and width new paths take, and the rest of the stroke style (caps, joins, dashes, side). */
+  style(): { color: string; width: number; extra?: Partial<VecPath> };
   schedule(): void;
   setPicked(refs: VecRef[]): void;
   /** The points of path `p` at the Playhead (its keyed points when it is animated). */
@@ -190,7 +191,7 @@ export class PathTools {
         }
         // a new path: the editor's colour and width for its line
         const st = this.host.style();
-        const p = newPath([anchorAt(at[0], at[1])], false, { stroke: st.color, width: st.width });
+        const p = { ...newPath([anchorAt(at[0], at[1])], false, { stroke: st.color, width: st.width }), ...st.extra };
         if (!this.engine.run(tool === 'curve' ? 'Curvature' : 'Pen', (mv) => editFrame(mv, c.id, i, (fr) => addPath(fr, p)))) return;
         this.active = p.id;
         this.draft = true;
@@ -297,7 +298,7 @@ export class PathTools {
       const pts = fitFreehand(d.pts, 2.5 * px, closed);
       if (pts.length < 2) return;
       const st = this.host.style();
-      const p = newPath(pts, closed, { stroke: st.color, width: st.width });
+      const p = { ...newPath(pts, closed, { stroke: st.color, width: st.width }), ...st.extra };
       if (this.engine.run('Pencil', (mv) => editFrame(mv, c.id, i, (fr) => addPath(fr, p)))) { this.active = p.id; this.sel.clear(); this.host.setPicked([{ kind: 'path', id: p.id }]); }
       return;
     }

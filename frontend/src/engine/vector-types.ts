@@ -50,9 +50,27 @@ export interface VecPath {
   width?: number;
   /** Fill color of a closed path; absent: no fill. */
   fill?: string;
+  /** A gradient fill in place of `fill` (which stays as its plain color for tints and old readers). */
+  grad?: VecGradient;
+  /** Line ends. Absent: round. */
+  cap?: 'butt' | 'round' | 'square';
+  /** Corners. Absent: round. */
+  join?: 'miter' | 'round' | 'bevel';
+  /** Dash and gap lengths in movie pixels, repeated. Absent or empty: a solid line. */
+  dash?: number[];
+  /** Where the line sits on a closed path's edge. Absent: centered on it. */
+  align?: 'center' | 'inside' | 'outside';
   alpha?: number;
   /** Point animation: the path's points keyed at frames of its block. Absent or empty: the points stay as `pts`. */
   keys?: PathKey[];
+}
+
+/** A gradient: linear from (x1, y1) to (x2, y2), or radial around (x1, y1) out to (x2, y2); movie pixels. */
+export interface VecGradient {
+  type: 'linear' | 'radial';
+  x1: number; y1: number; x2: number; y2: number;
+  /** At least two, `at` from 0 to 1 in order. */
+  stops: Array<{ at: number; color: string }>;
 }
 
 /** One drawing of the block, shown for `hold` frames; the last one stays until the block ends. */
