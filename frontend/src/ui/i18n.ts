@@ -59,6 +59,10 @@ const GRAPH: Partial<Record<Exclude<Lang, 'en'>, () => Promise<Table>>> = Object
   ['ar', 'cs', 'da', 'de', 'el', 'es', 'fi', 'fr', 'hi', 'hu', 'id', 'it', 'ja', 'ko', 'nb', 'nl', 'pl', 'pt-BR', 'ru', 'sr-Latn', 'sv', 'th', 'tr', 'uk', 'vi', 'zh-CN', 'zh-TW']
     .map((code) => [code, () => graphPack(code)]),
 );
+// Packs from 0.79.0 on, one folder each with a file per language (every language has one), loaded after the others
+// and losing to them where they share a key: skew and free scaling (transform)
+const LATE_PACKS = ['transform'] as const;
+const latePack = (dir: string, code: string): Promise<Table> => import(`./i18n/${dir}/${code}.ts`).then((m: { table: Table }) => m.table).catch(() => ({}));
 const tables = new Map<Lang, Table>([['en', {}]]);
 
 const saved = loadPrefs().language;
@@ -80,7 +84,8 @@ async function load(l: Lang): Promise<void> {
     if (!code || tables.has(code) || code === 'en') continue;
     const base = LOADERS[code], more = MORE[code], extra = EXTRA[code], layers = LAYERS[code], timeline = TIMELINE[code], vector = VECTOR[code], ws = WORKSPACE[code], graph = GRAPH[code];
     const [a, b, c, d, e, g, h, k] = await Promise.all([base ? base() : Promise.resolve({}), more ? more() : Promise.resolve({}), extra ? extra() : Promise.resolve({}), layers ? layers() : Promise.resolve({}), timeline ? timeline() : Promise.resolve({}), vector ? vector() : Promise.resolve({}), ws ? ws() : Promise.resolve({}), graph ? graph() : Promise.resolve({})]);
-    tables.set(code, { ...k, ...h, ...g, ...e, ...d, ...c, ...b, ...a });   // the first part wins where parts share a key
+    const late = await Promise.all(LATE_PACKS.map((dir) => latePack(dir, code)));
+    tables.set(code, { ...Object.assign({}, ...late.reverse()), ...k, ...h, ...g, ...e, ...d, ...c, ...b, ...a });   // the first part wins where parts share a key
   }
 }
 
