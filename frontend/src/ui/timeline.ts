@@ -98,6 +98,8 @@ export interface TimelineHooks {
   scrubSpeed(): number;
   /** Open the Graph on a lane (the Graph button on an expanded lane). */
   graph?(id: string, kind: KeyKind, channel: string | null): void;
+  /** A zoom button (zh-in, zh-out, zh-fit, zv-in, zv-out, zv-fit) taken by a view over the Timeline (the Graph); true when taken. */
+  zoom?(act: string): boolean;
   /** A press on an action strip of a character block (`index` into its spans). */
   actStrip?(x: number, y: number, id: string, index: number): void;
 }
@@ -430,11 +432,11 @@ export class TimelineView {
   /** Where the picked thing sits: its row's top on screen, and its frames when it is a block. */
   private pickedSpot(m: Movie): { y: number; start: number | null; end: number | null } | null {
     const picked = groupCtx.picked, id = this.engine.selection.content[0];
-    if (picked && this.engine.mode === 'compose') {
+    if (picked) {
       for (let i = 0; i < m.tracks.length; i++) {
         for (const g of m.tracks[i].content) {
           if (g.kind !== 'group') continue;
-          const inner = this.innerSpot(g, g.start, this.laneTop(i) + BLOCK_H + 4, picked);
+          const inner = this.innerSpot(g, g.start, this.innerTop(i), picked);
           if (inner) return inner;
         }
       }
@@ -445,11 +447,11 @@ export class TimelineView {
     return ti >= 0 ? { y: this.laneTop(ti), start: null, end: null } : null;
   }
 
-  /** The own layers of the groups opened here (Compose only, as they are drawn), with the top of each row on screen. */
+  /** The own layers of the groups opened here, in every mode, with the top of each row on screen. */
   private innerRows(): Array<{ track: Track; y: number; depth: number }> {
     const m = this.engine.movie;
     const out: Array<{ track: Track; y: number; depth: number }> = [];
-    if (!m || this.engine.mode !== 'compose') return out;
+    if (!m) return out;
     const walk = (g: Content, top: number, depth: number): void => {
       for (const tr of g.tracks) {
         out.push({ track: tr, y: top, depth });
@@ -461,7 +463,7 @@ export class TimelineView {
     };
     m.tracks.forEach((t, i) => {
       const g = t.content.find((c) => c.kind === 'group' && this.opened.has(c.id));
-      if (g) walk(g, this.laneTop(i) + BLOCK_H + 4, 1);
+      if (g) walk(g, this.innerTop(i), 1);
     });
     return out;
   }
@@ -587,7 +589,10 @@ export class TimelineView {
 
   private fx(frame: number): number { return LEFT + (frame - this.start) * this.ppf; }
   private xf(x: number): number { return this.start + (x - LEFT) / this.ppf; }
-  /** Row offsets: track rows grow by the height of their keyframe lanes in Keyframe and Perform modes. */
+  /**
+   * Row offsets: track rows grow by the height of their keyframe lanes in Keyframe and Perform modes, and by an opened
+   * group's own layers in every mode (under the lanes when there are lanes).
+   */
   private layout(m: Movie): void {
     const lanes = this.engine.mode !== 'compose';
     if (this.layoutFor === m && this.layoutLanes === lanes) return;
@@ -595,11 +600,13 @@ export class TimelineView {
     this.layoutLanes = lanes;
     this.tops = [];
     this.rowH = [];
+    this.lanesH.clear();
     let y = 0;
     for (const t of m.tracks) {
-      let extra = 0;
-      if (lanes) for (const c of t.content) extra = Math.max(extra, lanesHeight(this.laneItem(c)));
-      else extra = this.rowExtra(t);
+      let lh = 0;
+      if (lanes) for (const c of t.content) lh = Math.max(lh, lanesHeight(this.laneItem(c)));
+      if (lh) this.lanesH.set(t.id, lh);
+      const extra = lh + this.rowExtra(t);
       this.tops.push(y);
       this.rowH.push(STRIDE + extra);
       y += STRIDE + extra;
@@ -624,6 +631,16 @@ export class TimelineView {
     const m = this.engine.movie;
     if (m) this.layout(m);
     return TOP_PAD + (this.tops[i] ?? i * STRIDE) - this.scrollY;
+  }
+
+  /** Keyframe lane height of each track by id (Keyframe and Perform; none in Compose). */
+  private readonly lanesH = new Map<string, number>();
+
+  /** Where the first own layer of an opened group on track `i` begins: under its block, and under its key lanes when shown. */
+  private innerTop(i: number): number {
+    const y = this.laneTop(i);
+    const t = this.engine.movie?.tracks[i];
+    return y + BLOCK_H + 4 + (t ? this.lanesH.get(t.id) ?? 0 : 0);
   }
 
   private laneAt(y: number): number {
@@ -674,6 +691,7 @@ export class TimelineView {
     else if (act === 'camera') cameraMode.toggle();
     // from the first frame: the full-screen preview plays on from where the Playhead stands
     else if (act === 'movie-preview') { if (this.engine.movie) { this.engine.stop(); this.engine.seek(0); document.dispatchEvent(new CustomEvent('fm:command', { detail: 'stage-fullscreen' })); } }
+    else if (/^z[hv]-/.test(act) && this.hooks.zoom?.(act)) this.schedule();
     else if (act === 'zh-fit') this.fit();
     else if (act === 'zv-fit') { const m = this.engine.movie; this.setRowHeight(44); if (m) this.scrollY = this.clampScroll(this.scrollY, m); this.schedule(); }
     else if (act === 'zh-in') this.zoomBy(1.4);
@@ -1347,7 +1365,7 @@ export class TimelineView {
         c.fill();
       }
     }
-    if (item.kind === 'group' && this.opened.has(item.id) && this.engine.mode === 'compose') this.drawInner(c, m, item, x0, w, y + BLOCK_H + 4, p);
+    if (item.kind === 'group' && this.opened.has(item.id)) this.drawInner(c, m, item, x0, w, y + BLOCK_H + 4 + (this.lanesH.get(t.id) ?? 0), p);
   }
 
   /** The tracks inside an opened group, as thin bars in the group's own frames, under its block. */
@@ -1633,7 +1651,7 @@ export class TimelineView {
     if (!t) return null;
     for (const g of t.content) {
       if (g.kind !== 'group' || !this.opened.has(g.id)) continue;
-      const found = this.innerFind(g, g.start, this.laneTop(lane) + BLOCK_H + 4, x, y);
+      const found = this.innerFind(g, g.start, this.innerTop(lane), x, y);
       if (found) return { ...found, lane };
     }
     return null;
@@ -1793,7 +1811,7 @@ export class TimelineView {
         }
         // a Flipbook's chevron opens it in Draw & Paint, where its rows are
         if (h.item.kind === 'flipbook' && lx >= cw - 15 && lx <= cw + 1) { this.engine.select([h.item.id], h.track.id); this.hooks.edit(h.item); return; }
-        if (h.item.kind === 'group' && this.engine.mode === 'compose' && lx >= cw - 15 && lx <= cw + 1) {
+        if (h.item.kind === 'group' && lx >= cw - 15 && lx <= cw + 1) {
           if (this.opened.has(h.item.id)) this.opened.delete(h.item.id); else this.opened.add(h.item.id);
           this.layoutFor = null;
           this.schedule();
@@ -1812,7 +1830,7 @@ export class TimelineView {
     if (lh && !this.addsToSelection(e) && !onChosen) { this.keySel.clear(); this.laneDown(e, lh); return; }
     const additive = this.addsToSelection(e);
     if (lh) { this.keyDown(e, lh, x, e.clientY - r.top); return; }
-    const inner = this.engine.mode === 'compose' ? this.innerHit(e) : null;
+    const inner = this.innerHit(e);
     if (inner) {
       const it = inner.item, ly = e.clientY - r.top - inner.rowTop, lx = x - inner.x0;
       // the chip: its checkbox hides or shows this block alone, a nested group's chevron opens it
@@ -1841,7 +1859,7 @@ export class TimelineView {
     if (this.innerSel) { this.innerSel = null; this.schedule(); }
     if (h?.item) {
       this.tracksCanvas.setPointerCapture(e.pointerId);
-      if (h.item.kind === 'group' && this.engine.mode === 'compose' && end(h.item) > h.item.start && h.y - this.laneTop(h.index) < 24) {
+      if (h.item.kind === 'group' && end(h.item) > h.item.start && h.y - this.laneTop(h.index) < 24) {
         const x1 = this.fx(end(h.item));
         if (x1 - this.fx(h.item.start) > 70 && x >= x1 - 22 && x <= x1 - 1) {
           if (this.opened.has(h.item.id)) this.opened.delete(h.item.id); else this.opened.add(h.item.id);
@@ -2275,7 +2293,7 @@ export class TimelineView {
   private groupDropAt(m: Movie, px: number, py: number, skip: Set<string>): { gid: string; row: number } | null {
     const lane = this.laneAt(py), t = m.tracks[lane];
     if (!t) return null;
-    const top = this.laneTop(lane) + BLOCK_H + 4;
+    const top = this.innerTop(lane);
     if (py < top - 2) return null;
     for (const g of t.content) {
       if (g.kind !== 'group' || !this.opened.has(g.id) || skip.has(g.id) || px < this.fx(g.start) || px > this.fx(end(g))) continue;
@@ -2365,7 +2383,7 @@ export class TimelineView {
     const lh = this.laneHit(e);
     if (lh && this.keySel.size && (lh.hit.key === null ? this.multi : this.keySel.has(lh.c.id, lh.hit.slot.lane.kind, lh.hit.key))) { this.keyMenu.open(e.clientX, e.clientY); return; }
     if (lh) { this.openLaneMenu(lh, e.clientX, e.clientY); return; }
-    const inner = this.engine.mode === 'compose' ? this.innerHit(e) : null;
+    const inner = this.innerHit(e);
     if (inner) { this.engine.select([inner.group.id]); this.innerSel = inner.item.id; this.innerMenu(e.clientX, e.clientY, inner.item, inner.group); return; }
     const h = this.hit(e);
     if (!h) return;

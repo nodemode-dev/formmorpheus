@@ -2,10 +2,20 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.76.0
-Last updated: 2026-12-14 · Picks, parts and the vector workspace
+Current build version: v0.77.0
+Last updated: 2026-12-15 · Groups in every mode, Graph navigation
 
 ---
+
+## 0.77.0 · Groups in every mode, Graph navigation
+
+- refers-to: ui/timeline.ts :: layout, lanesH, innerTop, pickedSpot, innerRows, drawBlock, innerHit, down, contextMenu, groupDropAt, TimelineHooks.zoom; ui/graph-editor.ts :: paintGrid, wheel, zoomTime, zoomValue, fitAxis, zoomAct, labelZoom, GRAPH_ZOOM, space; ui/timeline-nav.ts :: SpacePan active; styles/graph.css; app/app.ts :: zoom hook, timeline zoom commands, installHeldZoom; ui/i18n.ts :: GRAPH pack; ui/i18n/graph/*.ts (new, 27)
+- **Groups in Keyframe and Perform.** Opening a group was gated to Compose in seven places (inner rows and so their heads, drawing, chevron hits on the chip and on the block, inner hits on press and on right-click, the picked spot); dropping into an open group was not gated but used the Compose top. The reason was layout: in the key modes a row is the block plus its lanes, and the inner rows were placed at block + 4 with nothing reserving room under the lanes. `layout()` now adds the opened group's height to the lanes' height and keeps the lane height per track (`lanesH`, by track id); `innerTop(i)` is the one top every inner path uses. `groupCtx.target` (where new tracks go) and the character double-click stay Compose only: building and opening characters is Compose work. With a part picked the group's lanes are the part's (`laneItem`), so the inner rows move with them.
+- **Graph value grid.** `sc` is pixels per stored unit and `display` maps stored to shown (100 for Scale and Opacity), so a shown unit is `sc / display` pixels and a 34 px step is `niceStep(34 * display / sc)` shown units. The old `34 / (sc * display)` was 10^4 times too small for percent channels: tens of thousands of lines and labels per paint, about 500 ms against 20 ms (measured in Chromium, click to second frame). A 400-line cap guards any other scale.
+- **Graph ruler.** `fstep` is at least one frame; below that `Math.round` printed each frame twice.
+- **Graph wheel.** Same rules as `Timeline.wheel` (wheelPixels and wheelAlong for line and page delta modes). Plain wheel was time zoom; it is now pan, because a trackpad's two-finger swipe is a plain wheel and the Graph had no way to pan with one. Mouse users zoom with Ctrl or Cmd as everywhere else in the app.
+- **Space over the Graph.** The Timeline's SpacePan watches the Sequencer body; the Graph overlays it as a sibling, so the pointer leaving the body let Space fall through to Play. The Graph has its own SpacePan on its plot; the new `active` argument stops a closed Graph (no pointerleave when hidden under the pointer) from keeping the Space.
+- **Zoom buttons.** They belong to the Sequencer and sit above the Graph at `--z-chrome`. Rather than a second set, a `zoom` hook lets the Graph take `zh-*` and `zv-*`; the View commands and the held-key zoom ask `graphEditor.zoomAct` first. Routing is at the entry points, not inside `Timeline.fit`, which the Timeline also calls itself on load and resize. While open the Graph swaps the six titles and puts the originals back on close; the track-headers group hides by CSS since it has nothing to do there.
 
 ## 0.76.0 · Picks, parts and the vector workspace
 
