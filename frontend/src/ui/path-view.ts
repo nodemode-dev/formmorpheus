@@ -34,19 +34,32 @@ type Drag =
   | { kind: 'handle'; id: string; frame: number; side: 'in' | 'out'; tag: string; pointer: number }
   | {
       kind: 'pivot'; id: string; tag: string; pointer: number; x0: number; y0: number; alt: boolean; keyed: boolean;
-      base: { px: number; py: number; x: number; y: number; sx: number; sy: number; rot: number };
+      base: Basis;
       /** Keyed content: the pose at every key frame (and the Playhead), so each key keeps the picture still when the pivot moves. */
-      frames: { f: number; b: { px: number; py: number; x: number; y: number; sx: number; sy: number; rot: number } }[];
+      frames: { f: number; b: Basis }[];
     };
 
+/** A pose about the pivot; kx and ky are tan of the skew (none: 0). */
+interface Basis { px: number; py: number; x: number; y: number; sx: number; sy: number; rot: number; kx: number; ky: number }
+
+const tan = (deg: number | undefined): number => (deg ? Math.tan((deg * Math.PI) / 180) : 0);
+
+/** R K S of a pose on a picture offset from its pivot (engine/transform.ts ownMatrix's linear part). */
+function lin(p: Basis, ex: number, ey: number): [number, number] {
+  const r = (p.rot * Math.PI) / 180, cos = Math.cos(r), sin = Math.sin(r);
+  const ux = p.sx * ex, uy = p.sy * ey;
+  const kx = ux + p.kx * uy, ky = uy + p.ky * ux;
+  return [cos * kx - sin * ky, sin * kx + cos * ky];
+}
+
 /** Move's pose of a content as the Stage shows it: animated in Keyframe mode, the plain transform in Compose. */
-function basis(c: Content, keyed: boolean, local: number): { px: number; py: number; x: number; y: number; sx: number; sy: number; rot: number } {
+function basis(c: Content, keyed: boolean, local: number): Basis {
   if (keyed) {
     const a = animate(c, local);
-    return { px: a.px ?? 0, py: a.py ?? 0, x: a.x, y: a.y, sx: a.scaleX * (a.flipH ? -1 : 1), sy: a.scaleY * (a.flipV ? -1 : 1), rot: a.rotation };
+    return { px: a.px ?? 0, py: a.py ?? 0, x: a.x, y: a.y, sx: a.scaleX * (a.flipH ? -1 : 1), sy: a.scaleY * (a.flipV ? -1 : 1), rot: a.rotation, kx: tan(a.skewX), ky: tan(a.skewY) };
   }
   const t = c.transform;
-  return { px: c.pivot?.x ?? 0, py: c.pivot?.y ?? 0, x: t.x, y: t.y, sx: t.scale * (t.flipH ? -1 : 1), sy: t.scale * (t.flipV ? -1 : 1), rot: t.rotation };
+  return { px: c.pivot?.x ?? 0, py: c.pivot?.y ?? 0, x: t.x, y: t.y, sx: t.scale * (t.flipH ? -1 : 1), sy: t.scale * (t.flipV ? -1 : 1), rot: t.rotation, kx: tan(t.skewX), ky: tan(t.skewY) };
 }
 
 export class PathView {
@@ -235,7 +248,7 @@ export class PathView {
   }
 
   /** Edit anchor: nine sector dots around the box, the Done bar, a bolder crosshair. Dots are grown once and patched. */
-  private syncAnchor(m: Movie, c: Content, view: View, pose: { px: number; py: number; x: number; y: number; sx: number; sy: number; rot: number }): void {
+  private syncAnchor(m: Movie, c: Content, view: View, pose: Basis): void {
     const on = anchorMode.on && anchorMode.id === c.id;
     setClass(this.pv as unknown as HTMLElement, 'is-editing', on);
     setHiddenAttr(this.anchorBar, !on);
@@ -249,14 +262,13 @@ export class PathView {
       this.sectorDots.appendChild(d);
       this.sectorDotEls.push(d);
     }
-    // a sector sits at a picture point; the content's turn and scale about the pivot carry it to the Stage
-    const r = (pose.rot * Math.PI) / 180, cos = Math.cos(r), sin = Math.sin(r);
+    // a sector sits at a picture point; the content's turn, skew and scale about the pivot carry it to the Stage
     this.sectorDotEls.forEach((d, i) => {
       const p = pts[i];
       if (!p) { setHiddenAttr(d, true); return; }
       setHiddenAttr(d, false);
-      const ex = p[0] - pose.px, ey = p[1] - pose.py;
-      const wx = pose.px + pose.x + cos * pose.sx * ex - sin * pose.sy * ey, wy = pose.py + pose.y + sin * pose.sx * ex + cos * pose.sy * ey;
+      const [lx, ly] = lin(pose, p[0] - pose.px, p[1] - pose.py);
+      const wx = pose.px + pose.x + lx, wy = pose.py + pose.y + ly;
       setAttr(d, 'cx', (view.ox + (m.width / 2 + wx) * view.scale).toFixed(1));
       setAttr(d, 'cy', (view.oy + (m.height / 2 + wy) * view.scale).toFixed(1));
     });
@@ -358,10 +370,12 @@ export class PathView {
       // the pointer's move in the world, taken back into the picture's own space (undo the content's turn and scale)
       const dx = (x - d.x0) / v.scale, dy = (y - d.y0) / v.scale;
       const b = d.base;
-      const inv = (p: { rot: number; sx: number; sy: number }, wx: number, wy: number): [number, number] => {
+      const inv = (p: Basis, wx: number, wy: number): [number, number] => {
         const r = (-p.rot * Math.PI) / 180, cs = Math.cos(r), sn = Math.sin(r);
         const sx = Math.abs(p.sx) < 1e-6 ? 1e-6 : p.sx, sy = Math.abs(p.sy) < 1e-6 ? 1e-6 : p.sy;
-        return [(cs * wx - sn * wy) / sx, (sn * wx + cs * wy) / sy];
+        // turn back, take the skew off, then the scale
+        const rx = cs * wx - sn * wy, ry = sn * wx + cs * wy, det = 1 - p.kx * p.ky || 1e-6;
+        return [(rx - p.kx * ry) / det / sx, (ry - p.ky * rx) / det / sy];
       };
       const [qx, qy] = inv(b, dx, dy);
       let npx = Math.round(b.px + qx), npy = Math.round(b.py + qy);
@@ -373,11 +387,11 @@ export class PathView {
         for (const p of this.sectors?.(c) ?? []) { const dd = Math.hypot(p[0] - (b.px + qx), p[1] - (b.py + qy)); if (dd < bd) { bd = dd; best = p; } }
         if (best) { npx = Math.round(best[0]); npy = Math.round(best[1]); }
       }
-      // the picture stays put: pos' = pos + (R S - I)(P' - P) for each pose
-      const still = (p: { px: number; py: number; x: number; y: number; sx: number; sy: number; rot: number }): { x: number; y: number } => {
-        const r = (p.rot * Math.PI) / 180, cos = Math.cos(r), sin = Math.sin(r);
+      // the picture stays put: pos' = pos + (R K S - I)(P' - P) for each pose
+      const still = (p: Basis): { x: number; y: number } => {
         const ex = npx - p.px, ey = npy - p.py;
-        return { x: Math.round(p.x - ex + (cos * p.sx * ex - sin * p.sy * ey)), y: Math.round(p.y - ey + (sin * p.sx * ex + cos * p.sy * ey)) };
+        const [lx, ly] = lin(p, ex, ey);
+        return { x: Math.round(p.x - ex + lx), y: Math.round(p.y - ey + ly) };
       };
       if (d.keyed) {
         const local = this.engine.frame - c.start;
