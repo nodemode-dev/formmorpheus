@@ -5,6 +5,17 @@ export interface Release { version: string; name: string; additions: Addition[] 
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.80.0', name: 'Squash, stretch, skew and key timing',
+    additions: [
+      { title: 'Squash and stretch anything', text: 'Drag a corner to scale each way on its own; hold Shift to keep the proportions. A side node stretches one way, groups and drawings too, and Shift scales the whole from that side.', command: 'interface-frames' },
+      { title: 'Skew', text: 'Hold Ctrl (Cmd on a Mac) and drag a side node to slant what is picked. Skew X and Skew Y are in Properties and key like the other Move channels.', command: 'interface-frames' },
+      { title: 'Pick a run of keys', text: 'In Channels and the Sequencer, Shift-click picks every key from the last one you clicked to this one, across the rows between. Ctrl-click (Cmd on a Mac) adds or drops one key.', command: 'timeline-tab-channels' },
+      { title: 'Stretch keys in time', text: 'Alt-drag the first or last picked key to spread or squeeze the pick about the other end. Keys stay on whole frames, never meet, and one Undo puts them back.', command: 'timeline-tab-channels' },
+      { title: 'Boxes that fit', text: 'A vector drawing\'s box hugs what it draws, so what lies behind it can be clicked, and a part picked inside an animated group keeps its box on the part.', command: 'interface-frames' },
+      { title: 'Agents can retime and transform', text: 'With your approval, outside agents can move, scale, skew or turn one content and stretch its keys in time.', command: 'settings' },
+    ],
+  },
+  {
     version: '0.58.0', name: 'Layers, channels and vector paths',
     additions: [
       { title: 'The Layers panel', text: 'Frames has a Layers panel beside the Stage: pick the active layer, re-order layers or drag them into a group, give them a color, pin them to the Timeline, and drop anything from the Library on a layer or between two.', command: 'frames-new-layer' },
