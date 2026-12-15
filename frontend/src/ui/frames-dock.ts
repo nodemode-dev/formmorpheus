@@ -1,5 +1,6 @@
 import type { Engine } from '../engine/engine';
 import * as keyOps from '../engine/key-ops';
+import * as tops from '../engine/transform-ops';
 import { animate } from '../engine/keys';
 import { binEntries } from '../engine/bin-ops';
 import { groupCtx } from '../engine/group-ctx';
@@ -24,7 +25,7 @@ const KIND_LABEL: Record<string, string> = {
   shape: 'Shape', solid: 'Solid', adjust: 'Adjustment', vector: 'Vector Drawing',
 };
 
-type Field = 'x' | 'y' | 'scale' | 'rotation' | 'opacity';
+type Field = 'x' | 'y' | 'scaleX' | 'scaleY' | 'skewX' | 'skewY' | 'rotation' | 'opacity';
 
 interface LibRow { key: string; kind: string; name: string; detail: string; target: string | null; img?: string | null; lib?: string; drag?: string }
 
@@ -162,7 +163,10 @@ export class FramesDock {
 <div class="fm-fr-two">
 <label class="fm-fr-field"><span>X</span><input class="fm-fr-in" data-f="x" type="number" step="1"></label>
 <label class="fm-fr-field"><span>Y</span><input class="fm-fr-in" data-f="y" type="number" step="1"></label>
-<label class="fm-fr-field"><span>${t('Scale')} %</span><input class="fm-fr-in" data-f="scale" type="number" step="1"></label>
+<label class="fm-fr-field"><span>${t('Scale X')} %</span><input class="fm-fr-in" data-f="scaleX" type="number" step="1"></label>
+<label class="fm-fr-field"><span>${t('Scale Y')} %</span><input class="fm-fr-in" data-f="scaleY" type="number" step="1"></label>
+<label class="fm-fr-field"><span>${t('Skew X')}</span><input class="fm-fr-in" data-f="skewX" type="number" step="0.5" min="-85" max="85"></label>
+<label class="fm-fr-field"><span>${t('Skew Y')}</span><input class="fm-fr-in" data-f="skewY" type="number" step="0.5" min="-85" max="85"></label>
 <label class="fm-fr-field"><span>${t('Rotation')}</span><input class="fm-fr-in" data-f="rotation" type="number" step="0.5"></label>
 <label class="fm-fr-field"><span>${t('Opacity')} %</span><input class="fm-fr-in" data-f="opacity" type="number" step="1" min="0" max="100"></label>
 </div>
@@ -196,7 +200,7 @@ export class FramesDock {
     this.props = q(this.root, '[data-pane="props"]');
     this.lib = q(this.root, '.fm-fr-lib');
     this.nameInput = q<HTMLInputElement>(this.root, '[data-f="name"]');
-    for (const f of ['x', 'y', 'scale', 'rotation', 'opacity'] as Field[]) {
+    for (const f of ['x', 'y', 'scaleX', 'scaleY', 'skewX', 'skewY', 'rotation', 'opacity'] as Field[]) {
       const input = q<HTMLInputElement>(this.root, `[data-f="${f}"]`);
       this.fields.set(f, input);
       input.addEventListener('change', () => this.write(f, Number(input.value)));
@@ -320,19 +324,24 @@ export class FramesDock {
     const c = cur.c;
     if (f === 'opacity') { this.engine.run('Opacity', (m) => updateAny(m, c.id, (cc) => ({ ...cc, opacity: v / 100 }))); return; }
     const local = this.engine.frame - cur.base - c.start;
+    // the skew is held short of 90 degrees, where the picture would fold to a line
+    const val = f === 'skewX' || f === 'skewY' ? Math.max(-85, Math.min(85, v)) : v;
     this.engine.run(t('Move'), (m) => updateAny(m, c.id, (cc) => {
       const keyed = cc.keys.some((l) => l.kind === 'move') && local >= 0 && local < cc.duration;
-      if (keyed && this.engine.mode === 'compose') {
-        // Compose moves, scales or turns the whole motion, as a drag of the box there does
-        const now = animate(cc, local), r = now.scaleX ? v / 100 / now.scaleX : 1;
-        const kx = cc.transform.stretchX ?? 1, ky = cc.transform.stretchY ?? 1;
-        return keyOps.composeMotion(cc, local, f === 'scale' ? { scaleX: (now.scaleX / kx) * r, scaleY: (now.scaleY / ky) * r } : { [f]: v });
+      const kx = cc.transform.stretchX ?? 1, ky = cc.transform.stretchY ?? 1;
+      // a scale typed in is the whole shown scale; the keys hold it without the stretch, which multiplies them
+      const keyVal = (): Record<string, number> => f === 'scaleX' ? { scaleX: val / 100 / kx } : f === 'scaleY' ? { scaleY: val / 100 / ky } : { [f]: val };
+      // Compose moves, scales, skews or turns the whole motion, as a drag of the box there does
+      if (keyed && this.engine.mode === 'compose') return keyOps.composeMotion(cc, local, keyVal());
+      if (keyed) return keyOps.setKeys(cc, 'move', local, keyVal());
+      if (f === 'scaleX' || f === 'scaleY') {
+        // unkeyed: Scale follows X and the stretch carries what Y has of its own
+        const now = animate(cc, local);
+        const sx = f === 'scaleX' ? val / 100 : now.scaleX, sy = f === 'scaleY' ? val / 100 : now.scaleY;
+        if (!sx) return cc;
+        return { ...cc, transform: tops.withStretch({ ...cc.transform, scale: sx }, 1, sy / sx) };
       }
-      if (keyed) {
-        const vals: Record<string, number> = f === 'scale' ? { scaleX: v / 100, scaleY: v / 100 } : { [f]: v };
-        return keyOps.setKeys(cc, 'move', local, vals);
-      }
-      return { ...cc, transform: { ...cc.transform, [f]: f === 'scale' ? v / 100 : v } };
+      return { ...cc, transform: { ...cc.transform, [f]: val } };
     }));
   }
 
@@ -357,7 +366,10 @@ export class FramesDock {
       this.put(this.nameInput, c.name);
       this.put(this.fields.get('x') as HTMLInputElement, String(Math.round(a.x * 10) / 10));
       this.put(this.fields.get('y') as HTMLInputElement, String(Math.round(a.y * 10) / 10));
-      this.put(this.fields.get('scale') as HTMLInputElement, String(Math.round(a.scaleX * 1000) / 10));
+      this.put(this.fields.get('scaleX') as HTMLInputElement, String(Math.round(a.scaleX * 1000) / 10));
+      this.put(this.fields.get('scaleY') as HTMLInputElement, String(Math.round(a.scaleY * 1000) / 10));
+      this.put(this.fields.get('skewX') as HTMLInputElement, String(Math.round((a.skewX ?? 0) * 10) / 10));
+      this.put(this.fields.get('skewY') as HTMLInputElement, String(Math.round((a.skewY ?? 0) * 10) / 10));
       this.put(this.fields.get('rotation') as HTMLInputElement, String(Math.round(a.rotation * 10) / 10));
       this.put(this.fields.get('opacity') as HTMLInputElement, String(Math.round(c.opacity * 100)));
       setText(q(this.root, '[data-v="start"]'), String(base + c.start + 1));
