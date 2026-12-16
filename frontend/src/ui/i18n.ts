@@ -62,8 +62,8 @@ const GRAPH: Partial<Record<Exclude<Lang, 'en'>, () => Promise<Table>>> = Object
 // Packs from 0.79.0 on, one folder each with a file per language (every language has one), loaded after the others
 // and losing to them where they share a key: skew and free scaling (transform), stretching keys and retime_keys (keys),
 // the providers, the Assistant, the terminal panel's new programs, the titlebar and Android (suite, 0.81.0), Snap that
-// joins brush lines (snap, 0.82.0)
-const LATE_PACKS = ['transform', 'keys', 'suite', 'snap'] as const;
+// joins brush lines (snap, 0.82.0), object layers, groups and clipping in Vector drawings (objects, 0.83.0)
+const LATE_PACKS = ['transform', 'keys', 'suite', 'snap', 'objects'] as const;
 const latePack = (dir: string, code: string): Promise<Table> => import(`./i18n/${dir}/${code}.ts`).then((m: { table: Table }) => m.table).catch(() => ({}));
 const tables = new Map<Lang, Table>([['en', {}]]);
 

@@ -2,6 +2,25 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.83.0 · 2026-12-15
+
+Object layers, groups and clipping masks in Vector drawings, as reported on the FormAI Discord bug-report channel.
+
+### Added
+- Object layers and object groups in a Vector drawing. Objects lists them under the picked drawing, top first, with every stroke, fill and path of the drawing at the Playhead under its layer. Everything drawn before is on the Base layer.
+- What you draw, with any tool, goes on the object layer chosen in Objects. New Layer, New Group and Group Picked (Ctrl or Shift picks more) are at the top of Objects; right-click a layer for Rename, Hide, Lock, Move Up and Down, Move Out of Group, Ungroup, Move Picked Objects Here and Delete.
+- Clipping Mask for an object layer or group: it shows only where the one directly below it draws. Nothing in the drawing is cut, so turning it off brings all of it back. SVG export keeps it as a mask.
+- Click a stroke, fill or path in Objects to select it on the Stage.
+- Select Strokes on the left toolbar in Frames: one click opens the drawing with Select Strokes.
+- Clipping Mask in the Layers panel's right-click menu.
+- What's New has the 0.83.0 additions.
+
+### Fixed
+- The Objects panel did not list the strokes, fills and paths of a Vector drawing, so they could not be picked from it.
+
+### Languages
+- The object layers, the Objects tree, Select Strokes and What's New for 0.83.0 are in all 27 languages. The longer command descriptions in the command palette are in English for now.
+
 ## 0.82.0 · 2026-12-15
 
 Snap joins brush lines (#86).

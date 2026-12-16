@@ -113,7 +113,8 @@
         "mcp-tools",
         "releasing",
         "stage-editing",
-        "subtitles"
+        "subtitles",
+        "vector-objects"
       ]
     }
   ],

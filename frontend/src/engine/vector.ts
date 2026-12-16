@@ -10,6 +10,7 @@ import { boundsOfRings, flatten, mapSegs, parsePath, ringsToD, segsToD, simplify
 import { flattenPath, movePaths, pathD } from './vector-paths';
 import { pathAt } from './vector-path-keys';
 import { strokeRings } from './vector-brush';
+import { hasObjLayers, paintTree, type PaintNode } from './vector-objects';
 
 // the package's ES build exports one default object while its types declare named functions; this reads either
 const polygonClipping = (pcModule as unknown as { default?: typeof pcModule }).default ?? pcModule;
@@ -271,13 +272,37 @@ function pathSvg(p: VecPath, frame: number): string {
   return `${pre.join('')}<path d="${d}" fill="${fill}"${stroke}${op}/>`;
 }
 
-/** One drawing of the block as an SVG file of the movie's size: its fills, then its strokes as filled outlines. */
-export function frameSvg(f: VecFrame, movie: Movie, frame = -1): string {
-  const body: string[] = [];
-  for (const x of f.fills) body.push(`<path d="${esc(x.d)}" fill="${esc(x.color)}"${x.alpha !== undefined && x.alpha < 1 ? ` fill-opacity="${x.alpha}"` : ''} fill-rule="${x.rule ?? 'evenodd'}"/>`);
-  for (const p of f.paths ?? []) body.push(pathSvg(p, frame));
-  for (const s of f.strokes) if (!s.guide) body.push(`<path d="${esc(strokeD(s))}" fill="${esc(s.color)}"${s.alpha !== undefined && s.alpha < 1 ? ` fill-opacity="${s.alpha}"` : ''}/>`);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${movie.width}" height="${movie.height}" viewBox="0 0 ${movie.width} ${movie.height}">\n${body.join('\n')}\n</svg>\n`;
+/**
+ * One drawing of the block as an SVG file of the movie's size: its fills, then its strokes as filled outlines. With
+ * `doc`'s object layers: one group per layer, hidden ones left out, a clipping one masked by the alpha of the one below.
+ */
+export function frameSvg(f: VecFrame, movie: Movie, frame = -1, doc?: VectorDoc): string {
+  const items = (fr: VecFrame): string[] => {
+    const out: string[] = [];
+    for (const x of fr.fills) out.push(`<path d="${esc(x.d)}" fill="${esc(x.color)}"${x.alpha !== undefined && x.alpha < 1 ? ` fill-opacity="${x.alpha}"` : ''} fill-rule="${x.rule ?? 'evenodd'}"/>`);
+    for (const p of fr.paths ?? []) out.push(pathSvg(p, frame));
+    for (const s of fr.strokes) if (!s.guide) out.push(`<path d="${esc(strokeD(s))}" fill="${esc(s.color)}"${s.alpha !== undefined && s.alpha < 1 ? ` fill-opacity="${s.alpha}"` : ''}/>`);
+    return out;
+  };
+  const defs: string[] = [];
+  const nodes = (list: PaintNode[]): string[] => {
+    const out: string[] = [];
+    let mask: string | null = null;
+    list.forEach((n, k) => {
+      const inner = (n.frame ? items(n.frame) : nodes(n.children)).join('');
+      if (n.clip && mask) { out.push(`<g mask="url(#${mask})">${inner}</g>`); return; }
+      mask = null;
+      if (list[k + 1]?.clip) {
+        mask = `m-${n.id || 'base'}-${defs.length}`;
+        defs.push(`<mask id="${mask}" mask-type="alpha" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="${movie.width}" height="${movie.height}">${inner}</mask>`);
+      }
+      out.push(`<g>${inner}</g>`);
+    });
+    return out;
+  };
+  const body = doc && hasObjLayers(doc) ? nodes(paintTree(doc, f)) : items(f);
+  const head = defs.length ? `<defs>${defs.join('')}</defs>\n` : '';
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${movie.width}" height="${movie.height}" viewBox="0 0 ${movie.width} ${movie.height}">\n${head}${body.join('\n')}\n</svg>\n`;
 }
 
 /** The vector document of a block, or an empty one when a file lost it. */

@@ -183,7 +183,17 @@ function vectorDef(c: Obj, kind: string): void {
     }
     return f;
   });
-  c.vec ={ frames: frames.length ? frames : [{ id: 'vf-0', hold: 1, fills: [], strokes: [] }] };
+  // object layers and groups (0.83.0): an id and a name each, true flags only, a parent only when it is a group here
+  const layers = arr(v.layers).filter(isObj).filter((l) => typeof l.id === 'string' && l.id !== '').map((l) => {
+    const o: Obj = { id: l.id, name: typeof l.name === 'string' && l.name.trim() ? l.name.slice(0, 80) : 'Layer' };
+    for (const k of ['group', 'hidden', 'locked', 'clip']) if (l[k] === true) o[k] = true;
+    if (typeof l.parent === 'string' && l.parent) o.parent = l.parent;
+    return o;
+  });
+  const groups = new Set(layers.filter((l) => l.group).map((l) => l.id));
+  for (const l of layers) if (l.parent !== undefined && !groups.has(l.parent)) delete l.parent;
+  for (const f of frames) for (const list of [f.strokes, f.fills, f.paths]) for (const x of arr(list).filter(isObj)) if (typeof x.obj !== 'string' || !x.obj) delete x.obj;
+  c.vec = { frames: frames.length ? frames : [{ id: 'vf-0', hold: 1, fills: [], strokes: [] }], ...(layers.length ? { layers } : {}) };
 }
 
 /** A character's own fields are checked; fields a newer build added stay as they are and are written back. */

@@ -6,6 +6,7 @@ import { pathOf } from '../engine/vector-draw';
 import { pathCache } from '../engine/vector-paths';
 import { pathAt } from '../engine/vector-path-keys';
 import { vectorFrameAt } from '../engine/vector-bounds';
+import { hasObjLayers, objOf, objState } from '../engine/vector-objects';
 
 let probe: OffscreenCanvasRenderingContext2D | null = null;
 
@@ -34,10 +35,12 @@ export function vectorPaints(c: Content, local: number, x: number, y: number, sl
   if (!g) return true;
   const pts = around(x, y, slop);
   const hit = (p: Path2D, rule: CanvasFillRule): boolean => pts.some(([u, v]) => g.isPointInPath(p, u, v, rule));
-  const f = at.frame;
-  for (const fill of f.fills) if (hit(pathOf(fill), fill.rule ?? 'evenodd')) return true;
-  for (const s of f.strokes) if (!s.guide && hit(pathOf(s), 'nonzero')) return true;
+  const f = at.frame, doc = c.vec;
+  const shown = (x: { obj?: string }): boolean => !doc || !hasObjLayers(doc) || !objState(doc, objOf(doc, x)).hidden;
+  for (const fill of f.fills) if (shown(fill) && hit(pathOf(fill), fill.rule ?? 'evenodd')) return true;
+  for (const s of f.strokes) if (!s.guide && shown(s) && hit(pathOf(s), 'nonzero')) return true;
   for (const p of f.paths ?? []) {
+    if (!shown(p)) continue;
     const anchors = p.keys?.length ? pathAt(p, at.t) : p.pts;
     if (anchors.length < 2) continue;
     const path = pathCache(p, anchors);

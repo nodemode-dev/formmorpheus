@@ -1,9 +1,15 @@
 // Vector drawings (#44 part 2): Create > Vector Drawing, drawing on the Stage with the Vector editor, a new blank or
 // copied drawing at the Playhead (F7 and F6 while it is open, or the commands), and SVG in and out.
 import type { FeatureKit } from '../feature-kit';
-import { frameSvg, insertDrawing, vecIndexAt, vecStarts, withDoc } from '../../engine/vector';
+import { editFrame, frameSvg, insertDrawing, vecIndexAt, vecStarts, withDoc } from '../../engine/vector';
 import { srcFrame } from '../../engine/retime';
 import type { Content } from '../../engine/types';
+import type { VecObjLayer, VectorDoc } from '../../engine/vector-types';
+import { addObjLayer, assignItems, groupObjs, nestObj, nextObjName, objLayers, patchObj, removeObj, shiftObj, ungroupObj } from '../../engine/vector-objects';
+import { findContent } from '../../engine/transform';
+import { vecObjects } from '../../ui/vector-objects-state';
+import { promptName } from '../../ui/dialogs';
+import { tf } from '../../ui/i18n-fill';
 import { svgToVectorFrame } from '../../io/vector-svg';
 import { VectorEditor } from '../../ui/vector-editor';
 import { el } from '../../ui/dom';
@@ -89,10 +95,94 @@ export function installVector(kit: FeatureKit): VectorKit {
         if (!c || !c.vec || !m) return;
         const src = srcFrame(c, engine.frame - c.start), i = vecIndexAt(c.vec, src);
         if (i < 0) return;
-        const blob = new Blob([frameSvg(c.vec.frames[i], m, src - vecStarts(c.vec)[i])], { type: 'image/svg+xml' });
+        const blob = new Blob([frameSvg(c.vec.frames[i], m, src - vecStarts(c.vec)[i], c.vec)], { type: 'image/svg+xml' });
         const name = `${c.name || 'Drawing'} ${i + 1}.svg`;
         platform.files.download(blob, name);
         toast(t('{file} saved.').replace('{file}', name), 'info', { ms: 2000 });
+      },
+    },
+  );
+  // object layers and groups of a Vector block (the Objects panel and its row menu)
+  vecObjects.open = (id, refs) => { if (refs?.length) editor.pickRefs(id, refs); else editor.open(id, 'select'); };
+  const objContent = (): Content | null => {
+    const m = engine.movie;
+    const id = vecObjects.target?.content ?? editor.editing ?? target()?.id;
+    const c = id && m ? findContent(m, id) : null;
+    return c?.kind === 'vector' && c.vec ? c : null;
+  };
+  const objId = (c: Content): string => vecObjects.target?.content === c.id ? vecObjects.target.obj : vecObjects.active(c.id);
+  const objLayer = (): { c: Content; l: VecObjLayer } | null => {
+    const c = objContent();
+    const l = c?.vec ? objLayers(c.vec).find((x) => x.id === objId(c)) : undefined;
+    return c && l ? { c, l } : null;
+  };
+  const docRun = (label: string, c: Content, fn: (d: VectorDoc) => VectorDoc): boolean => engine.run(label, (m) => withDoc(m, c.id, fn));
+  const flag = (k: 'hidden' | 'locked' | 'clip', label: string, id: string, desc: string) => ({
+    id, label, mutates: true, group: 'Edit', description: desc,
+    enabled: () => !!objLayer(), checked: () => !!objLayer()?.l[k],
+    run: () => { const o = objLayer(); if (o) docRun(label, o.c, (d) => patchObj(d, o.l.id, { [k]: !o.l[k] })); },
+  });
+  const addLayer = (group: boolean): void => {
+    const c = objContent();
+    if (!c?.vec) return;
+    const at = objLayers(c.vec).find((x) => x.id === objId(c));
+    let made = '';
+    const name = group ? nextGroupName(c.vec) : nextObjName(c.vec, (n) => tf('Object Layer {n}', { n: String(n) }));
+    if (docRun(group ? 'New Object Group' : 'New Object Layer', c, (d) => { const r = addObjLayer(d, name, { group, ...(at ? { above: at.id } : {}) }); made = r.id; return r.doc; }) && made) {
+      if (!group) vecObjects.setActive(c.id, made);
+      vecObjects.setChosen(c.id, [made]);
+    }
+  };
+  const nextGroupName = (d: VectorDoc): string => {
+    const names = new Set(objLayers(d).map((l) => l.name));
+    let n = objLayers(d).filter((l) => l.group).length + 1;
+    while (names.has(tf('Group {n}', { n: String(n) }))) n++;
+    return tf('Group {n}', { n: String(n) });
+  };
+  commands.add(
+    { id: 'vobj-new-layer', label: 'New Object Layer', mutates: true, group: 'Edit', enabled: () => !!objContent(), description: 'Adds an empty object layer to the Vector drawing, above the chosen one; what you draw next goes on it.', run: () => addLayer(false) },
+    { id: 'vobj-new-group', label: 'New Object Group', mutates: true, group: 'Edit', enabled: () => !!objContent(), description: 'Adds an empty object group to the Vector drawing, to hold object layers.', run: () => addLayer(true) },
+    {
+      id: 'vobj-group', label: 'Group Object Layers', mutates: true, group: 'Edit',
+      description: 'Puts the object layers picked in the Objects panel (Ctrl or Shift picks more) into a new group.',
+      enabled: () => { const c = objContent(); return !!c && vecObjects.chosen(c.id).length > 0; },
+      run: () => {
+        const c = objContent();
+        if (!c?.vec) return;
+        let made = '';
+        const ids = vecObjects.chosen(c.id), name = nextGroupName(c.vec);
+        if (docRun('Group Object Layers', c, (d) => { const r = groupObjs(d, ids, name); made = r.id; return r.doc; }) && made) vecObjects.setChosen(c.id, [made]);
+      },
+    },
+    { id: 'vobj-ungroup', label: 'Ungroup Objects', mutates: true, group: 'Edit', enabled: () => !!objLayer()?.l.group, run: () => { const o = objLayer(); if (o) docRun('Ungroup Objects', o.c, (d) => ungroupObj(d, o.l.id)); } },
+    {
+      id: 'vobj-rename', label: 'Rename Object Layer...', group: 'Edit', enabled: () => !!objLayer(),
+      run: () => { const o = objLayer(); if (o) void promptName('Rename', o.l.name, 'Rename').then((v) => { if (v) docRun('Rename Object Layer', o.c, (d) => patchObj(d, o.l.id, { name: v })); }); },
+    },
+    {
+      id: 'vobj-delete', label: 'Delete Object Layer', mutates: true, group: 'Edit', enabled: () => !!objLayer(),
+      description: 'Removes the object layer; what was on it goes to the base layer. A group\'s layers move up in its place.',
+      run: () => { const o = objLayer(); if (o && docRun('Delete Object Layer', o.c, (d) => removeObj(d, o.l.id)) && vecObjects.active(o.c.id) === o.l.id) vecObjects.setActive(o.c.id, ''); },
+    },
+    flag('clip', 'Clipping Mask', 'vobj-clip', 'Shows the layer or group only where the one directly below it draws. Nothing in the drawing is cut; turn it off and all of it is back.'),
+    flag('locked', 'Lock Object Layer', 'vobj-lock', 'A locked layer cannot be picked, moved or erased in the editor.'),
+    flag('hidden', 'Hide Object Layer', 'vobj-hide', 'A hidden layer is not drawn on the Stage or in exports.'),
+    { id: 'vobj-up', label: 'Move Object Layer Up', mutates: true, group: 'Edit', enabled: () => !!objLayer(), run: () => { const o = objLayer(); if (o) docRun('Move Object Layer Up', o.c, (d) => shiftObj(d, o.l.id, 1)); } },
+    { id: 'vobj-down', label: 'Move Object Layer Down', mutates: true, group: 'Edit', enabled: () => !!objLayer(), run: () => { const o = objLayer(); if (o) docRun('Move Object Layer Down', o.c, (d) => shiftObj(d, o.l.id, -1)); } },
+    {
+      id: 'vobj-out', label: 'Move Out of Group', mutates: true, group: 'Edit', enabled: () => !!objLayer()?.l.parent,
+      run: () => { const o = objLayer(); if (o?.c.vec) { const g = objLayers(o.c.vec).find((x) => x.id === o.l.parent); docRun('Move Out of Group', o.c, (d) => nestObj(d, o.l.id, g?.parent ?? null)); } },
+    },
+    {
+      id: 'vobj-move-here', label: 'Move Picked Objects Here', mutates: true, group: 'Edit',
+      description: 'Puts the strokes, fills and paths picked in the editor on this object layer.',
+      enabled: () => { const c = objContent(); return !!c && vecObjects.picked(c.id).length > 0 && !(objLayer()?.l.group); },
+      run: () => {
+        const c = objContent();
+        if (!c?.vec) return;
+        const refs = vecObjects.picked(c.id), to = objId(c), i = vecIndexAt(c.vec, srcFrame(c, engine.frame - c.start));
+        if (i < 0) return;
+        engine.run('Move Picked Objects Here', (m) => editFrame(m, c.id, i, (fr) => assignItems(c.vec as VectorDoc, fr, refs, to)));
       },
     },
   );
