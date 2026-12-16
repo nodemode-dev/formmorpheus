@@ -7,6 +7,19 @@ Last updated: 2026-12-15 · Providers and the Assistant, the dock's new programs
 
 ---
 
+## 0.82.0 · Brush lines that snap (#86)
+
+- refers-to: engine/vector-snap.ts (new) :: SnapLevel, SNAP_LEVELS, SNAP_REACH, isSnapLevel, snapOnFrame, nearestOnPolyline; ui/vector-editor.ts :: snapLevel, snapReach, snapped, snappedLine, setSnapLevel, aheadOf, ownStart, down (brush), moveEv (stroke), up (stroke), patchBar, the snaplvl select; ui/i18n.ts :: LATE_PACKS snap; ui/i18n/snap/*.ts (new, 27); ui/whats-new-data.ts :: 0.82.0
+- kind: fix
+- logged: 2026-12-15
+
+- **The bug:** `snapped` was only called by Pen, Curvature and the shapes, so a brush line never snapped, and Snap only knew line ends and path points, never a place along a line. Issue #86's video draws a U up to a line in Tahoma2D (it joins) and in FormMorpheus (it stops short).
+- **Targets:** `snapOnFrame` is pure and shared. Points (path points, line ends, extras) are searched first; with `lines`, the nearest place along any brush line (its sample polyline, the closing segment for a ring) or path (`nearestOnPath`) too. A point wins unless the line is closer by more than half the reach, so ends meet ends where both are near.
+- **Reach:** 8 screen pixels before; now Low 6, Medium 12 (the default), High 20, for every tool that snaps. Kept as `formmorpheus.vecSnapLevel`; the select is greyed while Snap is off and is written in place by `patchBar`.
+- **The end of a line:** the drawn line trails the pen by the smoothing, so snapping the pen's own spot made a sideways hook at the join. `aheadOf` carries the last drawn point on along the line's last direction by that lag and snaps from there first, then from the pen. The snapped point is added as one more sample with the last pressure; a Shift-straight line moves its end instead.
+- **Its own start:** offered as a target only once the line has gone three reaches away from it, so a short tick never closes on itself. `finishStroke` then sees no gap and closes the ring when Close is on.
+- **The ring:** shown while a brush line is drawn, where its end will join, and cleared on release.
+
 ## 0.81.0 · Providers and the Assistant, the dock's new programs, the own titlebar, Android
 
 - refers-to: io/providers.ts (new); ui/providers-settings.ts (new) :: ProvidersSettingsPage; ui/assistant.ts (new) :: ASSISTANT, mountAssistant, LEFT_OUT; ui/settings-dialog.ts :: SECTION_ORDER, PROVIDERS_SECTION, the two agent notes; dock-adapter.ts :: OwnKind, KINDS, PROGRAM_KINDS, OTHERS, DockHost.own, tabs, agentStatus, install, firstRun, strings.grok; app/app.ts :: INSTALLS, ownTabs, showOwnTab, assistant, termux-agents, ollama-tab, desktop-titlebar, Window menu, NativeMenus failure toast; ui/caption-buttons.ts :: onLinuxDesktop, TitlebarState, EDGES, icon, edges, ask, apply, useDesktopTitlebar; ui/native-menu.ts :: wantsNativeMenus; index.html :: titlebar and Android boot script; styles/shell.css :: fm-tb-icon, fm-resize; styles/assistant.css (new); styles/android.css (new); platform/android.ts (new) :: onAndroid, androidBridge, askShell, handOver, createAndroid; platform/android-shell.ts (new); platform/index.ts :: createAndroid; ui/android-dock.ts (new) :: mountTermux, mountOllama; ui/i18n.ts :: LATE_PACKS suite; ui/i18n/suite/*.ts (new, 27); tests/unit/ui/native-menu.test.ts

@@ -45,6 +45,10 @@ The Stage's handles (`ui/stage-view.ts`):
 
 In Keyframe and Perform an edit writes Move keys at the Playhead about the pivot; in Compose it sets the transform about the hugged box centre, or moves the whole motion (`composeMotion`, which shifts the slant too) when the content has Move keys. Properties shows Scale X %, Scale Y %, Skew X and Skew Y. An agent sets the same values with the `transform_content` MCP tool (`app/agent-transform.ts`), with the same rules.
 
+## Snap in the vector editor
+
+`snapOnFrame` in `engine/vector-snap.ts` is the one place that decides where a point snaps in a drawing: path points, line ends and any extra points (the movie frame's corners for Pen and the shapes, a line's own start for the brush) first, then, when `lines` is asked for, the nearest place along any brush line or path. A point wins over a line unless the line is closer by more than half the reach. The reach is Low, Medium or High (6, 12, 20 screen pixels, `SNAP_REACH`), chosen beside the magnet and kept as `formmorpheus.vecSnapLevel`. In `ui/vector-editor.ts`, `snapped` serves Pen, Curvature and the shapes; `snappedLine` serves the brush at its start (press) and its end (release), the end searched from `aheadOf` (the drawn line carried on past the smoothing lag) before the pen itself, so the join follows the line's own direction. A line that snaps back to its own start (offered only once it has gone three reaches away) closes when Close is on.
+
 ## Checking a change
 
 - Draw a small Vector drawing in Frames (new frame-by-frame layer, a scribble and a rectangle, Done): its box must hug the ink, and a click on content beside it must pick that content.
