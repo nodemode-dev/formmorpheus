@@ -43,7 +43,9 @@ The Stage's handles (`ui/stage-view.ts`):
 | Corner | scales each axis on its own, read along the turned axes | keeps the proportions | |
 | Side node | stretches that one axis (every kind, Groups too) | scales the whole content about the opposite side | skews along that side: top and bottom Skew X, left and right Skew Y; Shift with it steps by 15 degrees |
 
-In Keyframe and Perform an edit writes Move keys at the Playhead about the pivot; in Compose it sets the transform about the hugged box centre, or moves the whole motion (`composeMotion`, which shifts the slant too) when the content has Move keys. Properties shows Scale X %, Scale Y %, Skew X and Skew Y. An agent sets the same values with the `transform_content` MCP tool (`app/agent-transform.ts`), with the same rules.
+In Keyframe and Perform an edit writes Move keys at the Playhead about the pivot; in Compose it sets the transform about the hugged box centre, or moves the whole motion (`composeMotion`, which shifts the slant too) when the content has Move keys. A skew grab's `half` is the grabbed side's distance from the point it slants about (the pivot when keyed, else the box centre), with its sign in `sign`, so the side stays under the pointer. Properties shows Scale X %, Scale Y %, Skew X and Skew Y.
+
+Inside a Vector drawing, the Select Strokes transform box (`boxAffine` in `ui/vector-editor.ts`) does the same for the picked items, written into the drawing by `transformItems`: a corner scales each way (Shift keeps proportions), an edge handle stretches one way, Ctrl or Cmd on an edge handle shears about the opposite edge (Shift: 15 degree steps), and the knob turns. `hoverCursor` names the handle's action. An agent sets the same values with the `transform_content` MCP tool (`app/agent-transform.ts`), with the same rules.
 
 ## Snap in the vector editor
 

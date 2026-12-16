@@ -7,6 +7,17 @@ Last updated: 2026-12-16 · A fuller Board (#87)
 
 ---
 
+## 0.86.0 · Skew in the Vector studio's transform box, and a Stage skew that follows the pointer
+
+- refers-to: ui/vector-editor.ts :: boxAffine (skew), hoverCursor, moveEv (xform skew, hover); ui/stage-view.ts :: down (the skew grab's half and sign)
+- kind: fix
+- logged: 2026-12-15
+
+- **Source:** the FormAI Discord bug-report channel (Bug 4): Group boxes without free scaling, and no skew on Group, Drawing or Object boxes. On the Stage both were already in 0.79.0 (`ae7ecdd`: free corner scaling and one-way side stretch for every kind, Groups included, and Ctrl or Cmd skew); checked again on a Group in Compose and Keyframe. What was left is below.
+- **Vector studio:** the Select Strokes box had scale and turn only. Ctrl or Cmd on an edge handle now shears about the opposite edge, so a pick, a group or an object layer picked from Objects slants as the Stage does. A shear keeps the area, so `transformItems` leaves line widths as they are.
+- **Stage skew when keyed:** the slant is about the anchor, but the drag was divided by half the box, so with the anchor off the middle the grabbed side moved half as far as the pointer (or more). The grab now uses the grabbed side's own distance from the anchor and its sign; with the anchor within 8 screen pixels of that side it falls back to half the box, as a slant about the side itself would run away.
+- **Discoverability:** the cursor over a Vector box handle shows its action, and turns on the edge handles while Ctrl or Cmd is held, as the Stage's side nodes do.
+
 ## 0.85.0 · A fuller Board (#87)
 
 - refers-to: engine/types.ts :: BoardPanel image, sound, camera, cut, scene; BoardCut, BoardCamKind, BoardCam, BoardSound; Board tracks, made, sound, ref; engine/board.ts :: BOARD_CUTS, BOARD_CAMS, cutFrames, animaticAt, sceneSpan, placePanel, setPanelFrames, setPanelImage, setPanelSound, setPanelCut, setBoardSound, setBoardRef, addCam, undoCam, clearCams, eraseSketch, panelsFromImages, boardAssets, transitionFor, BoardTrackNames, makeScenes; engine/normalize.ts :: the board block, CAM_KINDS, boardSound; engine/asset-gc.ts :: usedAssetIds (board); engine/render.ts :: StageUnder, drawFrame and drawFrameInner `under`; ui/stage-view.ts :: renderPicture, drawFringe, onBoardImage; ui/board-images.ts (new); ui/board-ref.ts (new); ui/board-animatic.ts (new); ui/board-view.ts :: drawPanel (img), CAM_LABEL, drawCams, the template, tools, focus, strip, clip drags, drops, patch, patchStrip; app/features/board.ts :: contactSheet, pictures, sound, isSound, placePictures, placeSound, openScene, toggleRef, onFiles, onAct, the board-play, board-import, board-sound, board-sound-off, board-draw, board-ref and board-open-scene commands; styles/board.css; ui/i18n.ts :: LATE_PACKS board; ui/i18n/board/*.ts (new, 27); ui/whats-new-data.ts :: 0.85.0
