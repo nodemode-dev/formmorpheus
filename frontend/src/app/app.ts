@@ -1085,6 +1085,8 @@ export function startApp(): void {
   installA11y(engine);
   installTextWarpNote(engine);
   window.addEventListener('keydown', (e) => {
+    // Search (Mod+K) opens over the Draw & Paint editor too, as its button in the titlebar does; other keys stay the editor's
+    if (paint.isOpen() && !anyDialogOpen() && !e.defaultPrevented && commands.forEvent(e)?.id === 'search') { e.preventDefault(); commands.run('search'); return; }
     if (anyDialogOpen() || e.defaultPrevented || paint.isOpen()) return;
     if (menubar.isOpen || createMenu.isOpen) {
       if (e.key === 'Escape') { e.preventDefault(); menubar.close(); createMenu.close(); }

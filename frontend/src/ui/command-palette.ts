@@ -102,7 +102,8 @@ export class CommandPalette extends Dialog {
   }
 
   private render(): void {
-    const query = this.input.value.trim(), hits: Hit[] = [];
+    // the labels are shown without the menus' trailing dots, so a query typed with them ("Open...") still finds them
+    const query = this.input.value.trim().replace(/(\.+|…)$/, '').trim(), hits: Hit[] = [];
     const first = (key: string): number => { const i = this.recent.indexOf(key); return query || i < 0 ? 0 : 1000 - i; };
     for (const c of this.commands.all()) {
       const label = t(this.commands.label(c)).replace(/\.\.\.$/, ''), path = (this.paths.get(c.id) ?? '').split(' > ').map((s) => t(s)).join(' > ');
