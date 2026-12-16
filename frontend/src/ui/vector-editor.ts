@@ -8,7 +8,9 @@ import {
   addFill, addStroke, bendStroke, colorItems, combine, editFrame, fillBounds, insertDrawing, moveItems, removeItems, strokeBounds,
   strokeNodes, vecIndexAt, vecStarts, withDoc, type AreaOp,
 } from '../engine/vector';
-import type { VecAnchor, VecFrame, VecGradient, VecPath, VecRef, VecStroke } from '../engine/vector-types';
+import type { VecAnchor, VecFill, VecFrame, VecGradient, VecPath, VecRef, VecStroke } from '../engine/vector-types';
+import { hasObjLayers, objOf, objState, onLayer } from '../engine/vector-objects';
+import { vecObjects } from './vector-objects-state';
 import { drawVectorFrame, pathOf } from '../engine/vector-draw';
 import { BRUSH_PRESETS, centreRing, finishStroke, strokeRings } from '../engine/vector-brush';
 import { SNAP_LEVELS, SNAP_REACH, isSnapLevel, snapOnFrame, type SnapLevel } from '../engine/vector-snap';
@@ -304,7 +306,10 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       // Pen and Curvature points snap (when Snap is on), as the shape tools do
       local: (c, e) => { const p = this.local(c, e); return p && (this.tool === 'pen' || this.tool === 'curve') ? this.snapped(c, p) : p; },
       pixel: (c) => this.pixel(c),
-      style: () => ({ color: this.colorIn.value, width: Number(this.sizeIn.value), extra: this.strokeStyle() }),
+      style: () => {
+        const c = this.content(), obj = c ? this.onObj<VecPath>(c, { id: '', pts: [], closed: false }).obj : undefined;
+        return { color: this.colorIn.value, width: Number(this.sizeIn.value), extra: { ...this.strokeStyle(), ...(obj ? { obj } : {}) } };
+      },
       schedule: () => { this.patchBar(); this.schedule(); },
       setPicked: (refs) => { this.picked = refs; },
       shown: (c, p) => this.pathPoints(c, p),
@@ -555,6 +560,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
   close(): void {
     if (!this.id) return;
     this.id = null;
+    vecObjects.setPicked(null, []);
     this.drag = null;
     this.paths.reset();
     this.skinCache.clear();
@@ -703,6 +709,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
   private patchBar(): void {
     for (const fn of this.watchers) fn();
     const c = this.content();
+    vecObjects.setPicked(c ? c.id : null, this.picked);
     for (const b of Array.from(this.layout.tools.querySelectorAll<HTMLButtonElement>('[data-tool]'))) {
       setClass(b, 'is-on', b.dataset.tool === this.tool);
       const want = String(b.dataset.tool === this.tool);
@@ -826,7 +833,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       this.skinCache.end();
       ctx.globalAlpha = 1;
     }
-    if (this.light && i >= 0) drawVectorFrame(ctx, c.vec.frames[i], undefined, this.drawLocal(c, i));
+    if (this.light && i >= 0) drawVectorFrame(ctx, c.vec.frames[i], undefined, this.drawLocal(c, i), c.vec);
     const f = i >= 0 ? c.vec.frames[i] : null;
     if (this.onion && f?.paths?.some((p) => p.keys?.length)) {
       // animated paths: their pose at the key before the Playhead and at the key after it, faintly
@@ -953,12 +960,36 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     this.paths.draw(ctx, c, f, px, accent, cs.getPropertyValue('--bg-secondary').trim() || '#fff', this.tool);
   }
 
+  /** A new stroke, fill or path goes on the object layer chosen in the Objects panel (none chosen: the base layer). */
+  onObj<T extends VecStroke | VecFill | VecPath>(c: Content, item: T): T { return onLayer(c.vec, item, vecObjects.active(c.id)); }
+
+  /** Opens with Select Strokes and picks `refs` (from the Objects panel). */
+  pickRefs(id: string, refs: VecRef[]): void {
+    this.open(id, 'select');
+    const c = this.content();
+    const i = c?.vec ? this.index(c) : -1;
+    if (!c?.vec || i < 0) return;
+    const f = c.vec.frames[i];
+    this.picked = refs.filter((r) => (r.kind === 'stroke' ? f.strokes : r.kind === 'fill' ? f.fills : pathsOf(f)).some((x) => x.id === r.id));
+    this.patchBar();
+    this.schedule();
+  }
+
+  /** Whether an item's object layer, or a group above it, is hidden or locked: it cannot be picked or erased. */
+  private blocked(item: { obj?: string }): boolean {
+    const doc = this.content()?.vec;
+    if (!doc || !hasObjLayers(doc)) return false;
+    const st = objState(doc, objOf(doc, item));
+    return st.hidden || st.locked;
+  }
+
   /** The topmost stroke or fill under a point, strokes first as they are drawn over the fills. */
   private hit(f: VecFrame, x: number, y: number, slop: number): VecRef | null {
     const ctx = probe();
     if (!ctx) return null;
     ctx.lineWidth = slop * 2;
     for (let k = f.strokes.length - 1; k >= 0; k--) {
+      if (this.blocked(f.strokes[k])) continue;
       const p = pathOf(f.strokes[k]);
       if (ctx.isPointInPath(p, x, y, 'nonzero') || ctx.isPointInStroke(p, x, y)) return { kind: 'stroke', id: f.strokes[k].id };
     }
@@ -966,6 +997,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     const c = this.content();
     for (let k = ps.length - 1; k >= 0; k--) {
       const ph = ps[k];
+      if (this.blocked(ph)) continue;
       const path = new Path2D();
       tracePath(path, c ? this.pathPoints(c, ph) : ph.pts, ph.closed);
       ctx.lineWidth = Math.max(slop * 2, ph.width ?? 4);
@@ -973,6 +1005,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     }
     for (let k = f.fills.length - 1; k >= 0; k--) {
       const fl = f.fills[k];
+      if (this.blocked(fl)) continue;
       if (ctx.isPointInPath(pathOf(fl), x, y, fl.rule ?? 'evenodd')) return { kind: 'fill', id: fl.id };
     }
     return null;
@@ -1101,7 +1134,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
         const r = fillAt(f, m.width, m.height, at[0], at[1], Number(this.gapIn.value));
         if ('d' in r) {
           const color = this.fillIn.value;
-          this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => addFill(fr, { id: uid('vp'), d: r.d, color })));
+          this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => addFill(fr, this.onObj(c, { id: uid('vp'), d: r.d, color }))));
         } else if (r.error === 'line') {
           const hitLine = this.hit(f, at[0], at[1], 2 * px);
           if (hitLine) this.engine.run('Color', (mv) => editFrame(mv, c.id, i, (fr) => colorItems(fr, [hitLine], this.colorIn.value)));
@@ -1235,10 +1268,10 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       // fewer samples where the line is straight and steady, and a loop when it ends where it began
       const done = d.straight ? { pts: d.pts, closed: false } : finishStroke(d.pts, size, Math.max(0.35 * px, size * 0.04), this.brushOpt.close);
       const style = d.straight ? { thin: 0 } : this.brushStyle();
-      const stroke: VecStroke = { id: uid('vs'), pts: done.pts.map((v) => Math.round(v * 100) / 100), color: this.colorIn.value, size, ...style, ...(done.closed ? { closed: true as const } : {}) };
+      const stroke: VecStroke = this.onObj(c, { id: uid('vs'), pts: done.pts.map((v) => Math.round(v * 100) / 100), color: this.colorIn.value, size, ...style, ...(done.closed ? { closed: true as const } : {}) });
       if (done.closed) delete stroke.taper;
       const behind = this.brushOpt.behind;
-      const fill = done.closed && this.brushOpt.autofill ? { id: uid('vp'), d: ringsToD([centreRing(stroke)]), color: this.fillIn.value, rule: 'nonzero' as const } : null;
+      const fill = done.closed && this.brushOpt.autofill ? this.onObj(c, { id: uid('vp'), d: ringsToD([centreRing(stroke)]), color: this.fillIn.value, rule: 'nonzero' as const }) : null;
       this.engine.run(done.closed ? 'Draw Shape' : 'Draw Stroke', (mv) => editFrame(mv, c.id, i, (fr) => {
         const withLine = behind ? { ...fr, strokes: [stroke, ...fr.strokes] } : addStroke(fr, stroke);
         // the fill of a closed line goes on top of the other fills, under every line
@@ -1270,7 +1303,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       for (let k = 0; k + 1 < d.pts.length; k += 2) ring.push([d.pts[k], d.pts[k + 1]]);
       const ds = m ? fillAllIn(c.vec.frames[i], m.width, m.height, ring, Number(this.gapIn.value)) : [];
       const color = this.fillIn.value;
-      if (ds.length) this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => ds.reduce((acc, dd) => addFill(acc, { id: uid('vp'), d: dd, color }), fr)));
+      if (ds.length) this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => ds.reduce((acc, dd) => addFill(acc, this.onObj(c, { id: uid('vp'), d: dd, color })), fr)));
       else toast(t('No closed area in the lasso. Close the lines, or choose a larger gap.'), 'info', { ms: 2400 });
     } else if (d.kind === 'shape') {
       const px = this.pixel(c);
@@ -1278,7 +1311,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       const s = shapeFromDrag(d.shape, d.from, d.to, d.shift, d.alt, this.shapeOpts());
       // closed shapes fill with the Fill color and outline with the Stroke color; a line has a stroke only
       const grad = this.gradFor(s.pts, s.closed);
-      const p = { ...newPath(s.pts, s.closed, { stroke: this.colorIn.value, width: Number(this.sizeIn.value), ...(s.closed ? { fill: this.fillIn.value } : {}) }), ...this.strokeStyle(), ...(grad ? { grad } : {}) };
+      const p = this.onObj(c, { ...newPath(s.pts, s.closed, { stroke: this.colorIn.value, width: Number(this.sizeIn.value), ...(s.closed ? { fill: this.fillIn.value } : {}) }), ...this.strokeStyle(), ...(grad ? { grad } : {}) });
       const label = TOOLS.find(([id]) => id === d.shape)?.[2].split(':')[0] ?? 'Shape';
       if (this.engine.run(label, (mv) => editFrame(mv, c.id, i, (fr) => addPath(fr, p)))) this.picked = [{ kind: 'path', id: p.id }];
     } else if (d.kind === 'erase' && d.hits.size) {
