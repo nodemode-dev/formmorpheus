@@ -24,6 +24,10 @@ Rules the reader enforces: `manifest.json` must exist with `app` equal to `formm
 
 The engine reads movies without loading media in `backend/app/services/movies.py` (`read_meta`, `picture`) and writes a new empty movie with the same entries and defaults the interface writes (`empty_movie`).
 
+## The story board
+
+`movie.board` (`Board` in `types.ts`, ops in `frontend/src/engine/board.ts`) holds the panels in order. A panel has a sketch (a `VecFrame`), a note, dialogue and a length in frames, and may have `image` (an image asset under the sketch), `sound` (`{asset, trim, volume}`), `camera` (directions drawn over it, never part of the sketch), `cut` (`dissolve` or `wipe` into it) and `scene` (the scene Make Scenes made for it). The board may have `sound` (under the whole board) and `ref` (a panel the Stage draws faintly under the layers through the renderer's `under` option; no export passes it). `makeScenes` writes the sketch track (`track`) and the picture and sound tracks (`tracks`), replacing them each run; it updates linked scenes in place, drops the ones it made (`made`) for panels since deleted, and keeps every other scene. `boardAssets` keeps the board's pictures and sounds from being let go.
+
 ## The library on disk
 
 - The library folder is `config.library_dir()` (`backend/app/core/config.py`): `FORMMORPHEUS_LIBRARY_DIR`, else the folder chosen in Preferences (`libraryDir` in `settings.json`), else `Library` in the data folder.

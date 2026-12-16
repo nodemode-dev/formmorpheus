@@ -246,6 +246,10 @@ function characterDef(ch: Obj): void {
 }
 
 const BAD_IDS = new Set(['__proto__', 'constructor', 'prototype']);
+const CAM_KINDS = new Set(['pan', 'zoomIn', 'zoomOut', 'truck', 'shake', 'frame']);
+const boardSound = (v: unknown): Obj | null => (isObj(v) && typeof v.asset === 'string' && v.asset
+  ? { asset: v.asset, trim: Math.max(0, num(v.trim, 0)), volume: Math.max(0, Math.min(1, num(v.volume, 1))) }
+  : null);
 
 /** An action's lane keeps keys inside its frames only, in a channel map with no prototype to write through. */
 function actionLane(l: Obj, length: number): Obj {
@@ -350,10 +354,28 @@ export function normalizeMovie(raw: unknown): Movie {
     const strokes = arr(sk.strokes).filter(isObj).filter((s) => Array.isArray(s.pts) && (s.pts as unknown[]).length >= 3 && (s.pts as unknown[]).length % 3 === 0 && (s.pts as unknown[]).every((v) => typeof v === 'number' && Number.isFinite(v)))
       .map((s) => ({ ...s, id: str(s.id, fresh('vs')), color: str(s.color, '#111111'), size: Math.max(0.5, num(s.size, 6)) }));
     const fills = arr(sk.fills).filter(isObj).filter((f) => typeof f.d === 'string').map((f) => ({ ...f, id: str(f.id, fresh('vp')), color: str(f.color, '#111111') }));
-    return { id: p.id, sketch: { id: str(sk.id, fresh('vf')), hold: 1, fills, strokes }, note: str(p.note, ''), dialogue: str(p.dialogue, ''), frames: Math.max(1, Math.round(num(p.frames, 48))) };
+    const out: Obj = { id: p.id, sketch: { id: str(sk.id, fresh('vf')), hold: 1, fills, strokes }, note: str(p.note, ''), dialogue: str(p.dialogue, ''), frames: Math.max(1, Math.round(num(p.frames, 48))) };
+    if (typeof p.image === 'string' && p.image) out.image = p.image;
+    const snd = boardSound(p.sound);
+    if (snd) out.sound = snd;
+    const cams = arr(p.camera).filter(isObj).filter((c) => CAM_KINDS.has(c.kind as string)).map((c) => ({ id: str(c.id, fresh('bc')), kind: c.kind, x1: num(c.x1, 0), y1: num(c.y1, 0), x2: num(c.x2, 0), y2: num(c.y2, 0) }));
+    if (cams.length) out.camera = cams;
+    if (p.cut === 'dissolve' || p.cut === 'wipe') out.cut = p.cut;
+    if (typeof p.scene === 'string' && p.scene) out.scene = p.scene;
+    return out;
   }) : [];
-  if (panels.length || (board && typeof board.track === 'string')) m.board = { panels, ...(board && typeof board.track === 'string' ? { track: board.track } : {}) };
-  else delete m.board;
+  const ids = (v: unknown): string[] => arr(v).filter((x): x is string => typeof x === 'string' && !!x);
+  if (panels.length || (board && typeof board.track === 'string')) {
+    const nb: Obj = { panels };
+    if (board && typeof board.track === 'string') nb.track = board.track;
+    if (board && ids(board.tracks).length) nb.tracks = ids(board.tracks);
+    if (board && Array.isArray(board.made)) nb.made = ids(board.made);
+    const music = board ? boardSound(board.sound) : null;
+    if (music) nb.sound = music;
+    const ref = board && isObj(board.ref) ? board.ref : null;
+    if (ref && typeof ref.panel === 'string' && panels.some((p) => p.id === ref.panel)) nb.ref = { panel: ref.panel, opacity: Math.max(0.05, Math.min(1, num(ref.opacity, 0.4))) };
+    m.board = nb;
+  } else delete m.board;
   const library = arr(m.library).filter(isObj).filter((it) => typeof it.id === 'string' && it.id && !BAD_IDS.has(it.id as string)).map((it): Obj | null => {
     const name = str(it.name, 'Untitled');
     if (it.kind === 'action') {

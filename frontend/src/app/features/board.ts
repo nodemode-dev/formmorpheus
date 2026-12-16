@@ -1,9 +1,12 @@
 // The story board (#44 part 4): panels, Make Scenes (the board laid out as scenes with its sketches on a Board
 // track, which plays and exports as an animatic) and a contact sheet of every panel as a picture.
 import type { FeatureKit } from '../feature-kit';
-import { addPanel, boardOf, clearSketch, makeScenes, movePanel, panelStarts, removePanel, undoSketchStroke } from '../../engine/board';
-import type { Movie } from '../../engine/types';
-import { BoardView, drawPanel } from '../../ui/board-view';
+import { addPanel, boardOf, clearCams, clearSketch, makeScenes, movePanel, panelStarts, panelsFromImages, removePanel, setBoardRef, setBoardSound, setPanelImage, setPanelSound, undoCam, undoSketchStroke } from '../../engine/board';
+import { uid } from '../../engine/model';
+import type { Asset, Movie } from '../../engine/types';
+import { importMedia } from '../../media/import';
+import { BoardAnimatic } from '../../ui/board-animatic';
+import { BoardView, drawCams, drawPanel } from '../../ui/board-view';
 import { t } from '../../ui/i18n';
 import { tf } from '../../ui/i18n-fill';
 import { toast } from '../../ui/toast';
@@ -11,7 +14,12 @@ import { platform } from '../../platform';
 import '../../styles/board.css';
 
 /** Every panel in a grid, three across, with its number, length, note and dialogue under it. */
-async function contactSheet(m: Movie): Promise<Blob> {
+async function contactSheet(m: Movie, blobs: Map<string, Blob>): Promise<Blob> {
+  const pics = new Map<string, ImageBitmap>();
+  for (const p of boardOf(m).panels) {
+    const blob = p.image ? blobs.get(p.image) : undefined;
+    if (p.image && blob && !pics.has(p.image)) { try { pics.set(p.image, await createImageBitmap(blob)); } catch { /* drawn without it */ } }
+  }
   const b = boardOf(m);
   const cols = 3, cw = 560, gap = 32, pad = 48, th = Math.round((cw * m.height) / m.width), text = 132, ch = th + text;
   const rows = Math.max(1, Math.ceil(b.panels.length / cols));
@@ -34,7 +42,8 @@ async function contactSheet(m: Movie): Promise<Blob> {
   };
   b.panels.forEach((p, i) => {
     const x = pad + (i % cols) * (cw + gap), y = pad + 56 + Math.floor(i / cols) * (ch + gap);
-    drawPanel(ctx, p, m, x, y, cw);
+    drawPanel(ctx, p, m, x, y, cw, p.image ? pics.get(p.image) ?? null : null);
+    drawCams(ctx, p.camera, m, x, y, cw);
     ctx.strokeStyle = '#c8c8cc'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, cw - 1, th - 1);
     ctx.fillStyle = '#111111'; ctx.font = '600 16px Inter, sans-serif';
     ctx.fillText(`${i + 1}`, x, y + th + 10);
@@ -44,19 +53,106 @@ async function contactSheet(m: Movie): Promise<Blob> {
     const used = p.note ? wrap(p.note, x, y + th + 36, cw, 2) : 0;
     if (p.dialogue) { ctx.fillStyle = '#3a3a40'; ctx.font = 'italic 15px Inter, sans-serif'; wrap(`"${p.dialogue}"`, x, y + th + 36 + used * 20 + (used ? 6 : 0), cw, 2); }
   });
+  for (const bmp of pics.values()) bmp.close();
   return cv.convertToBlob({ type: 'image/png' });
 }
+
+type Got = { asset: Asset; blob: Blob };
+
+/** Pictures as image assets: what the browser decodes is kept as it is, anything else goes through the importer. */
+async function pictures(files: File[], m: Movie): Promise<Got[]> {
+  const out: Got[] = [];
+  for (const f of files) {
+    try {
+      const bmp = await createImageBitmap(f);
+      out.push({ asset: { id: uid('a'), kind: 'image', name: f.name.replace(/\.[^.]+$/, ''), mime: f.type || 'image/png', width: bmp.width, height: bmp.height, frames: 0, size: f.size }, blob: f });
+      bmp.close();
+      continue;
+    } catch { /* not a picture the browser reads directly */ }
+    try {
+      const hit = (await importMedia(f, m, 0)).assets.find((a) => a.asset.kind === 'image' || a.asset.kind === 'pixels');
+      if (hit) out.push({ asset: { ...hit.asset, kind: 'image' }, blob: hit.blob });
+      else toast(tf('{name} is not a picture.', { name: f.name }), 'error');
+    } catch (e) { toast(e instanceof Error ? e.message : tf('{name} is not a picture.', { name: f.name }), 'error'); }
+  }
+  return out;
+}
+
+async function sound(file: File, m: Movie): Promise<Got | null> {
+  try {
+    const hit = (await importMedia(file, m, 0)).assets.find((a) => a.asset.kind === 'audio');
+    if (hit) return hit;
+  } catch (e) { toast(e instanceof Error ? e.message : tf('{name} is not a sound.', { name: file.name }), 'error'); return null; }
+  toast(tf('{name} is not a sound.', { name: file.name }), 'error');
+  return null;
+}
+
+const isSound = (f: File): boolean => /^audio\//.test(f.type) || /\.(wav|mp3|aac|m4a|flac|ogg|oga|opus|aif|aiff|caf)$/i.test(f.name);
 
 export function installBoard(kit: FeatureKit): BoardView {
   const { engine, commands } = kit;
   const view = new BoardView(engine);
+  const player = new BoardAnimatic(engine, view.root);
   const has = (): boolean => !!engine.movie;
   const panels = (): number => (engine.movie ? boardOf(engine.movie).panels.length : 0);
+  const picked = (): boolean => has() && !!view.current && boardOf(engine.movie as Movie).panels.some((p) => p.id === view.current);
+  const keep = (m: Movie, got: Got[]): Movie => {
+    for (const g of got) engine.assets.set(g.asset.id, g.blob);
+    return { ...m, assets: { ...m.assets, ...Object.fromEntries(got.map((g) => [g.asset.id, g.asset])) } };
+  };
 
   const add = (): void => {
     const after = view.current;
     let id = '';
     if (engine.run('Add Panel', (m) => { const r = addPanel(m, after); id = r.id; return r.movie; })) view.pick(id);
+  };
+  /** Pictures onto `panel` (the first one; the rest as new panels after it), or each as a new panel after the picked one. */
+  const placePictures = async (files: File[], panel: string | null): Promise<void> => {
+    const m = engine.movie;
+    if (!m || !files.length) return;
+    const got = await pictures(files, m);
+    if (!got.length) return;
+    let ids: string[] = [];
+    engine.run(got.length === 1 ? 'Import Picture' : 'Import Pictures', (mm) => {
+      let next = keep(mm, got), rest = got;
+      if (panel) { next = setPanelImage(next, panel, got[0].asset.id); rest = got.slice(1); ids = [panel]; }
+      if (rest.length) { const r = panelsFromImages(next, panel ?? view.current, rest.map((g) => g.asset.id)); next = r.movie; ids = [...ids, ...r.ids]; }
+      return next;
+    });
+    if (ids.length) view.pick(ids[0]);
+  };
+  const placeSound = async (file: File, panel: string | null): Promise<void> => {
+    const m = engine.movie;
+    if (!m) return;
+    const got = await sound(file, m);
+    if (!got) return;
+    engine.run(panel ? 'Attach Sound' : 'Board Sound', (mm) => {
+      const next = keep(mm, [got]), s = { asset: got.asset.id, trim: 0, volume: 1 };
+      return panel ? setPanelSound(next, panel, s) : setBoardSound(next, s);
+    });
+  };
+  const pick = async (accept: string, multiple: boolean): Promise<File[]> => platform.files.pick({ accept, multiple });
+  const openScene = (): void => {
+    const m = engine.movie, p = m ? boardOf(m).panels.find((x) => x.id === view.current) : undefined;
+    const s = p?.scene ? (m?.scenes ?? []).find((x) => x.id === p.scene) : undefined;
+    if (!m || !s) { toast(t('Make Scenes links each panel to its scene.'), 'info', { ms: 2400 }); return; }
+    commands.run('interface-dream');
+    engine.seek(Math.min(s.start, m.duration - 1));
+  };
+  const toggleRef = (): void => {
+    const id = view.current, m = engine.movie;
+    if (!id || !m) return;
+    const on = boardOf(m).ref?.panel === id;
+    if (engine.run(on ? 'Stop Reference' : 'Use as Reference', (mm) => setBoardRef(mm, on ? null : id, boardOf(mm).ref?.opacity ?? 0.4)) && !on) {
+      toast(t('The panel shows under the Stage while you draw, in its scene once Make Scenes has linked it. It is never exported.'), 'info', { ms: 3200 });
+    }
+  };
+  view.onFiles = (files, panel) => {
+    const snd = files.filter(isSound), pic = files.filter((f) => !isSound(f));
+    void (async () => {
+      if (pic.length) await placePictures(pic, panel);
+      if (snd.length) await placeSound(snd[0], panel ?? view.current);
+    })();
   };
   view.onAct = (act) => {
     const id = view.current;
@@ -65,6 +161,14 @@ export function installBoard(kit: FeatureKit): BoardView {
     else if (act === 'delete') engine.run('Delete Panel', (m) => removePanel(m, id));
     else if (act === 'undo') engine.run('Undo Stroke', (m) => undoSketchStroke(m, id));
     else if (act === 'clear') engine.run('Clear Sketch', (m) => clearSketch(m, id));
+    else if (act === 'cam-undo') engine.run('Undo Direction', (m) => undoCam(m, id));
+    else if (act === 'cam-clear') engine.run('Clear Directions', (m) => clearCams(m, id));
+    else if (act === 'image') void pick('image/*', false).then((f) => placePictures(f, id));
+    else if (act === 'image-off') engine.run('Remove Picture', (m) => setPanelImage(m, id, null));
+    else if (act === 'sound') void pick('audio/*', false).then((f) => (f[0] ? placeSound(f[0], id) : undefined));
+    else if (act === 'sound-off') engine.run('Remove Sound', (m) => setPanelSound(m, id, null));
+    else if (act === 'scene') openScene();
+    else if (act === 'ref') toggleRef();
   };
 
   commands.add(
@@ -74,7 +178,8 @@ export function installBoard(kit: FeatureKit): BoardView {
       description: 'Lays the board out on the timeline: each panel a scene, its sketch a Vector drawing on the Board track, ready to play and export as an animatic.',
       run: () => {
         let n = 0;
-        if (engine.run('Make Scenes', (m) => { const r = makeScenes(m, (k) => tf('Panel {n}', { n: k }), t('Board')); n = r.count; return r.movie; })) {
+        const names = { sketch: t('Board'), pictures: t('Board Pictures'), sound: t('Board Sounds'), music: t('Board Music') };
+        if (engine.run('Make Scenes', (m) => { const r = makeScenes(m, (k) => tf('Panel {n}', { n: k }), names); n = r.count; return r.movie; })) {
           toast(n === 1 ? t('1 panel became a scene on the Board track.') : tf('{n} panels became scenes on the Board track.', { n }), 'info', { ms: 2600 });
         }
       },
@@ -85,13 +190,22 @@ export function installBoard(kit: FeatureKit): BoardView {
       run: async () => {
         const m = engine.movie;
         if (!m) return;
-        const blob = await contactSheet(m);
+        const blob = await contactSheet(m, engine.assets);
         const name = `${m.name || 'Board'} board.png`;
         platform.files.download(blob, name);
         toast(t('{file} saved.').replace('{file}', name), 'info', { ms: 2000 });
       },
     },
   );
-  kit.menu('Movie', ['-', 'board-add', 'board-scenes', 'board-sheet']);
+  commands.add(
+    { id: 'board-play', label: 'Play Animatic', enabled: () => panels() > 0, group: 'Movie', description: 'Plays the board in a player over it: each panel for its length, with its dissolve or wipe, its camera directions, its sound and the board sound.', run: () => player.show(view.current) },
+    { id: 'board-import', label: 'Import Pictures', enabled: has, mutates: true, group: 'Create', description: 'Makes a story panel of each picture you pick, with the picture under an empty sketch, after the picked panel.', run: () => { void pick('image/*', true).then((f) => placePictures(f, null)); } },
+    { id: 'board-sound', label: 'Board Sound', enabled: has, mutates: true, group: 'Movie', description: 'Picks a sound or music file heard under the whole board, in the animatic and on the Board Music track Make Scenes writes.', run: () => { void pick('audio/*', false).then((f) => (f[0] ? placeSound(f[0], null) : undefined)); } },
+    { id: 'board-sound-off', label: 'Remove Board Sound', enabled: () => has() && !!boardOf(engine.movie as Movie).sound, mutates: true, group: 'Movie', run: () => { engine.run('Remove Board Sound', (m) => setBoardSound(m, null)); } },
+    { id: 'board-draw', label: 'Drawing Layout', keys: [], enabled: picked, checked: () => view.focusOn, group: 'View', description: 'Opens the picked panel large, over the whole board, to draw on; Back to Board or Escape returns.', run: () => view.setFocus(!view.focusOn) },
+    { id: 'board-ref', label: 'Use as Reference', enabled: picked, checked: () => has() && boardOf(engine.movie as Movie).ref?.panel === view.current, mutates: true, group: 'View', description: 'Shows the picked panel faintly under the Stage while you draw, in its scene once Make Scenes has linked it. It is never exported.', run: toggleRef },
+    { id: 'board-open-scene', label: 'Open Scene', enabled: picked, group: 'View', description: 'Goes to the scene Make Scenes made for the picked panel, in the Dream interface.', run: openScene },
+  );
+  kit.menu('Movie', ['-', 'board-add', 'board-import', 'board-sound', 'board-sound-off', 'board-scenes', 'board-play', 'board-sheet']);
   return view;
 }

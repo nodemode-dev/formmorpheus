@@ -5,6 +5,14 @@ export interface Release { version: string; name: string; additions: Addition[] 
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.85.0', name: 'A fuller Board',
+    additions: [
+      { title: 'Draw panels large', text: 'Double-click a panel on the Board to draw on it in a large drawing layout, with a pen, an eraser and camera directions. Back to Board or Escape returns.', command: 'interface-board' },
+      { title: 'Pictures and sounds on panels', text: 'Import pictures as new panels or under a sketch, attach a sound to a panel or one under the whole board, and play it all as an animatic with dissolves and wipes.', command: 'interface-board' },
+      { title: 'Board timeline and scene links', text: 'Drag panels on the board timeline to reorder them and drag an edge to change a length. Make Scenes links each panel to its scene, and Use as Reference shows a panel under the Stage while you draw.', command: 'interface-board' },
+    ],
+  },
+  {
     version: '0.84.0', name: 'Effects in Properties',
     additions: [
       { title: 'Add Effect everywhere', text: 'Right-click a block in the Sequencer, or a layer or channel in Channels, and Add Effect lists every effect, as in Schematic.', command: 'interface-frames' },

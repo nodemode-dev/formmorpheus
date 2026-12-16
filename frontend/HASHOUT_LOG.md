@@ -2,10 +2,26 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.84.0
-Last updated: 2026-12-16 · Effects in Properties, key buttons and value drags
+Current build version: v0.85.0
+Last updated: 2026-12-16 · A fuller Board (#87)
 
 ---
+
+## 0.85.0 · A fuller Board (#87)
+
+- refers-to: engine/types.ts :: BoardPanel image, sound, camera, cut, scene; BoardCut, BoardCamKind, BoardCam, BoardSound; Board tracks, made, sound, ref; engine/board.ts :: BOARD_CUTS, BOARD_CAMS, cutFrames, animaticAt, sceneSpan, placePanel, setPanelFrames, setPanelImage, setPanelSound, setPanelCut, setBoardSound, setBoardRef, addCam, undoCam, clearCams, eraseSketch, panelsFromImages, boardAssets, transitionFor, BoardTrackNames, makeScenes; engine/normalize.ts :: the board block, CAM_KINDS, boardSound; engine/asset-gc.ts :: usedAssetIds (board); engine/render.ts :: StageUnder, drawFrame and drawFrameInner `under`; ui/stage-view.ts :: renderPicture, drawFringe, onBoardImage; ui/board-images.ts (new); ui/board-ref.ts (new); ui/board-animatic.ts (new); ui/board-view.ts :: drawPanel (img), CAM_LABEL, drawCams, the template, tools, focus, strip, clip drags, drops, patch, patchStrip; app/features/board.ts :: contactSheet, pictures, sound, isSound, placePictures, placeSound, openScene, toggleRef, onFiles, onAct, the board-play, board-import, board-sound, board-sound-off, board-draw, board-ref and board-open-scene commands; styles/board.css; ui/i18n.ts :: LATE_PACKS board; ui/i18n/board/*.ts (new, 27); ui/whats-new-data.ts :: 0.85.0
+- kind: feature
+- logged: 2026-12-16
+
+- **The drawing layout (1):** the pad grows over the whole board in the same view (`is-focus`), rather than opening the vector mini studio: a panel's sketch is not a block, so the studio could not edit it without a block to stand in for it. The tools sit beside it: pen, an eraser that takes out whole lines (one Undo per drag, by a merge tag), and camera directions.
+- **Pictures (2):** a picture the browser decodes is kept as it is; anything else (TIFF, HEIC, layered files) goes through `importMedia` and its first picture is used. The pictures are image assets on the movie, decoded once in `board-images.ts` for the cards, the pad, the animatic and the Stage reference; a card drawn before its picture decoded is drawn again when it is ready.
+- **Animatic (3) and sound (4):** the player times frames on the `AudioContext` clock, so picture and sound stay together, and starts every sound with the offset it would have at that moment. Dissolves and wipes are centred on the cut, as timeline transitions are, so the animatic and the scenes Make Scenes writes agree (`animaticAt`, `cutFrames`). It never changes the movie.
+- **Camera directions (5):** kept apart from the sketch (`camera`), so they draw over the panel on the board, the animatic and the contact sheet and never reach the scenes.
+- **Board timeline (6):** clips are kept by panel id and only their width, text and marks are written; a length drag writes only the dragged clip's width until the pointer is let go, then one undo step.
+- **Reference (7):** the renderer gained an `under` option, drawn over the movie's background and under the layers; only the Stage passes it, so no export, thumbnail or scene strip draws it. Its key joins the Stage's frame-cache signature, so a change of panel, opacity or picture redraws.
+- **Scene links (8):** Make Scenes reuses a panel's linked scene id, so running it again updates that scene instead of adding one. `made` lists the scenes it wrote; a movie made before 0.85.0 has none, so its existing scenes count as made, as the old Make Scenes replaced all of them.
+- **Make Scenes also writes:** a Board Pictures track (a picture block transitions only when the panel before also has a picture), a Board Sounds track, and a Board Music track for the board sound. `tracks` lists them so the next run replaces them.
+- **Not done:** the vector mini studio's object layers on board panels, sound waveforms on the board timeline, a draggable playhead in the animatic, and MCP tools for the board.
 
 ## 0.84.0 · Effects in Properties, key buttons and value drags
 

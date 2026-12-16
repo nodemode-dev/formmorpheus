@@ -4,6 +4,8 @@ import { canvasCentreOffset, canvasOf } from '../engine/canvas';
 import * as ops from '../engine/ops';
 import type { Renderer, View } from '../engine/render';
 import { FrameStore } from '../engine/frame-cache';
+import { boardRef } from './board-ref';
+import { onBoardImage } from './board-images';
 import { StageNav } from './stage-nav';
 import { loadPrefs } from './prefs';
 import { TOUCH_SLOP, snapMod } from './gestures';
@@ -195,6 +197,7 @@ export class StageView {
     this.surround = new Surround(this.space, this.box);
     this.gesture = new GestureCache(this.canvas, () => this.schedule(), (v) => this.fringe.follow(v, this.width, this.height));
     this.drag = new DragCache(renderer);
+    onBoardImage(() => { if (this.engine.movie?.board?.ref) this.schedule(); });
     this.nav.onChange = () => this.scheduleView();
     this.nav.isDragging = () => !!this.grab;
     this.nav.isEmpty = (x, y) => { const m = this.engine.movie; return !!m && !!this.view && !this.pick(m, x, y); };
@@ -400,15 +403,16 @@ export class StageView {
     if (this.engine.movie !== m || this.engine.frame !== frame) return false;
     const w = this.canvas.width, h = this.canvas.height;
     const v = { scale: view.scale * k, ox: (view.ox + w) * k, oy: (view.oy + h) * k, width: cw, height: ch };
-    this.renderer.drawFrame(fc, m, frame, v, { backstage: !preview, background: this.bg, transparentChecker: null, noCamera: cameraMode.on });
+    this.renderer.drawFrame(fc, m, frame, v, { backstage: !preview, background: this.bg, transparentChecker: null, noCamera: cameraMode.on, under: preview ? null : boardRef(m, this.engine.assets)?.under ?? null });
     return this.renderer.takeComplete();
   }
 
   private renderPicture(ctx: CanvasRenderingContext2D, m: Movie, view: View, preview: boolean): void {
     const frame = this.engine.frame;
-    const opts = { backstage: !preview, background: this.bg, transparentChecker: this.pattern, noCamera: cameraMode.on };
+    const ref = preview ? null : boardRef(m, this.engine.assets);
+    const opts = { backstage: !preview, background: this.bg, transparentChecker: this.pattern, noCamera: cameraMode.on, under: ref?.under ?? null };
     const { lo, last } = this.engine.playSpan();
-    this.frames.retarget({ movie: m, view, opts, lo, last, sig: `${this.canvas.width}x${this.canvas.height}:${view.scale.toFixed(5)}:${view.ox.toFixed(2)}:${view.oy.toFixed(2)}:${this.bg}:${preview}:${cameraMode.on}:${this.renderer.gpuActive}:${this.checkerGen}:${fontEpoch()}` });
+    this.frames.retarget({ movie: m, view, opts, lo, last, sig: `${this.canvas.width}x${this.canvas.height}:${view.scale.toFixed(5)}:${view.ox.toFixed(2)}:${view.oy.toFixed(2)}:${this.bg}:${preview}:${cameraMode.on}:${this.renderer.gpuActive}:${this.checkerGen}:${fontEpoch()}:${ref?.key ?? ''}` });
     const g = this.grab;
     const moved = g && !g.rec && !this.nav.preview ? (g.kind === 'move' ? g.ids : [g.id]) : null;
     if (!moved && this.drag.live) this.drag.drop();

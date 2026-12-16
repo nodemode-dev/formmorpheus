@@ -19,7 +19,7 @@ Load the one sub-skill that matches the task. Each folder holds a `SUB-SKILL.md`
 
 | Task | Sub-skill folder |
 | --- | --- |
-| The `.fmo` file, the engine's routes, the window key and the library on disk | `sub-skills/fmo-and-engine` |
+| The `.fmo` file, the story board's model, the engine's routes, the window key and the library on disk | `sub-skills/fmo-and-engine` |
 | Driving the app as an agent through the MCP tools, consent and the window bridge | `sub-skills/mcp-tools` |
 | Export: what the browser encodes, what needs ffmpeg, where files land | `sub-skills/export` |
 | Giving a movie a spoken voice: list_voices, add_voice, the three engines, `/api/voice` | `sub-skills/ai-voice` |
