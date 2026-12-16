@@ -2,8 +2,8 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.85.0
-Last updated: 2026-12-16 · A fuller Board (#87)
+Current build version: v0.86.0
+Last updated: 2026-12-15 · Skew in the Vector studio's transform box, and a Stage skew that follows the pointer
 
 ---
 
@@ -17,6 +17,7 @@ Last updated: 2026-12-16 · A fuller Board (#87)
 - **Vector studio:** the Select Strokes box had scale and turn only. Ctrl or Cmd on an edge handle now shears about the opposite edge, so a pick, a group or an object layer picked from Objects slants as the Stage does. A shear keeps the area, so `transformItems` leaves line widths as they are.
 - **Stage skew when keyed:** the slant is about the anchor, but the drag was divided by half the box, so with the anchor off the middle the grabbed side moved half as far as the pointer (or more). The grab now uses the grabbed side's own distance from the anchor and its sign; with the anchor within 8 screen pixels of that side it falls back to half the box, as a slant about the side itself would run away.
 - **Discoverability:** the cursor over a Vector box handle shows its action, and turns on the edge handles while Ctrl or Cmd is held, as the Stage's side nodes do.
+- **Two arrows (reported with screenshots):** Select Strokes used the same arrow as Select on the main toolbar (`tPathSelect`, 0.83.0) and in the Vector studio (`cursor`), beside Direct Selection's arrow. It now has its own icon, `selectStrokes` in `ui/icons.ts` (the user's own select-line drawing: a pointer on a selected line with its two end handles, in `currentColor`), in both places; `tPathSelect` had no other user and is gone.
 
 ## 0.85.0 · A fuller Board (#87)
 
