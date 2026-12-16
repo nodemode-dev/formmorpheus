@@ -53,7 +53,7 @@ export interface VectorEditorHooks {
 const TOOLS: Array<[VecTool, string, string, string]> = [
   ['brush', 'tBrush', 'Vector Brush', 'B'],
   ['eraser', 'tEraser', 'Eraser', 'E'],
-  ['select', 'cursor', 'Select Strokes', 'V'],
+  ['select', 'selectStrokes', 'Select Strokes', 'V'],
   ['points', 'tDirectSelect', 'Edit Points', 'A'],
   ['width', 'vWidth', 'Line Width: drag along a line up to widen it there, down to narrow it', 'W'],
   ['fill', 'tBucket', 'Fill: click an area, Shift-drag a lasso to fill every closed area in it', 'K'],
