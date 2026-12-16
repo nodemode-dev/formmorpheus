@@ -101,9 +101,12 @@ export function installBoard(kit: FeatureKit): BoardView {
     return { ...m, assets: { ...m.assets, ...Object.fromEntries(got.map((g) => [g.asset.id, g.asset])) } };
   };
 
+  /** Board commands run from a menu or the palette in another interface bring the Board up, so what they do shows. */
+  const showBoard = (): void => { if (!view.root.offsetParent) commands.run('interface-board'); };
   const add = (): void => {
     const after = view.current;
     let id = '';
+    showBoard();
     if (engine.run('Add Panel', (m) => { const r = addPanel(m, after); id = r.id; return r.movie; })) view.pick(id);
   };
   /** Pictures onto `panel` (the first one; the rest as new panels after it), or each as a new panel after the picked one. */
@@ -198,11 +201,11 @@ export function installBoard(kit: FeatureKit): BoardView {
     },
   );
   commands.add(
-    { id: 'board-play', label: 'Play Animatic', enabled: () => panels() > 0, group: 'Movie', description: 'Plays the board in a player over it: each panel for its length, with its dissolve or wipe, its camera directions, its sound and the board sound.', run: () => player.show(view.current) },
-    { id: 'board-import', label: 'Import Pictures', enabled: has, mutates: true, group: 'Create', description: 'Makes a story panel of each picture you pick, with the picture under an empty sketch, after the picked panel.', run: () => { void pick('image/*', true).then((f) => placePictures(f, null)); } },
+    { id: 'board-play', label: 'Play Animatic', enabled: () => panels() > 0, group: 'Movie', description: 'Plays the board in a player over it: each panel for its length, with its dissolve or wipe, its camera directions, its sound and the board sound.', run: () => { showBoard(); player.show(view.current); } },
+    { id: 'board-import', label: 'Import Pictures', enabled: has, mutates: true, group: 'Create', description: 'Makes a story panel of each picture you pick, with the picture under an empty sketch, after the picked panel.', run: () => { void pick('image/*', true).then((f) => { if (f.length) showBoard(); return placePictures(f, null); }); } },
     { id: 'board-sound', label: 'Board Sound', enabled: has, mutates: true, group: 'Movie', description: 'Picks a sound or music file heard under the whole board, in the animatic and on the Board Music track Make Scenes writes.', run: () => { void pick('audio/*', false).then((f) => (f[0] ? placeSound(f[0], null) : undefined)); } },
     { id: 'board-sound-off', label: 'Remove Board Sound', enabled: () => has() && !!boardOf(engine.movie as Movie).sound, mutates: true, group: 'Movie', run: () => { engine.run('Remove Board Sound', (m) => setBoardSound(m, null)); } },
-    { id: 'board-draw', label: 'Drawing Layout', keys: [], enabled: picked, checked: () => view.focusOn, group: 'View', description: 'Opens the picked panel large, over the whole board, to draw on; Back to Board or Escape returns.', run: () => view.setFocus(!view.focusOn) },
+    { id: 'board-draw', label: 'Drawing Layout', keys: [], enabled: picked, checked: () => view.focusOn, group: 'View', description: 'Opens the picked panel large, over the whole board, to draw on; Back to Board or Escape returns.', run: () => { showBoard(); view.setFocus(!view.focusOn); } },
     { id: 'board-ref', label: 'Use as Reference', enabled: picked, checked: () => has() && boardOf(engine.movie as Movie).ref?.panel === view.current, mutates: true, group: 'View', description: 'Shows the picked panel faintly under the Stage while you draw, in its scene once Make Scenes has linked it. It is never exported.', run: toggleRef },
     { id: 'board-open-scene', label: 'Open Scene', enabled: picked, group: 'View', description: 'Goes to the scene Make Scenes made for the picked panel, in the Dream interface.', run: openScene },
   );
