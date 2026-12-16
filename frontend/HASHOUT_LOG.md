@@ -7,6 +7,20 @@ Last updated: 2026-12-15 · Object layers, groups and clipping in Vector drawing
 
 ---
 
+## 0.84.0 · Effects in Properties, key buttons and value drags
+
+- refers-to: app/features/effect-add.ts (new) :: effectAddId, effectMenu, installEffectAdd; app/feature-kit.ts :: contentSubmenu; app/app.ts :: contentSubmenu, installEffectAdd; ui/content-menu.ts :: tail, addRow, addSubmenu; app/features/interfaces.ts :: layerMenu head, channelMenu items, dock.hooks pickedKey and readOnly, showTab, pointerup schedule; ui/frames-dock.ts :: DockHooks.pickedKey, DockHooks.readOnly, the ro note, the lane section, keyButton, markKey, fieldLane, toggleFieldKey, toggleKey, patchLane, writeLane, scrubDown, scrubbers, write (merge), patch; styles/frames.css :: fm-fr-key, fm-fr-lane, is-ro, scrub cursor; ui/i18n.ts :: LATE_PACKS fxprops; ui/i18n/fxprops/*.ts (new, 27); ui/whats-new-data.ts :: 0.84.0
+- kind: feature
+- logged: 2026-12-16
+
+- **Source:** the FormAI Discord bug-report channel asked for Add Effect in the Sequencer and Channels menus, effect settings with key toggles in Properties, Properties to be inactive in Schematic, and drags on number fields.
+- **Add Effect:** one command per effect, so the palette, the Sequencer's block submenu and both Channels menus share them. It uses `ensureLane` on the picked block, inside an open group too, the same call Schematic's add makes, so the lane is the same wherever it was added.
+- **Which key Properties follows:** in Channels the grid's pick (a channel name picks its keys), elsewhere the key editor's pick. Properties is rescheduled on every pointerup and tab change, because neither pick emits an event of its own; `patch` only writes what changed, so the extra calls cost nothing visible.
+- **Fields to lanes:** opacity keys `opacity` with the `amount` field; place, scale, skew and turn key the `move` lane with the field of the same name. A key button outside the block toasts instead of making a key out of range.
+- **Drags:** the label drag writes through the same path as typing, merged under one gesture, so one Undo takes the whole drag back. The click that ends a press on the label is swallowed once, because a focused input is skipped by `put` and the value would look stuck; a press without movement focuses the input on purpose.
+- **Schematic:** the section is `inert` and dimmed rather than hidden, so the panel does not jump when the tab changes.
+- **Not done:** picking a key on the Sequencer canvas was checked only through the pick state, not by a driven click.
+
 ## 0.83.0 · Object layers, groups and clipping in Vector drawings
 
 - refers-to: engine/vector-types.ts :: VecObjLayer, VectorDoc.layers, VecStroke.obj, VecFill.obj, VecPath.obj; engine/vector-objects.ts (new) :: BASE_OBJ, objTree, objRows, objState, itemsOn, frameOn, addObjLayer, patchObj, removeObj, shiftObj, groupObjs, ungroupObj, nestObj, assignItems, onLayer, nextObjName, paintTree; engine/vector-draw.ts :: drawVectorFrame (doc), surfaceFor, blit, paintNode, paintNodes, drawItems; engine/vector.ts :: frameSvg (doc, masks); engine/render.ts :: vector case; engine/normalize.ts :: vectorDef layers; ui/vector-objects-state.ts (new) :: vecObjects; ui/vector-editor.ts :: onObj, pickRefs, blocked, hit, host.style, patchBar, close; ui/vector-hit.ts :: vectorPaints; ui/frames-dock.ts :: DockHooks.objMenu, the objbar, patchObjs objectRows, markObj, objRowClick, objClick; app/features/vector.ts :: the vobj commands, vecObjects.open; app/features/interfaces.ts :: TOOLS vselect, tools click, frames-layer-clip, LAYER_ITEMS, objMenu; styles/frames.css :: fm-fr-objbar, is-vobj, data-obj, data-item; ui/i18n/objects/*.ts (new, 27); ui/whats-new-data.ts :: 0.83.0
