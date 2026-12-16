@@ -407,8 +407,9 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     return [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x + w / 2, y], [x + w, y + h / 2], [x + w / 2, y + h], [x, y + h / 2], [x + w / 2, y - 24 * px]];
   }
 
-  /** The transform from a drag of handle `k` of box `b` from `from` to `at`: Shift keeps the proportions, or snaps a turn to 15 degrees. */
-  private boxAffine(k: number, b: { x: number; y: number; w: number; h: number }, from: [number, number], at: [number, number], shift: boolean): Affine {
+  /** The transform from a drag of handle `k` of box `b` from `from` to `at`: Shift keeps the proportions, or snaps a turn
+   *  or a skew to 15 degrees. With `skew` (Ctrl or Cmd) a side handle slants the pick along that side about the opposite one. */
+  private boxAffine(k: number, b: { x: number; y: number; w: number; h: number }, from: [number, number], at: [number, number], shift: boolean, skew = false): Affine {
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     if (k === 8) {
       let turn = Math.atan2(at[1] - cy, at[0] - cx) - Math.atan2(from[1] - cy, from[0] - cx);
@@ -417,6 +418,14 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     }
     const hs = this.boxHandles(b, 1);
     const opp = hs[k < 4 ? (k + 2) % 4 : 4 + ((k - 4 + 2) % 4)];
+    if (skew && k >= 4) {
+      const across = k === 4 || k === 6;
+      const reach = across ? from[1] - opp[1] : from[0] - opp[0];
+      let ang = Math.atan(Math.abs(reach) < 1e-6 ? 0 : (across ? at[0] - from[0] : at[1] - from[1]) / reach);
+      if (shift) ang = Math.round(ang / (Math.PI / 12)) * (Math.PI / 12);
+      const tn = Math.tan(Math.max(-1.48, Math.min(1.48, ang)));
+      return across ? [1, 0, tn, 1, -tn * opp[1], 0] : [1, tn, 0, 1, 0, -tn * opp[0]];
+    }
     const horiz = k !== 4 && k !== 6, vert = k !== 5 && k !== 7;
     const span = (v: number, o: number, f: number): number => (Math.abs(f - o) < 1e-6 ? 1 : (v - o) / (f - o));
     let sx = horiz ? span(at[0], opp[0], from[0]) : 1, sy = vert ? span(at[1], opp[1], from[1]) : 1;
@@ -1147,9 +1156,28 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     this.schedule();
   }
 
+  /** Over a transform box handle: the cursor names what a drag does there (Ctrl or Cmd on a side handle skews). */
+  private hoverCursor(e: PointerEvent): void {
+    const c = this.tool === 'select' && this.picked.length && e.target === this.overlay ? this.content() : null;
+    const i = c ? this.index(c) : -1;
+    let cur = '';
+    if (c?.vec && i >= 0) {
+      const box = this.pickBox(c, c.vec.frames[i]), at = this.local(c, e), px = this.pixel(c);
+      const k = box && at ? this.boxHandles(box, px).findIndex(([hx, hy]) => Math.abs(hx - at[0]) <= 6 * px && Math.abs(hy - at[1]) <= 6 * px) : -1;
+      const skew = e.ctrlKey || e.metaKey;
+      if (k === 8) cur = 'grab';
+      else if (k === 0 || k === 2) cur = 'nwse-resize';
+      else if (k === 1 || k === 3) cur = 'nesw-resize';
+      else if (k === 4 || k === 6) cur = skew ? 'ew-resize' : 'ns-resize';
+      else if (k === 5 || k === 7) cur = skew ? 'ns-resize' : 'ew-resize';
+    }
+    if (this.overlay.style.cursor !== cur) this.overlay.style.cursor = cur;
+  }
+
   private moveEv(e: PointerEvent): void {
     if (this.paths.move(e)) { this.schedule(); return; }
     const d = this.drag;
+    if (!d) this.hoverCursor(e);
     if (!d || e.pointerId !== d.pointer) return;
     const c = this.content();
     if (!c || !c.vec) return;
@@ -1195,8 +1223,9 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
         const r = this.hit(f, at[0], at[1], Number(this.sizeIn.value) / 2 + 2 * px);
         if (r) d.hits.add(r.id);
       } else if (d.kind === 'xform' && i >= 0) {
-        const m = this.boxAffine(d.handle, d.box, d.from, at, ev.shiftKey);
-        this.engine.run(d.handle === 8 ? 'Turn' : 'Scale', (mv) => editFrame(mv, c.id, i, () => transformItems(d.orig, d.refs, m)), `vec-xform-${c.id}`);
+        const skew = d.handle >= 4 && d.handle < 8 && (ev.ctrlKey || ev.metaKey);
+        const m = this.boxAffine(d.handle, d.box, d.from, at, ev.shiftKey, skew);
+        this.engine.run(d.handle === 8 ? 'Turn' : skew ? 'Skew' : 'Scale', (mv) => editFrame(mv, c.id, i, () => transformItems(d.orig, d.refs, m)), `vec-xform-${c.id}`);
       } else if (d.kind === 'width' && i >= 0) {
         // up widens, down narrows: a full width over 60 screen pixels of drag
         const delta = -(at[1] - d.from[1]) / (60 * px);
