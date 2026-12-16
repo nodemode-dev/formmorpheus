@@ -26,6 +26,7 @@ Load the one sub-skill that matches the task. Each folder holds a `SUB-SKILL.md`
 | Subtitles on a movie: list_subtitles, set_subtitles, lines from AI voices, .srt and .vtt, the style | `sub-skills/subtitles` |
 | The Stage's boxes, picking and transforms: what box a content draws, parts inside animated groups, free scale, stretch and skew | `sub-skills/stage-editing` |
 | Picking, moving and stretching keyframes in Channels and the Sequencer, and retime_keys | `sub-skills/key-editing` |
+| A Vector drawing's object layers, groups and clipping masks, the Objects tree, Select Strokes on the toolbar | `sub-skills/vector-objects` |
 | Building and running the iPad app | `sub-skills/ipad-build` |
 | The Android app, language model providers and the Assistant, the agent dock's programs, the titlebar and menus | `sub-skills/android-providers-menus` |
 | Cutting a release: version sites, changelog, commits | `sub-skills/releasing` |

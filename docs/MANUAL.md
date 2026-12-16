@@ -153,6 +153,16 @@ Objects lists what is on one layer in time order: each block with its frames, an
 - A group has a fold arrow. Open, it lists the group's own layers, not their blocks, so blocks with the same name on different layers are never mixed up. Click one of those layers (or pick it in the Layers panel) and Objects lists that layer's blocks; its name shows at the top after the group's (Group › Layer 2), with an arrow back to the group. A group open in Objects is open in the Layers panel and on the Dream Timeline too.
 - Each block and each of a group's layers has an eye that hides or shows it on the Stage and in what you export (Undo brings it back). A hidden one is dimmed.
 
+**Object layers in a Vector drawing.** Pick a Vector drawing and Objects lists, under it, its object layers and groups, top first, with every stroke, fill and path of the drawing at the Playhead under the layer it is on (Stroke 1, Fill 2, Path 1, and so on). Everything drawn before you add any layer is on the **Base layer** at the bottom.
+
+- **Layer** adds an empty object layer above the chosen one; what you draw next, with any tool, goes on the chosen layer (it is marked). **Group** adds an empty object group. **Group Picked** puts the layers you picked into a new group: click one, and Ctrl-click (Cmd on a Mac) or Shift-click more.
+- Click a stroke, fill or path to open the drawing with Select Strokes and pick it on the Stage.
+- Each layer and group has an eye (hide it on the Stage and in exports), a lock (it cannot be picked, moved or erased), and **Clipping Mask**: the layer or group then shows only where the one directly below it draws, like a clipping mask in an illustration app. Nothing in the drawing is cut, so turning it off brings all of it back; several clipping layers in a row all clip to the same one below them. SVG export keeps the clip as a mask.
+- Right-click a layer or group for Rename, Clipping Mask, Hide, Lock, Move Up and Down, Move Out of Group, Ungroup, **Move Picked Objects Here** (the strokes, fills and paths picked in the editor go onto it), and Delete (its objects go to the Base layer; a group's layers move up in its place).
+- The layers belong to the whole Vector block, so every drawing in it, and each new drawing, has the same layers.
+
+In Frames, **Select Strokes** on the left toolbar opens the picked Vector drawing, or the one on the current layer at the Playhead, straight on Select Strokes, so one click picks a line on the Stage. The Layers panel's right-click menu has **Clipping Mask** too: the layer then shows only where the layer below it draws.
+
 The Library lists what the movie holds: what you saved, its symbols, its drawings and Flipbooks, its groups and characters with their number of parts, and its pictures, video, sound and fonts with how many times each is used. Click a row to pick the block that uses it.
 
 - **Save Action** keeps keys as a named action: the keys picked in the key channels (a channel's name picks one property), or with none picked all of the picked block's keys. Double-click the action to put it on the picked block from the Playhead: the keys keep their timing, the motion starts where that block is, and the block grows when the action runs past its end.

@@ -7,6 +7,22 @@ Last updated: 2026-12-15 · Brush lines that snap (#86)
 
 ---
 
+## 0.83.0 · Object layers, groups and clipping in Vector drawings
+
+- refers-to: engine/vector-types.ts :: VecObjLayer, VectorDoc.layers, VecStroke.obj, VecFill.obj, VecPath.obj; engine/vector-objects.ts (new) :: BASE_OBJ, objTree, objRows, objState, itemsOn, frameOn, addObjLayer, patchObj, removeObj, shiftObj, groupObjs, ungroupObj, nestObj, assignItems, onLayer, nextObjName, paintTree; engine/vector-draw.ts :: drawVectorFrame (doc), surfaceFor, blit, paintNode, paintNodes, drawItems; engine/vector.ts :: frameSvg (doc, masks); engine/render.ts :: vector case; engine/normalize.ts :: vectorDef layers; ui/vector-objects-state.ts (new) :: vecObjects; ui/vector-editor.ts :: onObj, pickRefs, blocked, hit, host.style, patchBar, close; ui/vector-hit.ts :: vectorPaints; ui/frames-dock.ts :: DockHooks.objMenu, the objbar, patchObjs objectRows, markObj, objRowClick, objClick; app/features/vector.ts :: the vobj commands, vecObjects.open; app/features/interfaces.ts :: TOOLS vselect, tools click, frames-layer-clip, LAYER_ITEMS, objMenu; styles/frames.css :: fm-fr-objbar, is-vobj, data-obj, data-item; ui/i18n/objects/*.ts (new, 27); ui/whats-new-data.ts :: 0.83.0
+- kind: decision
+- logged: 2026-12-15
+
+- **Where the layers live:** on the block, not the drawing (owner's choice), so a frame-by-frame block keeps its layers from drawing to drawing and items need only an id. The base layer has no record: no `obj`, or one that names nothing or a group. A block with no `layers` takes the old path in `drawVectorFrame`, unchanged.
+- **The clip is drawn, never cut:** the destructive Clip of 0.76.0 changed shapes; this one masks at draw time with `destination-in` against the surface of the nearest sibling below without `clip`, the way illustration apps clip. Surfaces are made only for a base that has a clipping sibling right above it and for each clipped node; they are the size of the target canvas with its transform, so the editor's zoom and the export's scale come out the same.
+- **SVG:** `mask-type="alpha"` makes the base's own alpha the mask, so its colours need no recolouring. Each mask holds a copy of the base's elements; a path with an Inside line repeats its clip-path id there, which browsers accept.
+- **The loader:** `vectorDef` used to rebuild `vec` from `frames` only, which would have dropped `layers` on every open; it now keeps them and checks parents.
+- **The panel:** object rows appear only under the picked Vector block, to keep the list short, and items only for the drawing at the Playhead. The rows are rebuilt when the structure changes; the flags and marks are written in place, so toggling a lock or a clip does not rebuild the list.
+- **Commands and menus:** one command per action, used by the panel's bar, the row menu and the palette. `vecObjects.target` is the row a menu opened on and is cleared after the menu closes and on a click of the bar, so the bar always works on the active layer.
+- **Layer clipping:** the Layers panel's Clipping Mask sets every block of the layer to `mask: 'clipping'` (the block masks the renderer already had), so a layer clips to the one below without a new flag on tracks.
+- **Translations:** the labels, the row names, the tool tip, the toast and What's New are in the `objects` pack in 27 languages. The longer command descriptions (palette text) and the error sentences of the pure ops, which the panel's enabled states keep from showing, are English for now.
+- **Not done:** MCP tools for object layers (an agent sees the items' `obj` in the movie, not a tree), drag and drop of rows (Move Up, Move Down and Move Out of Group do it), onion skins (they draw every layer, hidden ones too), and hit order by layer in the editor (strokes still test before paths and fills, as before).
+
 ## 0.82.0 · Brush lines that snap (#86)
 
 - refers-to: engine/vector-snap.ts (new) :: SnapLevel, SNAP_LEVELS, SNAP_REACH, isSnapLevel, snapOnFrame, nearestOnPolyline; ui/vector-editor.ts :: snapLevel, snapReach, snapped, snappedLine, setSnapLevel, aheadOf, ownStart, down (brush), moveEv (stroke), up (stroke), patchBar, the snaplvl select; ui/i18n.ts :: LATE_PACKS snap; ui/i18n/snap/*.ts (new, 27); ui/whats-new-data.ts :: 0.82.0
