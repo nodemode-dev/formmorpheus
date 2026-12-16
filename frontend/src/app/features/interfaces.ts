@@ -41,6 +41,7 @@ import type { BoardView } from '../../ui/board-view';
 import type { ShapeTool } from '../../ui/shape-stage';
 import type { ShapeOp } from '../../ui/vector-editor';
 import { PopupMenu, type MenuItem } from '../../ui/menu';
+import { vecObjects } from '../../ui/vector-objects-state';
 import { promptName } from '../../ui/dialogs';
 import { toast } from '../../ui/toast';
 import { el, q, setClass, setHidden, setText, setTitle } from '../../ui/dom';
@@ -57,6 +58,7 @@ const POINT_EASES: Array<[PathEase, string]> = [['linear', 'Linear'], ['smooth',
 
 const TOOLS: Array<[string, string, string]> = [
   ['select', 'cursor', 'Selection'],
+  ['vselect', 'tPathSelect', 'Select Strokes: pick the lines, fills and paths of a Vector drawing'],
   ['rect', 'tRect', 'Rectangle'],
   ['ellipse', 'tEllipseShape', 'Ellipse'],
   ['polygon', 'tPolygon', 'Polygon'],
@@ -232,7 +234,15 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-tool]')?.dataset.tool;
     if (!id || !engine.movie) return;
     if (id === 'select') setShape(null);
-    else if (id === 'brush') {
+    else if (id === 'vselect') {
+      // one click to the lines of a drawing: the picked Vector drawing, else the one on the current layer at the Playhead
+      setShape(null);
+      const m = engine.movie, tr = layers.activeId() ? trackById(m, layers.activeId() as string) : null;
+      const base = tr ? layerBase(m, tr.id) : 0;
+      const c = engine.selected.find((x) => x.kind === 'vector') ?? tr?.content.find((x) => x.kind === 'vector' && engine.frame - base >= x.start && engine.frame - base < x.start + x.duration);
+      if (c) { if (!engine.selected.some((x) => x.id === c.id)) engine.select([c.id]); vector.editor.open(c.id, 'select'); }
+      else toast(t('Pick a Vector drawing, or move the Playhead over one on this layer, to select its lines.'), 'info', { ms: 2400 });
+    } else if (id === 'brush') {
       setShape(null);
       // the frame-based brush draws vectors: the picked Vector drawing, a picked raster drawing in Draw & Paint, else a new Vector drawing
       const c = engine.selected[0];
@@ -736,6 +746,18 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       },
     },
     {
+      id: 'frames-layer-clip', label: 'Clipping Mask', mutates: true, group: 'Edit',
+      description: 'Shows the layer only where the layer below it draws, by setting each of its blocks to Clipping. Turn it off and the layer shows whole again.',
+      enabled: () => { const id = layerOf(), m = engine.movie; return !!id && !!m && (trackById(m, id)?.content.length ?? 0) > 0; },
+      checked: () => { const id = layerOf(), m = engine.movie, tr = id && m ? trackById(m, id) : null; return !!tr?.content.length && tr.content.every((c) => c.mask === 'clipping'); },
+      run: () => {
+        const id = layerOf(), m0 = engine.movie, tr = id && m0 ? trackById(m0, id) : null;
+        if (!tr?.content.length) return;
+        const on = !tr.content.every((c) => c.mask === 'clipping');
+        engine.run('Clipping Mask', (m) => tr.content.reduce((acc, c) => updateAny(acc, c.id, (x) => ({ ...x, mask: on ? 'clipping' : 'none' })), m));
+      },
+    },
+    {
       id: 'frames-layer-channels', label: 'Show Key Channels', enabled: () => !!layerOf(), checked: () => { const id = layerOf(); return !!id && grid.isOpen(id); }, group: 'View',
       description: 'Opens the layer into one row per animated lane, with its keys to drag in time.',
       run: () => { const id = layerOf(); if (id) grid.toggleOpen(id); },
@@ -876,7 +898,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   const COLOR_MENU: MenuItem = { label: 'Layer Color', items: ['frames-layer-color-red', 'frames-layer-color-orange', 'frames-layer-color-yellow', 'frames-layer-color-green', 'frames-layer-color-teal', 'frames-layer-color-blue', 'frames-layer-color-purple', 'frames-layer-color-pink', '-', 'frames-layer-color-none'] };
   const EASE_MENU: MenuItem = { label: 'Easing', items: EASES_MENU.map(([e]) => `frames-key-${e}`) };
   const TIMELINE_MENU: MenuItem = { label: 'Timeline', items: ['frames-layer-pin', 'frames-only-layer', 'frames-layer-channels', '-', 'frames-all-layers'] };
-  const LAYER_ITEMS: MenuItem[] = ['frames-select-layer-keys', 'frames-paste-keys', '-', 'frames-rename-layer', 'frames-duplicate-layer', COLOR_MENU, TIMELINE_MENU, folders.layerItems, 'lib-save-clip', '-', 'frames-new-layer', 'frames-new-fbf-layer', 'frames-delete-layer'];
+  const LAYER_ITEMS: MenuItem[] = ['frames-select-layer-keys', 'frames-paste-keys', '-', 'frames-rename-layer', 'frames-duplicate-layer', 'frames-layer-clip', COLOR_MENU, TIMELINE_MENU, folders.layerItems, 'lib-save-clip', '-', 'frames-new-layer', 'frames-new-fbf-layer', 'frames-delete-layer'];
   layerMenu.setItems(LAYER_ITEMS);
   layerMenu.onClose = () => { setTimeout(() => { menuLayer = null; }, 0); };
   const keyMenu = new PopupMenu(commands, null, true);
@@ -929,9 +951,18 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       if (c) saveClipOf(c.id, c.name);
     },
   };
+  const objMenu = new PopupMenu(commands, null, true);
+  objMenu.onClose = () => { setTimeout(() => { vecObjects.target = null; }, 0); };
   dock.hooks = {
     libMenu: (id, x, y) => { menuItem = id; libMenu.openAt(x, y); },
     useItem: (id) => useItem(id),
+    objMenu: (content, obj, x, y, group) => {
+      vecObjects.target = { content, obj };
+      objMenu.setItems(obj
+        ? ['vobj-rename', 'vobj-clip', 'vobj-hide', 'vobj-lock', '-', 'vobj-up', 'vobj-down', 'vobj-out', ...(group ? ['vobj-ungroup'] : ['vobj-move-here']), 'vobj-group', '-', 'vobj-new-layer', 'vobj-new-group', '-', 'vobj-delete']
+        : ['vobj-move-here', '-', 'vobj-new-layer', 'vobj-new-group']);
+      objMenu.openAt(x, y);
+    },
   };
   layers.hooks = {
     layerMenu: (id, x, y, inner) => {
