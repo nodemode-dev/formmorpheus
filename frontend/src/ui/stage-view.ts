@@ -688,8 +688,13 @@ export class StageView {
       // Ctrl (Cmd on a Mac) on a side node: drag along the side to skew; top and bottom slant it sideways (Skew X), left and right up and down (Skew Y)
       const side = SIDES[Number((target as SVGElement).dataset.s)] ?? SIDES[0];
       const c = sel[0], p = this.pose(c), ext = this.extent(m, c);
-      const half = (side.axis === 'y' ? (ext.h / 2) * Math.abs(p.sy * p.ky) : (ext.w / 2) * Math.abs(p.sx * p.kx)) * v.scale;
-      this.grab = { kind: 'skew', id: c.id, base: p, axis: side.axis, sign: side.sign, p0: this.parentPt(m, c.id, x, y), half: Math.max(4, half), tag };
+      const k = (side.axis === 'y' ? Math.abs(p.sy * p.ky) : Math.abs(p.sx * p.kx)) * v.scale;
+      const half = (side.axis === 'y' ? ext.h / 2 : ext.w / 2) * k;
+      // Keyframe and Perform slant about the anchor: the grabbed side's distance from it, so the side stays under the pointer
+      const dc = this.boxCentre(m, c);
+      const reach = this.keyedFor(c) ? (side.sign * (side.axis === 'y' ? ext.h / 2 : ext.w / 2) - (((side.axis === 'y' ? p.py : p.px) ?? 0) - (side.axis === 'y' ? dc.y : dc.x))) * k : side.sign * half;
+      const far = Math.abs(reach) >= 8;
+      this.grab = { kind: 'skew', id: c.id, base: p, axis: side.axis, sign: far ? (reach < 0 ? -1 : 1) : side.sign, p0: this.parentPt(m, c.id, x, y), half: Math.max(4, far ? Math.abs(reach) : half), tag };
     } else if (sel.length === 1 && target.classList.contains('fm-box-s')) {
       const side = SIDES[Number((target as SVGElement).dataset.s)] ?? SIDES[0];
       this.grab = { kind: 'stretch', id: sel[0].id, base: this.pose(sel[0]), axis: side.axis, sign: side.sign, tag };
