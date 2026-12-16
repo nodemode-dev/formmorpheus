@@ -148,6 +148,12 @@ While a block of the current layer is picked, a bar sits over the top of the Sta
 
 Properties shows the picked block's name, place, scale, Scale X % and Scale Y % (each way on its own, for a squash or a stretch), Skew X and Skew Y (in degrees, up to 85 either way), turn and opacity at the Playhead, where it starts and how long it is. A value you type on a block with Move and Scale keys sets a key at the Playhead in Keyframe and Perform; in Compose it moves, scales or turns the block's whole motion. On a block without keys it moves the block itself. With nothing picked, Properties shows the movie's size, frame rate and length.
 
+- **Key buttons.** Each value has a small diamond after it: filled where that value has a key at the Playhead. Click it to add a key there with the value shown, or to remove the one that is there. The Playhead has to be inside the block.
+- **Drag to change a value.** Drag a number's label left or right to change it; Shift takes bigger steps. The whole drag is one Undo step. A click on the label without moving puts the cursor in the field.
+- **Effect settings.** Pick an effect's key in Channels (or click the effect's channel name), or in the Sequencer, and Properties shows that effect's settings at the Playhead, each with its key button, and the block's own settings step aside.
+- **Add Effect** is on the right-click menu of a block in the Sequencer and of a layer or a channel in Channels. It lists every effect, as Schematic does, and adds it to the picked block.
+- In Schematic, Properties is read-only (keys do not show there); a note says to pick Channels or the Sequencer to change values.
+
 Objects lists what is on one layer in time order: each block with its frames, and under a Vector drawing or a Flipbook each of its drawings. Click a block to pick it, a drawing to go to where it starts. The picked block is marked, inside a group too.
 
 - A group has a fold arrow. Open, it lists the group's own layers, not their blocks, so blocks with the same name on different layers are never mixed up. Click one of those layers (or pick it in the Layers panel) and Objects lists that layer's blocks; its name shows at the top after the group's (Group › Layer 2), with an arrow back to the group. A group open in Objects is open in the Layers panel and on the Dream Timeline too.

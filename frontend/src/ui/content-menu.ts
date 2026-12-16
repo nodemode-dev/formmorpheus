@@ -297,8 +297,25 @@ export class ContentMenu {
   addRow(iconName: string | null, label: string, shown: () => boolean, run: () => void): void {
     const row = popRow(iconName, label);
     row.el.addEventListener('click', () => { this.pop.hide(); run(); });
-    (this.added.length ? this.added[this.added.length - 1].row.el : this.applyAct.el).after(row.el);
+    (this.tail ?? this.applyAct.el).after(row.el);
+    this.tail = row.el;
     this.added.push({ row, shown });
+  }
+
+  /** The last row a feature added at the top level, so later rows follow it and not the inside of a submenu. */
+  private tail: HTMLElement | null = null;
+
+  /** A submenu of rows after the rows added before it (Add Effect); it hides when every row in it does. */
+  addSubmenu(iconName: string, label: string, rows: Array<{ label: string; shown: () => boolean; run: () => void }>): void {
+    const kids = rows.map((r) => {
+      const row = popRow(null, r.label);
+      row.el.addEventListener('click', () => { this.pop.hide(); r.run(); });
+      this.added.push({ row, shown: r.shown });
+      return row.el;
+    });
+    const sub = this.section(iconName, label, kids);
+    (this.tail ?? this.applyAct.el).after(sub);
+    this.tail = sub;
   }
 
   /** A submenu row holding `kids`; hidden by syncSections when every child is gone. */

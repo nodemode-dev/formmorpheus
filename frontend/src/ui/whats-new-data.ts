@@ -5,6 +5,14 @@ export interface Release { version: string; name: string; additions: Addition[] 
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.84.0', name: 'Effects in Properties',
+    additions: [
+      { title: 'Add Effect everywhere', text: 'Right-click a block in the Sequencer, or a layer or channel in Channels, and Add Effect lists every effect, as in Schematic.', command: 'interface-frames' },
+      { title: 'Effect settings in Properties', text: 'Pick an effect\'s key in Channels or the Sequencer and Properties shows its settings. Each value has a key button, filled where it has a key at the Playhead.', command: 'interface-frames' },
+      { title: 'Drag to change a value', text: 'Drag a number\'s label in Properties left or right to change it; Shift takes bigger steps. Properties is read-only in Schematic.', command: 'interface-frames' },
+    ],
+  },
+  {
     version: '0.83.0', name: 'Object layers',
     additions: [
       { title: 'Object layers and groups', text: 'The Objects panel lists every stroke, fill and path of a picked Vector drawing, on object layers and groups you add. Click one to select it on the Stage.', command: 'interface-frames' },

@@ -106,6 +106,7 @@ import { installCharacterViews } from './features/character-views';
 import { installPropsLibrary } from './features/props-library';
 import { installMyScenes } from './features/my-scenes';
 import { installSceneEffects } from './features/scene-effects';
+import { installEffectAdd } from './features/effect-add';
 import { installCameraMoves } from './features/camera-moves';
 import { installSceneStrip } from './features/scene-strip';
 import { installDepth } from './features/depth';
@@ -997,6 +998,10 @@ export function startApp(): void {
         if (c) contentMenu.addRow(c.icon ?? null, commands.label(c), () => commands.enabled(c), () => { commands.run(id); });
       }
     },
+    contentSubmenu: (iconName, label, ids) => {
+      const rows = ids.flatMap((id) => { const c = commands.get(id); return c ? [{ label: commands.label(c), shown: () => commands.enabled(c), run: () => { commands.run(id); } }] : []; });
+      contentMenu.addSubmenu(iconName, t(label), rows);
+    },
     lastContext: () => lastContext,
     addCharacter: (key) => charactersPanel.addToMovie(key),
     importFiles: (files) => importFiles(files),
@@ -1006,6 +1011,7 @@ export function startApp(): void {
   installPropsLibrary(kit);
   installMyScenes(kit);
   installSceneEffects(kit);
+  installEffectAdd(kit);
   installCameraMoves(kit);
   installSceneStrip(kit);
   installDepth(kit);

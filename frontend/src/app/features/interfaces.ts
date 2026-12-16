@@ -42,6 +42,8 @@ import type { ShapeTool } from '../../ui/shape-stage';
 import type { ShapeOp } from '../../ui/vector-editor';
 import { PopupMenu, type MenuItem } from '../../ui/menu';
 import { vecObjects } from '../../ui/vector-objects-state';
+import { effectMenu } from './effect-add';
+import { keyChosen } from '../../ui/key-state';
 import { promptName } from '../../ui/dialogs';
 import { toast } from '../../ui/toast';
 import { el, q, setClass, setHidden, setText, setTitle } from '../../ui/dom';
@@ -149,7 +151,11 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     // the Timeline that comes into view measures itself on resize
     window.dispatchEvent(new Event('resize'));
     grid.schedule();
+    dock.schedule();
   };
+  // a key picked in Channels or the Sequencer changes what Properties shows; the pick moves no engine state, so the
+  // panel looks again after each press is let go (one patch per frame at most)
+  window.addEventListener('pointerup', () => dock.schedule(), true);
   tabs.onChange = (tab, from) => {
     showTab();
     if (tab === 'graph' && !graphShown()) {
@@ -920,13 +926,18 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       // the Sequencer's part items too
       if (groupCtx.picked) head.push('split', 'part-hide', 'part-move-out', 'part-delete', '-');
       else if (c) head.push('split', '-');
+      if (groupCtx.picked || c) head.push(effectMenu(), '-');
       const tail: MenuItem[] = inner ? ['frames-key', 'frames-unkey'] : LAYER_ITEMS;
       layerMenu.setItems([...head, ...tail]);
       menuLayer = inner ? null : id;
       layerMenu.openAt(x, y);
     },
     keyMenu: (_k, x, y) => keyMenu.openAt(x, y),
-    channelMenu: (kind, x, y, trackId) => { menuChannel = kind; menuChannelTrack = trackId ?? null; chanMenu.openAt(x, y); },
+    channelMenu: (kind, x, y, trackId) => {
+      menuChannel = kind; menuChannelTrack = trackId ?? null;
+      chanMenu.setItems([effectMenu(), '-', 'frames-select-channel-keys', EASE_MENU, 'frames-copy-keys', 'frames-paste-keys', '-', 'lib-save-action', '-', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
+      chanMenu.openAt(x, y);
+    },
     pointMenu: (_k, x, y) => pointMenu.openAt(x, y),
     dropItem: (d) => {
       const m = engine.movie;
@@ -956,6 +967,14 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   dock.hooks = {
     libMenu: (id, x, y) => { menuItem = id; libMenu.openAt(x, y); },
     useItem: (id) => useItem(id),
+    // the key picked in the key view on show: Channels (the frame grid) or the Sequencer
+    pickedKey: () => {
+      const chan = (main.classList.contains('is-frames') && !main.classList.contains('is-seq')) || main.classList.contains('is-chan');
+      if (chan) { const k = grid.pickedKey; return k ? { id: k.id, kind: k.kind } : null; }
+      const id = keyChosen.ids()[0], r = id ? keyChosen.refs(id)[0] : undefined;
+      return id && r ? { id, kind: r.kind } : null;
+    },
+    readOnly: () => main.classList.contains('is-sch'),
     objMenu: (content, obj, x, y, group) => {
       vecObjects.target = { content, obj };
       objMenu.setItems(obj

@@ -2,6 +2,23 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.84.0 · 2026-12-16
+
+Effects in the Properties panel, Add Effect in the Sequencer and Channels, and value drags, as reported on the FormAI Discord bug-report channel.
+
+### Added
+- Add Effect on the right-click menu of a block in the Sequencer and of a layer or a channel in Channels. It lists every effect, as Schematic does, and adds it to the picked block.
+- Pick an effect's key in Channels or the Sequencer, or click the effect's channel name, and Properties shows that effect's settings at the Playhead.
+- A key button after every value in Properties: filled where the value has a key at the Playhead; click it to add or remove that key.
+- Drag a number's label in Properties left or right to change it; Shift takes bigger steps, and one Undo takes the whole drag back.
+- What's New has the 0.84.0 additions.
+
+### Fixed
+- Properties could be edited in Schematic, where keys do not show. It is now read-only there, with a note saying where to change values.
+
+### Languages
+- Effects in Properties, the key buttons, the value drags and What's New for 0.84.0 are in all 27 languages.
+
 ## 0.83.0 · 2026-12-15
 
 Object layers, groups and clipping masks in Vector drawings, as reported on the FormAI Discord bug-report channel.
