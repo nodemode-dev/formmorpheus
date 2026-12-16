@@ -2,8 +2,8 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.81.0
-Last updated: 2026-12-15 · Providers and the Assistant, the dock's new programs, the own titlebar, Android
+Current build version: v0.82.0
+Last updated: 2026-12-15 · Brush lines that snap (#86)
 
 ---
 
