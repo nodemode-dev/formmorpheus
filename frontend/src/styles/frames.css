@@ -161,6 +161,17 @@
   box-shadow: inset 0 0 0 1px var(--border-color);
 }
 .fm-fr-in:focus { outline: none; box-shadow: inset 0 0 0 1px var(--accent-color); }
+/* a number field's label drags its value; the key diamond sits inside the field's right end */
+.fm-fr-field:has(> input[type="number"]) > span:first-child { cursor: ew-resize; user-select: none; touch-action: none; }
+.fm-fr-field:has(> .fm-fr-key) { position: relative; }
+.fm-fr-field:has(> .fm-fr-key) > .fm-fr-in { padding-inline-end: calc(var(--space-2) + 18px); }
+.fm-fr-key { position: absolute; inset-inline-end: 3px; bottom: calc((var(--ctl-sm) - 18px) / 2); display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-muted); cursor: pointer; }
+.fm-fr-key:hover { color: var(--text-primary); background: var(--bg-hover); }
+.fm-fr-key path { fill: none; }
+.fm-fr-key.is-on { color: var(--accent-color); }
+.fm-fr-key.is-on path { fill: currentColor; }
+.fm-fr-lane:not([hidden]) { display: block; margin-block-end: var(--space-3); }
+.fm-fr-pane.is-ro > :not(.fm-fr-ro) { opacity: 0.55; }
 .fm-fr-libsec + .fm-fr-libsec { margin-block-start: var(--space-4); }
 .fm-fr-librow {
   display: grid;

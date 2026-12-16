@@ -26,6 +26,8 @@ export interface FeatureKit {
   /** Adds rows that run these commands to the content's right-click menu, under Apply Action...; a row shows only
    *  while its command is enabled, with the command's label and icon. */
   contentMenu(ids: string[]): void;
+  /** The same as a submenu: one row `label` that opens the rows of these commands (each shown while it is enabled). */
+  contentSubmenu(icon: string, label: string, ids: string[]): void;
   /** Where the Stage was last right-clicked, in client pixels; null before the first. */
   lastContext(): { x: number; y: number } | null;
   /** Adds a character to the movie at the Playhead: `starter:<id>`, `cast:<id>` or `mine:<name>`. */

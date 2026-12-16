@@ -1,7 +1,9 @@
 import type { Engine } from '../engine/engine';
 import * as keyOps from '../engine/key-ops';
 import * as tops from '../engine/transform-ops';
-import { animate } from '../engine/keys';
+import { animate, channelSpec, evalLane, hasKeyAt, kindSpec, laneChannels, laneOf, shownOf, storedOf } from '../engine/keys';
+import type { KeyKind } from '../engine/types';
+import { toast } from './toast';
 import { binEntries } from '../engine/bin-ops';
 import { groupCtx } from '../engine/group-ctx';
 import { innerBase, ownerGroup, updateAny } from '../engine/group-inner-ops';
@@ -40,6 +42,10 @@ export interface DockHooks {
   useItem(itemId: string): void;
   /** The menu of a Vector block's object layer or group (`obj`; '' is the base layer). */
   objMenu?(content: string, obj: string, x: number, y: number, group: boolean): void;
+  /** The key picked in Channels or the Sequencer: its block and lane, so Properties shows that lane's values. */
+  pickedKey?(): { id: string; kind: KeyKind } | null;
+  /** True while Schematic is shown: Properties is read-only there. */
+  readOnly?(): boolean;
 }
 
 /** What the Library asks of symbols (app/features/symbols.ts): placing one, its row menu and its picture. */
@@ -163,6 +169,12 @@ export class FramesDock {
 <div class="fm-fr-objs"></div>
 </div>
 <div class="fm-fr-pane" data-pane="props">
+<p class="fm-fr-note fm-fr-ro" hidden>${t('Properties are read-only in Schematic, where keys do not show. Pick Channels or the Sequencer to change values.')}</p>
+<div class="fm-fr-lane" hidden>
+<p class="fm-fr-k" data-v="lanekind"></p>
+<p class="fm-fr-note" data-v="lanewhere"></p>
+<div class="fm-fr-two fm-fr-lanerows"></div>
+</div>
 <div class="fm-fr-empty">
 <p class="fm-fr-k">${t('Movie')}</p>
 <dl class="fm-fr-dl"><dt>${t('Size')}</dt><dd data-v="size"></dd><dt>${t('Frame rate')}</dt><dd data-v="fps"></dd><dt>${t('Length')}</dt><dd data-v="len"></dd></dl>
@@ -216,7 +228,14 @@ export class FramesDock {
       const input = q<HTMLInputElement>(this.root, `[data-f="${f}"]`);
       this.fields.set(f, input);
       input.addEventListener('change', () => this.write(f, Number(input.value)));
+      this.scrubbers.set(input, (v, merge) => this.write(f, v, merge));
+      const key = this.keyButton();
+      key.addEventListener('click', (e) => { e.preventDefault(); this.toggleFieldKey(f); });
+      input.after(key);
+      this.fieldKeys.set(f, key);
     }
+    this.props.addEventListener('pointerdown', (e) => this.scrubDown(e));
+    this.laneRows = q(this.root, '.fm-fr-lanerows');
     this.nameInput.addEventListener('change', () => {
       const c = this.current()?.c;
       if (c && this.nameInput.value.trim()) this.engine.run('Rename', (m) => updateAny(m, c.id, (cc) => ({ ...cc, name: this.nameInput.value })));
@@ -337,11 +356,11 @@ export class FramesDock {
     return c ? { c, base: 0 } : null;
   }
 
-  private write(f: Field, v: number): void {
+  private write(f: Field, v: number, merge: string | null = null): void {
     const cur = this.current();
     if (!cur || !Number.isFinite(v)) return;
     const c = cur.c;
-    if (f === 'opacity') { this.engine.run('Opacity', (m) => updateAny(m, c.id, (cc) => ({ ...cc, opacity: v / 100 }))); return; }
+    if (f === 'opacity') { this.engine.run('Opacity', (m) => updateAny(m, c.id, (cc) => ({ ...cc, opacity: Math.max(0, Math.min(100, v)) / 100 })), merge); return; }
     const local = this.engine.frame - cur.base - c.start;
     // the skew is held short of 90 degrees, where the picture would fold to a line
     const val = f === 'skewX' || f === 'skewY' ? Math.max(-85, Math.min(85, v)) : v;
@@ -361,7 +380,150 @@ export class FramesDock {
         return { ...cc, transform: tops.withStretch({ ...cc.transform, scale: sx }, 1, sy / sx) };
       }
       return { ...cc, transform: { ...cc.transform, [f]: val } };
-    }));
+    }), merge);
+  }
+
+  /** Each number field's live writer for a drag on its label (one Undo step per drag, by the merge key). */
+  private readonly scrubbers = new WeakMap<HTMLInputElement, (v: number, merge: string) => void>();
+  private readonly fieldKeys = new Map<Field, HTMLButtonElement>();
+  private laneRows!: HTMLElement;
+  private laneSig = '';
+  private laneAt: { id: string; kind: KeyKind; base: number } | null = null;
+  private scrub: { input: HTMLInputElement; x: number; v: number; step: number; min: number; max: number; pointer: number; merge: string; moved: boolean } | null = null;
+
+  private keyButton(): HTMLButtonElement {
+    const b = el<HTMLButtonElement>(`<button class="fm-fr-key" type="button" aria-pressed="false"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M6 1.2 10.8 6 6 10.8 1.2 6z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>`);
+    b.title = t('Key at the Playhead: filled when this value has a key here; click to add or remove it');
+    b.setAttribute('aria-label', t('Key at the Playhead'));
+    return b;
+  }
+
+  private markKey(b: HTMLButtonElement, on: boolean): void {
+    setClass(b, 'is-on', on);
+    if (b.getAttribute('aria-pressed') !== String(on)) b.setAttribute('aria-pressed', String(on));
+  }
+
+  /** The lane and channel a Properties field keys: Move for place, size, slant and turn, Opacity for opacity. */
+  private static fieldLane(f: Field): { kind: KeyKind; ch: string } { return f === 'opacity' ? { kind: 'opacity', ch: 'amount' } : { kind: 'move', ch: f }; }
+
+  /** Adds a key at the Playhead holding the field's value there, or takes the key that is there out. */
+  private toggleFieldKey(f: Field): void {
+    const cur = this.current();
+    if (!cur || this.hooks?.readOnly?.()) return;
+    const { kind, ch } = FramesDock.fieldLane(f);
+    const local = this.engine.frame - cur.base - cur.c.start;
+    if (local < 0 || local >= cur.c.duration) { toast(t('Move the Playhead into the block to key it.'), 'info', { ms: 1800 }); return; }
+    this.toggleKey(cur.c.id, kind, ch, local, (cc) => {
+      if (kind === 'opacity') { const lane = laneOf(cc, 'opacity'); return lane ? evalLane(cc, lane, local).amount ?? 1 : 1; }
+      const a = animate(cc, local);
+      return f === 'scaleX' ? a.scaleX / (cc.transform.stretchX ?? 1) : f === 'scaleY' ? a.scaleY / (cc.transform.stretchY ?? 1) : a[f] ?? 0;
+    });
+  }
+
+  private toggleKey(id: string, kind: KeyKind, ch: string, local: number, now: (c: Content) => number): void {
+    const m = this.engine.movie, c = m ? findContent(m, id) : null;
+    if (!c) return;
+    const lane = laneOf(c, kind);
+    const on = !!lane && hasKeyAt(lane, local, ch);
+    const label = on ? 'Remove Keyframe' : 'Insert Keyframe';
+    this.engine.run(label, (mv) => updateAny(mv, id, (cc) => (on ? keyOps.deleteKey(cc, kind, local, ch) : keyOps.setKeys(cc, kind, local, { [ch]: now(cc) }))));
+  }
+
+  /**
+   * The picked key's lane (an effect, a filter, opacity; Move keys are the block's own fields): its channels as rows,
+   * made again only when the lane or its channels change, the values and key marks written in place.
+   */
+  private patchLane(m: Movie, cur: { c: Content; base: number } | null): boolean {
+    const box = q(this.root, '.fm-fr-lane');
+    const pk = this.hooks?.pickedKey?.() ?? null;
+    const lane = pk && cur && pk.id === cur.c.id && pk.kind !== 'move' ? laneOf(cur.c, pk.kind) : null;
+    if (!lane || !cur || !pk) { setHidden(box, true); this.laneAt = null; return false; }
+    setHidden(box, false);
+    const c = cur.c, local = Math.max(0, Math.min(c.duration - 1, this.engine.frame - cur.base - c.start));
+    this.laneAt = { id: c.id, kind: pk.kind, base: cur.base };
+    const specs = laneChannels(lane);
+    const sig = JSON.stringify([c.id, pk.kind, specs.map((s) => s.id)]);
+    if (sig !== this.laneSig) {
+      this.laneSig = sig;
+      setText(q(box, '[data-v="lanekind"]'), t(kindSpec(pk.kind).label));
+      const frag = document.createDocumentFragment();
+      for (const s of specs) {
+        const row = el(`<label class="fm-fr-field"><span class="fm-fr-scrub"></span><input class="fm-fr-in" type="number"></label>`);
+        setText(q(row, 'span'), t(s.label));
+        const input = q<HTMLInputElement>(row, 'input');
+        input.dataset.ch = s.id;
+        input.step = String(s.step * s.display);
+        input.min = String(shownOf(s, s.min));
+        input.max = String(shownOf(s, s.max));
+        input.addEventListener('change', () => this.writeLane(s.id, Number(input.value)));
+        this.scrubbers.set(input, (v, merge) => this.writeLane(s.id, v, merge));
+        const key = this.keyButton();
+        key.dataset.ch = s.id;
+        key.addEventListener('click', (e) => {
+          e.preventDefault();
+          const at = this.laneAt, mm = this.engine.movie, cc = at && mm ? findContent(mm, at.id) : null;
+          if (!at || !cc || this.hooks?.readOnly?.()) return;
+          const l = Math.max(0, Math.min(cc.duration - 1, this.engine.frame - at.base - cc.start));
+          this.toggleKey(at.id, at.kind, s.id, l, (x) => { const ln = laneOf(x, at.kind); return ln ? evalLane(x, ln, l)[s.id] ?? s.def : s.def; });
+        });
+        input.after(key);
+        frag.appendChild(row);
+      }
+      this.laneRows.replaceChildren(frag);
+    }
+    const vals = evalLane(c, lane, local);
+    for (const input of Array.from(this.laneRows.querySelectorAll<HTMLInputElement>('input[data-ch]'))) {
+      const s = specs.find((x) => x.id === input.dataset.ch);
+      if (s) this.put(input, String(Math.round(shownOf(s, vals[s.id] ?? s.def) * 1000) / 1000));
+    }
+    for (const key of Array.from(this.laneRows.querySelectorAll<HTMLButtonElement>('.fm-fr-key'))) this.markKey(key, hasKeyAt(lane, local, key.dataset.ch ?? ''));
+    setText(q(box, '[data-v="lanewhere"]'), tf('{name}, frame {n}', { name: c.name, n: String(cur.base + c.start + local + 1) }));
+    return true;
+  }
+
+  /** A value typed or dragged in a lane row: a key at the Playhead, as the Action menu's card writes it. */
+  private writeLane(ch: string, shown: number, merge: string | null = null): void {
+    const at = this.laneAt, m = this.engine.movie, c = at && m ? findContent(m, at.id) : null;
+    if (!at || !c || !Number.isFinite(shown) || this.hooks?.readOnly?.()) return;
+    const spec = channelSpec(at.kind, ch);
+    if (!spec) return;
+    const v = Math.max(spec.min, Math.min(spec.max, storedOf(spec, shown)));
+    const local = Math.max(0, Math.min(c.duration - 1, this.engine.frame - at.base - c.start));
+    this.engine.run(t(kindSpec(at.kind).label), (mv) => updateAny(mv, at.id, (cc) => keyOps.setKeys(cc, at.kind, local, { [ch]: v })), merge);
+  }
+
+  /** A press on a number field's label starts a drag that changes the value: right to raise, left to lower, Shift ten times faster. */
+  private scrubDown(e: PointerEvent): void {
+    const label = (e.target as HTMLElement).closest<HTMLElement>('.fm-fr-field > span:first-child');
+    const input = label?.parentElement?.querySelector<HTMLInputElement>('input[type="number"]');
+    if (!label || !input || e.button !== 0 || !this.scrubbers.has(input) || this.hooks?.readOnly?.()) return;
+    e.preventDefault();
+    const num = (s: string, d: number): number => (s === '' || !Number.isFinite(Number(s)) ? d : Number(s));
+    this.scrub = { input, x: e.clientX, v: num(input.value, 0), step: num(input.step, 1) || 1, min: num(input.min, -Infinity), max: num(input.max, Infinity), pointer: e.pointerId, merge: `prop-scrub-${Date.now()}`, moved: false };
+    try { label.setPointerCapture(e.pointerId); } catch { /* the window listeners still see it */ }
+    const move = (ev: PointerEvent): void => {
+      const s = this.scrub;
+      if (!s || ev.pointerId !== s.pointer) return;
+      const steps = Math.round((ev.clientX - s.x) / 3) * (ev.shiftKey ? 10 : 1);
+      if (!steps && !s.moved) return;
+      s.moved = true;
+      const v = Math.max(s.min, Math.min(s.max, Math.round((s.v + steps * s.step) * 1000) / 1000));
+      if (s.input.value !== String(v)) { s.input.value = String(v); this.scrubbers.get(s.input)?.(v, s.merge); }
+    };
+    // a label's click would focus its field, and a focused field is never written by the panel: a drag leaves it unfocused
+    label.addEventListener('click', (ev) => ev.preventDefault(), { once: true, capture: true });
+    const up = (ev: PointerEvent): void => {
+      if (!this.scrub || ev.pointerId !== this.scrub.pointer) return;
+      if (!this.scrub.moved) { this.scrub = null; window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); input.focus(); return; }
+      this.scrub = null;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      this.engine.endGesture();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   }
 
   private put(input: HTMLInputElement, value: string): void {
@@ -373,8 +535,14 @@ export class FramesDock {
     if (!m) return;
     const cur = this.current();
     const c = cur?.c ?? null, base = cur?.base ?? 0;
+    // read-only in Schematic; a picked key's lane (not Move) takes the block's place
+    const ro = !!this.hooks?.readOnly?.();
+    setHidden(q(this.root, '.fm-fr-ro'), !ro);
+    setClass(this.props, 'is-ro', ro);
+    if (this.props.inert !== ro) this.props.inert = ro;
+    const lane = this.patchLane(m, cur);
     setHidden(q(this.root, '.fm-fr-empty'), !!c);
-    setHidden(q(this.root, '.fm-fr-block'), !c);
+    setHidden(q(this.root, '.fm-fr-block'), !c || lane);
     setText(q(this.root, '[data-v="size"]'), `${m.width} × ${m.height}`);
     setText(q(this.root, '[data-v="fps"]'), `${m.fps} ${t('fps')}`);
     setText(q(this.root, '[data-v="len"]'), t('{n} frames').replace('{n}', String(m.duration)));
@@ -391,6 +559,11 @@ export class FramesDock {
       this.put(this.fields.get('skewY') as HTMLInputElement, String(Math.round((a.skewY ?? 0) * 10) / 10));
       this.put(this.fields.get('rotation') as HTMLInputElement, String(Math.round(a.rotation * 10) / 10));
       this.put(this.fields.get('opacity') as HTMLInputElement, String(Math.round(c.opacity * 100)));
+      for (const [f, key] of this.fieldKeys) {
+        const { kind, ch } = FramesDock.fieldLane(f);
+        const ln = laneOf(c, kind);
+        this.markKey(key, !!ln && hasKeyAt(ln, this.engine.frame - base - c.start, ch));
+      }
       setText(q(this.root, '[data-v="start"]'), String(base + c.start + 1));
       setText(q(this.root, '[data-v="dur"]'), t('{n} frames').replace('{n}', String(c.duration)));
       setText(q(this.root, '[data-v="keyed"]'), !c.keys.some((l) => l.kind === 'move') ? ''
