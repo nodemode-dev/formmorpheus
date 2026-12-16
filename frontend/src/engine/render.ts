@@ -841,7 +841,7 @@ export class Renderer {
       case 'flipbook': this.drawFlipbook(ctx, c, srcFrame(c, local), movie); break;
       case 'vector': {
         const src = srcFrame(c, local), i = vecIndexAt(c.vec, src);
-        if (c.vec && i >= 0) drawVectorFrame(ctx, c.vec.frames[i], undefined, src - vecStarts(c.vec)[i]);
+        if (c.vec && i >= 0) drawVectorFrame(ctx, c.vec.frames[i], undefined, src - vecStarts(c.vec)[i], c.vec);
         break;
       }
       case 'text': this.drawText(ctx, c, movie, textPhase(c, local, t, movie)); break;

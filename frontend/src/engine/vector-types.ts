@@ -18,6 +18,8 @@ export interface VecStroke {
   closed?: true;
   /** A gap line: never drawn on the Stage or exported, it only closes an area for Fill (engine/vector-erase.ts). Absent: a line. */
   guide?: true;
+  /** The object layer it is on (VectorDoc.layers). Absent, or a layer that is gone: the base layer. */
+  obj?: string;
 }
 
 /** A filled area: an SVG path in movie pixels, drawn behind the strokes. */
@@ -28,6 +30,7 @@ export interface VecFill {
   alpha?: number;
   /** Absent: even-odd. */
   rule?: 'evenodd' | 'nonzero';
+  obj?: string;
 }
 
 /** A point of an editable path: where it is and its two handles, all in movie pixels (a handle on the point: none). */
@@ -63,6 +66,7 @@ export interface VecPath {
   alpha?: number;
   /** Point animation: the path's points keyed at frames of its block. Absent or empty: the points stay as `pts`. */
   keys?: PathKey[];
+  obj?: string;
 }
 
 /** A gradient: linear from (x1, y1) to (x2, y2), or radial around (x1, y1) out to (x2, y2); movie pixels. */
@@ -83,8 +87,26 @@ export interface VecFrame {
   paths?: VecPath[];
 }
 
+/**
+ * An object layer or object group of a Vector block, shared by every drawing of the block. Strokes, fills and paths
+ * name theirs with `obj`. `clip`: drawn only where the sibling directly below it (the first one without `clip`) draws,
+ * as a clipping mask; nothing in the drawing is cut.
+ */
+export interface VecObjLayer {
+  id: string;
+  name: string;
+  group?: true;
+  /** The group it sits in. Absent: the top level. */
+  parent?: string;
+  hidden?: true;
+  locked?: true;
+  clip?: true;
+}
+
 export interface VectorDoc {
   frames: VecFrame[];
+  /** Object layers and groups, bottom first; siblings keep their order. Absent or empty: one base layer, as before 0.83.0. */
+  layers?: VecObjLayer[];
 }
 
 /** A picked stroke or fill of the open drawing. */
