@@ -11,6 +11,7 @@ import {
 import type { VecAnchor, VecFrame, VecGradient, VecPath, VecRef, VecStroke } from '../engine/vector-types';
 import { drawVectorFrame, pathOf } from '../engine/vector-draw';
 import { BRUSH_PRESETS, centreRing, finishStroke, strokeRings } from '../engine/vector-brush';
+import { SNAP_LEVELS, SNAP_REACH, isSnapLevel, snapOnFrame, type SnapLevel } from '../engine/vector-snap';
 import { ringsToD } from '../engine/vector-path';
 import { blendShapes, clipShapes, mergeShapes, restack, splitStroke, weldStrokes } from '../engine/vector-shape-ops';
 import type { Content, Track } from '../engine/types';
@@ -172,6 +173,7 @@ export class VectorEditor {
 <label class="fm-vec-num" title="${t('Brush size')}"><span>${t('Size')}</span><input type="range" min="1" max="120" value="8" data-v="size"></label>
 <label class="fm-vec-num" title="${t('Smoothing')}"><span>${t('Smooth')}</span><input type="range" min="0" max="100" value="45" data-v="smooth"></label>
 <button class="fm-vec-btn fm-vec-snap" type="button" data-act="snap" aria-pressed="true" title="${t('Snap to path points, line ends and the frame edges')} (;)" aria-label="${t('Snap')}"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 2.5v5a4 4 0 0 0 8 0v-5M4 5h2.5M9.5 5H12"/></svg></button>
+<select class="fm-vec-sel fm-vec-snaplvl" data-v="snaplvl" title="${t('Snap reach: how close a line end must come to join a point or another line')}" aria-label="${t('Snap reach')}">${SNAP_LEVELS.map((l) => `<option value="${l}">${t(l === 'low' ? 'Low' : l === 'medium' ? 'Medium' : 'High')}</option>`).join('')}</select>
 <div class="fm-vec-sec" data-sec="tool">
 <div class="fm-vec-group fm-vec-brush" data-g="brush">
 <select class="fm-vec-sel" data-v="preset" title="${t('Brush preset: how the pressure thins the line and how its ends taper')}"></select>
@@ -271,6 +273,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     this.loadBrush();
     this.presetIn.addEventListener('change', () => { const p = BRUSH_PRESETS.find((x) => x.id === this.presetIn.value); if (p) this.taperIn.value = String(Math.round(Math.max(p.taper[0], p.taper[1]) * 100)); this.saveBrush(); });
     for (const inp of [this.steadyIn, this.taperIn, this.smoothIn]) inp.addEventListener('change', () => this.saveBrush());
+    q<HTMLSelectElement>(this.bar, '[data-v="snaplvl"]').addEventListener('change', (e) => this.setSnapLevel((e.target as HTMLSelectElement).value));
     for (const [v, field] of [['oback', 'backFrames'], ['ofore', 'foreFrames']] as const) {
       q<HTMLSelectElement>(this.bar, `[data-v="${v}"]`).addEventListener('change', (e) => {
         const n = Number((e.target as HTMLSelectElement).value);
@@ -752,6 +755,9 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     const snapBtn = q(this.bar, '[data-act="snap"]');
     setClass(snapBtn, 'is-on', this.snapOn);
     if (snapBtn.getAttribute('aria-pressed') !== String(this.snapOn)) snapBtn.setAttribute('aria-pressed', String(this.snapOn));
+    const lvl = q<HTMLSelectElement>(this.bar, '[data-v="snaplvl"]');
+    setValue(lvl, this.snapLevel);
+    if (lvl.disabled === this.snapOn) lvl.disabled = !this.snapOn;
     for (const b of Array.from(this.bar.querySelectorAll<HTMLElement>('[data-opt]'))) {
       const on = !!this.brushOpt[b.dataset.opt as keyof typeof this.brushOpt];
       setClass(b, 'is-on', on);
@@ -884,7 +890,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       ctx.stroke(p);
     }
     // the point the drag snapped to
-    if (this.snapHit && (d?.kind === 'shape' || this.tool === 'pen' || this.tool === 'curve')) {
+    if (this.snapHit && (d?.kind === 'shape' || d?.kind === 'stroke' || this.tool === 'pen' || this.tool === 'curve')) {
       ctx.strokeStyle = accent;
       ctx.lineWidth = 1.5 * px;
       ctx.beginPath();
@@ -995,7 +1001,8 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       case 'brush': {
         const mouse = e.pointerType === 'mouse' || (e.pointerType === 'pen' && !e.pressure);
         const p = mouse ? 1 : e.pressure || 0.5;
-        this.drag = { kind: 'stroke', pts: [at[0], at[1], p], sx: at[0], sy: at[1], pointer: e.pointerId, straight: e.shiftKey, mouse, vt: e.timeStamp, vp: 1 };
+        const s0 = this.snappedLine(c, at) ?? at;
+        this.drag = { kind: 'stroke', pts: [s0[0], s0[1], p], sx: s0[0], sy: s0[1], pointer: e.pointerId, straight: e.shiftKey, mouse, vt: e.timeStamp, vp: 1 };
         break;
       }
       case 'gap': {
@@ -1180,7 +1187,30 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
         this.engine.run('Edit Points', (mv) => editFrame(mv, c.id, i, (fr) => ({ ...fr, strokes: fr.strokes.map((s) => (s.id === d.stroke.id ? bent : s)) })), `vec-bend-${d.stroke.id}`);
       }
     }
+    if (d.kind === 'stroke') {
+      const pen = this.local(c, e), own = d.straight ? undefined : this.ownStart(c, d.pts);
+      const hit = d.straight ? null : this.snappedLine(c, this.aheadOf(d.pts, pen), own);
+      if (!hit && pen) this.snappedLine(c, pen, own);
+    }
     this.schedule();
+  }
+
+  /** Where the drawn line is heading: its last point carried on along its last direction as far as it trails the pen. */
+  private aheadOf(pts: number[], pen: [number, number] | null): [number, number] {
+    const n = pts.length, lx = pts[n - 3], ly = pts[n - 2];
+    if (!pen || n < 6) return [lx, ly];
+    const lag = Math.hypot(pen[0] - lx, pen[1] - ly);
+    let k = n - 6;
+    while (k > 0 && Math.hypot(lx - pts[k], ly - pts[k + 1]) < 2) k -= 3;
+    const dx = lx - pts[k], dy = ly - pts[k + 1], len = Math.hypot(dx, dy);
+    return len ? [lx + (dx / len) * lag, ly + (dy / len) * lag] : [lx, ly];
+  }
+
+  /** A line's own start, as a place its end may snap to once the line has gone well away from it. */
+  private ownStart(c: Content, pts: number[]): [number, number] | undefined {
+    let far = 0;
+    for (let k = 3; k + 1 < pts.length; k += 3) far = Math.max(far, Math.hypot(pts[k] - pts[0], pts[k + 1] - pts[1]));
+    return far > 3 * this.snapReach(c) ? [pts[0], pts[1]] : undefined;
   }
 
   private up(e: PointerEvent): void {
@@ -1192,6 +1222,15 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     const i = c ? this.index(c) : -1;
     if (!c || !c.vec || i < 0) { this.schedule(); return; }
     if (d.kind === 'stroke' && d.pts.length >= 3) {
+      const pen = this.local(c, e), own = d.straight ? undefined : this.ownStart(c, d.pts);
+      const ahead = this.aheadOf(d.pts, pen);
+      const end = d.straight ? (pen ? this.snappedLine(c, pen) : null) : this.snappedLine(c, ahead, own) ?? (pen ? this.snappedLine(c, pen, own) : null);
+      this.snapHit = null;
+      if (end) {
+        const n = d.pts.length, pr = d.pts[n - 1];
+        if (d.straight && n >= 6) { d.pts[n - 3] = end[0]; d.pts[n - 2] = end[1]; }
+        else if (Math.hypot(end[0] - d.pts[n - 3], end[1] - d.pts[n - 2]) > 0.01) d.pts.push(end[0], end[1], pr);
+      }
       const size = Number(this.sizeIn.value), px = this.pixel(c);
       // fewer samples where the line is straight and steady, and a loop when it ends where it began
       const done = d.straight ? { pts: d.pts, closed: false } : finishStroke(d.pts, size, Math.max(0.35 * px, size * 0.04), this.brushOpt.close);
@@ -1324,25 +1363,38 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
 
   /** Snap on or off (the magnet in the control bar, or ;), kept between visits. */
   private snapOn = (() => { try { return localStorage.getItem('formmorpheus.vecSnap') !== '0'; } catch { return true; } })();
+  /** How far Snap reaches (Low, Medium, High beside the magnet), kept between visits. */
+  private snapLevel: SnapLevel = (() => { try { const v = localStorage.getItem('formmorpheus.vecSnapLevel'); return isSnapLevel(v) ? v : 'medium'; } catch { return 'medium' as SnapLevel; } })();
   /** The point the last press or drag snapped to, ringed on the overlay. */
   private snapHit: [number, number] | null = null;
 
-  /**
-   * Where a press or drag lands once snapping is applied: the nearest path point, line end, or corner, edge middle or
-   * centre of the movie frame within 8 screen pixels.
-   */
+  private snapReach(c: Content): number { return SNAP_REACH[this.snapLevel] * this.pixel(c); }
+
   private snapped(c: Content, at: [number, number]): [number, number] {
     this.snapHit = null;
     const m = this.engine.movie, i = this.index(c);
     if (!this.snapOn || !m || !c.vec || i < 0) return at;
-    const f = c.vec.frames[i], reach = 8 * this.pixel(c);
-    let best: [number, number] | null = null, bd = reach;
-    const consider = (x: number, y: number): void => { const d = Math.hypot(x - at[0], y - at[1]); if (d < bd) { bd = d; best = [x, y]; } };
-    for (const p of pathsOf(f)) for (const a of this.pathPoints(c, p)) consider(a.x, a.y);
-    for (const s of f.strokes) { if (s.pts.length >= 3) { consider(s.pts[0], s.pts[1]); consider(s.pts[s.pts.length - 3], s.pts[s.pts.length - 2]); } }
-    for (const x of [0, m.width / 2, m.width]) for (const y of [0, m.height / 2, m.height]) consider(x, y);
-    this.snapHit = best;
-    return best ?? at;
+    const corners: Array<[number, number]> = [];
+    for (const x of [0, m.width / 2, m.width]) for (const y of [0, m.height / 2, m.height]) corners.push([x, y]);
+    const hit = snapOnFrame(c.vec.frames[i], at, this.snapReach(c), { anchors: (p) => this.pathPoints(c, p), extra: corners });
+    this.snapHit = hit?.pt ?? null;
+    return hit?.pt ?? at;
+  }
+
+  private snappedLine(c: Content, at: [number, number], own?: [number, number]): [number, number] | null {
+    this.snapHit = null;
+    const i = this.index(c);
+    if (!this.snapOn || !c.vec || i < 0) return null;
+    const hit = snapOnFrame(c.vec.frames[i], at, this.snapReach(c), { anchors: (p) => this.pathPoints(c, p), extra: own ? [own] : [], lines: true });
+    this.snapHit = hit?.pt ?? null;
+    return hit?.pt ?? null;
+  }
+
+  private setSnapLevel(v: string): void {
+    if (!isSnapLevel(v) || v === this.snapLevel) return;
+    this.snapLevel = v;
+    try { localStorage.setItem('formmorpheus.vecSnapLevel', v); } catch { /* this visit only */ }
+    this.patchBar();
   }
 
   private toggleSnap(): void {
