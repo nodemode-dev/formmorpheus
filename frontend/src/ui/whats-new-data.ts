@@ -5,6 +5,12 @@ export interface Release { version: string; name: string; additions: Addition[] 
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.86.0', name: 'Skew in drawings',
+    additions: [
+      { title: 'Skew picked lines', text: 'In a Vector drawing, hold Ctrl (Cmd on a Mac) and drag an edge handle of the Select Strokes box to slant the picked lines, a group or an object layer. A corner still scales each way on its own.', command: 'interface-frames' },
+    ],
+  },
+  {
     version: '0.85.0', name: 'A fuller Board',
     additions: [
       { title: 'Draw panels large', text: 'Double-click a panel on the Board to draw on it in a large drawing layout, with a pen, an eraser and camera directions. Back to Board or Escape returns.', command: 'interface-board' },

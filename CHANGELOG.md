@@ -2,6 +2,22 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.86.0 · 2026-12-15
+
+Skew in drawings, from the FormAI Discord bug-report channel (Bug 4). Free scaling and skew on the Stage's box for Groups, Drawings and Objects came in 0.79.0; this adds skew inside drawings and fixes how a keyed skew follows the pointer.
+
+### Added
+- In a Vector drawing, Ctrl (Cmd on a Mac) on an edge handle of the Select Strokes box skews the picked lines, a group or an object layer about the opposite edge; Shift steps by 15 degrees. A corner still scales each way on its own.
+- The cursor over a Select Strokes box handle shows what a drag there does, and turns on the edge handles while Ctrl or Cmd is held.
+- What's New has the 0.86.0 addition.
+
+### Fixed
+- On the Stage in Keyframe and Perform, a skew with the anchor off the middle of the box moved the dragged side less or more than the pointer. The side now stays under the pointer.
+- Select Strokes looked like Select on the main toolbar and like Direct Selection in the Vector studio. It now has its own icon, a pointer on a selected line with its end handles, in both.
+
+### Languages
+- What's New for 0.86.0 is in all 27 languages.
+
 ## 0.85.0 · 2026-12-16
 
 A fuller Board (#87).

@@ -60,7 +60,7 @@ const POINT_EASES: Array<[PathEase, string]> = [['linear', 'Linear'], ['smooth',
 
 const TOOLS: Array<[string, string, string]> = [
   ['select', 'cursor', 'Selection'],
-  ['vselect', 'tPathSelect', 'Select Strokes: pick the lines, fills and paths of a Vector drawing'],
+  ['vselect', 'selectStrokes', 'Select Strokes: pick the lines, fills and paths of a Vector drawing'],
   ['rect', 'tRect', 'Rectangle'],
   ['ellipse', 'tEllipseShape', 'Ellipse'],
   ['polygon', 'tPolygon', 'Polygon'],
