@@ -92,8 +92,8 @@
 .fm-bd-head { display: flex; align-items: center; gap: var(--space-2); min-height: var(--ctl-sm); }
 .fm-bd-head .fm-fr-k { margin: 0; }
 .fm-bd-head .fm-fr-txt { display: inline-flex; align-items: center; gap: var(--space-1); }
-.fm-bd-back, .fm-bd.is-focus .fm-bd-open { display: none; }
-.fm-bd.is-focus .fm-bd-back { display: inline-flex; }
+.fm-bd-head .fm-bd-back, .fm-bd.is-focus .fm-bd-head .fm-bd-open { display: none; }
+.fm-bd.is-focus .fm-bd-head .fm-bd-back { display: inline-flex; }
 .fm-bd-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-sm); background: var(--bg-secondary); }
 .fm-bd-seg .fm-fr-ic.is-on { background: var(--accent-color-dim); color: var(--text-primary); }
 .fm-bd-camkind[hidden], .fm-bd-tools > [hidden] { display: none; }

@@ -2,6 +2,18 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.87.0 · 2026-12-15
+
+Fixes from a full pass over the Linux build: the installed package was started and every command, control and desktop feature was used.
+
+### Fixed
+- In Keyframe and Perform, a value typed in Properties on a block without keys moved the whole block, so a second value at another frame did not animate. It now sets the first key at the Playhead, as a drag on the Stage does.
+- Add Panel, Import Pictures, Drawing Layout and Play Animatic run from a menu or Search outside the Board seemed to do nothing. They now bring up the Board.
+- Back to Board showed on the Board when the drawing layout was closed, and the camera direction list showed with every tool. Each now shows only when it applies.
+- A list hidden in code kept showing its dropdown, for example the Color panel's harmony list outside Harmony. Dropdowns now hide with their list.
+- Ctrl+K did nothing in Draw & Paint, and the letters typed next ran paint shortcuts. Search now opens there too.
+- Search found nothing when a command was typed with the dots its menu shows ("Open..."). It now finds it.
+
 ## 0.86.0 · 2026-12-15
 
 Skew in drawings, from the FormAI Discord bug-report channel (Bug 4). Free scaling and skew on the Stage's box for Groups, Drawings and Objects came in 0.79.0; this adds skew inside drawings and fixes how a keyed skew follows the pointer.

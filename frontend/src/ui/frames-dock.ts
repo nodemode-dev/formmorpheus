@@ -365,13 +365,20 @@ export class FramesDock {
     // the skew is held short of 90 degrees, where the picture would fold to a line
     const val = f === 'skewX' || f === 'skewY' ? Math.max(-85, Math.min(85, v)) : v;
     this.engine.run(t('Move'), (m) => updateAny(m, c.id, (cc) => {
-      const keyed = cc.keys.some((l) => l.kind === 'move') && local >= 0 && local < cc.duration;
+      const inBlock = local >= 0 && local < cc.duration;
+      const keyed = cc.keys.some((l) => l.kind === 'move') && inBlock;
       const kx = cc.transform.stretchX ?? 1, ky = cc.transform.stretchY ?? 1;
       // a scale typed in is the whole shown scale; the keys hold it without the stretch, which multiplies them
       const keyVal = (): Record<string, number> => f === 'scaleX' ? { scaleX: val / 100 / kx } : f === 'scaleY' ? { scaleY: val / 100 / ky } : { [f]: val };
       // Compose moves, scales, skews or turns the whole motion, as a drag of the box there does
       if (keyed && this.engine.mode === 'compose') return keyOps.composeMotion(cc, local, keyVal());
       if (keyed) return keyOps.setKeys(cc, 'move', local, keyVal());
+      // Keyframe and Perform on a block without Move keys: the first value starts them at the Playhead with the whole
+      // pose as it shows, as a drag on the Stage does, so a second value at another frame animates between the two
+      if (inBlock && this.engine.mode !== 'compose') {
+        const now = animate(cc, local);
+        return keyOps.setKeys(cc, 'move', local, { x: now.x, y: now.y, scaleX: now.scaleX / kx, scaleY: now.scaleY / ky, rotation: now.rotation, ...keyVal() });
+      }
       if (f === 'scaleX' || f === 'scaleY') {
         // unkeyed: Scale follows X and the stretch carries what Y has of its own
         const now = animate(cc, local);

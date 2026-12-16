@@ -31,6 +31,10 @@ export function enhanceSelect(select: HTMLSelectElement, opts: { search?: string
   select.classList.add('cv-dd-native');
   select.tabIndex = -1;   // the button is the one tab stop
   select.after(btn);
+  // A select hidden in code hides its button too: the button wears the select's classes, which may set display.
+  const mirrorHidden = (): void => { const off = select.hasAttribute('hidden'), d = off ? 'none' : ''; setHidden(btn, off); if (btn.style.display !== d) btn.style.display = d; };
+  new MutationObserver(mirrorHidden).observe(select, { attributes: true, attributeFilter: ['hidden'] });
+  mirrorHidden();
   const host = document.getElementById('overlay-root');
   if (host) host.appendChild(pop); else document.body.appendChild(pop);
   let picked = 0;
