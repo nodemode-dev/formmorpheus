@@ -2,8 +2,8 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.84.0
-Last updated: 2026-12-16 · Effects in Properties, key buttons and value drags
+Current build version: v0.85.0
+Last updated: 2026-12-16 · A fuller Board (#87)
 
 ---
 

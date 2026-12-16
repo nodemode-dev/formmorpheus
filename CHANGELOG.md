@@ -2,6 +2,26 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.85.0 · 2026-12-16
+
+A fuller Board (#87).
+
+### Added
+- Drawing Layout: double-click a panel to draw on it large, over the whole board, with a pen, an eraser and camera directions. Back to Board or Escape returns.
+- Pictures on the Board: Import Picture puts a picture under a panel's sketch, Import Pictures makes a panel of each picture, and pictures dropped on the board do the same.
+- Sounds on the Board: Attach Sound gives a panel a sound or music file, with where it starts in the file and its volume; Board Sound plays one file under the whole board.
+- Camera directions on a panel: Pan, Zoom In, Zoom Out, Truck, Shake and Frame, drawn as labelled arrows, a zigzag or a dashed box. They show on the board, in the animatic and on the contact sheet, never in the scenes.
+- A board timeline under the panels: drag a clip to reorder, drag its edge to change the length, and set a cut, dissolve or wipe into each panel.
+- Play Animatic: the board plays over itself with its pictures, directions, dissolves, wipes and sounds, and each panel's note and dialogue.
+- Use as Reference: the picked panel shows faintly under the Stage while you draw, in its scene once it is linked. It is never exported.
+- What's New has the 0.85.0 additions.
+
+### Changed
+- Make Scenes links each panel to its scene and, run again, updates those scenes instead of replacing every scene in the movie; scenes it did not make are kept. It also writes Board Pictures, Board Sounds and Board Music tracks, and the panels' dissolves and wipes.
+
+### Languages
+- Everything new on the Board and What's New for 0.85.0 are in all 27 languages. The longer command descriptions in the command palette are in English for now.
+
 ## 0.84.0 · 2026-12-16
 
 Effects in the Properties panel, Add Effect in the Sequencer and Channels, and value drags, as reported on the FormAI Discord bug-report channel.
