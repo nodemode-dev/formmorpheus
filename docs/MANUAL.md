@@ -301,14 +301,22 @@ A symbol is a piece of animation you make once and place as often as you like. E
 Board is the third interface (the switch in the title bar, View > Interface, or Ctrl+Alt+3), on the desktop and on the iPad. It is for planning a movie before animating it: a row of story panels, each with a sketch, a note, the dialogue and a length.
 
 - **Add Panel** adds a two-second panel after the picked one. Click a panel to pick it; its sketch pad, Length (seconds), Note and Dialogue open on the right.
-- **Sketching.** Draw on the pad with the pen; pen pressure sets the line's width. Choose the color and Pen size; Undo Stroke takes back the last line and Clear Sketch empties the pad.
+- **Sketching.** Draw on the pad with the pen; pen pressure sets the line's width. Choose the color and Pen size; Undo Stroke takes back the last line and Clear Sketch empties the pad. The Eraser takes out every line it touches (one Undo brings back the whole erase).
+- **Drawing Layout.** Double-click a panel (or press Drawing Layout above the pad) to draw on it large, over the whole board, with the same tools beside it. Back to Board, or Escape, returns.
+- **Camera directions.** With the camera tool, choose Pan, Zoom In, Zoom Out, Truck, Shake or Frame and drag on the pad: a move is drawn as a labelled arrow, a shake as a zigzag and a frame as a dashed box. They show on the board, in the animatic and on the contact sheet, never in the sketch or the scenes. Undo Direction and Clear Directions take them back.
+- **Pictures.** Import Picture puts a picture under the panel's sketch, fitted inside it. Import Pictures in the bar makes a new panel of each picture you pick. You can also drop pictures on the board: on a panel, the first goes under its sketch and the rest become new panels after it.
+- **Sound.** Attach Sound gives a panel a sound or music file, heard from the panel's start for as long as it lasts; set where it starts in the file and its volume. Board Sound in the bar plays one file under the whole board. A sound dropped on a panel attaches to it.
+- **Board timeline.** Under the panels, each panel is a clip as wide as its length. Drag a clip to move the panel, drag its right edge to change its length (Shift goes in whole seconds), and click the mark at its start to go into it by a cut, a dissolve (D) or a wipe (W). Into this panel on the right sets the same.
 - **Order.** The arrows on a panel move it earlier or later; the bin deletes it. The bar shows how many panels there are and how long they run.
+- **Play Animatic** plays the board over it: each panel for its length, with its picture, its camera directions, its dissolve or wipe, its sound and the board sound, with the note and dialogue underneath. Space pauses, Escape closes.
 - **Make Scenes** lays the board out on the timeline:
-  - each panel becomes a scene, named after the first line of its note;
-  - its sketch becomes a Vector drawing on a Board track, as long as the panel;
+  - each panel becomes a scene, named after the first line of its note, and is linked to it (the link icon on the card; Scene on the right opens it);
+  - its sketch becomes a Vector drawing on a Board track, as long as the panel, with its dissolve or wipe;
+  - its picture goes on a Board Pictures track under it, its sound on a Board Sounds track, and the board sound on a Board Music track;
   - the movie grows to hold them all.
-  Played or exported, that is the animatic. Making scenes again replaces the Board track and the scenes it made last time.
-- **Contact Sheet** saves every panel as one picture, three across, with its number, length, starting frame, note and dialogue.
+  Played or exported, that is the animatic. Making scenes again updates the linked scenes in place, removes the ones made for panels since deleted, keeps every other scene, and replaces the Board tracks.
+- **Use as Reference** shows the picked panel faintly under the Stage while you draw, at the Opacity you set, only in its scene once Make Scenes has linked it. It is a drawing aid: it is never exported. Press it again to stop.
+- **Contact Sheet** saves every panel as one picture, three across, with its picture and camera directions, its number, length, starting frame, note and dialogue.
 
 ## HTML page
 
