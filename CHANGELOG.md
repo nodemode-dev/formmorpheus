@@ -2,6 +2,21 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.82.0 · 2026-12-15
+
+Snap joins brush lines (#86).
+
+### Fixed
+- With Snap on, a vector brush line now joins what it starts or ends near: a nearby point or line end, or anywhere along another brush line or path. Before, Snap worked only for Pen, Curvature and the shapes, so a brush line drawn up to another one stopped short and left a gap.
+- A brush line that comes back to where it began joins its own start, so Close and Fill see a sealed shape.
+
+### Added
+- Snap's reach beside the magnet: Low, Medium or High (6, 12 or 20 screen pixels), kept for next time and used by every tool that snaps. Medium is the default; before, the reach was 8.
+- What's New has the 0.82.0 addition.
+
+### Languages
+- Snap's reach and What's New for 0.82.0 are in all 27 languages.
+
 ## 0.81.0 · 2026-12-15
 
 FormMorpheus for Android, language model providers and the Assistant, OpenCode, Grok Build and Ollama in the terminal panel, and FormMorpheus's own titlebar on Windows and Linux.
