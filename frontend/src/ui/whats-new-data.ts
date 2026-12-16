@@ -5,6 +5,12 @@ export interface Release { version: string; name: string; additions: Addition[] 
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.82.0', name: 'Lines that join',
+    additions: [
+      { title: 'Snap joins your lines', text: 'With Snap on, a brush line that starts or ends near another line or point joins it, and one that comes back to its start closes. Low, Medium and High set how close is close enough.', command: 'vector-edit' },
+    ],
+  },
+  {
     version: '0.81.0', name: 'Android, providers and the Assistant',
     additions: [
       { title: 'FormMorpheus on Android', text: 'The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android\'s sheets.', command: 'about' },
