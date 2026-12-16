@@ -2,8 +2,8 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.86.0
-Last updated: 2026-12-15 · Skew in the Vector studio's transform box, and a Stage skew that follows the pointer
+Current build version: v0.87.0
+Last updated: 2026-12-15 · Fixes from a full pass over the Linux build
 
 ---
 
