@@ -7,6 +7,21 @@ Last updated: 2026-12-15 · Skew in the Vector studio's transform box, and a Sta
 
 ---
 
+## 0.87.0 · Fixes from a full pass over the Linux build
+
+- refers-to: ui/frames-dock.ts :: write (inBlock, first key in Keyframe and Perform); app/features/board.ts :: showBoard, add, board-play, board-import, board-draw; styles/board.css :: fm-bd-head back and open; ui/dropdown.ts :: enhanceSelect mirrorHidden; app/app.ts :: the window keydown (Search over Draw & Paint); ui/command-palette.ts :: render (query without trailing dots)
+- kind: fix
+- logged: 2026-12-15
+
+- **How they were found:** the 0.86.0 Linux package (WebKitGTK, the frozen engine) was installed and driven on a virtual display: every command in Search (452 names) on a movie with content, then the ones greyed out again in a context that enables them (a picked drawing with keys, a starter character, the Frames layout, Draw & Paint, Schematic, symbols, the Board), every visible control in Dream, Frames and Board, and the desktop parts by real keyboard and mouse (titlebar menus, window buttons under a window manager, the native file dialog, Save, Export, Close). No script error or console error came up anywhere; what follows is wrong behaviour.
+- **First key from Properties:** in Keyframe and Perform a value typed on a block without Move keys set the block's own transform, so a second value at another frame made one key and nothing moved. Typed values now start the Move keys at the Playhead with the whole pose shown, as a drag on the Stage does (`writeKeys` in `ui/stage-view.ts`); Compose keeps moving the block itself.
+- **Board commands elsewhere:** Add Panel, Import Pictures, Drawing Layout and Play Animatic run from a menu or Search in Dream or Frames changed the board out of sight. `showBoard` brings the Board up first (Import Pictures only once pictures were picked).
+- **Board header and direction list (0.85.0):** `.fm-bd-head .fm-fr-txt` set display and beat the plain `.fm-bd-back` rule, so Back to Board showed outside the drawing layout; both rules now name the head. The camera direction list showed with every tool: see the dropdown below.
+- **Dressed selects:** every select is shown as a `cv-dd-btn` that wears its classes; hiding the select (the hidden attribute) left the button showing. The button now follows the select's hidden attribute, with an inline display so a class that sets display cannot win. This also hides the Color panel's harmony list outside Harmony.
+- **Search over Draw & Paint:** the window's key handler returns while Draw & Paint is open, so Mod+K did nothing and the letters typed after it ran paint shortcuts (P played, I armed the eyedropper). Mod+K alone now opens Search there; every other key stays the editor's.
+- **Trailing dots:** Search shows labels without the menus' "...", so a query typed as the menu shows it ("Open...") matched nothing; the query drops trailing dots too.
+- **Checked and left as designed:** Frames as images asks for a folder when no Save to folder is set, because the Exports folder is closed to the save-to route; deleting the only content of a layer keeps the layer; a double-click on a library card's name renames it; the native GTK file dialog does not open under WebDriver automation, but does with real input.
+
 ## 0.86.0 · Skew in the Vector studio's transform box, and a Stage skew that follows the pointer
 
 - refers-to: ui/vector-editor.ts :: boxAffine (skew), hoverCursor, moveEv (xform skew, hover); ui/stage-view.ts :: down (the skew grab's half and sign)
