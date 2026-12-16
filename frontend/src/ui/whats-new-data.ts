@@ -5,6 +5,14 @@ export interface Release { version: string; name: string; additions: Addition[] 
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.83.0', name: 'Object layers',
+    additions: [
+      { title: 'Object layers and groups', text: 'The Objects panel lists every stroke, fill and path of a picked Vector drawing, on object layers and groups you add. Click one to select it on the Stage.', command: 'interface-frames' },
+      { title: 'Clipping masks for objects', text: 'Turn on Clipping Mask for an object layer or group and it shows only where the one below it draws. Nothing is cut: turn it off and all of it is back.', command: 'interface-frames' },
+      { title: 'Select Strokes in one click', text: 'Select Strokes is on the left toolbar in Frames, and Clipping Mask is in the Layers panel\'s right-click menu.', command: 'interface-frames' },
+    ],
+  },
+  {
     version: '0.82.0', name: 'Lines that join',
     additions: [
       { title: 'Snap joins your lines', text: 'With Snap on, a brush line that starts or ends near another line or point joins it, and one that comes back to its start closes. Low, Medium and High set how close is close enough.', command: 'vector-edit' },
