@@ -314,10 +314,35 @@ export interface BoardPanel {
   note: string;
   dialogue: string;
   frames: number;
+  /** An imported picture (an image asset) fitted under the sketch. */
+  image?: string;
+  /** A sound heard from the panel's start for as long as the panel lasts. */
+  sound?: BoardSound;
+  /** Camera directions drawn over the panel: on the board, the animatic and the contact sheet, never in the sketch or the scenes. */
+  camera?: BoardCam[];
+  /** How the board goes into this panel from the one before. Absent: a cut. */
+  cut?: BoardCut;
+  /** The scene Make Scenes made for this panel; running it again updates that scene. */
+  scene?: string;
 }
 
-/** The panels in order; `track` is the Board track Make Scenes last wrote, which it replaces when run again. */
-export interface Board { panels: BoardPanel[]; track?: string }
+export type BoardCut = 'dissolve' | 'wipe';
+export type BoardCamKind = 'pan' | 'zoomIn' | 'zoomOut' | 'truck' | 'shake' | 'frame';
+/** A camera direction from (x1, y1) to (x2, y2) in movie pixels; a frame is the box between the two points. */
+export interface BoardCam { id: string; kind: BoardCamKind; x1: number; y1: number; x2: number; y2: number }
+/** A sound asset, started `trim` seconds into the file, at `volume` from 0 to 1. */
+export interface BoardSound { asset: string; trim: number; volume: number }
+
+/** The panels in order; `track` is the Board track Make Scenes last wrote and `tracks` its picture and sound tracks, which
+ *  it replaces when run again; `made` the scenes it made. `sound` plays under the whole board; `ref` shows a panel under the Stage. */
+export interface Board {
+  panels: BoardPanel[];
+  track?: string;
+  tracks?: string[];
+  made?: string[];
+  sound?: BoardSound;
+  ref?: { panel: string; opacity: number };
+}
 
 export type SymbolType = 'graphic' | 'clip' | 'button';
 /** How a Graphic instance runs through its symbol's frames: over and over, once then holding the last, or one frame (its offset). */

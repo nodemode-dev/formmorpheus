@@ -38,6 +38,8 @@ import { adjustWeight, applyAdjustCpu, type AdjustHost } from './shape-adjust';
 import { motionCfg, poseMoves, subOffsets } from './fx/motion-blur';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+/** Drawn over the movie's background and under its layers, in the movie rectangle (x, y, w, h) of the view: a Stage-only reference. */
+export type StageUnder = (ctx: Ctx, frame: number, x: number, y: number, w: number, h: number) => void;
 type Surface = OffscreenCanvas;
 
 export const BLEND_OP: Record<BlendMode, GlobalCompositeOperation> = {
@@ -433,7 +435,7 @@ export class Renderer {
   }
 
   /** `keepAlpha`: export of a transparent movie: nothing is filled behind the content. */
-  drawFrame(ctx: Ctx, movie: Movie, frame: number, view: View, opts: { backstage: boolean; background: string; transparentChecker: CanvasPattern | string | null; keepAlpha?: boolean; noCamera?: boolean; exact?: boolean }): void {
+  drawFrame(ctx: Ctx, movie: Movie, frame: number, view: View, opts: { backstage: boolean; background: string; transparentChecker: CanvasPattern | string | null; keepAlpha?: boolean; noCamera?: boolean; exact?: boolean; under?: StageUnder | null }): void {
     // exports draw every layer whole: the ink-band clip shifts a few anti-aliased edge pixels
     this.exact = opts.exact === true;
     // `noCamera`: the Stage's Camera mode shows the world as the camera sees it from outside
@@ -593,7 +595,7 @@ export class Renderer {
   /** The content being drawn flat for Warp, Distort or bones: no parent or camera applies to that flat picture. */
   private flat: Content | null = null;
 
-  private drawFrameInner(ctx: Ctx, movie: Movie, frame: number, view: View, opts: { backstage: boolean; background: string; transparentChecker: CanvasPattern | string | null; keepAlpha?: boolean }): void {
+  private drawFrameInner(ctx: Ctx, movie: Movie, frame: number, view: View, opts: { backstage: boolean; background: string; transparentChecker: CanvasPattern | string | null; keepAlpha?: boolean; under?: StageUnder | null }): void {
     this.pw =Math.max(1, Math.round(view.width));
     this.ph = Math.max(1, Math.round(view.height));
     this.mbPxScale = view.scale;
@@ -634,6 +636,7 @@ export class Renderer {
       ctx.fillStyle = movie.background;
       ctx.fillRect(view.ox, view.oy, mw, mh);
     }
+    opts.under?.(ctx, this.frameNow, view.ox, view.oy, mw, mh);
     ctx.drawImage(layer, 0, 0);
     ctx.restore();
     if (!gpu) this.release(layer);

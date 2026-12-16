@@ -1,3 +1,4 @@
+import { boardAssets } from './board';
 import type { Content, DrawingLayer, Movie, Track } from './types';
 
 /** Asset ids a movie really uses: content assets, layer pixels and layer masks (groups and Flipbook frames included). */
@@ -14,6 +15,7 @@ export function usedAssetIds(movies: Movie[], extra: Content[] = []): Set<string
     if (c.tracks.length) walk(c.tracks);
   };
   for (const m of movies) {
+    for (const a of boardAssets(m)) ids.add(a);
     walk(m.tracks);
     for (const s of m.symbols ?? []) walk(s.tracks);
     for (const it of m.library ?? []) if (it.kind !== 'action') one(it.content);
