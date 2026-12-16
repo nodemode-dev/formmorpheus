@@ -1,4 +1,5 @@
-import type { ConsentChoice, ConsentRequest, DockAdapter, DockAgentStatus, DockChannel, DockProgram, DockState, DockTerminal, PtyKind, StoredChoice, StoredChoiceState } from './dock/adapter';
+import type { ConsentChoice, ConsentRequest, DockAdapter, DockAgentStatus, DockAppTab, DockChannel, DockOpen, DockProgram, DockState, DockTerminal, PtyKind, StoredChoice, StoredChoiceState } from './dock/adapter';
+import { onAndroid } from './platform/android';
 import { socketUrl, windowKey } from './io/window-key';
 import { isMac } from './ui/dom';
 import { t } from './ui/i18n';
@@ -7,12 +8,16 @@ export const DOCK_KEY = 'formmorpheus.dock';
 export const DOCK_SIZES = { minHeight: 140, maxHeightShare: 0.7, defaultHeight: 280, minWidth: 460, maxWidthShare: 0.6, defaultWidth: 460, keepWidth: 440 };
 const RIGHT_FROM = 900;
 const KEY_HEADER = 'X-Formmorpheus-Window-Key';
-export type OwnKind = 'antigravity' | 'grok';
-const KINDS: Array<PtyKind | OwnKind> = ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok', 'agent'];
+export type OwnKind = 'antigravity' | 'grok' | 'opencode' | 'ollama';
+const KINDS: Array<PtyKind | OwnKind> = ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok', 'opencode', 'ollama', 'agent'];
+const PROGRAM_KINDS = ['claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'] as const;
+const OTHERS = 'Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama each get a button of their own here when they are on this computer, and More agents installs any that are missing.';
 const NOTES = ['You can turn this off any time in Preferences, Agents.'];
 
 export interface DockHost {
   context(): string;
+  /** The app's own tabs beside the terminals: the Assistant everywhere, and Termux agents and Ollama on Android. */
+  own(): DockAppTab[];
   openSettings(): void;
   layerOpen(): boolean;
   firstRun(): boolean;
@@ -154,6 +159,9 @@ export function formmorpheusDock(host: DockHost): DockAdapter<OwnKind> {
       empty: 'No terminal is open. Start a shell with the plus button, or Claude Code with the agent button.',
       tourChatBody: 'Type what you want in this line, for example "{example}", and press Enter. Claude Code opens in a new tab and does it in {app}.',
       consentAlwaysAll: 'Always allow this change, for any outside agent, until {app} restarts',
+      grok: 'Grok Build',
+      tourInstalledBody: `Claude Code is installed. The robot button here opens it; the first time, it may ask you to sign in. ${OTHERS}`,
+      tourReadyBody: `Claude Code is installed and signed in. The robot button here opens it when you want it to take on a bigger job. ${OTHERS}`,
     },
     placement: {
       mode: 'own',
@@ -164,7 +172,7 @@ export function formmorpheusDock(host: DockHost): DockAdapter<OwnKind> {
     isDockChord: (e) => mod(e) && !e.altKey && !e.shiftKey && e.code === 'Backquote' && !(host.layerOpen() && !inDock(e)),
     chordLabel: () => `${isMac ? 'Cmd' : 'Ctrl'}+\``,
     passKey: (e) => mod(e) && e.shiftKey && !e.altKey && e.code === 'Backquote',
-    tabs: () => ({ builtin: ['shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'] }),
+    tabs: () => ({ builtin: onAndroid() ? [] : ['shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'], own: host.own() }),
     classes: { iconButton: 'cv-tt-btn', button: 'cv-btn', primaryButton: 'cv-btn-primary', input: 'cv-input', select: 'cv-input', note: 'cv-note' },
     t: (_key, english) => t(english),
     onTheme: (handler) => { document.addEventListener('nm:ui-settings-changed', handler); },
@@ -180,7 +188,7 @@ export function formmorpheusDock(host: DockHost): DockAdapter<OwnKind> {
         return err.status === 502 || err.status === 503 || err.status === 504 ? 'unreachable' : null;
       },
     },
-    firstRun: () => host.firstRun(),
+    firstRun: () => host.firstRun() && !onAndroid(),
     terminal: {
       list: async () => (await call<{ terminals: EngineTerminal[] }>('/api/terminal')).terminals.map(record),
       open: async (kind, o) => {
@@ -196,16 +204,17 @@ export function formmorpheusDock(host: DockHost): DockAdapter<OwnKind> {
       channel: async (id) => socketChannel(new WebSocket(await socketUrl(`${path(id)}/stream`))),
     },
     agentStatus: async () => {
-      let said: Partial<Record<DockProgram | OwnKind, { installed?: unknown; version?: unknown; install?: unknown; signedIn?: unknown; said?: unknown }>>;
+      let said: Partial<Record<DockProgram | OwnKind, { installed?: unknown; version?: unknown; install?: unknown; signedIn?: unknown; said?: unknown; label?: unknown }>>;
+      if (onAndroid()) return null;
       try { said = await call('/api/agent/status'); } catch { return null; }
       const out: DockAgentStatus<OwnKind> = {};
-      for (const kind of ['claude', 'codex', 'cursor', 'antigravity', 'grok'] as const) {
+      for (const kind of PROGRAM_KINDS) {
         const s = said[kind];
-        if (s) out[kind] = { installed: s.installed === true, version: text(s.version) || null, install: text(s.install), signedIn: typeof s.signedIn === 'boolean' ? s.signedIn : null, ...(s.installed !== true && text(s.said) ? { note: text(s.said) } : {}) };
+        if (s) out[kind] = { installed: s.installed === true, version: text(s.version) || null, install: text(s.install), signedIn: typeof s.signedIn === 'boolean' ? s.signedIn : null, ...(text(s.label) ? { label: text(s.label) } : {}), ...(s.installed !== true && text(s.said) ? { note: text(s.said) } : {}) };
       }
       return out;
     },
-    install: async (kind, o) => record(await call<EngineTerminal>('/api/agents/install', 'POST', { kind, cols: o.cols, rows: o.rows })),
+    ...(onAndroid() ? {} : { install: async (kind: DockProgram | OwnKind, o: DockOpen) => record(await call<EngineTerminal>('/api/agents/install', 'POST', { kind, cols: o.cols, rows: o.rows })) }),
     consent: { subscribe: (add, withdraw) => outsideAgents.subscribe(add, withdraw), answer: (id, answer) => outsideAgents.answer(id, answer) },
     storedChoice: { get: () => outsideAgents.get(), set: (value) => outsideAgents.set(value) },
     openSettings: () => host.openSettings(),

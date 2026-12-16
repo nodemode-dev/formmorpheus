@@ -11,13 +11,13 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.80.0" src="https://img.shields.io/badge/version-v0.80.0-eef0f4?style=flat-square">
+  <img alt="version 0.81.0" src="https://img.shields.io/badge/version-v0.81.0-eef0f4?style=flat-square">
   <img alt="TypeScript and Vite" src="https://img.shields.io/badge/TypeScript-Vite-3178c6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Python and FastAPI" src="https://img.shields.io/badge/Python-FastAPI-3776ab?style=flat-square">
   <img alt="macOS, Linux and Windows" src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-native-2f7bf5?style=flat-square">
   <img alt="iPad: build it yourself" src="https://img.shields.io/badge/iPad-build%20it%20yourself-6b6b6b?style=flat-square">
   <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: Live - v0.80.0" src="https://img.shields.io/badge/status-Live%20--%20v0.80.0-2ea043?style=flat-square">
+  <img alt="Status: Live - v0.81.0" src="https://img.shields.io/badge/status-Live%20--%20v0.81.0-2ea043?style=flat-square">
 </p>
 
 <p align="center">
@@ -119,7 +119,9 @@
 - **Movies:** `.fmo` files hold the movie, assets and undo history; ProRes and HEVC export use your own ffmpeg, or the family's LGPL build that Preferences, Video Tools downloads on request.
 - **Perform:** drag a block on the Stage while the movie plays and the gesture becomes keys at the movie's frame rate.
 - **Characters:** build one in the Character Builder by choosing a kind, body, face, hair and outfit, start from one of 26 original starter characters, or open an SVG with one group per body part. Every character has named parts, pivots and parenting, and a built one has a part for every joint, from hip and forearm to shin, foot, eyes, brows, hair and tail, with a mouth ready for lip-sync. Save it to the Characters library, apply the 12 starter actions or your own, change a built one again with Edit in Character Builder and keep its animation, and send any character to a vector app and back, where it updates by part name and keeps its animation. A built character turns to the front, three-quarter, side or back view and can walk to a spot. Ten starter scenes and 49 props are included, and you can save your own scenes.
-- **Agents:** an MCP server at `/mcp` with a small core tool list, and a terminal panel for Claude Code, Codex, Cursor, Antigravity and Grok, each installed with one click when it is missing. A change waits for your yes in the window unless you allow agents; see [`.docs/wiki/Agents.md`](.docs/wiki/Agents.md).
+- **Agents:** an MCP server at `/mcp` with a small core tool list (`formmorpheus-engine mcp` answers over stdio in the installed app), and a terminal panel for Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama, each installed with one click when it is missing. A change waits for your yes in the window unless you allow agents; see [`.docs/wiki/Agents.md`](.docs/wiki/Agents.md).
+- **Providers and the Assistant:** Preferences, Providers chooses a language model: OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama, LM Studio or your own OpenAI-compatible server, with its address, model and key. Keys go to the system keychain, or, where there is none, to an encrypted file only you can read, and are sent only to their own provider. The Assistant tab in the terminal panel (Window, Assistant) turns your words into FormMorpheus's own menu commands, one at a time, in the open window. It is off until you turn it on.
+- **Menus and titlebar:** on Windows and Linux FormMorpheus draws its own titlebar with the icon, the menus (File, Edit, Movie, Content, View, Window, Help), the movie's name and the window buttons; on Linux View, Use the Desktop's Titlebar keeps the desktop's instead, with the menus in a row under it. On macOS the menus are in the menu bar at the top of the screen only.
 - **AI Voice:** type what to say and the spoken sound lands on the Timeline like any sound, ready for fades, pan, lip-sync and export. A built-in offline voice (Kokoro, 54 voices, set up once from the card), a voice app on this computer for a cloned voice, or an online voice with your own key. On iPad: the online voice, or a speech server on a computer on the same network; the built-in voice needs a computer. Each spoken sound keeps its words and sentence timing, and adds its subtitles by itself. See `docs/MANUAL.md`.
 - **Subtitles:** tick one box and the lines are drawn on the Stage and in every export, in one look for all of them: font, size, position, color and a dark band. AI voices add theirs when they speak; for a recording or a sound file, listening runs on this computer with its own model, a one-time download of about 80 MB, and sends nothing anywhere (on iPad it uses the iPad's own speech recognition instead, with no download). Edit the lines in the card, and import or export `.srt` and `.vtt`. See `docs/MANUAL.md`.
 - **AI Voice, where it is kept:** the card shows the folder the built-in voice lives in, the room it takes and the room free on that drive, and can open it, move it to a folder of your own (another drive included) or remove it. Its download carries on after a dropped connection, and the line under Speak says what is still missing. See `docs/MANUAL.md`.
@@ -142,6 +144,10 @@
 | Linux | [Download FormMorpheus for Linux](https://formai.tools/get/formmorpheus/linux) | [FormMorpheus releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formmorpheus-v&expanded=true) |
 
 All FormMorpheus builds are compiled and released from [FormCompiler](https://github.com/nodemode-dev/formcompiler); this repo holds the source.
+
+## Android
+
+FormMorpheus for Android runs on Android 14 and newer (arm64): the same window and the same engine, the engine inside the app, the window in an Android WebView. On a wide window with a mouse it is the desktop layout; on tablets and phones the targets are touch-sized and the menu row scrolls sideways when it is wider than the screen. Movies (`.fmo`), pictures, video and sound open from other apps through Open with and Share; exports go out through Android's save sheet or Send. The terminal panel has the Assistant, Termux agents (Claude Code, Codex, OpenCode or Grok Build installed in Termux, started there once Termux allows it) and Ollama by its address. Not on Android: terminals and agent programs inside the app, FFmpeg exports and the built-in voice. `setup/build_android` builds the APK; see [`android/README.md`](android/README.md).
 
 ## Run it from source
 
@@ -172,6 +178,7 @@ The interface runs on port 5194 and proxies `/api` and `/mcp` to the local engin
 | `frontend/` | the interface: engine, paint core, Stage, Timeline, media and export |
 | `backend/` | the engine service: movie library, exports, Recently Deleted, crash recovery |
 | `src-tauri/` | the Tauri 2 desktop shell |
+| `android/` | the Android app: Kotlin shell, the engine run by Chaquopy, the window in a WebView |
 | `ios/` | the iPad app: Swift shell, engine bridge, Pencil, export and memory |
 
 ---

@@ -1,18 +1,16 @@
 """Voices that are not built in: a voice app on this computer that answers the common speech API, and an online voice with
-the person's own key. Standard library only. Keys live in the system keyring, never in settings.json."""
+the person's own key. Standard library only. Keys live in the family's key store (app/core/keys.py), never in settings.json."""
 import json
 import os
 import re
-import sys
 import urllib.error
 import urllib.parse
 import urllib.request
 
-from app.core import config
+from app.core import config, keys
 
-SERVICE = "FormMorpheus"   # the keyring service name app/core/seal.py uses
-LOCAL_ACCOUNT = "voice-local-key"
-ONLINE_ACCOUNT = "voice-online-key"
+LOCAL_ACCOUNT = "voice-local"
+ONLINE_ACCOUNT = "voice-online"
 ONLINE_ENV = "FORMMORPHEUS_VOICE_ONLINE_KEY"
 DEFAULT_BASE = "http://127.0.0.1:8080"
 ONLINE_BASE = "https://api.elevenlabs.io"
@@ -39,46 +37,35 @@ class VoiceError(Exception):
         self.status = status
 
 
-# ---- keyring ----
-
-def _keyring():
-    if sys.platform.startswith("linux"):
-        import ctypes.util
-
-        if hasattr(ctypes.util, "_findLib_ld"):
-            ctypes.util._findLib_ld = lambda name: None   # same reason as seal.py: no ld probe
-    import keyring
-
-    return keyring
-
+# ---- keys (app/core/keys.py: the system keychain, or the sealed file where there is none) ----
 
 def _get_secret(account: str) -> str | None:
     try:
-        return _keyring().get_password(SERVICE, account) or None
-    except Exception:
-        return None
+        return keys.get(account) or None
+    except keys.SecretsError as err:
+        raise VoiceError(f"The voice's key cannot be read: {err}", 503) from None
 
 
 def _can_store() -> bool:
     try:
-        _keyring().get_password(SERVICE, "voice-probe")
-        return True
-    except Exception:
+        keys.where()
+    except keys.SecretsError:
         return False
+    return True
 
 
 def _set_secret(account: str, value: str) -> None:
     try:
-        _keyring().set_password(SERVICE, account, value)
-    except Exception:
-        raise VoiceError("This computer has no safe place to keep a key, so it was not saved.", 503)
+        keys.put(account, value)
+    except keys.SecretsError as err:
+        raise VoiceError(f"The key was not saved: {err}", 503) from None
 
 
 def _delete_secret(account: str) -> None:
     try:
-        _keyring().delete_password(SERVICE, account)
-    except Exception:
-        pass   # nothing stored, or no keyring: either way no key is kept
+        keys.drop(account)
+    except keys.SecretsError as err:
+        raise VoiceError(f"The key was not removed: {err}", 503) from None
 
 
 def _online_key() -> str | None:
@@ -96,8 +83,11 @@ def _stored_local() -> dict:
 
 def local_settings() -> dict:
     stored = _stored_local()
-    return {"base": stored["base"] or DEFAULT_BASE, "model": stored["model"], "voice": stored["voice"],
-            "hasKey": bool(_get_secret(LOCAL_ACCOUNT))}
+    out = {"base": stored["base"] or DEFAULT_BASE, "model": stored["model"], "voice": stored["voice"]}
+    try:
+        return out | {"hasKey": bool(_get_secret(LOCAL_ACCOUNT))}
+    except VoiceError as exc:
+        return out | {"hasKey": False, "keyError": str(exc)}
 
 
 def normalize_base(base: str) -> str:
@@ -268,15 +258,16 @@ def speak_local(text: str, voice: str, model: str, speed: float) -> dict:
 # ---- online ----
 
 def online_status() -> dict:
-    return {"hasKey": bool(_online_key()), "canStore": _can_store()}
+    try:
+        return {"hasKey": bool(_online_key()), "canStore": _can_store()}
+    except VoiceError as exc:
+        return {"hasKey": False, "canStore": False, "keyError": str(exc)}
 
 
 def set_online_key(key: str) -> None:
     clean = (key or "").strip()
     if not clean:
         raise VoiceError("There is no key to save.", 422)
-    if not _can_store():
-        raise VoiceError("This computer has no safe place to keep a key. Set FORMMORPHEUS_VOICE_ONLINE_KEY instead.", 503)
     _set_secret(ONLINE_ACCOUNT, clean)
 
 

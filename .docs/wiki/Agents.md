@@ -1,6 +1,6 @@
 # Agents
 
-FormMorpheus has an MCP server for outside agents such as Claude Code, Codex, Cursor, Antigravity and Grok, and a terminal panel that runs a shell and those five programs beside the Stage and the Timeline. Both are for the desktop: on iPad there is no terminal panel and no Agents page in Preferences. The manual's Agents section is the person's guide; this page maps the parts.
+FormMorpheus has an MCP server for outside agents such as Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity, and a terminal panel that runs a shell, those six programs and Ollama beside the Stage and the Timeline, with the Assistant tab for the language model providers. Both are for the desktop: on iPad there is no terminal panel and no Agents page in Preferences. On Android the panel has the Assistant, Termux agents and Ollama tabs, and no terminals. OpenCode and Ollama join the shared finder at run time (`backend/app/services/agent_extra.py`), which also labels Grok as Grok Build; the finder file itself stays the family's copy. The manual's Agents section is the person's guide; this page maps the parts.
 
 ## What an agent can do
 
@@ -51,6 +51,9 @@ The choice is kept in `settings.json` beside the library setting. It is sealed w
 | Codex | `.codex/config.toml` | `formmorpheus` running `setup/mcp_stdio.py` |
 | Cursor | `.cursor/mcp.json` | `formmorpheus` running `setup/mcp_stdio.py` |
 | Antigravity | `~/.gemini/config/mcp_config.json` | `formmorpheus` running `setup/mcp_stdio.py` |
+| OpenCode | `~/.config/opencode/opencode.json` | `formmorpheus` under `mcp`, a local server running `setup/mcp_stdio.py` |
+
+The installed app answers the same over stdio with `formmorpheus-engine mcp` (the bridge is frozen beside the engine and opens the app when no engine answers).
 
 It also copies the `formmorpheus` skill to `~/.claude/skills`, `~/.agents/skills`, `.agents/skills` here and the same two inside the folder you ran it from. Other servers in those files are kept, and a file it changes is first copied to a `.bak-` file with the date. `./formmorpheus agents sync [--check]` mirrors `.claude/skills` to `.agents/skills`, writes `agents/manifest.json`, and checks that `frontend/src/dock/` and `backend/app/services/agent_lookup.py` are the family's files; `--check` changes nothing and exits 1 when anything is stale.
 

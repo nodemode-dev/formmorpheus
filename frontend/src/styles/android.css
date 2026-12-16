@@ -1,0 +1,14 @@
+/* FormMorpheus for Android (the page's root carries data-platform="android" and data-form, set before the first paint
+   in index.html and kept by platform/android-shell.ts). The window keeps every top-level menu in its own row on every
+   form factor; when the row is wider than the window it scrolls sideways. Tablets and phones get touch-sized targets;
+   a window at least 1024 dp wide with a mouse keeps the desktop's sizes. */
+:root[data-platform="android"] .cv-menubar { flex-wrap: nowrap; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+:root[data-platform="android"] .cv-menubar::-webkit-scrollbar { display: none; }
+:root[data-platform="android"] .cv-menu-btn { flex: none; }
+:root[data-platform="android"]:is([data-form="tablet"], [data-form="phone"]) { --cv-titlebar-h: calc(var(--ctl-xl) + var(--space-2)); }
+:root[data-platform="android"]:is([data-form="tablet"], [data-form="phone"]) .cv-menu-btn { height: var(--ctl-xl); padding: 0 var(--space-3); font-size: var(--fs-13); }
+:root[data-platform="android"]:is([data-form="tablet"], [data-form="phone"]) .cv-menu-item { min-height: var(--ctl-xl); }
+:root[data-platform="android"]:is([data-form="tablet"], [data-form="phone"]) .cv-tt-btn { min-width: var(--ctl-xl); min-height: var(--ctl-xl); }
+:root[data-platform="android"]:is([data-form="tablet"], [data-form="phone"]) .ft-dock-tab { min-height: var(--ctl-xl); }
+:root[data-platform="android"][data-form="phone"] .cv-titlebar { grid-template-columns: minmax(0, 1fr) auto; }
+:root[data-platform="android"][data-form="phone"] .cv-titlebar :is(.cv-tb-doc, .cv-tb-app) { display: none; }

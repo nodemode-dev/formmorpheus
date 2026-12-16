@@ -70,6 +70,25 @@ def antigravity(dry: bool, said: list) -> None:
     merge_json(home() / ".gemini" / "config" / "mcp_config.json", entries(False)["antigravity"], dry, said)
 
 
+def opencode(dry: bool, said: list) -> None:
+    said.append("OpenCode:")
+    base = Path(os.environ.get("XDG_CONFIG_HOME") or home() / ".config")
+    path = base / "opencode" / "opencode.json"
+    data: dict = {}
+    if path.exists() and path.read_text(encoding="utf-8").strip():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            said.append(f"  {path} is not valid JSON; left as it is")
+            return
+    if not isinstance(data, dict) or not isinstance(data.get("mcp", {}), dict):
+        said.append(f"  {path} has no mcp table FormMorpheus can add to; left as it is")
+        return
+    data.setdefault("$schema", "https://opencode.ai/config.json")
+    data["mcp"] = {**data.get("mcp", {}), "formmorpheus": {"type": "local", "command": [PY, str(ROOT / "setup" / "mcp_stdio.py")], "enabled": True}}
+    _write(path, json.dumps(data, indent=2) + "\n", dry, said)
+
+
 def _write(path: Path, text: str, dry: bool, said: list) -> None:
     old = path.read_text(encoding="utf-8") if path.exists() else None
     if old == text:
@@ -250,6 +269,7 @@ def install(dry: bool) -> int:
     if caller() != ROOT:
         configure(caller(), False, dry, said)
     antigravity(dry, said)
+    opencode(dry, said)
     targets = [home() / ".claude" / "skills", home() / ".agents" / "skills", ROOT / ".agents" / "skills"]
     if caller() != ROOT:
         targets += [caller() / ".claude" / "skills", caller() / ".agents" / "skills"]
@@ -259,7 +279,7 @@ def install(dry: bool) -> int:
         print(f"""
 Next:
   1. Start FormMorpheus: ./formmorpheus (the window at http://localhost:5194; the engine at http://127.0.0.1:{PORT}).
-  2. Open Claude Code, Codex, Cursor, Antigravity or Grok in {caller()} and approve the formmorpheus MCP server.
+  2. Open Claude Code, Codex, OpenCode, Grok Build, Cursor or Antigravity in {caller()} and approve the formmorpheus MCP server.
   3. Ask: "List my movies and export the newest as MP4". FormMorpheus asks in its window before an agent changes anything
      (deny, once, or always for that change until FormMorpheus restarts; exports and imports ask every time).
      The http entry and the stdio bridge read FormMorpheus's agent key from mcp-agent.key in its data folder.""")

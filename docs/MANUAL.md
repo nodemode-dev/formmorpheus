@@ -18,7 +18,7 @@ You can also drop pictures, video or sound anywhere on the window to bring them 
 
 ![The whole window with a starter park scene on the Stage, a character selected, the Build panel on the left and the Timeline below.](img/window-overview.webp)
 
-- **Title bar and menus**: File, Edit, Movie, Content, View and Help. On macOS the menus can sit in the system menu bar, or in the window (View · Menus in Window).
+- **Title bar and menus**: File, Edit, Movie, Content, View, Window and Help. On macOS the menus are in the menu bar at the top of the screen. On Windows and Linux FormMorpheus draws its own title bar with the menus in it, the movie's name and the window buttons; drag its empty part to move the window, double-click it to maximise. On Linux, View · Use the Desktop's Titlebar keeps your desktop's title bar instead, with the menus in a row under it. On Android every menu stays in one row, which scrolls sideways on a narrow screen.
 - **Stage**: the movie frame, with a dimmed backstage around it. Content shows here as it will export. A timecode shows the Playhead position.
 - **Build panel**: a column beside the Stage with seven tabs: Characters, Actions, Scenes, Props, Effects, Create and Camera. Open it with View · Build Panel. See The Build panel below.
 - **Scene strip**: a row of scene cards above the Timeline. See Scenes on the Timeline.
@@ -1119,7 +1119,7 @@ Drop a brush file on the brush library, or use its import button, to see what is
 
 ## Agents
 
-An outside agent is a program on your computer, such as Claude Code, Codex, Cursor, Antigravity or Grok, that works on your movies through MCP. FormMorpheus has an MCP server for them, and a terminal panel that can run these programs beside the Stage and the Timeline. Agents are for the desktop: on iPad there is no terminal panel and no Agents page in Preferences.
+An outside agent is a program on your computer, such as Claude Code, Codex, OpenCode, Grok Build, Cursor or Antigravity, that works on your movies through MCP. FormMorpheus has an MCP server for them, and a terminal panel that can run these programs beside the Stage and the Timeline. Agents are for the desktop: on iPad there is no terminal panel and no Agents page in Preferences. On Android the terminal panel has the Assistant, Termux agents and Ollama instead (see FormMorpheus on Android).
 
 ### What an agent can do
 
@@ -1151,11 +1151,11 @@ A tool call with an argument the tool does not take, or of the wrong type, is re
 1. Start FormMorpheus: the app, or `./formmorpheus` from source. An export or an import needs the window to be open.
 2. Open Preferences and choose **Agents**. **Connect a Client** shows two ways in.
 3. A client that connects by address takes the **MCP address**, `http://127.0.0.1:<port>/mcp`. The engine listens on this computer only. The desktop app shows its own port there (it tries 9496 first). From source the engine's port is 9494, so the address is `http://127.0.0.1:9494/mcp`.
-4. A client that starts its own server takes **Standard input and output**: the command `./formmorpheus mcp` (`formmorpheus.bat mcp` on Windows), run in the FormMorpheus folder. It passes each message on to the running engine, which it finds at `FORMMORPHEUS_MCP_URL` or `FORMMORPHEUS_PORT` when you set one, and otherwise on port 9494 or 9496. When no engine answers, it starts the engine of that FormMorpheus folder once; `FORMMORPHEUS_MCP_AUTOSTART=0` turns that off.
+4. A client that starts its own server takes **Standard input and output**: the command `./formmorpheus mcp` (`formmorpheus.bat mcp` on Windows), run in the FormMorpheus folder. It passes each message on to the running engine, which it finds at `FORMMORPHEUS_MCP_URL` or `FORMMORPHEUS_PORT` when you set one, and otherwise on port 9494 or 9496. When no engine answers, it starts the engine of that FormMorpheus folder once; `FORMMORPHEUS_MCP_AUTOSTART=0` turns that off. With the installed app the command is the engine program inside it with `mcp` after it (`formmorpheus-engine mcp`); when the app is not open, it opens it and waits for its engine.
 
 `./formmorpheus agents` sets up clients for you:
 
-- `./formmorpheus agents install` writes FormMorpheus's entry for Claude Code and Grok (`.mcp.json`), Codex (`.codex/config.toml`) and Cursor (`.cursor/mcp.json`) in the FormMorpheus folder, and in the folder you ran it from when that is another one. It adds Antigravity's entry in `~/.gemini/config/mcp_config.json` and copies the `formmorpheus` skill into the skills folders these programs read. Entries for other servers are kept, and a file it changes is first copied beside itself with `.bak` and the date added to its name. `--dry-run` lists what it would do and writes nothing.
+- `./formmorpheus agents install` writes FormMorpheus's entry for Claude Code and Grok Build (`.mcp.json`), Codex (`.codex/config.toml`) and Cursor (`.cursor/mcp.json`) in the FormMorpheus folder, and in the folder you ran it from when that is another one. It adds OpenCode's entry under `mcp` in `~/.config/opencode/opencode.json`. It adds Antigravity's entry in `~/.gemini/config/mcp_config.json` and copies the `formmorpheus` skill into the skills folders these programs read. Entries for other servers are kept, and a file it changes is first copied beside itself with `.bak` and the date added to its name. `--dry-run` lists what it would do and writes nothing.
 - `./formmorpheus agents sync` is for people who change FormMorpheus itself: it mirrors the skill pack to `.agents/skills` and writes `agents/manifest.json` from the server's code. `--check` changes nothing and exits with 1 when something is out of date.
 
 After `install`, open the client in your folder, approve the `formmorpheus` server when it asks, and try "List my movies and export the newest as MP4". The export asks you in the window.
@@ -1186,14 +1186,26 @@ A request with no key, or the wrong one, is refused.
 
 The terminal panel runs a shell and the agent programs beside the Stage and the Timeline.
 
-- **Open it** from View · Terminal, or press Ctrl+`. Press Ctrl+` again, or the close button, to hide it; the programs in it keep running. View also has New Terminal and Claude Code (Shift+Ctrl+`).
-- **Tabs**: the plus button opens a shell in your home folder, and the Claude Code button opens Claude Code. Codex, Cursor, Antigravity and Grok each get a button in the panel's head when they are on this computer, and a row in the More agents menu. Every program has its own tab. **Restart this tab** runs a program again, and **Close this tab** ends it. A tab whose program has ended is struck through.
+- **Open it** from Window · Terminal, or press Ctrl+`. Press Ctrl+` again, or the close button, to hide it; the programs in it keep running. Window also has the Assistant, New Terminal and Claude Code (Shift+Ctrl+`).
+- **Tabs**: the plus button opens a shell in your home folder, and the Claude Code button opens Claude Code. Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama each get a button in the panel's head when they are on this computer, and a row in the More agents menu. OpenCode's tab is connected to the open movie over MCP like the others; Ollama runs the model chosen for it in Preferences, Providers, or the first one it has. Every program has its own tab. **Restart this tab** runs a program again, and **Close this tab** ends it. A tab whose program has ended is struck through.
 - **Ask Claude Code**: type a request in the line at the bottom of the panel and press Enter. Claude Code opens in a tab with your words, the open movie's name, the frame and the ids of the selected content.
 - **Move and resize**: the side button moves the panel to the right of the window, and back to the bottom. The right side needs a window at least 900 pixels wide. Drag the panel's edge to make it larger or smaller. FormMorpheus keeps its side, its size and whether it was open.
-- **Installing**: when Claude Code, Codex, Cursor, Antigravity or Grok is missing, the panel says so, shows the maker's install line, and offers an Install button (in the More agents menu, and in the note about Claude Code). One click runs that line in a new tab, where you see it run: PowerShell on Windows, your own shell elsewhere. When it is done, FormMorpheus looks for the program again and opens it. View · Install Agent Program has the same five commands. Each program asks you to sign in the first time; for Claude Code, type /login. Grok needs a SuperGrok or X Premium+ plan to sign in.
-- **Where they work**: Claude Code, Codex and Cursor work in the `Agent` folder inside your settings folder (Preferences · General shows where it is); `FORMMORPHEUS_AGENT_DIR` picks another. Antigravity and Grok each work in a folder of their own there. When a program is installed but not found, set its path in `FORMMORPHEUS_CLAUDE_BIN`, `FORMMORPHEUS_CODEX_BIN`, `FORMMORPHEUS_CURSOR_BIN`, `FORMMORPHEUS_ANTIGRAVITY_BIN` or `FORMMORPHEUS_GROK_BIN`.
+- **Installing**: when Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity or Ollama is missing, the panel says so, shows the maker's install line, and offers an Install button (in the More agents menu, and in the note about Claude Code). One click runs that line in a new tab, where you see it run: PowerShell on Windows, your own shell elsewhere. When it is done, FormMorpheus looks for the program again and opens it. Window · Install Agent Program has the same seven commands. Each program asks you to sign in the first time; for Claude Code, type /login. Grok Build needs a SuperGrok or X Premium+ plan to sign in.
+- **Where they work**: Claude Code, Codex and Cursor work in the `Agent` folder inside your settings folder (Preferences · General shows where it is); `FORMMORPHEUS_AGENT_DIR` picks another. Antigravity, Grok Build and OpenCode each work in a folder of their own there. When a program is installed but not found, set its path in `FORMMORPHEUS_CLAUDE_BIN`, `FORMMORPHEUS_CODEX_BIN`, `FORMMORPHEUS_OPENCODE_BIN`, `FORMMORPHEUS_GROK_BIN`, `FORMMORPHEUS_CURSOR_BIN`, `FORMMORPHEUS_ANTIGRAVITY_BIN` or `FORMMORPHEUS_OLLAMA_BIN`.
 
 Closing FormMorpheus ends every tab.
+
+### Providers and the Assistant
+
+Preferences · Providers chooses the language model the Assistant talks to: OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama, LM Studio, or a provider of your own (Add Your Own Provider: a name, the address of a server that speaks the OpenAI chat completions protocol, a key and a model). List Models asks the provider for its models. Keys are kept in your computer's keychain, or where it has none in an encrypted file only you can read, and go only to their own provider's address.
+
+The Assistant is off until you tick Turn on the Assistant. Then Window · Assistant opens its tab in the terminal panel: say in words what you want done, and it runs FormMorpheus's own menu commands, one at a time, in the open window, where you see each change and can undo it. It names every command it ran. Commands that cannot be undone are not offered to it.
+
+### FormMorpheus on Android
+
+FormMorpheus for Android (Android 14 and newer) is the same window and engine. On a wide window with a mouse it looks as it does on a computer; on tablets and phones its buttons and menus are touch-sized. Open a movie (`.fmo`) or bring in a picture, video or sound from another app with Open with or Share. Exports go out through Android's save sheet, or Send.
+
+The terminal panel on Android has three tabs: the Assistant; Termux agents, which starts Claude Code, Codex, OpenCode or Grok Build installed in Termux once you allow FormMorpheus to run commands there (Android settings, Apps, FormMorpheus, Permissions) and add `allow-external-apps=true` to `~/.termux/termux.properties`; and Ollama, which reaches an Ollama server by its address and makes the model you pick the Assistant's. Terminals inside the app, FFmpeg exports and the built-in voice are not on Android.
 
 ## New in 0.39.0
 

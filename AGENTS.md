@@ -4,7 +4,7 @@ For any coding agent working in this repo. The same rules as `CLAUDE.md`, in the
 
 ## Stack
 
-Vanilla TypeScript 7 and Vite 8 in `frontend/` (no framework), Python 3.12 and FastAPI in `backend/`, Tauri 2 in `src-tauri/`. Node 20.19 or newer.
+Vanilla TypeScript 7 and Vite 8 in `frontend/` (no framework), Python 3.12 and FastAPI in `backend/`, Tauri 2 in `src-tauri/`, the Android app in `android/` (Kotlin and Chaquopy, built by `setup/build_android`). Node 20.19 or newer.
 
 ## Run and check
 

@@ -498,6 +498,9 @@ def _setup() -> None:
 
 def start_setup() -> dict:
     global _job
+    if config.ANDROID:
+        raise VoiceError("The built-in voice is not available on Android: it runs a Python of its own, which Android does not allow. "
+                         "A voice app on your network or an online voice with your own key still speak.")
     with _lock:
         if _running():
             raise VoiceError("The built-in voice is already being set up.")

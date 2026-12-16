@@ -17,6 +17,7 @@ mod reveal;
 #[cfg(target_os = "linux")]
 mod system_wayland;
 mod text_edit;
+mod titlebar;
 mod traffic_lights;
 mod ui_scale;
 #[cfg(windows)]
@@ -284,6 +285,8 @@ fn build_main(handle: &tauri::AppHandle, url: &str, key_script: &str) -> bool {
     let builder = WebviewWindowBuilder::new(handle, "main", WebviewUrl::External(parsed))
         .title(TITLE)
         .initialization_script(key_script)
+        .initialization_script(titlebar::script(handle))
+        .decorations(titlebar::decorated(handle))
         .visible(reveal::BUILD_VISIBLE)
         .background_color(reveal::BACKGROUND)
         .inner_size(width, height)
@@ -390,7 +393,9 @@ fn main() {
             desktop_entry_status,
             desktop_entry_set,
             ui_scale::ui_scale_get,
-            ui_scale::ui_scale_set
+            ui_scale::ui_scale_set,
+            titlebar::titlebar_get,
+            titlebar::titlebar_set
         ])
         .on_page_load(|webview, _payload| {
             if webview.label() != "splash" {

@@ -6,7 +6,6 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 import time
 import urllib.error
 import urllib.parse
@@ -15,12 +14,11 @@ import uuid
 import zipfile
 from pathlib import Path
 
-from app.core import config
+from app.core import config, keys
 
 log = logging.getLogger("formmorpheus")
 
-SERVICE = "FormMorpheus"
-KEY_ACCOUNT = "comfy-key"
+KEY_NAME = "comfy"
 URL_ENV = "FORMMORPHEUS_COMFY_URL"
 SETTING = "comfy_url"
 DEFAULT_URL = "http://127.0.0.1:8188"
@@ -52,37 +50,24 @@ class ComfyError(Exception):
         self.detail = detail
 
 
-def _keyring():
-    if sys.platform.startswith("linux"):
-        import ctypes.util
-
-        if hasattr(ctypes.util, "_findLib_ld"):
-            ctypes.util._findLib_ld = lambda name: None
-    import keyring
-
-    return keyring
-
-
 _cache: dict = {}
 
 
 def _key() -> str | None:
     if "key" not in _cache:
         try:
-            _cache["key"] = _keyring().get_password(SERVICE, KEY_ACCOUNT) or None
-        except Exception:
-            _cache["key"] = None
+            _cache["key"] = keys.get(KEY_NAME) or None
+        except keys.SecretsError as err:
+            raise ComfyError(f"The Comfy sign-in key cannot be read: {err}", 503) from None
     return _cache["key"]
 
 
 def can_store() -> bool:
-    if "store" not in _cache:
-        try:
-            _keyring().get_password(SERVICE, "comfy-probe")
-            _cache["store"] = True
-        except Exception:
-            _cache["store"] = False
-    return _cache["store"]
+    try:
+        keys.where()
+    except keys.SecretsError:
+        return False
+    return True
 
 
 def set_key(key: str) -> None:
@@ -91,17 +76,17 @@ def set_key(key: str) -> None:
         raise ComfyError("There is no key to save.", 422)
     _cache.pop("key", None)
     try:
-        _keyring().set_password(SERVICE, KEY_ACCOUNT, clean)
-    except Exception:
-        raise ComfyError("This computer has no safe place to keep a key, so it was not saved.", 503)
+        keys.put(KEY_NAME, clean)
+    except keys.SecretsError as err:
+        raise ComfyError(f"The key was not saved: {err}", 503) from None
 
 
 def clear_key() -> None:
     _cache.pop("key", None)
     try:
-        _keyring().delete_password(SERVICE, KEY_ACCOUNT)
-    except Exception:
-        pass
+        keys.drop(KEY_NAME)
+    except keys.SecretsError as err:
+        raise ComfyError(f"The key was not removed: {err}", 503) from None
 
 
 def normalize_url(url: str) -> str:

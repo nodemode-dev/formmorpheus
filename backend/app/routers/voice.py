@@ -172,7 +172,10 @@ def online_key(body: KeyBody) -> dict:
 
 @router.delete("/online/key")
 def online_key_clear() -> dict:
-    voice_remote.clear_online_key()
+    try:
+        voice_remote.clear_online_key()
+    except voice_remote.VoiceError as exc:
+        raise _fail(exc)
     return voice_remote.online_status()
 
 

@@ -150,6 +150,8 @@ def _spawn(session: Session) -> None:
 
 def open_session(cwd: str | None = None, cols: int = 100, rows: int = 30, title: str | None = None,
                  argv: list[str] | None = None, env: dict | None = None, kind: str = "shell") -> Session:
+    if config.ANDROID:
+        raise LookupError(config.ANDROID_NOTE)
     where = cwd or str(Path.home())
     if not os.path.isdir(where):
         raise FileNotFoundError(f"No folder {where}")

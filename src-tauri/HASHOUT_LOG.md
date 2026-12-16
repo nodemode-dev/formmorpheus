@@ -7,6 +7,15 @@ Last updated: 2026-11-22 · the release builds for macOS and Linux finish
 
 ---
 
+## v0.81.0 · the window's own titlebar decided when the window is built
+
+- refers-to: src/titlebar.rs (new) :: FILE, desktop_titlebar, decorated, script, titlebar_get, titlebar_set; src/main.rs :: mod titlebar, build_main (initialization_script, decorations), invoke_handler; build.rs :: APP_COMMANDS; capabilities/default.json :: allow-titlebar-get, allow-titlebar-set, core:window:allow-start-resize-dragging
+- kind: decision
+- logged: 2026-12-15
+
+- **Why in the shell:** the window is built undecorated on Windows and Linux, and with the desktop's frame only on Linux when `titlebar.json` in the config folder says `{"desktop": true}`. The choice reaches the page as `window.__FORMMORPHEUS_TITLEBAR` before any script runs, so the boot script in `index.html` marks the page before the first paint and the window buttons never appear late. Changing the Linux setting writes the file and sets the decorations of the open window at once.
+- **macOS:** unchanged frame (overlay title bar, traffic lights); the page draws no menus there.
+
 ## v0.50.0 · the interface scale is the web view's page zoom
 
 - refers-to: src/ui_scale.rs (new, the family's file) :: FILE, saved, apply, ui_scale_get, ui_scale_set; src/main.rs :: mod ui_scale, invoke_handler, on_page_load; build.rs :: APP_COMMANDS; capabilities/default.json :: allow-ui-scale-get, allow-ui-scale-set, core:webview:allow-set-webview-zoom

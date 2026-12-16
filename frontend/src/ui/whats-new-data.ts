@@ -5,6 +5,15 @@ export interface Release { version: string; name: string; additions: Addition[] 
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.81.0', name: 'Android, providers and the Assistant',
+    additions: [
+      { title: 'FormMorpheus on Android', text: 'The same window and engine as on a computer, on Android 14 and newer. Open files from other apps and send exports through Android\'s sheets.', command: 'about' },
+      { title: 'The Assistant', text: 'Ask in words and it runs FormMorpheus\'s own commands in the open window, each one undoable. Turn it on in Preferences, Providers.', command: 'assistant' },
+      { title: 'Choose your language model', text: 'Preferences, Providers picks the provider, model and key for the Assistant, from OpenCode and Anthropic to Ollama or your own.', command: 'settings' },
+      { title: 'Own titlebar and a Window menu', text: 'On Windows and Linux FormMorpheus draws its own titlebar, and a new Window menu holds the panels and the terminal panel.', command: 'settings' },
+    ],
+  },
+  {
     version: '0.80.0', name: 'Squash, stretch, skew and key timing',
     additions: [
       { title: 'Squash and stretch anything', text: 'Drag a corner to scale each way on its own; hold Shift to keep the proportions. A side node stretches one way, groups and drawings too, and Shift scales the whole from that side.', command: 'interface-frames' },

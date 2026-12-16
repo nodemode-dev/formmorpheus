@@ -45,7 +45,7 @@ def host_triple() -> str:
 
 
 def available() -> bool:
-    return host_triple() in FILES and host_triple() in ARCHIVES
+    return not config.ANDROID and host_triple() in FILES and host_triple() in ARCHIVES
 
 
 def root() -> Path:
@@ -274,6 +274,8 @@ def _run() -> None:
 
 
 def start() -> None:
+    if config.ANDROID:
+        raise ValueError("FFmpeg is not available on Android: an app there cannot start a program it downloads. Exports that need it are made on a computer.")
     if not available():
         raise ValueError("There is no ffmpeg build from formai-binaries for this computer.")
     if inside_app_bundle(root()):
