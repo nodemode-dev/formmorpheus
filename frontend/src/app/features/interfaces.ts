@@ -288,9 +288,12 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       ? (st.shapes === 1 ? t('1 shape picked') : st.shapes ? t('{n} shapes picked').replace('{n}', String(st.shapes)) : t('Pick shapes with Select Strokes (V)'))
       : picked ? picked.name : '';
     setText(q(shapeBar, '.fm-fr-shapewhat'), what);
+    // on the main Stage a single picked Vector drawing offers its shapes at the Playhead, all of them picked
+    const inside = !editing && picked?.kind === 'vector' && engine.selected.length === 1 ? ed.shapesOf(picked.id) : [];
+    const shapes = editing ? st.shapes : inside.length, strokes = editing ? st.strokes : inside.filter((r) => r.kind === 'stroke').length;
     const on: Record<string, boolean> = {
-      union: editing && st.shapes >= 2, subtract: editing && st.shapes >= 2, clip: editing && st.shapes >= 2, merge: editing && st.shapes >= 2, blend: editing && st.shapes >= 2,
-      weld: editing && st.strokes === 2, split: editing && st.point,
+      union: shapes >= 2, subtract: shapes >= 2, clip: shapes >= 2, merge: shapes >= 2, blend: shapes >= 2,
+      weld: strokes === 2, split: editing ? st.point : strokes > 0,
       raise: editing ? st.shapes > 0 : !!picked, lower: editing ? st.shapes > 0 : !!picked,
     };
     for (const b of Array.from(shapeBar.querySelectorAll<HTMLButtonElement>('[data-op]'))) {
@@ -310,6 +313,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     const picked = engine.selected[0];
     if (op === 'edit') { if (picked?.kind === 'vector') vector.editor.open(picked.id, 'select'); return; }
     if (vector.editor.isOpen) { vector.editor.shapeOp(op); return; }
+    if (picked?.kind === 'vector' && op === 'split') { vector.editor.open(picked.id, 'points'); toast(t('In Edit Points, press a point inside a stroke, then Split.'), 'info', { ms: 2400 }); return; }
+    if (picked?.kind === 'vector' && op !== 'raise' && op !== 'lower') { vector.editor.opOnAll(picked.id, op); return; }
     if ((op === 'raise' || op === 'lower') && picked) {
       // a block's stacking is its layer's place: the top layer draws over the ones under it
       const m = engine.movie;
@@ -742,7 +747,12 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     },
     {
       id: 'frames-duplicate-layer', label: 'Duplicate Layer', enabled: () => !!layerOf(), mutates: true, group: 'Edit',
-      run: () => { const id = layerOf(); if (id) engine.run('Duplicate Layer', (m) => duplicateTrack(m, id).movie); },
+      run: () => {
+        const id = layerOf();
+        if (!id) return;
+        const ids = [...new Set([id, ...layerPick.ids()])];
+        engine.run(ids.length > 1 ? 'Duplicate Layers' : 'Duplicate Layer', (m) => ids.reduce((acc, x) => (acc.tracks.some((tr) => tr.id === x) ? duplicateTrack(acc, x).movie : acc), m));
+      },
     },
     {
       id: 'frames-rename-layer', label: 'Rename Layer...', enabled: () => !!layerOf(), group: 'Edit',
@@ -989,7 +999,9 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       const head: MenuItem[] = groupCtx.picked ? [] : c?.kind === 'flipbook' ? ['frames-edit-flipbook', '-'] : c?.kind === 'vector' ? ['frames-edit-drawing', '-'] : [];
       if (groupCtx.picked) head.push('split', 'part-hide', 'part-move-out', 'part-delete', '-');
       else if (c) head.push('split', '-');
-      layerMenu.setItems(inner ? [...head, 'frames-select-layer-keys', '-', 'frames-rename-layer', COLOR_MENU, TIMELINE_MENU, '-', 'frames-new-layer', 'frames-delete-layer'] : [...head, ...LAYER_ITEMS]);
+      // Group and Ungroup make and undo the Timeline's groups of the picked blocks; a folder is the panel's own sorting
+      head.push('group', 'ungroup', '-');
+      layerMenu.setItems(inner ? [...head, 'frames-select-layer-keys', '-', 'frames-rename-layer', 'duplicate', COLOR_MENU, TIMELINE_MENU, '-', 'frames-new-layer', 'frames-delete-layer'] : [...head, ...LAYER_ITEMS]);
       menuLayer = id;
       layerMenu.openAt(x, y);
     },

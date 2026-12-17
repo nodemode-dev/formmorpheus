@@ -42,6 +42,9 @@ import { roundCorners, shapeFromDrag, type ShapeKind, type ShapeOpts } from '../
 
 export type VecTool = 'brush' | 'eraser' | 'select' | 'points' | 'width' | 'fill' | 'gap' | 'eyedropper' | ShapeKind | PathTool;
 const SHAPE_TOOLS = new Set<string>(['rect', 'ellipse', 'polygon', 'star', 'line']);
+
+/** Nothing drawn in any of the block's drawings. */
+const isBlank = (c: Content): boolean => !c.vec || c.vec.frames.every((f) => !f.strokes.length && !f.fills.length && !(f.paths?.length));
 export type ShapeOp = AreaOp | 'clip' | 'merge' | 'blend' | 'weld' | 'split' | 'raise' | 'lower';
 
 export interface VectorEditorHooks {
@@ -140,6 +143,8 @@ export class VectorEditor {
   private id: string | null = null;
   private tool: VecTool = 'brush';
   private picked: VecRef[] = [];
+  /** The drawing opened while empty, and the movie's revision then: Done with nothing drawn takes its Add back. */
+  private fresh: { id: string; rev: number } | null = null;
   private pointsOf: string | null = null;
   private drag: Drag | null = null;
   private onion = true;
@@ -550,6 +555,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
   open(id: string, tool?: VecTool): void {
     const c = this.content(id);
     if (!c) return;
+    if (this.id !== id) this.fresh = isBlank(c) ? { id, rev: this.engine.revision } : null;
     this.id = id;
     if (tool) this.tool = tool;
     // a brush width that reads at the movie's size, until the person sets one
@@ -568,7 +574,11 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
 
   close(): void {
     if (!this.id) return;
+    const was = this.content(), fresh = this.fresh;
+    this.fresh = null;
     this.id = null;
+    // a drawing added for this visit and left empty goes again with its Add step, so no empty layer and canvas-sized box stay
+    if (was && fresh && fresh.id === was.id && fresh.rev === this.engine.revision && isBlank(was) && this.engine.history.undoLabel === `Add ${was.name}`) this.engine.undo();
     vecObjects.setPicked(null, []);
     this.drag = null;
     this.paths.reset();
@@ -593,6 +603,28 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
   /** What the shape bar can do now: the picked shapes and strokes, and whether a point of a stroke is pressed. */
   state(): { shapes: number; strokes: number; point: boolean } {
     return { shapes: this.picked.length, strokes: this.picked.filter((r) => r.kind === 'stroke').length, point: this.tool === 'points' && !!this.pointsOf && this.node !== null };
+  }
+
+  /** Every shape of Vector drawing `id` at the Playhead (guides left out), for the shape bar on the main Stage. */
+  shapesOf(id: string): VecRef[] {
+    const c = this.content(id);
+    const i = c ? this.index(c) : -1;
+    const f = c?.vec && i >= 0 ? c.vec.frames[i] : null;
+    if (!f) return [];
+    return [
+      ...f.fills.map((x): VecRef => ({ kind: 'fill', id: x.id })),
+      ...pathsOf(f).map((p): VecRef => ({ kind: 'path', id: p.id })),
+      ...f.strokes.filter((s) => !s.guide).map((s): VecRef => ({ kind: 'stroke', id: s.id })),
+    ];
+  }
+
+  /** Opens Vector drawing `id` with every shape at the Playhead picked and runs `op` on them (the main Stage's shape bar). */
+  opOnAll(id: string, op: ShapeOp): void {
+    const refs = this.shapesOf(id);
+    if (!refs.length) return;
+    this.open(id, 'select');
+    this.picked = op === 'weld' ? refs.filter((r) => r.kind === 'stroke') : refs;
+    this.shapeOp(op);
   }
 
   /** The shape bar's operations on the drawing under the Playhead; each is one step. */

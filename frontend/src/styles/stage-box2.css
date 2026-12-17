@@ -35,6 +35,7 @@
 /* several contents selected (Compose): one union box, scale and turn all */
 .fm-multi { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: var(--z-raised); }
 .fm-multi[hidden] { display: none; }
+.fm-multi.is-outline .fm-multi-h, .fm-multi.is-outline .fm-multi-rot, .fm-multi.is-outline .fm-multi-stem { display: none; }
 .fm-multi-line { fill: none; stroke: var(--cv-action-blue); stroke-width: 1; stroke-dasharray: 5 4; pointer-events: none; }
 .fm-multi-stem { stroke: var(--cv-action-blue); stroke-width: 1; }
 .fm-multi-h { fill: var(--cv-action-blue); stroke: var(--bg-primary); stroke-width: 1.5; pointer-events: all; }

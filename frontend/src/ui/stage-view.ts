@@ -613,7 +613,7 @@ export class StageView {
 
   private drawBox(m: Movie): void {
     // a sound has no picture: no transform box
-    const sel = this.nav.preview ? [] : stageTargets(this.engine).filter((c) => boxed(c) && this.engine.isOver(c));
+    const sel = this.nav.preview ? [] : stageTargets(this.engine).filter((c) => boxed(c) && this.engine.isOver(c) && !this.hollow(m, c));
     this.surround.sync(this.view, m.width, m.height, !this.nav.preview);
     this.textStage.sync();
     this.shapeStage.sync();
@@ -623,7 +623,7 @@ export class StageView {
     this.fxTools.sync(handles ? null : this.view, sel);
     const show = sel.length === 1 && !!this.view && !handles;
     hideSvg(this.box, !show);
-    this.multi.sync(this.view, sel, !this.keyed() && !handles, [this.width, this.height]);
+    this.multi.sync(this.view, sel, !handles, [this.width, this.height], !this.keyed());
     setClass(this.box as unknown as HTMLElement, 'is-keyed', this.keyed());
     if (!show) return;
     const pts = this.corners(m, sel[0]);
@@ -944,8 +944,13 @@ export class StageView {
 
   /** The selected top-level content under the pointer (its box), if any: a press there drags it and never selects another. */
   private onSelected(m: Movie, sel: Content[], x: number, y: number): string | null {
-    for (const c of sel) if (this.engine.selection.content.includes(c.id) && inside(this.corners(m, c), x, y)) return c.id;
+    for (const c of sel) if (this.engine.selection.content.includes(c.id) && !this.hollow(m, c) && inside(this.corners(m, c), x, y)) return c.id;
     return null;
+  }
+
+  /** A Vector drawing with nothing drawn at the Playhead: its box would be the whole canvas, so it has none. */
+  private hollow(m: Movie, c: Content): boolean {
+    return c.kind === 'vector' && !this.boxOf(m, c);
   }
 
   private move(e: PointerEvent): void {

@@ -1,5 +1,6 @@
-// The union box for several selected contents (Compose only): one box around all of them, four corner nodes that
-// scale every content about the box centre and a node above that turns them together. Moving by dragging a
+// The union box for several selected contents: one box around all of them, and in Compose four corner nodes that
+// scale every content about the box centre and a node above that turns them together (Keyframe and Perform show
+// the box alone, since its nodes change the blocks' own transforms). Moving by dragging a
 // content already moves the whole selection (stage-view). Built once, patched in place.
 import type { Engine } from '../engine/engine';
 import { locate } from '../engine/model';
@@ -40,11 +41,12 @@ export class MultiBox {
     this.svg.addEventListener('pointercancel', (e) => this.up(e));
   }
 
-  /** Patch to the selection; `on` is false in Keyframe and Perform, or when fewer than two contents are selected. */
-  sync(view: View | null, sel: Content[], on: boolean, size: [number, number]): void {
+  /** Patch to the selection; `on` is false while another tool's handles show; `grab` is false in Keyframe and Perform, where only the outline shows. */
+  sync(view: View | null, sel: Content[], on: boolean, size: [number, number], grab = true): void {
     const show = on && !!view && sel.length > 1;
     this.view = view;
-    this.ids = show ? sel.map((c) => c.id) : [];
+    this.ids = show && grab ? sel.map((c) => c.id) : [];
+    this.svg.classList.toggle('is-outline', !grab);
     if (this.drag && !show) this.drag = null;
     if (this.svg.hasAttribute('hidden') === !show) { if (!show) return; } else if (show) this.svg.removeAttribute('hidden'); else { this.svg.setAttribute('hidden', ''); return; }
     const vb = `0 0 ${size[0]} ${size[1]}`;
