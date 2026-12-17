@@ -37,6 +37,48 @@
 /* the shape strip floats over the Stage's top, so it moves with the Stage when the Build panel takes column 2 */
 .cv-main.fm-main.is-frames.has-build.fr-build > .fm-fr-shapebar:not([hidden]) { grid-column: 3; }
 
+/* drag bars (ui/drag-bar.ts): thin scrollbars a pen or finger can drag, where the app hides the native ones */
+.fm-dbar { position: absolute; z-index: var(--z-local-4); touch-action: none; border-radius: 4px; }
+.fm-dbar[hidden] { display: none; }
+.fm-dbar.is-y { width: 8px; }
+.fm-dbar.is-x { height: 8px; }
+.fm-dbar-thumb { position: absolute; inset-block-start: 0; inset-inline-start: 0; border-radius: 4px; background: color-mix(in srgb, var(--text-primary) 28%, transparent); }
+.fm-dbar.is-y .fm-dbar-thumb { width: 100%; }
+.fm-dbar.is-x .fm-dbar-thumb { height: 100%; }
+.fm-dbar:hover .fm-dbar-thumb, .fm-dbar.is-on .fm-dbar-thumb { background: color-mix(in srgb, var(--accent-color) 70%, transparent); }
+.fm-tl-lanes > .fm-dbar.is-y { inset-block: 0 10px; inset-inline-end: 0; }
+.fm-tl-lanes > .fm-dbar.is-x { inset-block-end: 0; inset-inline: var(--fm-tl-left, 0px) 10px; }
+.fm-tl-vzoom { position: absolute; inset-block: 0 10px; inset-inline-end: 10px; width: 6px; z-index: var(--z-local-4); cursor: ns-resize; touch-action: none; border-radius: 3px; background: color-mix(in srgb, var(--text-primary) 10%, transparent); }
+.fm-tl-vzoom:hover, .fm-tl-vzoom.is-on { background: color-mix(in srgb, var(--accent-color) 45%, transparent); }
+
+/* the edge handles of the right column and the Build panel (ui/panel-sizer.ts) */
+.fm-fr-dock, .fm-build { position: relative; }
+.fm-psize { position: absolute; inset-block: 0; width: 8px; z-index: var(--z-local-5); cursor: col-resize; touch-action: none; }
+.fm-psize.is-start { inset-inline-start: 0; }
+.fm-psize.is-end { inset-inline-end: 0; }
+.fm-psize:hover, .fm-psize.is-on { background: color-mix(in srgb, var(--accent-color) 35%, transparent); }
+
+/* Layers and the Properties area fold to their headers in Frames; the other one takes the height */
+.fm-lt.is-folded { height: auto; min-height: 0; }
+.fm-lt.is-folded > :not(.fm-lt-head) { display: none; }
+.fm-fr-dock.is-props-folded > .fm-fr-pane { display: none; }
+.fm-fr-dock.is-props-folded > .fm-lt { flex: 1; height: auto; }
+.fm-fr-dock.is-props-folded > .fm-lt > .fm-lt-size { display: none; }
+.fm-fr-fold { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; margin-inline-start: auto; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); cursor: pointer; }
+.fm-fr-fold:hover { color: var(--text-primary); background: var(--bg-hover); }
+
+/* the tools column in Dream too (0.88.0): at the inline start of the Stage, before the Build panel when it is open */
+.cv-main.fm-main.is-dream { grid-template-columns: var(--fm-fr-tools-w) minmax(0, 1fr); }
+.cv-main.fm-main.is-dream.has-build { grid-template-columns: var(--fm-fr-tools-w) var(--fm-build-w) minmax(0, 1fr); }
+.cv-main.fm-main.is-dream > .fm-fr-tools { display: flex; grid-row: 1; grid-column: 1; }
+.cv-main.fm-main.is-dream.has-build > .fm-build { grid-row: 1; grid-column: 2; }
+.cv-main.fm-main.is-dream > .fm-stage-wrap { grid-row: 1; grid-column: -2; }
+.cv-main.fm-main.is-dream > .fm-split,
+.cv-main.fm-main.is-dream > .fm-tl-host,
+.cv-main.fm-main.is-dream > .cv-drop { grid-column: 1 / -1; }
+.cv-main.fm-main.is-dream .fm-shtool,
+.cv-main.fm-main.is-dream > .fm-fr-tools [data-cmd="frames-build"] { display: none; }
+
 /* the Timeline's tabs: Channels, Sequencer, Graph */
 .fm-tlx-tabs { display: inline-flex; flex: none; gap: 2px; padding: 2px; border-radius: var(--radius-md); background: var(--bg-tertiary); box-shadow: inset 0 0 0 1px var(--border-color); }
 .fm-tlx-tab { height: calc(var(--ctl-sm) - 4px); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); font: inherit; font-size: var(--fs-11); white-space: nowrap; cursor: pointer; }

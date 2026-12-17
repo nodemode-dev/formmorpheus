@@ -158,6 +158,7 @@ export class FramesDock {
 <button class="fm-fr-tab is-on" type="button" role="tab" data-tab="props">${t('Properties')}</button>
 <button class="fm-fr-tab" type="button" role="tab" data-tab="objs">${t('Objects')}</button>
 <button class="fm-fr-tab" type="button" role="tab" data-tab="lib">${t('Library')}</button>
+<button class="fm-fr-fold" type="button" data-fold="props" aria-expanded="true" title="${t('Collapse Properties')}" aria-label="${t('Collapse Properties')}">${icon('chevronDown', 14)}</button>
 </div>
 <div class="fm-fr-pane" data-pane="objs" hidden>
 <p class="fm-fr-k" data-v="objtrack"></p>
@@ -241,8 +242,25 @@ export class FramesDock {
       const c = this.current()?.c;
       if (c && this.nameInput.value.trim()) this.engine.run('Rename', (m) => updateAny(m, c.id, (cc) => ({ ...cc, name: this.nameInput.value })));
     });
+    const foldBtn = q<HTMLButtonElement>(this.root, '[data-fold="props"]');
+    const foldProps = (on: boolean): void => {
+      this.root.classList.toggle('is-props-folded', on);
+      const word = t(on ? 'Expand Properties' : 'Collapse Properties');
+      foldBtn.title = word;
+      foldBtn.setAttribute('aria-label', word);
+      foldBtn.setAttribute('aria-expanded', String(!on));
+      foldBtn.innerHTML = icon(on ? 'chevronRight' : 'chevronDown', 14);
+    };
+    try { if (localStorage.getItem('formmorpheus.frames.propsFolded') === '1') foldProps(true); } catch { /* open */ }
+    foldBtn.addEventListener('click', () => {
+      const on = !this.root.classList.contains('is-props-folded');
+      foldProps(on);
+      try { localStorage.setItem('formmorpheus.frames.propsFolded', on ? '1' : '0'); } catch { /* not kept */ }
+    });
     q(this.root, '.fm-fr-tabs').addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('[data-fold]')) return;
       const tab = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]')?.dataset.tab;
+      if (tab && this.root.classList.contains('is-props-folded')) foldBtn.click();
       if (tab) this.showTab(tab === 'lib' || tab === 'objs' ? tab : 'props');
     });
     this.objs = q(this.root, '.fm-fr-objs');
