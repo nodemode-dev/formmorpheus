@@ -5,7 +5,7 @@
 import type { FeatureKit } from '../feature-kit';
 import * as ops from '../../engine/ops';
 import * as keyOps from '../../engine/key-ops';
-import { evalLane, laneFrames } from '../../engine/keys';
+import { evalLane, kindSpec, laneFrames } from '../../engine/keys';
 import { layoutOf, withLayout } from '../../engine/layout';
 import { groupCtx } from '../../engine/group-ctx';
 import type { Content, Ease, KeyKind, LibItem, Movie, Track, UiLayout } from '../../engine/types';
@@ -749,7 +749,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     {
       id: 'frames-hide-channel', label: 'Hide Channel', enabled: () => !!menuChannel, group: 'View',
       description: 'Takes this kind of channel out of the Timeline for every layer. It still animates; Show All Channels brings it back.',
-      run: () => { if (menuChannel) { setLaneHidden(menuChannel, true); grid.schedule(); } },
+      run: () => { if (menuChannel) { setLaneHidden(menuChannel, true); grid.schedule(); toast(tf('{name} is hidden in Channels on every layer. Right-click a channel and choose Show All Channels to bring it back.', { name: t(kindSpec(menuChannel).label) }), 'info', { ms: 4200 }); } },
     },
     {
       id: 'frames-show-channels', label: 'Show All Channels', enabled: () => hiddenLanes.size > 0, group: 'View',
