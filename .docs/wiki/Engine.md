@@ -13,7 +13,7 @@
 | `history.ts` | undo steps, merging of drags, recovery points |
 | `engine.ts` | the live object: movie, selection, mode, playhead, playback, jobs, events |
 | `render.ts` | draws a movie frame to a canvas, on the processor or through the GPU compositor |
-| `gpu/` | the WebGL2 compositor: shaders, textures and a probe that decides whether it is used |
+| `frontend/src/engine/gpu/` | the WebGL2 compositor: shaders, textures and a probe that decides whether it is used |
 | `warp-draw.ts` | draws Warp and Distort as textured triangles |
 | `flip-draw.ts` | draws Flipbook rows, including row masks |
 | `subtitles.ts` | the subtitle cues and their one look (`Movie.subtitles`): edits that return a new movie, cues from a sound's `spoken` words or from timed lines, and `drawSubtitles`, which `render.ts` calls over the finished frame |
@@ -21,8 +21,11 @@
 | `scene-marks.ts`, `scene-ops.ts` | scenes (`Movie.scenes`): named stretches of the one timeline, and the edits that move, copy, open up or drop a stretch with the content, keys, camera keys, markers, subtitles and scene effects in it |
 | `camera-moves.ts` | the ready-made camera moves, each written as camera keys from a frame for a length |
 | `walk-to.ts` | Walk To Here, Walk In and Walk Off: move keys for the stretch plus the walk action over the same frames |
-| `cast/views.ts` | the front, three-quarter, side and back views of a built character, and the flip (`CastSpec.view`, `CastSpec.flip`) |
+| `frontend/src/engine/cast/views.ts` | the front, three-quarter, side and back views of a built character, and the flip (`CastSpec.view`, `CastSpec.flip`) |
 | `layer-ops.ts` | the Layers panel's model: the layer tree, kinds, colour labels, pins, adding, moving and deleting layers, and Library drops on a layer |
+| `vector-types.ts` | the Vector drawing's document (`VectorDoc`): frames, strokes, fills, paths, object layers and, since v0.88.0, `VectorDoc.base`, the base layer's `hidden` and `locked` |
+| `vector-objects.ts` | the object layers and groups of a Vector drawing: `objState` and `paintTree` (what draws and in what order, obeying hidden, locked and clipping), `hasObjLayers`, `groupPick` (one group of every picked layer, group, base-layer item, stroke, fill and path, v0.88.0), `placeObj` (a drop into a group or above or below a row, refusing a group into itself), `itemsUnder` and `patchBase` |
+| `folder-ops.ts` | the Layers panel's folders, including `duplicateFolder` (v0.87.1) |
 | `vector-paths.ts` | editable paths in a Vector drawing (`VecFrame.paths`): Bezier points with handles, their geometry (ported from FormPath) and point edits |
 | `vector-path-ops.ts` | cutting, joining, fitting and converting paths: Scissors, Knife, Path Eraser, Join, Pencil, Smooth, Stroke and Fill to Path |
 | `vector-path-keys.ts` | point animation: a path's keys (its points at frames of its drawing, with Linear, Smooth or Hold easing), their evaluation and edits |
@@ -50,7 +53,7 @@ Each key lane has a kind (Move, Scale, Warp, Distort, Opacity, Blur, Sharpen, No
 
 ## The voice routes (`/api/voice`)
 
-`backend/app/routers/voice.py` is the router; the work is in two services. `services/voice_runtime.py` is the built-in voice: it finds a Python 3.10 to 3.13, makes the voice's own runtime in `voice/runtime` of the data folder, downloads the Kokoro model to `voice/models` with a SHA-256 check, and speaks through that runtime. `services/voice_remote.py` is a voice app on this computer (loopback addresses only) and the online voice, with the keys in the system keyring. Both use only the standard library.
+`backend/app/routers/voice.py` is the router; the work is in two services. `backend/app/services/voice_runtime.py` is the built-in voice: it finds a Python 3.10 to 3.13, makes the voice's own runtime in the `runtime` folder under `voice` in the data folder, downloads the Kokoro model to `models` beside it with a SHA-256 check, and speaks through that runtime. `backend/app/services/voice_remote.py` is a voice app on this computer (loopback addresses only) and the online voice, with the keys in the system keyring. Both use only the standard library.
 
 | Route | Does |
 |---|---|
@@ -65,11 +68,11 @@ Each key lane has a kind (Move, Scale, Warp, Distort, Opacity, Blur, Sharpen, No
 | `POST /transcribe/setup`, `GET` and `DELETE /transcribe/job`, `DELETE /transcribe` | start, watch, cancel the one-time model download; remove the model |
 | `POST /transcribe?language=` | the body is a 16 kHz mono 16-bit WAV; answers the language, the seconds and phrases `{start, end, text}` in seconds (up to 256 MB of body) |
 
-The rule: the engine process never imports the Kokoro packages (`kokoro_onnx`, `numpy`, `onnxruntime`). They run in the voice's own runtime as a separate program, because the loader they use brings eSpeak NG under GPL terms, and importing them would put that into the frozen engine. The same rule holds for listening: `services/voice_transcribe.py` runs Whisper base in the voice's own runtime (`voice_runtime.runtime_python()`), with the model in `voice/listen/whisper-base`, so the engine process never imports `numpy` or `onnxruntime` for it either, and listening needs the built-in voice set up first.
+The rule: the engine process never imports the Kokoro packages (`kokoro_onnx`, `numpy`, `onnxruntime`). They run in the voice's own runtime as a separate program, because the loader they use brings eSpeak NG under GPL terms, and importing them would put that into the frozen engine. The same rule holds for listening: `backend/app/services/voice_transcribe.py` runs Whisper base in the voice's own runtime (`voice_runtime.runtime_python()`), with the model in `whisper-base` under the voice folder's `listen`, so the engine process never imports `numpy` or `onnxruntime` for it either, and listening needs the built-in voice set up first.
 
 ## The scenes routes (`/api/scenes`)
 
-`backend/app/routers/scenes.py` is the router and `services/scenes.py` keeps the files: the person's own scenery, one `.fmo` each in the `Scenes` folder of the data folder. A scene is a small movie of the tracks the person ticked in Save as Scene, so the same reader opens it. It mirrors the Characters library: the same name cleaning, a check that the body is a zip, a poster picture beside the file and a delete that moves the file to Recently Deleted with the kind `scene` (a restore puts it back in `Scenes`). The interface side is `io/my-scenes.ts` (`scenesApi`, packing a scene from the open movie, and laying one behind a movie) and `app/features/my-scenes.ts` (the card and the Scenes tab).
+`backend/app/routers/scenes.py` is the router and `backend/app/services/scenes.py` keeps the files: the person's own scenery, one `.fmo` each in the `Scenes` folder of the data folder. A scene is a small movie of the tracks the person ticked in Save as Scene, so the same reader opens it. It mirrors the Characters library: the same name cleaning, a check that the body is a zip, a poster picture beside the file and a delete that moves the file to Recently Deleted with the kind `scene` (a restore puts it back in `Scenes`). The interface side is `frontend/src/io/my-scenes.ts` (`scenesApi`, packing a scene from the open movie, and laying one behind a movie) and `frontend/src/app/features/my-scenes.ts` (the card and the Scenes tab).
 
 | Route | Does |
 |---|---|
@@ -82,6 +85,6 @@ The rule: the engine process never imports the Kokoro packages (`kokoro_onnx`, `
 
 ## Fields the movie file gains
 
-`Track.color` (a colour label) and `Track.pinned` (kept in the Timeline whichever layer is active) are optional. A Vector drawing's `VecFrame.paths` is an optional list of editable paths: points of six numbers (the point, its in handle and its out handle, absolute), `closed`, a line colour and width, a fill and an opacity, and `keys` for point animation (a frame counted from the start of the drawing, a full set of points, and an easing). `engine/normalize.ts` drops points that are not numbers and keys whose point count differs from the path's.
+`Track.color` (a colour label) and `Track.pinned` (kept in the Timeline whichever layer is active) are optional. A Vector drawing's `VecFrame.paths` is an optional list of editable paths: points of six numbers (the point, its in handle and its out handle, absolute), `closed`, a line colour and width, a fill and an opacity, and `keys` for point animation (a frame counted from the start of the drawing, a full set of points, and an easing). `frontend/src/engine/normalize.ts` drops points that are not numbers and keys whose point count differs from the path's.
 
-`Movie.sceneFx` is the list of scene effects (`id`, `kind`, `start` and `end` frame, `amount` from 0 to 1 as the strength, and a `seed` for the drawing) and `Movie.scenes` is the list of scenes (id, name, start frame; a scene runs to the next one's start). Both are optional, read back through `engine/normalize.ts`, and saved in the `.fmo` like any other field of the movie. A scene saved with Save as Scene keeps neither, and keeps its size, length, background, floor guide and the ticked tracks.
+`Movie.sceneFx` is the list of scene effects (`id`, `kind`, `start` and `end` frame, `amount` from 0 to 1 as the strength, and a `seed` for the drawing) and `Movie.scenes` is the list of scenes (id, name, start frame; a scene runs to the next one's start). Both are optional, read back through `frontend/src/engine/normalize.ts`, and saved in the `.fmo` like any other field of the movie. A scene saved with Save as Scene keeps neither, and keeps its size, length, background, floor guide and the ticked tracks.

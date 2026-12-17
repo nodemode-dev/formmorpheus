@@ -1,5 +1,19 @@
 # Getting started
 
+## Download the app
+
+Most people should install the app, not run the source. Every build is compiled and released by formcompiler; this repository holds the source.
+
+| Platform | Get it |
+|---|---|
+| macOS | https://formai.tools/get/formmorpheus/macos (a `.dmg`) |
+| Windows | https://formai.tools/get/formmorpheus/windows (an `.msi` or setup `.exe`) |
+| Linux | https://formai.tools/get/formmorpheus/linux (`.deb`, AppImage or `.rpm`) |
+| Android | The `formmorpheus-X.Y.Z-android-arm64.apk` on the release, when formcompiler's experimental Android extra built one: Android 14 or later, arm64 only. Allow installs from your browser or file manager, then open the APK. Not tested on a device by this repository's checks; see [[Android]]. |
+| iPad | Build it yourself on a Mac with Xcode: `./formmorpheus ios`, see `docs/ios/BUILD.md` |
+
+Every release is listed at https://github.com/nodemode-dev/formcompiler/releases?q=formmorpheus-v (look for `formmorpheus-vX.Y.Z`).
+
 ## Requirements
 
 Node 20.19 or newer (or 22.12), and Python 3.12 or newer. Desktop builds also need Rust (https://rustup.rs). `./formmorpheus doctor` checks all of it.
@@ -33,7 +47,16 @@ formmorpheus.bat
 | `./formmorpheus desktop dev` | the desktop app against the dev servers |
 | `./formmorpheus desktop build` | builds the installers, same as `./build_app` |
 | `./formmorpheus doctor` | checks the toolchain, installs and ports |
+| `./formmorpheus install-desktop` | installs what the desktop build needs |
+| `./formmorpheus lint` | `setup/lint_text`: no em dash, emoji, trailers or other vendors' names |
+| `./formmorpheus test` | runs the interface and engine tests |
+| `./formmorpheus agents install` | writes the MCP entries for the agent clients (see [[Agents]]) |
+| `./formmorpheus mcp` | the MCP bridge over standard input and output |
+| `./formmorpheus ios` | builds the iPad app on a Mac with Xcode |
 | `./formmorpheus clean` | removes build output (`--all` adds the venv and node_modules) |
+| `setup/build_android` | builds the Android APK (Linux or macOS; see [[Android]]) |
+
+On Windows each command is `formmorpheus.bat <command>`; the scripts in `setup/` have batch-file twins where Windows needs them. `./build_app` (`build_app.bat` on Windows) is the desktop build on its own.
 
 ## Ports
 
