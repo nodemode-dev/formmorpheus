@@ -2,10 +2,27 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.87.1
-Last updated: 2026-12-17 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
+Current build version: v0.88.0
+Last updated: 2026-12-17 · The Objects panel and the tablet panels from the second Discord round; 2026-12-17 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
 
 ---
+
+## 0.88.0 · The Objects panel, and panels a pen can work (second Discord round)
+
+- refers-to: engine/vector-objects.ts :: groupPick, placeObj, itemsUnder, patchBase, objState, paintTree, hasObjLayers; engine/vector-types.ts :: VectorDoc.base; engine/normalize.ts :: the vector document's `base`; app/features/vector.ts :: groupPicked, vobj-group, vobj-new-group, vobj-delete-picked, vobj-base-hide, vobj-base-lock; ui/vector-objects-state.ts :: folded, setFolded; ui/frames-dock.ts :: patchObjs, objRowClick, objDouble, objDragStart, objDrop, markObj, the Objects bar and the Properties fold; ui/layers-tree.ts :: the Layers fold; ui/panel-sizer.ts; ui/drag-bar.ts; ui/timeline.ts :: bindBars, rulerDown; app/features/interfaces.ts :: the sizers and bars; styles/frames.css, styles/board.css; ui/i18n.ts :: LATE_PACKS `panels`
+- kind: fix and feature (Discord bug report, second round)
+
+**Group and Group Picked took nothing.** Group Picked grouped only the object layers chosen with a click, and a click on the base layer, a stroke or a path chose nothing, so the group came out empty. The panel's pick now holds layers and groups, the base layer (as `''`) and, through the editor's pick, strokes, fills and paths (Ctrl or Shift adds). `groupPick` makes one group of all of it: each picked layer or group moves in (one inside another picked one goes with it, and they no longer have to be siblings), the base layer's items move onto a new layer inside, and the picked strokes, fills and paths of the drawing at the Playhead move onto another new layer inside. The base layer itself stays, since every drawing has one. Group (the New Object Group button) does the same when anything is picked, and makes an empty group only when nothing is.
+
+**Drag and drop.** Rows of object layers, groups, strokes, fills and paths drag with pointer events, so a pen and a finger work as a mouse does (HTML drag and drop does not start from a pen on most systems). A layer or group drops into a group (the middle half of its row) or above or below another layer or group (`placeObj`, which refuses a group into itself); strokes, fills and paths drop onto a layer, onto the base layer, or into a group, where they get a new layer. Dragging a picked row carries everything picked. A drag that started suppresses the click it ends with.
+
+**The base layer** had no Eye, Lock or Mask because it is not a layer record. Its Eye and Lock are `VectorDoc.base` (`hidden`, `locked`), read by `objState` and `paintTree`, kept by `normalize`, and `hasObjLayers` is true while they are set, so the renderer, the SVG export and the editor's pick all obey them. Its Mask shows but stays off: clipping shows a layer only where the one below it draws, and nothing is below the base layer.
+
+**Other Objects rows.** Each layer and group folds (`vecObjects.folded`, per drawing). A double-click on a layer or group picks everything under it in the editor; on a layer of the frame grid it picks all its blocks. The bar (Layer, Group, Group Picked, and a new Delete that removes the picked layers and groups, or else the picked strokes, fills and paths) is sticky at the top of the pane. The "1-10 Frames" row at the top was the layer's only block, the Vector drawing Frames makes, listed as a row of its own over its object layers; while it is the picked block and alone on its layer, its name moves into the header and its row is left out.
+
+**Panels.** The tools column now shows in Dream too (Dream's own floating shape strip hides there, as it does in Frames), and in the Board's drawing layout the pen, eraser and camera stand in a vertical strip beside the sketch. In Frames, Layers and the Properties area each fold to their header, and the other one then takes the height. The right column and the Build panel widen from their inner edge (`panel-sizer.ts`; a double-click resets; the width is kept). The app hides native scrollbars, so a pen had nothing to hold: `drag-bar.ts` draws thin bars that drag and page, on the Timeline (time and tracks, read from its own start, scale and scroll), the frame grid both ways, Layers and each pane of the right column. A pen's slide on the ruler now always scales time, as the View menu's Ruler drag set to Scale already did for a mouse, and a thin strip at the Timeline's edge sets the track height when dragged up or down (a double-click puts back the standard height).
+
+Verified: tsc, the 3419 existing vitest tests, the build, and the window check (the window draws; only the three WebSocket 403s this sandbox gives on main too). Not verified by eye under throttling, and not on a pen or touch device.
 
 ## 0.87.1 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
 

@@ -193,7 +193,9 @@ function vectorDef(c: Obj, kind: string): void {
   const groups = new Set(layers.filter((l) => l.group).map((l) => l.id));
   for (const l of layers) if (l.parent !== undefined && !groups.has(l.parent)) delete l.parent;
   for (const f of frames) for (const list of [f.strokes, f.fills, f.paths]) for (const x of arr(list).filter(isObj)) if (typeof x.obj !== 'string' || !x.obj) delete x.obj;
-  c.vec = { frames: frames.length ? frames : [{ id: 'vf-0', hold: 1, fills: [], strokes: [] }], ...(layers.length ? { layers } : {}) };
+  const base: Obj = {};
+  if (isObj(v.base)) for (const k of ['hidden', 'locked']) if (v.base[k] === true) base[k] = true;
+  c.vec = { frames: frames.length ? frames : [{ id: 'vf-0', hold: 1, fills: [], strokes: [] }], ...(layers.length ? { layers } : {}), ...(Object.keys(base).length ? { base } : {}) };
 }
 
 /** A character's own fields are checked; fields a newer build added stay as they are and are written back. */

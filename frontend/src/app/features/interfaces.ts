@@ -52,6 +52,8 @@ import { t } from '../../ui/i18n';
 import { icon } from '../../ui/icons';
 import { platform } from '../../platform';
 import { type VectorKit } from './vector';
+import { attachSizer } from '../../ui/panel-sizer';
+import { scrollerBars } from '../../ui/drag-bar';
 import '../../styles/frames.css';
 
 /** The easings a key's right-click menu offers (the full set is in the Dream Timeline's key card). */
@@ -98,6 +100,14 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   // the Layers panel heads the right column, over Properties, Objects and the Library
   const layers = new LayersTree(engine, (id) => commands.run(id));
   dock.root.prepend(layers.root);
+  // the right column and the Build panel widen and narrow from their inner edges; a double-click there resets
+  attachSizer({ panel: dock.root, host: main, name: '--fm-fr-dock-w', store: 'formmorpheus.frames.dockW', edge: 'start', min: 220, max: () => window.innerWidth * 0.5, label: 'Resize this panel (double-click resets)' });
+  // drag bars a pen can hold, where the app hides native scrollbars: the frame grid both ways, Layers, each dock pane
+  scrollerBars(q(grid.root, '.fm-fr-scroll'), ['x', 'y'], 'Scroll the frame grid');
+  scrollerBars(q(layers.root, '.fm-lt-list'), ['y'], 'Scroll the Layers');
+  for (const pane of Array.from(dock.root.querySelectorAll<HTMLElement>(':scope > .fm-fr-pane'))) scrollerBars(pane, ['y'], 'Scroll this panel');
+  const build = main.querySelector<HTMLElement>('.fm-build');
+  if (build) attachSizer({ panel: build, host: main, name: '--fm-build-w', store: 'formmorpheus.build.w', edge: 'end', min: 200, max: () => window.innerWidth * 0.5, label: 'Resize this panel (double-click resets)' });
   // the shape bar: over the top of the Stage while a drawing or a block of the current layer is active
   const shapeBar = el(`<div class="fm-fr-shapebar" role="toolbar" aria-label="${t('Shapes')}" hidden>
 <span class="fm-fr-shapewhat"></span>

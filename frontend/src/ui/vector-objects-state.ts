@@ -5,6 +5,7 @@ type Fn = () => void;
 const listeners = new Set<Fn>();
 const active = new Map<string, string>();
 const chosen = new Map<string, string[]>();
+const closed = new Set<string>();
 let picked: { content: string; refs: VecRef[] } | null = null;
 
 const emit = (): void => { for (const fn of Array.from(listeners)) fn(); };
@@ -34,6 +35,15 @@ export const vecObjects = {
   setChosen(content: string, ids: string[]): void {
     if ((chosen.get(content) ?? []).join(',') === ids.join(',')) return;
     chosen.set(content, ids.slice());
+    emit();
+  },
+  /** Whether a layer's or group's rows are folded away in the Objects panel (`content:obj`, '' for the base layer). */
+  folded(content: string, obj: string): boolean { return closed.has(`${content}:${obj}`); },
+  setFolded(content: string, obj: string, on: boolean): void {
+    const k = `${content}:${obj}`;
+    if (closed.has(k) === on) return;
+    if (on) closed.add(k);
+    else closed.delete(k);
     emit();
   },
   on(fn: Fn): () => void { listeners.add(fn); return () => { listeners.delete(fn); }; },

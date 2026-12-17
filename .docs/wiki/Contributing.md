@@ -8,7 +8,7 @@
 4. **No emoji and no em dash** anywhere. Use a comma, a colon or the interpunct `·`.
 5. **No icon libraries.** Inline SVG with `currentColor`.
 6. **No new dependency** without a license check; every shipped one is listed in `NOTICE.md`.
-7. **Pure cores.** `engine/` and `paint/` never touch the DOM.
+7. **Pure cores.** `frontend/src/engine/` and `frontend/src/paint/` never touch the DOM.
 8. **Generic words** for features, never other vendors' product names.
 9. **Tests** are written only when the owner asks. The plan for them is kept apart from the tree.
 
@@ -38,4 +38,6 @@ Conventional Commits. Author and committer are `nodemode-ai <mackin@nodemode.ai>
 
 ## Docs
 
-Keep `README.md`, `docs/MANUAL.md` (also the in-app Help, bundled at build time) and these wiki pages true to what the app does. Do not describe features that are not built.
+Keep `README.md`, `docs/MANUAL.md` (also the in-app Help, bundled at build time) and these wiki pages true to what the app does. Do not describe features that are not built. The wiki's user manual pages ([[User-Manual]]) follow `docs/MANUAL.md`; when they get ahead of it, as for the v0.88.0 Objects panel, say so on [[User-Manual]] until the manual catches up.
+
+Conventions, CI and the pull request flow are on [[Development-Workflow]]; releases on [[Releasing]]; branches in `.docs/BRANCHING.md`.

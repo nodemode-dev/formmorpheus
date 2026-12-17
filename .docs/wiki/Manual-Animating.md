@@ -1,0 +1,82 @@
+# Manual: animating
+
+How things move in FormMorpheus: the three modes, the Timeline and its tabs, keys, frame by frame, transitions, scenes and the camera. The long form is "Modes", "Compose", "Keyframes and easing", "Perform", "Scenes on the Timeline" and "Camera" in `docs/MANUAL.md`.
+
+## The three modes
+
+A switch in the Timeline's top row, also in the View menu.
+
+| Mode | Keys | Dragging a block on the Stage |
+|---|---|---|
+| Compose | Ctrl+1 | moves, scales and turns it as a plain edit; on a block with keys, its whole motion |
+| Perform | Ctrl+2 | plays the movie and records your gesture as keys |
+| Keyframe | Ctrl+3 | writes keys at the Playhead for the change you make |
+
+Switching to Frames from Compose starts you in Keyframe.
+
+## Compose
+
+- Click a block to pick it; Shift, Ctrl or Cmd adds; **Multi-select** (Shift+M) makes every click add; drag an empty area to box select.
+- Drag a block along its track to move it in time, or to another track. Drag an edge to trim; hold Alt for Free Trim, which ripples the neighbours.
+- **Split at Playhead** (Ctrl+B), **Duplicate** (Ctrl+D), **Duplicate After** (Alt+Ctrl+D), **Fill Duration** (Alt+Ctrl+F), **Group** (Ctrl+G), **Ungroup** (Shift+Ctrl+G), Delete or Backspace.
+- Right-click a block for opacity, volume, rename, highlight color, blend mode, mask, invert, reverse keyframes, convert to Flipbook, group, track options and **Arrange** (Bring to Front, Bring Forward, Send Backward, Send to Back). The track at the top is in front.
+- Content options: opacity, 26 blend modes, clipping, alpha and luminance masks, highlight colors.
+- Shift-drag a corner keeps proportions; Shift-drag a side node scales the whole from one side; Ctrl-drag a side node skews (Shift steps 15 degrees).
+
+## Keyframe
+
+Pick a block, press Ctrl+3, set the Playhead and change the block: a key is written on a lane under it.
+
+- **Move** and **Scale** keys from the Stage; live filters (Opacity, Gaussian Blur, Sharpen, Noise, Hue Saturation Brightness, Lens Blur) from the block's card; **Volume** keys for sound.
+- **Easing** of the span that leaves a key: Linear, Ease in, Ease out, Ease in and out, Hold.
+- A value typed in Properties on a block without keys starts its Move keys at the Playhead, as a drag does (v0.87.0).
+- **Warp** and **Distort** are on the Action menu in Keyframe mode; each drag writes a key.
+- Content, **Keyframe tools**: Reverse Keyframes, Loop Keys to End of Block, Ping-pong Keys to End of Block, Cycle Keys with Offset, Turn Along Motion Path and Thin Keys.
+
+## Perform
+
+Pick a block, press Ctrl+2 (the banner says Ready), press on the block and drag: the movie plays and your motion becomes keys at the movie's frame rate. Lift to pause, drag again to continue. One Undo removes the take. The gear in the banner has **Motion filtering** and **Roll sensitivity**.
+
+## The Timeline's tabs
+
+| Tab | Keys | What it shows |
+|---|---|---|
+| Channels | Alt+1 | The frame grid: the blocks and key channels of the active, ticked and picked layers |
+| Sequencer | Alt+2 | Every layer's blocks on a time ruler, with sound, markers, scenes, transitions and the Camera lane |
+| Graph | Alt+3 | The curves of the picked block |
+| Schematic | Alt+4 | Who follows whom, as nodes; **FX** switches to the effect order of each block |
+
+Moving around: the wheel scrolls tracks, Shift+wheel moves in time, Ctrl+wheel zooms time, Alt+wheel changes the track height. Ctrl+=, Ctrl+- and Ctrl+0 zoom and fit; Z zooms to the selection, Shift+Z to the loop range. Since v0.88.0 the Timeline also has drag bars across and down, a pen slide on the ruler scales time, and a strip at the right edge sets the track height.
+
+## Keys in the frame grid
+
+- Click a key to pick it and go there. Ctrl-click adds or drops one, Shift-click picks a run, drag from an empty spot to lasso.
+- Drag picked keys to move them; Alt-drag the first or last picked key to stretch them in time.
+- The easing buttons in the bar set the picked keys' easing. Right-click for Easing, Copy Keys, Paste Keys, Reverse Keys, Save Action and Delete Key.
+- **Insert Keyframe** (F6), **Remove Keyframe** (Shift+F6), **Blank Keyframe** (F7), **Insert Frame** (F5), **Remove Frame** (Shift+F5).
+- Alt-drag a block's right edge to retime it, so its keys and drawings stretch.
+
+## Frame by frame
+
+While a Vector drawing is open, the bar shows **New Frame** (Alt+F7), **Duplicate Frame** (Alt+F6), **Delete Frame** and the interval (1s to 4s: on ones to on fours). Onion skin shows the drawings around this one. See [[Manual-Drawing]].
+
+## Transitions
+
+Where two blocks touch on one track: right-click the second, **Time**, **Transition**, then Crossfade, Dip to Color, Wipe or Push (or None). Wipe and Push take a direction; the Frames field sets the length (2 frames or more). Inside a group, the **Group Transition** commands and the Camera tab's tiles act on the cut nearest the Playhead.
+
+## Scenes on the Timeline
+
+Scenes cut one movie into named stretches, shown as cards in the scene strip. **New Scene at Playhead** makes a cut. Each card's menu has Go to Scene, Rename Scene, Focus on Scene, Duplicate Scene, Move Scene Earlier and Later, Add Empty Scene After, Delete Cut, Keep Content and Delete Scene and Content. Movie, **Scenes** has the same commands. Content, keys, camera keys, markers, subtitles and scene effects travel with their scene.
+
+## Markers and loop range
+
+Add Marker at Playhead (M), Previous and Next Marker (Alt+, and Alt+.), Add Markers on Beats, Delete Markers. Set Loop Start and End at the Playhead with Alt+I and Alt+O; Clear Loop Range in the Movie menu.
+
+## The camera
+
+Turn on **Camera mode** (the camera button in the Timeline's top row, or the Camera tab). Drag the camera frame to pan, a corner to zoom, the round handle to turn; each drag sets camera keys.
+
+- **Camera moves** (Camera tab, or Movie, **Camera Moves**): Push In, Pull Out, Pan Left and Right, Tilt Up and Down, Push In on Selection, Whip Pan, Slow Drift, Shake and Reset Camera Here, each 0.5, 1, 2 or 4 seconds long, one undo step.
+- **Depth**: every track has a step from Far background to Close foreground. Right-click a track name, **Depth**, or use the Camera tab. **Spread Tracks by Depth** and **Flatten Depth** are in the Movie menu.
+
+Related: [[User-Manual]] · [[Manual-Screen-and-Panels]] · [[Manual-Menus-and-Shortcuts]]

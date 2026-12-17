@@ -33,4 +33,4 @@ The same filter maths runs destructively on a layer in Draw & Paint and live per
 
 ## The UI side
 
-`ui/paint-gestures.ts`, `paint-loupe.ts`, `paint-drop.ts` and `paint-predict.ts` hold hold-to-repeat, the loupe, the color drop threshold and the screen-only predicted tail of a stroke. `ui/paint-view.ts` hosts the canvas; `ui/paint-tools.ts` builds Select, Transform and Filters; `ui/brush-panel.ts`, `ui/colour-panel.ts` and `ui/layers-panel.ts` are the panels. Each finished action is one paint undo step, and finishing the drawing stores the result as one movie edit.
+`frontend/src/ui/paint-gestures.ts`, `paint-loupe.ts`, `paint-drop.ts` and `paint-predict.ts` hold hold-to-repeat, the loupe, the color drop threshold and the screen-only predicted tail of a stroke. `frontend/src/ui/paint-view.ts` hosts the canvas; `frontend/src/ui/paint-tools.ts` builds Select, Transform and Filters; `frontend/src/ui/brush-panel.ts`, `frontend/src/ui/colour-panel.ts` and `frontend/src/ui/layers-panel.ts` are the panels. Each finished action is one paint undo step, and finishing the drawing stores the result as one movie edit.

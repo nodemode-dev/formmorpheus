@@ -19,23 +19,23 @@
 
 | Engine | What speaks | Sound |
 |---|---|---|
-| `builtin` | Kokoro in its own runtime in the data folder (`services/voice_runtime.py`) | 16-bit mono WAV, with cues |
-| `local` | a voice app on a loopback address that answers `POST /v1/audio/speech` (`services/voice_remote.py`) | what the app returns, no cues |
-| `online` | ElevenLabs with the person's own key, text up to 2000 characters (`services/voice_remote.py`) | MP3, no cues |
+| `builtin` | Kokoro in its own runtime in the data folder (`backend/app/services/voice_runtime.py`) | 16-bit mono WAV, with cues |
+| `local` | a voice app on a loopback address that answers `POST /v1/audio/speech` (`backend/app/services/voice_remote.py`) | what the app returns, no cues |
+| `online` | ElevenLabs with the person's own key, text up to 2000 characters (`backend/app/services/voice_remote.py`) | MP3, no cues |
 
-Files live in `voice/` of the data folder: `runtime/` and `models/` for the built-in voice, and `out/` for a spoken sound until the window fetches it (swept after an hour). Keys are in the system keyring, never in `settings.json`.
+Files live in the `voice` folder of the data folder: `runtime` and `models` for the built-in voice, and `out` for a spoken sound until the window fetches it (swept after an hour). Keys are in the system keyring, never in `settings.json`.
 
 ## Scene effects
 
-`Movie.sceneFx` holds the weather, particles and light laid over the movie (`engine/scene-fx.ts`, 13 kinds). `render.ts` calls `drawSceneFx` after the content is drawn and before the subtitles, outside the camera, so the Stage and every export draw them through the same call and a camera move does not shift them. Each effect has a start and end frame, a strength and a seed, so a frame draws the same every time it is drawn. The Effects tab of the Build panel (`ui/scene-fx-panel.ts`) lays, sets and removes them.
+`Movie.sceneFx` holds the weather, particles and light laid over the movie (`frontend/src/engine/scene-fx.ts`, 13 kinds). `render.ts` calls `drawSceneFx` after the content is drawn and before the subtitles, outside the camera, so the Stage and every export draw them through the same call and a camera move does not shift them. Each effect has a start and end frame, a strength and a seed, so a frame draws the same every time it is drawn. The Effects tab of the Build panel (`frontend/src/ui/scene-fx-panel.ts`) lays, sets and removes them.
 
 ## Subtitles
 
-`Movie.subtitles` holds whether they show, one look and the cues. `engine/subtitles.ts` draws them: `render.ts` calls `drawSubtitles` over the finished frame, after the camera, for the Stage and for every export, so every export carries them while they are shown, and none when `show` is off or no cue covers the frame. `subtitleFonts` lists the families the export must have loaded.
+`Movie.subtitles` holds whether they show, one look and the cues. `frontend/src/engine/subtitles.ts` draws them: `render.ts` calls `drawSubtitles` over the finished frame, after the camera, for the Stage and for every export, so every export carries them while they are shown, and none when `show` is off or no cue covers the frame. `subtitleFonts` lists the families the export must have loaded.
 
 - **Units.** A cue is in movie frames, `end` not included. Lines from a voice, a listening or a subtitle file are in seconds, and `linesToCues` maps seconds inside a sound to frames through the block's start, its trimmed beginning and its speed. `size` is a percent of the movie's height (2 to 15, default 5).
-- **Sources.** An AI voice's sound carries `spoken` (see AI Voice), and `cuesForSound` turns it into cues, estimating the timing by sentence length when the sound has none. A recording or a sound file is listened to by `media/speech-pcm.ts`, which makes a 16 kHz mono WAV of the whole asset, and the engine's `POST /api/voice/transcribe` (Whisper base in the built-in voice's runtime).
-- **Files.** `io/subtitle-files.ts` reads `.srt` and `.vtt` (told apart by content, tags stripped) and writes either.
+- **Sources.** An AI voice's sound carries `spoken` (see AI Voice), and `cuesForSound` turns it into cues, estimating the timing by sentence length when the sound has none. A recording or a sound file is listened to by `frontend/src/media/speech-pcm.ts`, which makes a 16 kHz mono WAV of the whole asset, and the engine's `POST /api/voice/transcribe` (Whisper base in the built-in voice's runtime).
+- **Files.** `frontend/src/io/subtitle-files.ts` reads `.srt` and `.vtt` (told apart by content, tags stripped) and writes either.
 
 ## Generate with Comfy
 
@@ -43,7 +43,7 @@ Desktop only. A person's Comfy server makes video from pictures of the movie, th
 
 | Part | Role |
 |---|---|
-| `backend/app/services/comfy_bridge.py` | the client of the pack's `/formbridge/v1` routes: handshake, workflows and their readiness, uploads, jobs, one websocket follower for progress and previews, result files |
+| `backend/app/services/comfy_bridge.py` | the client of the pack's /formbridge/v1 routes: handshake, workflows and their readiness, uploads, jobs, one websocket follower for progress and previews, result files |
 | `backend/app/routers/comfy.py` | `/api/comfy`: `GET /status`, `PUT /server`, `PUT` and `DELETE /key`, `GET /workflows`, `GET /workflows/{id}/readiness`, `POST /run`, `GET /jobs/{id}`, `GET /jobs/{id}/files/{n}`, `POST /jobs/{id}/cancel` |
 | `frontend/src/io/comfy-api.ts` | the window's calls to those routes, and the readiness sentences |
 | `frontend/src/ui/generate-panel.ts` | the card: mode, selection check, progress bar and preview, Retry with another seed, Cancel |
@@ -81,3 +81,5 @@ HEVC can be made as MP4 or as MOV. The engine takes an exact rational frame rate
 ## Where exports go
 
 The Export card's Save to row sends the file to the browser's download folder, to a folder the person chose, or to a save dialog each time; the window does that, and a taken name in a chosen folder becomes "name 2". Every export is also kept by the engine in Exports, never overwritten. The Home screen lists them. Deleting one moves it to Recently Deleted for 30 days. A restore whose name is taken is renamed and says so.
+
+On Android there is no folder chooser and no download folder: `frontend/src/platform/android.ts` writes the finished file to the engine's outbox (`/api/save-to/file`), and the shell's `FormmorpheusAndroid.save` opens Android's save sheet with ACTION_CREATE_DOCUMENT so the person picks the place and name; `share` opens Send instead. See [[Android]].

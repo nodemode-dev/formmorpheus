@@ -54,6 +54,7 @@ import { rulerDrag, SpacePan } from './timeline-nav';
 import { toast } from './toast';
 import { wheelAlong, wheelPixels } from './wheel-delta';
 import { openGroups } from './group-open';
+import { dragBar, type DragBar } from './drag-bar';
 
 const RULER_H = 28;
 /** Room the person glyph of a character takes on its name chip, in px. */
@@ -342,6 +343,7 @@ export class TimelineView {
     const ro = new ResizeObserver(() => this.resize());
     ro.observe(this.lanes);
     ro.observe(this.ruler);
+    this.bindBars();
     this.root.addEventListener('click', (e) => this.onClick(e));
     this.ruler.addEventListener('pointerdown', (e) => this.rulerDown(e));
     // a cue for the ruler's drag: a slide scales time, the Playhead handle or Shift scrubs
@@ -858,6 +860,8 @@ export class TimelineView {
     setText(this.readoutFr, `${this.engine.frame + 1} / ${m.duration}`);
     this.placePill(m);
     this.placeKeyPill(m);
+    this.lanes.style.setProperty('--fm-tl-left', `${LEFT}px`);
+    for (const b of this.bars) b.update();
     this.onDrawn?.();
   }
 
@@ -1722,7 +1726,7 @@ export class TimelineView {
     // handle, or Shift, scrubs; a click without a slide still moves the Playhead there
     // (a finger always scrubs: its pinch and two-finger slide change the scale)
     // "Ruler drag" (a command in the View menu) chooses what a plain drag does; Alt always scales
-    const slides = e.altKey || (rulerDrag.mode === 'scale' && !e.shiftKey && Math.abs(rx - this.fx(this.engine.frame)) >= 10);
+    const slides = e.altKey || ((rulerDrag.mode === 'scale' || e.pointerType === 'pen') && !e.shiftKey && Math.abs(rx - this.fx(this.engine.frame)) >= 10);
     if (e.pointerType !== 'touch' && slides) {
       this.drag = { kind: 'zoom', x0: e.clientX, ppf0: this.ppf, anchorFrame: this.xf(rx) };
       if (!e.altKey) this.scrubTo(e);
@@ -2437,6 +2441,49 @@ export class TimelineView {
     else if (h?.item && (e.altKey || !editable)) this.zoomTo(h.item.start, end(h.item));
     else if (h?.item) this.hooks.edit(h.item);
     else this.zoomToFrames(e.clientX, e.ctrlKey || e.metaKey);
+  }
+
+  private bars: DragBar[] = [];
+
+  /**
+   * Drag bars for pens and fingers (the app hides native scrollbars): one across the tracks for time, one down their
+   * edge for the tracks, and beside it a thin strip whose up and down drag sets the track height.
+   */
+  private bindBars(): void {
+    const across = dragBar('x', () => {
+      const m = this.engine.movie;
+      if (!m || this.width <= 0) return null;
+      const view = Math.max(1, (this.width - LEFT - RIGHT) / this.ppf);
+      return { pos: this.start, view, total: Math.max(m.duration, this.start + view) };
+    }, (pos) => { const m = this.engine.movie; if (!m) return; this.start = Math.max(0, Math.min(pos, Math.max(0, m.duration - 1))); this.schedule(); }, 'Scroll the Timeline in time');
+    const down = dragBar('y', () => {
+      const m = this.engine.movie;
+      if (!m || this.height <= 0) return null;
+      const max = this.clampScroll(1e9, m);
+      return { pos: this.scrollY, view: this.height, total: this.height + max };
+    }, (pos) => { const m = this.engine.movie; if (!m) return; this.scrollY = this.clampScroll(pos, m); this.schedule(); }, 'Scroll the Timeline tracks');
+    this.bars = [across, down];
+    const zoom = document.createElement('div');
+    zoom.className = 'fm-tl-vzoom';
+    zoom.setAttribute('role', 'slider');
+    zoom.setAttribute('aria-orientation', 'vertical');
+    zoom.title = t('Drag up or down to change the track height');
+    zoom.setAttribute('aria-label', zoom.title);
+    let z: { id: number; y: number; h: number } | null = null;
+    zoom.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      z = { id: e.pointerId, y: e.clientY, h: BLOCK_H };
+      zoom.setPointerCapture(e.pointerId);
+      zoom.classList.add('is-on');
+    });
+    zoom.addEventListener('pointermove', (e) => { if (z && e.pointerId === z.id) this.setRowHeight(z.h + (z.y - e.clientY) * 0.5); });
+    const end = (e: PointerEvent): void => { if (z && e.pointerId === z.id) { z = null; zoom.classList.remove('is-on'); } };
+    zoom.addEventListener('pointerup', end);
+    zoom.addEventListener('pointercancel', end);
+    zoom.addEventListener('dblclick', () => this.setRowHeight(44));
+    this.lanes.append(across.el, down.el, zoom);
   }
 
   private clampScroll(y: number, m: Movie): number {

@@ -61,7 +61,7 @@ export class LayersTree {
 
   constructor(private readonly engine: Engine, private readonly run: (id: string) => void) {
     this.root = el(`<section class="fm-lt" aria-label="${t('Layers')}">
-<header class="fm-lt-head"><span class="fm-lt-title">${t('Layers')}</span><span class="fm-lt-gap"></span>
+<header class="fm-lt-head"><button class="fm-lt-hb fm-lt-foldall" type="button" aria-expanded="true" title="${t('Collapse Layers')}" aria-label="${t('Collapse Layers')}">${icon('chevronDown', 14)}</button><span class="fm-lt-title">${t('Layers')}</span><span class="fm-lt-gap"></span>
 <button class="fm-lt-hb" type="button" data-run="frames-new-fbf-layer" title="${t('New Frame-by-Frame Layer')}">${icon('paintbrush', 14)}</button>
 <button class="fm-lt-hb" type="button" data-run="folder-new" title="${t('New Folder: the active layer and the picked ones')}">${icon('folder', 14)}</button>
 <button class="fm-lt-hb" type="button" data-run="frames-new-layer" title="${t('New Layer')}">${icon('plus', 15)}</button>
@@ -74,6 +74,21 @@ export class LayersTree {
     this.list = q(this.root, '.fm-lt-list');
     this.line = q(this.root, '.fm-lt-line');
     try { const h = Number(localStorage.getItem(STORE_H)); if (h >= 96) this.root.style.setProperty('--fm-lt-h', `${Math.round(h)}px`); } catch { /* the default height */ }
+    const foldBtn = q<HTMLButtonElement>(this.root, '.fm-lt-foldall');
+    const fold = (on: boolean): void => {
+      this.root.classList.toggle('is-folded', on);
+      const word = t(on ? 'Expand Layers' : 'Collapse Layers');
+      foldBtn.title = word;
+      foldBtn.setAttribute('aria-label', word);
+      foldBtn.setAttribute('aria-expanded', String(!on));
+      foldBtn.innerHTML = icon(on ? 'chevronRight' : 'chevronDown', 14);
+    };
+    try { if (localStorage.getItem(STORE_H + '.folded') === '1') fold(true); } catch { /* open */ }
+    foldBtn.addEventListener('click', () => {
+      const on = !this.root.classList.contains('is-folded');
+      fold(on);
+      try { localStorage.setItem(STORE_H + '.folded', on ? '1' : '0'); } catch { /* not kept */ }
+    });
     q(this.root, '.fm-lt-head').addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-run]');
       if (b && !b.disabled && b.dataset.run) this.run(b.dataset.run);

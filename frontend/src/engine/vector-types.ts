@@ -107,6 +107,8 @@ export interface VectorDoc {
   frames: VecFrame[];
   /** Object layers and groups, bottom first; siblings keep their order. Absent or empty: one base layer, as before 0.83.0. */
   layers?: VecObjLayer[];
+  /** The base layer's own switches (0.88.0). Absent: shown and unlocked. */
+  base?: { hidden?: true; locked?: true };
 }
 
 /** A picked stroke or fill of the open drawing. */
