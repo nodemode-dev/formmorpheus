@@ -2,10 +2,20 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.88.0
-Last updated: 2026-12-17 · The Objects panel and the tablet panels from the second Discord round; 2026-12-17 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
+Current build version: v0.88.1
+Last updated: 2026-12-17 · Ripple keys missing from Channels and Properties (Discord Batch 2, Bug 2.1); 2026-12-17 · The Objects panel and the tablet panels from the second Discord round; 2026-12-17 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
 
 ---
+
+## 0.88.1 · Ripple keys missing from Channels and Properties (Discord Batch 2, Bug 2.1)
+
+- refers-to: ui/action-menu.ts :: ensureLane; ui/frames-grid.ts :: hiddenLanes, setLaneHidden, blockLanes, flatLayer; app/features/interfaces.ts :: frames-hide-channel
+Bug report (Discord, 0.87.0 desktop): Ripple keys showed in the Sequencer but not in Channels, and never in Properties; Drop Shadow and Pixelate were fine, and Ripple alone did the same. The recording shows the Ripple lane keyed in the Sequencer (keys at frame 1 and about 11) and Channels listing only Outline, Mirror and Pixelate under Layer 3.
+- The engine side was checked outside the repo: `keyOps.addLane` on a vector block for `fx:pixelate`, `fx:ripple`, `fx:outline` and `fx:shadow` at frame 11 with a key at the start gives frames [0, 11] for each, with every channel of the spec keyed. Ripple's lane and keys are the same as the others'.
+- Channels lists a lane only when it has keys and its kind is not in `hiddenLanes` (`flatLayer`, and `lines` inside a group). The Sequencer does not read `hiddenLanes`. Properties shows a lane only for a key picked in Channels or the Sequencer, so a lane missing from Channels is also missing from Properties there. `hiddenLanes` is one set for every layer and every movie, kept in localStorage (`formmorpheus.timeline.hiddenChannels`), so after Hide Channel on a Ripple row once, every later Ripple, in any movie, stays out of Channels with nothing to say so. That matches every part of the report, including Ripple alone and the other effects being fine.
+- ensureLane: a new lane of a hidden kind takes that kind out of `hiddenLanes` (`setLaneHidden(kind, false)`), so adding an effect, or any lane, from the Actions panel, Add Effect, the Schematic or a Stage tool always shows it in Channels. A key added to a lane that already exists leaves the setting alone.
+- frames-hide-channel: a toast names the hidden kind and says that Show All Channels, on the right-click menu of any channel, brings it back.
+- Workaround for 0.87.0 and 0.88.0: right-click any channel in Channels and choose Show All Channels.
 
 ## 0.88.0 · The Objects panel, and panels a pen can work (second Discord round)
 

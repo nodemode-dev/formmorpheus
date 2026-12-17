@@ -2,6 +2,14 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.88.1 · 2026-12-17
+
+From the FormAI Discord bug-report channel (Batch 2, Bug 2.1).
+
+### Fixed
+- Ripple keys showed in the Sequencer but not in Channels or Properties. A channel you hide in Channels stays hidden on every layer and in every movie, and adding that effect again did not bring it back. Adding an effect, or any other lane, now shows its channel again.
+- Hide Channel now tells you which channel it hid and that Show All Channels, on the right-click menu of any channel, brings it back.
+
 ## 0.88.0 · 2026-12-17
 
 The second round from the FormAI Discord bug-report channel: the Objects panel, and panels you can work with a pen or a finger.
