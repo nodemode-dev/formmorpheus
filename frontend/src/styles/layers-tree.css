@@ -53,7 +53,7 @@
 .fm-lt-row.is-active { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
 .fm-lt-row.is-drop { box-shadow: inset 0 0 0 2px var(--accent-color); }
 /* picked with Ctrl or Shift besides the active layer: a lighter tint, its channels show in the Timeline */
-.fm-lt-row.is-picked:not(.is-active) { background: color-mix(in srgb, var(--accent-color) 9%, transparent); }
+.fm-lt-row.is-picked:not(.is-active) { background: color-mix(in srgb, var(--accent-color) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-line) 70%, transparent); }
 .fm-lt-row.is-dragging { opacity: 0.5; }
 .fm-lt-row.is-hidden .fm-lt-name, .fm-lt-row.is-hidden .fm-lt-kind { opacity: 0.45; }
 .fm-lt-row:focus-visible { box-shadow: inset 0 0 0 1px var(--accent-color); }

@@ -74,19 +74,21 @@ function trace(m: Uint8Array, w: number, h: number): Ring[] {
   return rings;
 }
 
-function chaikin(r: Ring): Ring {
+function chaikin(r: Ring, most: number): Ring {
   if (r.length < 3) return r;
   const out: Ring = [];
   for (let i = 0; i < r.length; i++) {
     const [ax, ay] = r[i], [bx, by] = r[(i + 1) % r.length];
-    out.push([ax * 0.75 + bx * 0.25, ay * 0.75 + by * 0.25], [ax * 0.25 + bx * 0.75, ay * 0.25 + by * 0.75]);
+    const len = Math.hypot(bx - ax, by - ay), k = len > 0 ? Math.min(0.25, most / len) : 0.25;
+    out.push([ax + (bx - ax) * k, ay + (by - ay) * k], [bx + (ax - bx) * k, by + (ay - by) * k]);
   }
   return out;
 }
 
 /**
  * The area under (x, y) in movie pixels, closed by the frame's strokes with breaks up to `gap` pixels bridged. An
- * area that reaches the edge of the movie is not closed ('leak'); a click on a line is 'line'.
+ * area that reaches the edge of the movie is not closed ('leak'); a click on a line is 'line'. An area narrower than
+ * the grown lines is tried again with half the gap, down to none, before the click counts as on a line.
  */
 export function fillAt(f: VecFrame, width: number, height: number, x: number, y: number, gap: number): FillResult {
   const mk = wallMask(f, width, height, gap);
@@ -94,7 +96,7 @@ export function fillAt(f: VecFrame, width: number, height: number, x: number, y:
   const { wall, w, h, s } = mk;
   const sx = Math.round(x * s + 1), sy = Math.round(y * s + 1);
   if (sx <= 0 || sy <= 0 || sx >= w - 1 || sy >= h - 1) return { error: 'leak' };
-  if (wall[sy * w + sx]) return { error: 'line' };
+  if (wall[sy * w + sx]) return gap > 0 ? fillAt(f, width, height, x, y, Math.floor(gap / 2)) : { error: 'line' };
   const area = new Uint8Array(w * h);
   const count = flood(wall, area, w, h, sx, sy);
   if (count < 0) return { error: 'leak' };
@@ -198,6 +200,6 @@ function areaRings(area: Uint8Array, w: number, h: number, s: number, gap: numbe
   const grown = grow(area, w, h, Math.max(1, Math.ceil((gap + 1.5) * s)));
   // a tolerance over one mask pixel takes out the staircase, and one corner-cutting pass rounds what is left
   return trace(grown, w, h)
-    .map((r) => chaikin(simplify(r.map(([px, py]): [number, number] => [(px - 1) / s, (py - 1) / s]), 1.1 / s, true)))
+    .map((r) => chaikin(simplify(r.map(([px, py]): [number, number] => [(px - 1) / s, (py - 1) / s]), 1.1 / s, true), 2 / s))
     .filter((r) => r.length >= 3);
 }
