@@ -2,6 +2,20 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.87.1 · 2026-12-17
+
+The fill bug from issue #99, and the Layers panel and Frames bugs from the FormAI Discord bug-report channel.
+
+### Fixed
+- Fill (K) inside shapes drawn with the Line tool cut long diagonals across the corners. The fill now reaches every corner. (#99)
+- With Large gaps, clicking Fill in a narrow area, such as a thin strip between two lines, did nothing. Fill now finds the area.
+- Ctrl-click and Shift-click in the Layers panel now select those layers' contents on the Stage too, so Group, Duplicate and the other commands act on all of them. Picked rows are easier to see, and right-clicking one keeps the others picked. On a Mac, Ctrl-click picks a layer instead of opening the menu.
+- The Layers panel's right-click menu now has Group and Ungroup, the same as Ctrl+G and Shift+Ctrl+G, which make the Timeline's groups. Folders stay as they are.
+- Duplicate Layer copies every picked layer. A layer inside an opened group gets Duplicate, and a folder's menu gets Duplicate Folder, which copies the folder with all its layers.
+- On the main Stage in Frames, Add, Subtract, Clip, Merge, Blend and Weld were always greyed out. With a Vector drawing picked, they now act on all of its shapes, and Split opens Edit Points so you can press the point to split at.
+- In Keyframe and Perform, several objects picked with Shift showed no outline. They now show the same outline as in Compose, without the scale and turn handles.
+- Choosing the Brush or the Pen and pressing Done without drawing left an empty Vector Drawing layer, with a box the size of the canvas that blocked picking anything under it. Done now removes that drawing and its layer. A Vector drawing with nothing drawn never covers the Stage.
+
 ## 0.87.0 · 2026-12-15
 
 Fixes from a full pass over the Linux build: the installed package was started and every command, control and desktop feature was used.
