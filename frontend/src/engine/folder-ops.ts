@@ -4,6 +4,7 @@
 // Pure, no DOM.
 import { OpError } from './ops';
 import { uid } from './model';
+import { cloneTrack } from './track-ops';
 import type { Animated, FxInst } from './keys';
 import type { FolderFilter, Highlight, LayerFolder, Movie, Track } from './types';
 
@@ -133,6 +134,20 @@ export function moveFolder(m: Movie, id: string, to: number): Movie {
 }
 
 /** Removes the folder; its layers stay where they are. */
+/** A copy of the folder and of every layer in it, placed above the folder. */
+export function duplicateFolder(m: Movie, id: string): { movie: Movie; id: string } {
+  const f = folderById(m, id);
+  if (!f) throw new OpError('That folder no longer exists.');
+  const first = m.tracks.findIndex((t) => t.folder === id);
+  if (first < 0) throw new OpError('The folder has no layers to copy.');
+  const nid = uid('fd');
+  const copies = folderMembers(m, id).map((t) => ({ ...cloneTrack(t), folder: nid }));
+  const tracks = [...m.tracks];
+  tracks.splice(first, 0, ...copies);
+  const name = f.name.endsWith(' copy') ? f.name : `${f.name} copy`;
+  return { movie: tidyFolders(withFolders({ ...m, tracks }, [...(m.folders ?? []), { ...f, id: nid, name }])), id: nid };
+}
+
 export function ungroupFolder(m: Movie, id: string): Movie {
   if (!folderById(m, id)) throw new OpError('That folder no longer exists.');
   return withFolders({ ...m, tracks: m.tracks.map((t) => (t.folder === id ? setFolderField(t, null) : t)) }, (m.folders ?? []).filter((f) => f.id !== id));

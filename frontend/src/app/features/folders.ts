@@ -2,7 +2,7 @@
 // own menu gets for folders. The folder model and its ops are engine/folder-ops.ts; the rows are ui/layers-tree.ts.
 import type { FeatureKit } from '../feature-kit';
 import {
-  deleteFolder, FOLDER_FILTERS, folderById, folderCount, folderOf, leaveFolder, newFolder, renameFolder, setFolderFilter,
+  deleteFolder, duplicateFolder, FOLDER_FILTERS, folderById, folderCount, folderOf, leaveFolder, newFolder, renameFolder, setFolderFilter,
   setFolderLayers, setFolderOpacity, tidyFolders, ungroupFolder,
 } from '../../engine/folder-ops';
 import type { FolderFilter } from '../../engine/types';
@@ -119,6 +119,11 @@ export function installFolders(kit: FeatureKit, layers: LayersTree, layerOf: () 
       run: () => { const id = folderId(); if (id) engine.run('Folder Color Filter', (m) => setFolderFilter(m, id, null)); },
     },
     {
+      id: 'folder-duplicate', label: 'Duplicate Folder', enabled: () => !!folderId(), mutates: true, group: 'Edit',
+      description: 'Copies the folder with every layer in it, above the folder.',
+      run: () => { const id = folderId(); if (id) engine.run('Duplicate Folder', (m) => duplicateFolder(m, id).movie); },
+    },
+    {
       id: 'folder-ungroup', label: 'Ungroup Folder', enabled: () => !!folderId(), mutates: true, group: 'Edit',
       description: 'Removes the folder and leaves its layers where they are.',
       run: () => { const id = folderId(); if (id) engine.run('Ungroup Folder', (m) => ungroupFolder(m, id)); },
@@ -133,7 +138,7 @@ export function installFolders(kit: FeatureKit, layers: LayersTree, layerOf: () 
   const OPACITY_MENU: MenuItem = { label: 'Opacity', items: OPACITIES.map((p) => `folder-opacity-${p}`) };
   const FILTER_MENU: MenuItem = { label: 'Color Filter', items: [...FOLDER_FILTERS.map((c) => `folder-filter-${c}`), '-', 'folder-filter-none'] };
   const menu = new PopupMenu(commands, null, true);
-  menu.setItems(['folder-rename', '-', 'folder-hide', 'folder-lock', 'folder-pin', '-', OPACITY_MENU, FILTER_MENU, '-', 'folder-new', 'folder-ungroup', 'folder-delete']);
+  menu.setItems(['folder-rename', 'folder-duplicate', '-', 'folder-hide', 'folder-lock', 'folder-pin', '-', OPACITY_MENU, FILTER_MENU, '-', 'folder-new', 'folder-ungroup', 'folder-delete']);
   menu.onClose = () => { setTimeout(() => { menuFolder = null; }, 0); };
 
   return {

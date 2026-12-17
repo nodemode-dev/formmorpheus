@@ -86,7 +86,9 @@ export class LayersTree {
       const n = this.nodeOf(e.target);
       if (!n || !this.hooks) return;
       e.preventDefault();
-      this.activate(n);
+      if (e.ctrlKey && e.button === 0) { this.click(e); return; }
+      const inPick = layerPick.size > 0 && (n.track.id === this.activeId() || layerPick.has(n.track.id));
+      if (!inPick) { layerPick.clear(); this.activate(n); }
       this.hooks.layerMenu(n.track.id, e.clientX, e.clientY, !!n.group);
     });
     this.list.addEventListener('pointerdown', (e) => this.down(e));
@@ -195,14 +197,25 @@ export class LayersTree {
     if (act === 'pin') { this.engine.view((m) => setLayerPinned(m, tr.id, !tr.pinned)); this.schedule(); return; }
     // Ctrl or Cmd picks a layer too (or lets it go) without moving the active one; Shift picks every layer from the
     // active one to this one. Picked layers show their channels in the Timeline with the active and the ticked ones
-    if (e.ctrlKey || e.metaKey) { if (tr.id !== this.activeId()) layerPick.toggle(tr.id); return; }
+    if (e.ctrlKey || e.metaKey) { if (tr.id !== this.activeId()) { layerPick.toggle(tr.id); this.selectPicked(); } return; }
     if (e.shiftKey) {
       const order = Array.from(this.nodes.keys());
       const a = order.indexOf(this.activeId() ?? ''), b = order.indexOf(tr.id);
-      if (a >= 0 && b >= 0) { layerPick.set(order.slice(Math.min(a, b), Math.max(a, b) + 1).filter((id) => id !== order[a])); return; }
+      if (a >= 0 && b >= 0) { layerPick.set(order.slice(Math.min(a, b), Math.max(a, b) + 1).filter((id) => id !== order[a])); this.selectPicked(); return; }
     }
     layerPick.clear();
     this.activate(n);
+  }
+
+  /** The blocks at the Playhead of the active layer and every picked one, selected together on the Stage. */
+  private selectPicked(): void {
+    const ids: string[] = [];
+    for (const id of [this.activeId(), ...layerPick.ids()]) {
+      const n = id ? this.nodes.get(id) : null;
+      const c = n && !n.group ? this.blockAt(n) : null;
+      if (c && !ids.includes(c.id)) ids.push(c.id);
+    }
+    if (ids.length) this.engine.select(ids, this.engine.selection.track);
   }
 
   private toggleQuiet(id: string, on: boolean): void { if (on) this.open.add(id); else this.open.delete(id); }
