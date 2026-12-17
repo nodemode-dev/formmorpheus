@@ -2,6 +2,28 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.88.0 · 2026-12-17
+
+The second round from the FormAI Discord bug-report channel: the Objects panel, and panels you can work with a pen or a finger.
+
+### Fixed
+- Group and Group Picked in the Objects panel made empty groups. They now take whatever you picked: object layers and groups, the base layer, and strokes, fills and paths (Ctrl or Shift picks more). Strokes, fills and paths go onto a new layer inside the group, and so do the base layer's. New Object Group makes an empty group only when nothing is picked.
+- Group Picked now works for the base layer, for strokes and for paths, and the layers no longer have to sit side by side.
+- The base layer has its Eye and Lock, which the Stage, the editor and SVG export obey. Its Mask shows but stays off, because nothing is under the base layer to clip to.
+- The repeated "1-10 Frames" row at the top of Objects is gone: the drawing's name moves into the header.
+- The Layer, Group, Group Picked and Delete buttons stay in view while you scroll Objects.
+
+### Added
+- Drag and drop in Objects, with a mouse, a pen or a finger: drop a layer or group into a group, or above or below another one; drop strokes, fills and paths onto any layer, onto the base layer, or into a group. Dragging something picked carries everything picked.
+- Each object layer and group folds and unfolds.
+- Double-click a layer or group in Objects to pick everything in it on the Stage. Double-click a layer of the frame grid to pick all its blocks.
+- A Delete button in Objects removes the picked layers and groups, or the picked strokes, fills and paths.
+- The vertical tools column now shows in Dream as well as Frames, and the Board's drawing layout has a vertical pen, eraser and camera strip.
+- In Frames, Layers and Properties each fold to their header with the arrow at their top.
+- The right column in Frames and the Build panel widen and narrow from their inner edge. Double-click the edge to reset.
+- Scrollbars you can drag, for pens and fingers, on the Timeline (across and down), the frame grid, Layers and Properties.
+- A pen slide on the Timeline's ruler zooms time. A thin strip at the Timeline's right edge changes the track height when you drag it up or down; double-click it to reset.
+
 ## 0.87.1 · 2026-12-17
 
 The fill bug from issue #99, and the Layers panel and Frames bugs from the FormAI Discord bug-report channel.
