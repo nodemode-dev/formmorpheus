@@ -10,7 +10,7 @@ export interface ObjNode { layer: VecObjLayer | null; children: ObjNode[] }
 
 export const objLayers = (doc: VectorDoc): VecObjLayer[] => doc.layers ?? [];
 
-export const hasObjLayers = (doc: VectorDoc | undefined): boolean => !!doc?.layers?.length;
+export const hasObjLayers = (doc: VectorDoc | undefined): boolean => !!doc?.layers?.length || !!doc?.base;
 
 export function objOf(doc: VectorDoc, item: { obj?: string }): string {
   const id = item.obj;
@@ -49,6 +49,7 @@ export function objRows(doc: VectorDoc): Array<{ layer: VecObjLayer | null; dept
 
 /** Whether an item is hidden or locked through its layer or any group above it. */
 export function objState(doc: VectorDoc, objId: string): { hidden: boolean; locked: boolean } {
+  if (objId === BASE_OBJ) return { hidden: !!doc.base?.hidden, locked: !!doc.base?.locked };
   let hidden = false, locked = false;
   const byId = new Map(objLayers(doc).map((l) => [l.id, l]));
   let l = objId ? byId.get(objId) : undefined;
@@ -183,6 +184,73 @@ export function groupObjs(doc: VectorDoc, ids: string[], name: string): { doc: V
   return { doc: withLayers(doc, out), id: gid };
 }
 
+/** The base layer's own Eye and Lock. */
+export function patchBase(doc: VectorDoc, patch: { hidden?: boolean; locked?: boolean }): VectorDoc {
+  const base: { hidden?: true; locked?: true } = { ...doc.base };
+  for (const k of ['hidden', 'locked'] as const) {
+    if (patch[k] === undefined) continue;
+    if (patch[k]) base[k] = true;
+    else delete base[k];
+  }
+  const next: VectorDoc = { ...doc, base };
+  if (!Object.keys(base).length) delete next.base;
+  return next;
+}
+
+/** What the Objects panel picked to group: layers and groups, the base layer, and strokes, fills and paths of one drawing. */
+export interface ObjPick { layers: string[]; base: boolean; refs: VecRef[]; frame: number }
+
+/**
+ * A new group holding everything picked: each picked layer or group (one inside another picked one goes with it), a new
+ * layer with all of the base layer's items when the base layer is picked, and a new layer with the picked strokes, fills
+ * and paths of that drawing. The group sits where the uppermost picked layer was, in that layer's group.
+ */
+export function groupPick(doc: VectorDoc, pick: ObjPick, names: { group: string; base: string; items: string }): { doc: VectorDoc; id: string } {
+  const all = objLayers(doc);
+  const ids = pick.layers.filter((id) => all.some((l) => l.id === id));
+  const outer = ids.filter((id) => !ids.some((o) => o !== id && under(doc, id, o)));
+  if (!outer.length && !pick.base && !pick.refs.length) throw new OpError('Pick layers, groups, strokes, fills or paths to group.');
+  const top = outer.map((id) => need(doc, id)).sort((a, b) => all.indexOf(b) - all.indexOf(a))[0];
+  let next = addObjLayer(doc, names.group, top ? { above: top.id } : {});
+  const gid = next.id;
+  let d = next.doc;
+  const at = (id: string): number => all.findIndex((l) => l.id === id);
+  for (const id of outer.slice().sort((a, b) => at(a) - at(b))) d = nestObj(d, id, gid);
+  if (pick.base) {
+    next = addObjLayer(d, names.base, { parent: gid });
+    const to = next.id;
+    d = mapItems(next.doc, (x) => (objOf(next.doc, x) === BASE_OBJ ? moved(x, to) : x));
+  }
+  if (pick.refs.length && d.frames[pick.frame]) {
+    next = addObjLayer(d, names.items, { parent: gid });
+    const to = next.id, nd = next.doc;
+    d = { ...nd, frames: nd.frames.map((f, k) => (k === pick.frame ? assignItems(nd, f, pick.refs, to) : f)) };
+  }
+  return { doc: d, id: gid };
+}
+
+/** Moves a layer or group into a group (at its top), or beside another layer or group, above or below it. */
+export function placeObj(doc: VectorDoc, id: string, at: { into: string | null } | { beside: string; above: boolean }): VectorDoc {
+  if ('into' in at) return nestObj(doc, id, at.into);
+  if (at.beside === id) return doc;
+  const t = need(doc, at.beside);
+  if (under(doc, at.beside, id)) throw new OpError('A group cannot go inside itself.');
+  const l = { ...need(doc, id) };
+  if (t.parent) l.parent = t.parent;
+  else delete l.parent;
+  const layers = objLayers(doc).filter((x) => x.id !== id);
+  const k = layers.findIndex((x) => x.id === t.id);
+  layers.splice(at.above ? k + 1 : k, 0, l);
+  return withLayers(doc, layers);
+}
+
+/** The strokes, fills and paths of one drawing under a layer, or under every layer inside a group. */
+export function itemsUnder(doc: VectorDoc, f: VecFrame, objId: string): VecRef[] {
+  const l = objId ? objLayers(doc).find((x) => x.id === objId) : undefined;
+  if (!l?.group) return itemsOn(doc, f, objId);
+  return objLayers(doc).filter((x) => !x.group && under(doc, x.id, l.id)).flatMap((x) => itemsOn(doc, f, x.id));
+}
+
 /** The group's layers and groups take its place, and the group is gone. */
 export function ungroupObj(doc: VectorDoc, id: string): VectorDoc {
   const g = need(doc, id);
@@ -237,7 +305,7 @@ export function paintTree(doc: VectorDoc, f: VecFrame): PaintNode[] {
   const walk = (nodes: ObjNode[]): PaintNode[] => {
     const out: PaintNode[] = [];
     for (const n of nodes) {
-      if (n.layer?.hidden) continue;
+      if (n.layer ? n.layer.hidden : doc.base?.hidden) continue;
       const id = n.layer?.id ?? BASE_OBJ;
       if (n.layer?.group) out.push({ frame: null, children: walk(n.children), clip: !!n.layer.clip, id });
       else out.push({ frame: frameOn(doc, f, id), children: [], clip: !!n.layer?.clip, id });

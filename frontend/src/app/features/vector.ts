@@ -5,7 +5,7 @@ import { editFrame, frameSvg, insertDrawing, vecIndexAt, vecStarts, withDoc } fr
 import { srcFrame } from '../../engine/retime';
 import type { Content } from '../../engine/types';
 import type { VecObjLayer, VectorDoc } from '../../engine/vector-types';
-import { addObjLayer, assignItems, groupObjs, nestObj, nextObjName, objLayers, patchObj, removeObj, shiftObj, ungroupObj } from '../../engine/vector-objects';
+import { addObjLayer, assignItems, groupPick, nestObj, nextObjName, objLayers, patchBase, patchObj, removeObj, shiftObj, ungroupObj } from '../../engine/vector-objects';
 import { findContent } from '../../engine/transform';
 import { vecObjects } from '../../ui/vector-objects-state';
 import { promptName } from '../../ui/dialogs';
@@ -122,9 +122,26 @@ export function installVector(kit: FeatureKit): VectorKit {
     enabled: () => !!objLayer(), checked: () => !!objLayer()?.l[k],
     run: () => { const o = objLayer(); if (o) docRun(label, o.c, (d) => patchObj(d, o.l.id, { [k]: !o.l[k] })); },
   });
+  const frameOf = (c: Content): number => (c.vec ? vecIndexAt(c.vec, srcFrame(c, engine.frame - c.start)) : -1);
+  const hasPick = (c: Content): boolean => vecObjects.chosen(c.id).length > 0 || vecObjects.picked(c.id).length > 0;
+  const groupPicked = (c: Content): void => {
+    if (!c.vec) return;
+    const chosen = vecObjects.chosen(c.id), doc = c.vec;
+    const word = (n: number): string => tf('Object Layer {n}', { n: String(n) });
+    const first = nextObjName(doc, word);
+    const second = word(Number(first.replace(/\D+/g, '')) + 1 || 2);
+    let made = '';
+    const pick = { layers: chosen.filter((id) => id !== ''), base: chosen.includes(''), refs: vecObjects.picked(c.id), frame: frameOf(c) };
+    if (docRun('Group Object Layers', c, (d) => { const r = groupPick(d, pick, { group: nextGroupName(d), base: first, items: pick.base ? second : first }); made = r.id; return r.doc; }) && made) {
+      vecObjects.setPicked(null, []);
+      vecObjects.setChosen(c.id, [made]);
+      vecObjects.setFolded(c.id, made, false);
+    }
+  };
   const addLayer = (group: boolean): void => {
     const c = objContent();
     if (!c?.vec) return;
+    if (group && hasPick(c)) { groupPicked(c); return; }
     const at = objLayers(c.vec).find((x) => x.id === objId(c));
     let made = '';
     const name = group ? nextGroupName(c.vec) : nextObjName(c.vec, (n) => tf('Object Layer {n}', { n: String(n) }));
@@ -144,15 +161,38 @@ export function installVector(kit: FeatureKit): VectorKit {
     { id: 'vobj-new-group', label: 'New Object Group', mutates: true, group: 'Edit', enabled: () => !!objContent(), description: 'Adds an empty object group to the Vector drawing, to hold object layers.', run: () => addLayer(true) },
     {
       id: 'vobj-group', label: 'Group Object Layers', mutates: true, group: 'Edit',
-      description: 'Puts the object layers picked in the Objects panel (Ctrl or Shift picks more) into a new group.',
-      enabled: () => { const c = objContent(); return !!c && vecObjects.chosen(c.id).length > 0; },
+      description: 'Puts what is picked in the Objects panel (Ctrl or Shift picks more) into a new group: object layers and groups, the base layer, and strokes, fills and paths, which go on a new layer inside it.',
+      enabled: () => { const c = objContent(); return !!c && hasPick(c); },
+      run: () => { const c = objContent(); if (c) groupPicked(c); },
+    },
+    {
+      id: 'vobj-delete-picked', label: 'Delete Picked Objects', mutates: true, group: 'Edit',
+      description: 'Deletes what is picked in the Objects panel: object layers and groups (their strokes go to the base layer), or else the picked strokes, fills and paths of this drawing.',
+      enabled: () => { const c = objContent(); return !!c && (vecObjects.chosen(c.id).some((id) => id !== '') || vecObjects.picked(c.id).length > 0); },
       run: () => {
         const c = objContent();
         if (!c?.vec) return;
-        let made = '';
-        const ids = vecObjects.chosen(c.id), name = nextGroupName(c.vec);
-        if (docRun('Group Object Layers', c, (d) => { const r = groupObjs(d, ids, name); made = r.id; return r.doc; }) && made) vecObjects.setChosen(c.id, [made]);
+        const ids = vecObjects.chosen(c.id).filter((id) => id !== '');
+        if (ids.length) {
+          if (docRun('Delete Object Layer', c, (d) => ids.reduce((x, id) => (objLayers(x).some((l) => l.id === id) ? removeObj(x, id) : x), d))) {
+            vecObjects.setChosen(c.id, []);
+            if (ids.includes(vecObjects.active(c.id))) vecObjects.setActive(c.id, '');
+          }
+          return;
+        }
+        const refs = new Set(vecObjects.picked(c.id).map((r) => r.id)), i = frameOf(c);
+        if (i < 0 || !refs.size) return;
+        const keep = <T extends { id: string }>(xs: T[]): T[] => xs.filter((x) => !refs.has(x.id));
+        if (engine.run('Delete', (m) => editFrame(m, c.id, i, (fr) => ({ ...fr, strokes: keep(fr.strokes), fills: keep(fr.fills), ...(fr.paths ? { paths: keep(fr.paths) } : {}) })))) vecObjects.setPicked(null, []);
       },
+    },
+    {
+      id: 'vobj-base-hide', label: 'Hide Base Layer', mutates: true, group: 'Edit', enabled: () => !!objContent(), checked: () => !!objContent()?.vec?.base?.hidden,
+      run: () => { const c = objContent(); if (c?.vec) docRun(c.vec.base?.hidden ? 'Show Base Layer' : 'Hide Base Layer', c, (d) => patchBase(d, { hidden: !d.base?.hidden })); },
+    },
+    {
+      id: 'vobj-base-lock', label: 'Lock Base Layer', mutates: true, group: 'Edit', enabled: () => !!objContent(), checked: () => !!objContent()?.vec?.base?.locked,
+      run: () => { const c = objContent(); if (c?.vec) docRun(c.vec.base?.locked ? 'Unlock Base Layer' : 'Lock Base Layer', c, (d) => patchBase(d, { locked: !d.base?.locked })); },
     },
     { id: 'vobj-ungroup', label: 'Ungroup Objects', mutates: true, group: 'Edit', enabled: () => !!objLayer()?.l.group, run: () => { const o = objLayer(); if (o) docRun('Ungroup Objects', o.c, (d) => ungroupObj(d, o.l.id)); } },
     {
