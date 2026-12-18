@@ -47,6 +47,7 @@ import {
 import { styleKind } from '../engine/vector-style-kinds';
 import { fillBox, gradInBox, strokeGeo, type Box } from '../engine/vector-style-draw';
 import { artOf } from '../engine/vector-style-stamps';
+import { isSteadyMode, steadyStep } from '../engine/steady';
 import { pathBoxOf } from '../engine/vector-paths';
 import { laneOf as keyLaneOf } from '../engine/keys';
 import * as keyOps from '../engine/key-ops';
@@ -139,7 +140,7 @@ type Drag =
   | { kind: 'marquee'; from: [number, number]; to: [number, number]; pointer: number; add: boolean }
   | { kind: 'bend'; stroke: VecStroke; at: number; reach: number; from: [number, number]; pointer: number }
   /** A gradient handle on the Stage: the start or centre (`a`), the end or radius (`b`), a radial one's focus (`f`). */
-  | { kind: 'grad'; which: 'a' | 'b' | 'f'; target: GradTarget; pointer: number; merge: string };
+  | { kind: 'grad'; which: 'a' | 'b' | 'f'; target: GradTarget; pointer: number; merge: string; off: [number, number] };
 
 /** The gradient the on-Stage handles edit: a palette style's (in fractions of the item's box) or a path's own. */
 type GradTarget = { mode: 'style'; n: number; grad: VecGradient; box: Box } | { mode: 'path'; id: string; grad: VecGradient; box: Box };
@@ -336,7 +337,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     this.layout = new VecWorkspace(this.bar, host, (e) => this.barClick(e));
     const pal = this.palHost();
     this.palPanel = new PalettePanel(pal);
-    this.stylePanel = new StylePanel({ ...pal, focus: () => this.palPanel.focus ?? this.lineN ?? this.fillN, pickArt: (n, anchor) => this.pickArt(n, anchor) });
+    this.stylePanel = new StylePanel({ ...pal, focus: () => this.palPanel.focus ?? this.lineN ?? this.fillN, pickArt: (n, anchor) => this.pickArt(n, anchor), refreshArt: (n) => this.refreshArt(n) });
     this.palPanel.onFocus = () => this.patchBar();
     this.objPanel = new ObjectsPanel(() => this.content(), (label, fn) => { const c = this.content(); return !!c && this.engine.run(label, (mv) => withDoc(mv, c.id, fn)); });
     const dock = this.layout.dock;
@@ -698,12 +699,24 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
         const i = Math.max(0, vecIndexAt(v.vec, srcFrame(v, Math.max(0, Math.min(v.duration - 1, this.engine.frame - v.start)))));
         const art = v.vec ? artOf(v.vec.frames[i]) : null;
         if (!art) { toast(t('That drawing is empty at the Playhead.'), 'info', { ms: 1800 }); return; }
-        this.docRun('Stamp From Drawing', (doc) => patchStyle(doc, n, { art }));
+        const from = v.vec ? { c: v.id, f: v.vec.frames[i].id } : undefined;
+        this.docRun('Stamp From Drawing', (doc) => patchStyle(doc, n, { art, artFrom: from }));
       });
       return r.el;
     });
     this.artPop.body.replaceChildren(...rows);
     this.artPop.showFor(anchor, 'below');
+  }
+
+  /** Style `n`'s stamp copied again from the drawing it was taken from, as that drawing is now: one undo step. */
+  private refreshArt(n: number): void {
+    const m = this.engine.movie, from = styleMap(this.content()?.vec)?.get(n)?.artFrom;
+    if (!m || !from) return;
+    const fr = findContent(m, from.c)?.vec?.frames.find((x) => x.id === from.f);
+    if (!fr) { toast(t('The drawing this stamp was taken from is no longer in the movie.'), 'info', { ms: 2200 }); return; }
+    const art = artOf(fr);
+    if (!art) { toast(t('The drawing this stamp was taken from is empty now.'), 'info', { ms: 2200 }); return; }
+    this.docRun('Refresh Stamp', (doc) => patchStyle(doc, n, { art }));
   }
 
   /** The gradient the handles on the Stage edit: the first picked item's, through its style or its own. */
@@ -734,21 +747,42 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     return { a: [q2.x1, q2.y1], b: [q2.x2, q2.y2], f: g.grad.type === 'radial' ? [q2.fx, q2.fy] : null };
   }
 
+  /** Where the handles show: an end on a transform box handle moves 16 screen pixels inward along the line. */
+  private gradShown(c: Content, f: VecFrame, g: GradTarget, px: number): { a: [number, number]; b: [number, number]; f: [number, number] | null; ta: [number, number]; tb: [number, number] } {
+    const h = this.gradPoints(g);
+    const box = this.tool === 'select' && this.picked.length ? this.pickBox(c, f) : null;
+    const hs = box ? this.boxHandles(box, px) : [];
+    const d = this.drag?.kind === 'grad' ? this.drag : null;
+    const place = (p: [number, number], to: [number, number], which: 'a' | 'b'): [number, number] => {
+      if (d && d.which === which) return [p[0] - d.off[0], p[1] - d.off[1]];
+      if (!hs.some(([x, y]) => Math.hypot(x - p[0], y - p[1]) < 12 * px)) return p;
+      const dx = to[0] - p[0], dy = to[1] - p[1], l = Math.hypot(dx, dy);
+      if (l < 1e-6) return [p[0], p[1] + 16 * px];
+      const k = Math.min(16 * px, l / 3) / l;
+      return [p[0] + dx * k, p[1] + dy * k];
+    };
+    return { a: place(h.a, h.b, 'a'), b: place(h.b, h.a, 'b'), f: h.f, ta: h.a, tb: h.b };
+  }
+
   private drawGradHandles(ctx: CanvasRenderingContext2D, c: Content, f: VecFrame, px: number, accent: string): void {
     const g = this.drag?.kind === 'grad' ? this.gradTarget(c, f) ?? this.drag.target : this.gradTarget(c, f);
     if (!g) return;
-    const h = this.gradPoints(g);
+    const h = this.gradShown(c, f, g, px);
     ctx.save();
     ctx.lineWidth = 1.5 * px;
     ctx.strokeStyle = accent;
     if (g.grad.type === 'radial') {
       ctx.setLineDash([4 * px, 3 * px]);
       ctx.beginPath();
-      ctx.arc(h.a[0], h.a[1], Math.hypot(h.b[0] - h.a[0], h.b[1] - h.a[1]), 0, Math.PI * 2);
+      ctx.arc(h.ta[0], h.ta[1], Math.hypot(h.tb[0] - h.ta[0], h.tb[1] - h.ta[1]), 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    ctx.beginPath(); ctx.moveTo(h.a[0], h.a[1]); ctx.lineTo(h.b[0], h.b[1]); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(h.ta[0], h.ta[1]); ctx.lineTo(h.tb[0], h.tb[1]); ctx.stroke();
+    for (const [p, at] of [[h.a, h.ta], [h.b, h.tb]] as const) {
+      if (p[0] === at[0] && p[1] === at[1]) continue;
+      ctx.beginPath(); ctx.arc(at[0], at[1], 2.5 * px, 0, Math.PI * 2); ctx.fillStyle = accent; ctx.fill();
+    }
     const dot = (p: [number, number], color: string, square: boolean): void => {
       const r = 6 * px;
       ctx.fillStyle = color;
@@ -773,16 +807,18 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
   private gradDown(c: Content, f: VecFrame, at: [number, number], px: number, pointer: number): boolean {
     const g = this.gradTarget(c, f);
     if (!g) return false;
-    const h = this.gradPoints(g), near = (p: [number, number] | null): boolean => !!p && Math.hypot(p[0] - at[0], p[1] - at[1]) <= 9 * px;
+    const h = this.gradShown(c, f, g, px), near = (p: [number, number] | null): boolean => !!p && Math.hypot(p[0] - at[0], p[1] - at[1]) <= 9 * px;
     const which = near(h.f) ? 'f' : near(h.b) ? 'b' : near(h.a) ? 'a' : null;
     if (!which) return false;
-    this.drag = { kind: 'grad', which, target: g, pointer, merge: `grad-${++gradSeq}` };
+    const off: [number, number] = which === 'a' ? [h.ta[0] - h.a[0], h.ta[1] - h.a[1]] : which === 'b' ? [h.tb[0] - h.b[0], h.tb[1] - h.b[1]] : [0, 0];
+    this.drag = { kind: 'grad', which, target: g, pointer, merge: `grad-${++gradSeq}`, off };
     return true;
   }
 
   /** A gradient handle dragged to `at`: live, one undo step for the whole drag. */
-  private gradMove(c: Content, i: number, d: Extract<Drag, { kind: 'grad' }>, at: [number, number]): void {
+  private gradMove(c: Content, i: number, d: Extract<Drag, { kind: 'grad' }>, pointerAt: [number, number]): void {
     const t0 = d.target, b = t0.box, g0 = t0.grad;
+    const at: [number, number] = [pointerAt[0] + d.off[0], pointerAt[1] + d.off[1]];
     const u = (b.w ? (at[0] - b.x) / b.w : 0), v = (b.h ? (at[1] - b.y) / b.h : 0);
     let g: VecGradient;
     if (d.which === 'a') {
@@ -1570,16 +1606,10 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
         const strength = Number(this.smoothIn.value) / 100;
         const mode = this.steadyIn.value;
         const prevX = d.sx, prevY = d.sy;
-        if (mode === 'rope') {
-          // the line follows only once the pen is a rope length away, and then stays that far behind it
-          const rope = strength * 36 * px, dx = at[0] - d.sx, dy = at[1] - d.sy, dist = Math.hypot(dx, dy);
-          if (dist > rope) { d.sx += (dx / dist) * (dist - rope); d.sy += (dy / dist) * (dist - rope); }
-        } else {
-          // a pull of the drawn point toward the pen: a higher Smooth trails further behind, taking out the shake
-          const k = mode === 'off' ? 1 : 1 - strength * 0.85;
-          d.sx += (at[0] - d.sx) * k;
-          d.sy += (at[1] - d.sy) * k;
-        }
+        const sp = { x: d.sx, y: d.sy };
+        steadyStep(sp, at[0], at[1], strength, isSteadyMode(mode) ? mode : 'smooth', px);
+        d.sx = sp.x;
+        d.sy = sp.y;
         const n = d.pts.length;
         if (Math.hypot(d.sx - d.pts[n - 3], d.sy - d.pts[n - 2]) < 0.75 * px) continue;
         let pr = ev.pressure || 0.5;

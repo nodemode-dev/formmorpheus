@@ -1,4 +1,3 @@
-import type { Content } from '../engine/types';
 import type { VecGradient, VecStyle } from '../engine/vector-types';
 import { colorChannels, colorKeyed, hexRgb, paletteAt, patchStyle, styleMap } from '../engine/vector-palette';
 import { styleKind, styleKinds, type StyleGroup, type StyleKind, type StyleParam } from '../engine/vector-style-kinds';
@@ -21,6 +20,8 @@ export interface StyleHost extends PaletteHost {
   focus(): number | null;
   /** Lists the drawings a stamp can be taken from, next to `anchor`; the pick becomes style `n`'s stamp. */
   pickArt(n: number, anchor: HTMLElement): void;
+  /** Copies style `n`'s stamp again from the drawing it was taken from. */
+  refreshArt(n: number): void;
 }
 
 /**
@@ -45,6 +46,7 @@ export class StylePanel {
   private readonly gradBox: HTMLElement;
   private readonly grad: GradStops;
   private readonly artBox: HTMLElement;
+  private readonly artRefresh: HTMLButtonElement;
   private shown: VecStyle | null = null;
   private tileColor = '';
   private tileTimer = 0;
@@ -58,7 +60,7 @@ export class StylePanel {
 <div class="fm-sty-row"><span class="fm-sty-sw"></span><label class="fm-vec-num fm-sty-alpha" title="${t('Opacity of everything that uses this style')}"><span>${t('Opacity')}</span><input type="range" min="0" max="100" step="1" data-v="alpha"></label><button class="fm-vec-btn fm-sty-key" type="button" title="${t('Key this color at the Playhead, so it can change over time')}" aria-label="${t('Key Color at Playhead')}">${icon('genKey', 14)}</button></div>
 <div class="fm-sty-params"></div>
 <div class="fm-sty-grad"><p class="fm-sty-hint">${t('Drag the gradient handles on the Stage to set its direction, centre and focus.')}</p></div>
-<div class="fm-sty-art"><button class="fm-vec-txt" type="button" data-act="artpick">${t('Take Shapes From a Drawing...')}</button></div>
+<div class="fm-sty-art"><button class="fm-vec-txt" type="button" data-act="artpick">${t('Take Shapes From a Drawing...')}</button><button class="fm-vec-txt" type="button" data-act="artrefresh" title="${t('Copy the shapes again from the drawing this stamp was taken from')}" hidden>${t('Refresh From Drawing')}</button></div>
 <div class="fm-sty-kinds"></div>
 </div>
 </div>`);
@@ -107,6 +109,8 @@ export class StylePanel {
     this.alpha.addEventListener('change', () => this.host.endGesture());
     this.keyBtn.addEventListener('click', () => { if (this.n) this.host.keyColor(this.n); });
     q(this.root, '[data-act="artpick"]').addEventListener('click', (e) => { if (this.n) this.host.pickArt(this.n, e.currentTarget as HTMLElement); });
+    this.artRefresh = q<HTMLButtonElement>(this.root, '[data-act="artrefresh"]');
+    this.artRefresh.addEventListener('click', () => { if (this.n) this.host.refreshArt(this.n); });
   }
 
   /** The style's color at the Playhead: a key there when its color is keyed, else its own color. */
@@ -204,6 +208,7 @@ export class StylePanel {
       if (g && g.type === 'grad') this.grad.set(g.grad.stops);
     }
     setHidden(this.artBox, k.id !== 'stamp-art');
+    setHidden(this.artRefresh, !s.artFrom);
     if (!was || was.color !== s.color || was.n !== s.n) this.queueTiles(s.color);
   }
 

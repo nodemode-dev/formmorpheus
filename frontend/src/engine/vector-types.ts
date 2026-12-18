@@ -52,6 +52,8 @@ export interface VecStyle {
   p?: Record<string, number | string>;
   grad?: VecGradient;
   art?: Array<{ d: string; color: string }>;
+  /** Where `art` was copied from: the Vector block's id and the drawing's id, for Refresh From Drawing. Not a live link. */
+  artFrom?: { c: string; f: string };
 }
 
 /** A point of an editable path: where it is and its two handles, all in movie pixels (a handle on the point: none). */

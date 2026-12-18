@@ -226,6 +226,7 @@ function vectorDef(c: Obj, kind: string): void {
     if (g) o.grad = g;
     const art = arr(s.art).filter(isObj).filter((a) => typeof a.d === 'string' && a.d.length > 0).slice(0, 200).map((a) => ({ d: (a.d as string).slice(0, 200000), color: color(a.color) }));
     if (art.length) o.art = art;
+    if (art.length && isObj(s.artFrom) && typeof s.artFrom.c === 'string' && s.artFrom.c && typeof s.artFrom.f === 'string' && s.artFrom.f) o.artFrom = { c: s.artFrom.c.slice(0, 200), f: s.artFrom.f.slice(0, 200) };
     return o;
   });
   if (palette.length && !seen.has(0)) palette.unshift({ n: 0, name: '', color: '#ffffff', alpha: 0 });
