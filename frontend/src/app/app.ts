@@ -107,6 +107,7 @@ import { installPropsLibrary } from './features/props-library';
 import { installMyScenes } from './features/my-scenes';
 import { installSceneEffects } from './features/scene-effects';
 import { installEffectAdd } from './features/effect-add';
+import { installLayerFx } from './features/layer-fx';
 import { installCameraMoves } from './features/camera-moves';
 import { installSceneStrip } from './features/scene-strip';
 import { installDepth } from './features/depth';
@@ -1010,8 +1011,9 @@ export function startApp(): void {
   installCharacterViews(kit);
   installPropsLibrary(kit);
   installMyScenes(kit);
-  installSceneEffects(kit);
+  const movieFx = installSceneEffects(kit);
   installEffectAdd(kit);
+  installLayerFx(kit, movieFx);
   installCameraMoves(kit);
   installSceneStrip(kit);
   installDepth(kit);

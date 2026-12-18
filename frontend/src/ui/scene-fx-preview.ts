@@ -8,7 +8,7 @@ type C2 = CanvasRenderingContext2D;
 
 const backdrops = new Map<string, HTMLCanvasElement>();
 
-function backdrop(w: number, h: number): HTMLCanvasElement {
+export function backdrop(w: number, h: number): HTMLCanvasElement {
   const key = `${w}x${h}`;
   const had = backdrops.get(key);
   if (had) return had;
