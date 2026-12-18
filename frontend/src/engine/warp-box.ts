@@ -1,0 +1,150 @@
+// The box a new Warp or Distort lane bends: what the content draws over its whole length, in its own picture space,
+// kept on the lane (options bx, by, bw, bh) when the lane is made. A lane without one (an older movie's) still covers
+// the whole rectangle (warp-draw.ts contentRect), so older movies draw as they did. Pure, no DOM: the ink of painted
+// pictures comes from the caller.
+import type { Content, DrawingLayer, KeyLane, Movie, Track } from './types';
+import { animate } from './keys';
+import { canvasOf } from './canvas';
+import { end, flipIndexAt } from './model';
+import { srcFrame } from './retime';
+import { stageBox } from './shape-ops';
+import { memberMatrix } from './transform';
+import { vectorBox } from './vector-bounds';
+import { boxOptions, contentRect, laneBox, type Rect } from './warp-draw';
+import { updateAny } from './group-inner-ops';
+
+/** Ink bounds of a pixels asset as shares of its size [x0, y0, x1, y1]; null: no ink; undefined: not decoded yet. */
+export type InkOf = (asset: string) => [number, number, number, number] | null | undefined;
+
+type R4 = [number, number, number, number];
+
+const PAD = 2;
+const MAX_SAMPLES = 480;
+const MAX_DEPTH = 8;
+
+function grow(a: R4 | null, b: R4 | null): R4 | null {
+  if (!b) return a;
+  return a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : [b[0], b[1], b[2], b[3]];
+}
+
+/** A picture not decoded yet counts as its whole canvas, so the box never cuts into it. */
+function layersInk(layers: DrawingLayer[], k: Rect, ink: InkOf): R4 | null {
+  let out: R4 | null = null;
+  for (const l of layers) {
+    if (l.group || !l.visible || l.opacity <= 0 || !l.pixels) continue;
+    const f = ink(l.pixels);
+    if (f === null) continue;
+    const s = f ?? [0, 0, 1, 1];
+    out = grow(out, [k.x + s[0] * k.w, k.y + s[1] * k.h, k.x + s[2] * k.w, k.y + s[3] * k.h]);
+  }
+  return out;
+}
+
+function leaf(m: Movie, c: Content, local: number, ink: InkOf, depth: number): R4 | null {
+  const sb = stageBox(c, local + c.start, m);
+  if (sb) { const x = m.width / 2 + sb.cx, y = m.height / 2 + sb.cy; return [x - sb.w / 2, y - sb.h / 2, x + sb.w / 2, y + sb.h / 2]; }
+  switch (c.kind) {
+    case 'image': case 'video': case 'text': {
+      const r = contentRect(c, m);
+      return [r.x, r.y, r.x + r.w, r.y + r.h];
+    }
+    case 'drawing': return layersInk(c.layers, canvasOf(c, m), ink);
+    case 'vector': return vectorBox(c, local);
+    case 'flipbook': {
+      const k = canvasOf(c, m), f = srcFrame(c, local);
+      let out: R4 | null = null;
+      for (const t of c.flip) {
+        if (t.hidden || t.opacity <= 0) continue;
+        const i = flipIndexAt(t, f);
+        if (i >= 0) out = grow(out, layersInk(t.frames[i].layers, k, ink));
+      }
+      return out;
+    }
+    case 'group': return depth < MAX_DEPTH ? members(m, c.tracks, srcFrame(c, local), ink, depth + 1) : null;
+    default: return null;
+  }
+}
+
+/** A group's members at its own frame `f`, each carried into the group's picture space by its own move and scale. */
+function members(m: Movie, tracks: Track[], f: number, ink: InkOf, depth: number): R4 | null {
+  let out: R4 | null = null;
+  for (const t of tracks) {
+    if (t.hidden) continue;
+    const x = t.content.find((q) => f >= q.start && f < end(q));
+    if (!x || x.hidden || x.kind === 'audio' || x.kind === 'adjust') continue;
+    const b = leaf(m, x, f - x.start, ink, depth);
+    if (!b) continue;
+    const s = memberMatrix(m, x, f, animate(x, f - x.start));
+    for (const [u, v] of [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]) {
+      const px = s[0] * u + s[2] * v + s[4], py = s[1] * u + s[3] * v + s[5];
+      out = grow(out, [px, py, px, py]);
+    }
+  }
+  return out;
+}
+
+/**
+ * The box a Warp or Distort made now on `c` covers: the union of what it draws on every frame of the block (a
+ * frame-by-frame drawing that changes size keeps one box, so a keyed bend does not jump from frame to frame),
+ * whole pixels with 2 px to spare, inside the content's rectangle. Null for a picture, a video and text (their
+ * rectangle already is their box), and for a block that draws nothing yet.
+ */
+export function warpBoxOf(m: Movie, c: Content, ink: InkOf): Rect | null {
+  if (c.kind !== 'drawing' && c.kind !== 'flipbook' && c.kind !== 'vector' && c.kind !== 'group' && c.kind !== 'shape') return null;
+  const n = c.kind === 'drawing' ? 1 : Math.max(1, c.duration);
+  const step = Math.max(1, Math.ceil(n / MAX_SAMPLES));
+  let r: R4 | null = null;
+  for (let f = 0; f < n; f += step) r = grow(r, leaf(m, c, f, ink, 0));
+  if (n > 1 && (n - 1) % step) r = grow(r, leaf(m, c, n - 1, ink, 0));
+  if (!r) return null;
+  const o = contentRect(c, m);
+  const x0 = Math.max(o.x, Math.floor(r[0]) - PAD), y0 = Math.max(o.y, Math.floor(r[1]) - PAD);
+  const x1 = Math.min(o.x + o.w, Math.ceil(r[2]) + PAD), y1 = Math.min(o.y + o.h, Math.ceil(r[3]) + PAD);
+  return x1 - x0 >= 1 && y1 - y0 >= 1 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+}
+
+const bends = (l: KeyLane): boolean => l.kind === 'warp' || l.kind === 'distort';
+
+function findIn(tracks: Track[], id: string): Content | null {
+  for (const t of tracks) for (const c of t.content) {
+    if (c.id === id) return c;
+    if (c.kind === 'group') { const f = findIn(c.tracks, id); if (f) return f; }
+  }
+  return null;
+}
+
+/** Tracks already looked through: an edit makes new track objects along its path, so only those are walked again. */
+const seen = new WeakSet<Track>();
+
+/**
+ * A commit hook: every Warp or Distort lane this commit added to a block that was already there gets its box. A lane
+ * that was there before (an older movie's) is left on the whole rectangle; so is a pasted block's, which keeps its own.
+ */
+export function stampWarpBoxes(before: Movie, next: Movie, ink: InkOf): Movie {
+  const want: Content[] = [];
+  const walk = (tracks: Track[]): void => {
+    for (const t of tracks) {
+      if (seen.has(t)) continue;
+      seen.add(t);
+      for (const c of t.content) {
+        if (c.kind === 'group') walk(c.tracks);
+        if (c.keys?.some((l) => bends(l) && !laneBox(l))) want.push(c);
+      }
+    }
+  };
+  walk(next.tracks);
+  let out = next;
+  for (const c of want) {
+    const was = findIn(before.tracks, c.id);
+    if (!was) continue;
+    const fresh = c.keys.filter((l) => bends(l) && !laneBox(l) && !was.keys?.some((q) => q.kind === l.kind));
+    if (!fresh.length) continue;
+    const box = warpBoxOf(out, c, ink);
+    if (!box) continue;
+    const kinds = new Set(fresh.map((l) => l.kind));
+    try {
+      out = updateAny(out, c.id, (x) => ({ ...x, keys: x.keys.map((l) => (kinds.has(l.kind) ? { ...l, options: { ...l.options, ...boxOptions(box) } } : l)) }));
+    } catch { /* a locked track: the commit itself could not have touched it */ }
+  }
+  return out;
+}

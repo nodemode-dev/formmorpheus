@@ -109,6 +109,7 @@ import { installSceneEffects } from './features/scene-effects';
 import { installEffectAdd } from './features/effect-add';
 import { installLayerFx } from './features/layer-fx';
 import { installCameraMoves } from './features/camera-moves';
+import { installWarpBox } from './features/warp-box';
 import { installSceneStrip } from './features/scene-strip';
 import { installDepth } from './features/depth';
 import { installWalkTo } from './features/walk-to';
@@ -1015,6 +1016,7 @@ export function startApp(): void {
   installEffectAdd(kit);
   installLayerFx(kit, movieFx);
   installCameraMoves(kit);
+  installWarpBox(kit);
   installSceneStrip(kit);
   installDepth(kit);
   installWalkTo(kit);

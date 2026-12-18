@@ -7,9 +7,9 @@ import * as keyOps from '../engine/key-ops';
 import * as ops from '../engine/ops';
 import { animate, evalLane, laneOf, warpRows, warpSize, type Animated } from '../engine/keys';
 import { applyTake, Recorder, roomFor } from '../engine/perform';
-import { DISTORT_IDS, contentRect, localToStage, setStagePost, stageToLocal, warpId, warpPoint, type Rect } from '../engine/warp-draw';
+import { DISTORT_IDS, bentRect, contentRect, laneBox, localToStage, setStagePost, stageToLocal, warpId, warpPoint, type Rect } from '../engine/warp-draw';
 import { postMatrix } from '../engine/transform';
-import type { Content } from '../engine/types';
+import type { Content, KeyLane, Movie } from '../engine/types';
 import { el } from './dom';
 
 /** SVG nodes have no `hidden` property, so the attribute is toggled directly. */
@@ -71,12 +71,18 @@ function handlesOf(kind: WarpKind, n: number, rows: number, r0: Rect): Handle[] 
 }
 
 /** The content's values with the lane's raw offsets (zero offsets included), so handles show even at rest. */
-function rawAnimated(c: Content, kind: WarpKind, local: number, vals: Record<string, number>, n: number, rows = n): Animated {
-  const a = animate(c, local);
+function rawAnimated(c: Content, kind: WarpKind, local: number, vals: Record<string, number>, n: number, rows = n, box?: Rect): Animated {
+  const a = { ...animate(c, local), wbox: box };
   if (kind === 'distort') return { ...a, warp: null, distort: DISTORT_IDS.map((id) => vals[id] ?? 0) };
   const dx: number[] = [], dy: number[] = [];
   for (let r = 0; r < rows; r++) for (let k = 0; k < n; k++) { dx.push(vals[warpId(r, k, 'x')] ?? 0); dy.push(vals[warpId(r, k, 'y')] ?? 0); }
   return { ...a, warp: rows === n ? { n, dx, dy } : { n, rows, dx, dy }, distort: null };
+}
+
+/** Where a lane's handles rest: its own box (inside the content's rectangle), or that whole rectangle for an older lane without a box. */
+function restRect(c: Content, lane: KeyLane, m: Movie): Rect {
+  const outer = contentRect(c, m), b = laneBox(lane);
+  return b ? bentRect({ wbox: b } as Animated, outer) : outer;
 }
 
 interface Drag {
@@ -142,8 +148,8 @@ export class WarpOverlay {
     const vals = evalLane(c, lane, local);
     const n = kind === 'warp' ? warpSize(lane) : 2;
     const rows = kind === 'warp' ? warpRows(lane) : 2;
-    const a = rawAnimated(c, kind, local, vals, n, rows);
-    const rect = contentRect(c, m);
+    const rect = restRect(c, lane, m);
+    const a = rawAnimated(c, kind, local, vals, n, rows, rect);
     const o = this.pt;
     // the handles follow the parents and the camera, like the drawing does
     setStagePost(postMatrix(m, c, this.engine.frame, false, 0));
@@ -192,7 +198,7 @@ export class WarpOverlay {
     const lane = laneOf(t.c, t.kind);
     if (!lane) return;
     const n = t.kind === 'warp' ? warpSize(lane) : 2;
-    const handle = handlesOf(t.kind, n, t.kind === 'warp' ? warpRows(lane) : 2, contentRect(t.c, m))[Number(dot.getAttribute('data-i'))];
+    const handle = handlesOf(t.kind, n, t.kind === 'warp' ? warpRows(lane) : 2, restRect(t.c, lane, m))[Number(dot.getAttribute('data-i'))];
     if (!handle) return;
     const vals = evalLane(t.c, lane, this.engine.frame - t.c.start);
     warpMode.pick(Number(dot.getAttribute('data-i')));
