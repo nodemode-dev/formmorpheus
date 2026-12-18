@@ -44,8 +44,10 @@ An action is a named piece of motion for a character's parts.
 
 The Props tab (or Content, **Add Prop...**): 49 objects in three styles (Flat, Outline, Stick) and eight categories (Furniture, Nature, City, Office, Food, History, Future, Signs), with a search box. A click adds the prop at the Playhead on a new track; it stands on the floor guide when there is one.
 
-## Scene effects
+## Scene effects and layer effects
 
-Movie, **Scene Effects**, or the Effects tab: Weather (Rain, Snow, Fog, Blowing Leaves), Particles (Dust, Confetti, Fireflies, Bubbles) and Light (Sun Rays, Sunset Glow, Night, Spotlight, Lightning). Each effect in the movie has **Strength**, **From the Playhead**, **To the Playhead** and a remove button. **Remove All Scene Effects** takes them all out. Effects are drawn over the content and under the subtitles, outside the camera.
+The Build panel's Effects tab has two large buttons: **Movie FX** and **Layer FX**. **Layer FX** (or Content, **Layer Effects...**) lists every Add Effect effect in its groups (Deform, Color, Blur and Sharpen, Light and Shadow, Stylize, Keying) as cards with a picture; a tap adds one to the picked layer or block at the Playhead in one undo step, and a card the block already has reads Added, with Open and Remove. No right-click is needed.
+
+Movie, **Scene Effects**, or the Effects tab's Movie FX: Weather (Rain, Snow, Fog, Blowing Leaves), Particles (Dust, Confetti, Fireflies, Bubbles) and Light (Sun Rays, Sunset Glow, Night, Spotlight, Lightning). Each effect in the movie has **Strength**, **From the Playhead**, **To the Playhead** and a remove button. **Remove All Scene Effects** takes them all out. Effects are drawn over the content and under the subtitles, outside the camera.
 
 Related: [[User-Manual]] · [[Manual-Animating]] · [[Manual-Screen-and-Panels]]

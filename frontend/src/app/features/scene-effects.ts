@@ -5,11 +5,13 @@ import { t } from '../../ui/i18n';
 import type { MenuItem } from '../../ui/menu';
 import { SceneFxPanel } from '../../ui/scene-fx-panel';
 import type { FeatureKit } from '../feature-kit';
+import { showEffects } from './layer-fx';
 import '../../styles/scene-fx.css';
 
 const fxOf = (m: Movie | null, id: string) => m?.sceneFx?.find((x) => x.id === id);
 
-export function installSceneEffects(kit: FeatureKit): void {
+/** Returns the Movie FX section, which app/features/layer-fx.ts puts beside Layer FX. */
+export function installSceneEffects(kit: FeatureKit): HTMLElement {
   const { engine, commands } = kit;
   let panel: SceneFxPanel | null = null;
 
@@ -53,12 +55,12 @@ export function installSceneEffects(kit: FeatureKit): void {
   const has = (): boolean => !!engine.movie?.sceneFx?.length;
   commands.add(
     {
-      id: 'scene-fx.show', label: 'Scene Effects...', icon: 'sun', enabled: () => !!engine.movie, run: () => kit.showBuild('effects'),
+      id: 'scene-fx.show', label: 'Scene Effects...', icon: 'sun', enabled: () => !!engine.movie, run: () => showEffects(kit, 'movie'),
       group: 'Movie', description: 'Opens the Effects tab of the Build panel: weather, particles and light over the whole frame.',
     },
     {
       id: 'scene-fx.add', label: 'Add Scene Effect', icon: 'sun', mutates: true, enabled: () => !!engine.movie,
-      run: (p) => (typeof p?.kind === 'string' ? add(p.kind, typeof p.amount === 'number' ? p.amount : undefined) : kit.showBuild('effects')),
+      run: (p) => (typeof p?.kind === 'string' ? add(p.kind, typeof p.amount === 'number' ? p.amount : undefined) : showEffects(kit, 'movie')),
       group: 'Movie', description: 'Lays a scene effect over the whole movie; with no kind it opens the Effects tab.',
       when: 'Use to add weather, particles or a light mood over every frame.',
       params: {
@@ -80,4 +82,5 @@ export function installSceneEffects(kit: FeatureKit): void {
   const byGroup = (g: string): string[] => SCENE_FX.filter((k) => k.group === g).map((k) => `scene-fx.${k.kind}`);
   const items: MenuItem[] = ['scene-fx.show', '-', ...byGroup('weather'), '-', ...byGroup('particles'), '-', ...byGroup('light'), '-', 'scene-fx.clear'];
   kit.menu('Movie', ['-', { label: 'Scene Effects', items }]);
+  return panel.root;
 }

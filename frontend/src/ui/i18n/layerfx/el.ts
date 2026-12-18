@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Παραμόρφωση",
+  "Blur and Sharpen": "Θόλωμα και όξυνση",
+  "Light and Shadow": "Φως και σκιά",
+  "Adds to": "Προστίθεται σε",
+  "Nothing picked": "Δεν επιλέχθηκε τίποτα",
+  "Added": "Προστέθηκε",
+  "Movie FX": "FX ταινίας",
+  "Layer FX": "FX επιπέδου",
+  "Layer Effects": "Εφέ επιπέδου",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Επιλέξτε ένα μπλοκ στη γραμμή χρόνου (όχι επίπεδο μέσα σε ομάδα) για το {kind}.",
+  "A sound has no picture for {kind}.": "Ένας ήχος δεν έχει εικόνα για το {kind}.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Εμφανίστε τη γραμμή χρόνου με την κεφαλή αναπαραγωγής πάνω στο μπλοκ για να ρυθμίσετε αυτό το εφέ.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Επιλέξτε ένα επίπεδο ή μπλοκ στη γραμμή χρόνου ή στη σκηνή και πατήστε ένα εφέ για να το προσθέσετε στην κεφαλή αναπαραγωγής.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "Η κάρτα ενός εφέ ανοίγει για ολόκληρο μπλοκ. Επιλέξτε το ίδιο το μπλοκ για να το ρυθμίσετε.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "Ένας ήχος δεν έχει εικόνα για εφέ επιπέδου. Επιλέξτε ένα επίπεδο ή μπλοκ με εικόνα.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Πατήστε ένα εφέ για να το προσθέσετε στην κεφαλή αναπαραγωγής. Πατήστε ένα που έχει προστεθεί για να το ρυθμίσετε.",
+  "Effects over the whole movie: weather, particles and light": "Εφέ σε όλη την ταινία: καιρός, σωματίδια και φως",
+  "Effects on the picked layer or block": "Εφέ στο επιλεγμένο επίπεδο ή μπλοκ",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Ανοίγει το τμήμα FX επιπέδου στην καρτέλα Εφέ του πίνακα Κατασκευή: κάθε εφέ που μπορεί να πάρει ένα επίπεδο ή μπλοκ, με ένα πάτημα.",
+};

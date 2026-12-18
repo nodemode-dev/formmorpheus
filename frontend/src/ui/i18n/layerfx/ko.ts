@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "변형",
+  "Blur and Sharpen": "흐림 및 선명",
+  "Light and Shadow": "빛과 그림자",
+  "Adds to": "추가 대상",
+  "Nothing picked": "선택한 항목 없음",
+  "Added": "추가됨",
+  "Movie FX": "무비 FX",
+  "Layer FX": "레이어 FX",
+  "Layer Effects": "레이어 효과",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "{kind}에는 타임라인에서 블록 하나를 선택하세요(그룹 안의 레이어는 안 됩니다).",
+  "A sound has no picture for {kind}.": "사운드에는 {kind}을(를) 적용할 그림이 없습니다.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "이 효과를 설정하려면 재생 헤드를 블록 위에 두고 타임라인을 표시하세요.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "타임라인이나 스테이지에서 레이어나 블록을 선택한 뒤 효과를 탭하면 재생 헤드 위치에 추가됩니다.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "효과 카드는 블록 전체에 대해 열립니다. 설정하려면 블록 자체를 선택하세요.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "사운드에는 레이어 효과를 적용할 그림이 없습니다. 그림이 있는 레이어나 블록을 선택하세요.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "효과를 탭하면 재생 헤드 위치에 추가됩니다. 추가된 효과를 탭하면 설정할 수 있습니다.",
+  "Effects over the whole movie: weather, particles and light": "무비 전체에 적용되는 효과: 날씨, 입자, 빛",
+  "Effects on the picked layer or block": "선택한 레이어나 블록에 적용되는 효과",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "빌드 패널 효과 탭의 레이어 FX를 엽니다: 레이어나 블록에 줄 수 있는 모든 효과를 탭 한 번으로 추가합니다.",
+};

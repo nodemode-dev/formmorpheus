@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Деформация",
+  "Blur and Sharpen": "Размытие и резкость",
+  "Light and Shadow": "Свет и тень",
+  "Adds to": "Добавится к",
+  "Nothing picked": "Ничего не выбрано",
+  "Added": "Добавлено",
+  "Movie FX": "FX фильма",
+  "Layer FX": "FX слоя",
+  "Layer Effects": "Эффекты слоя",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Выберите блок на шкале времени (не слой внутри группы) для эффекта «{kind}».",
+  "A sound has no picture for {kind}.": "У звука нет изображения для эффекта «{kind}».",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Покажите шкалу времени с головкой воспроизведения на блоке, чтобы настроить этот эффект.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Выберите слой или блок на шкале времени или на сцене, затем коснитесь эффекта, чтобы добавить его у головки воспроизведения.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "Карточка эффекта открывается для целого блока. Выберите сам блок, чтобы настроить его.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "У звука нет изображения для эффектов слоя. Выберите слой или блок с изображением.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Коснитесь эффекта, чтобы добавить его у головки воспроизведения. Коснитесь добавленного, чтобы настроить его.",
+  "Effects over the whole movie: weather, particles and light": "Эффекты на весь фильм: погода, частицы и свет",
+  "Effects on the picked layer or block": "Эффекты на выбранном слое или блоке",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Открывает раздел «FX слоя» на вкладке «Эффекты» панели «Сборка»: каждый эффект, который может получить слой или блок, добавляется одним касанием.",
+};

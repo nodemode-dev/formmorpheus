@@ -15,6 +15,8 @@
 | `render.ts` | draws a movie frame to a canvas, on the processor or through the GPU compositor |
 | `frontend/src/engine/gpu/` | the WebGL2 compositor: shaders, textures and a probe that decides whether it is used |
 | `warp-draw.ts` | draws Warp and Distort as textured triangles |
+| `warp-box.ts` | the box a new Warp or Distort lane bends (`warpBoxOf`) and the commit hook that keeps it on the lane (`stampWarpBoxes`, v0.90.0) |
+| `ink.ts` | what a Drawing, Flipbook or Vector block draws: `inkIndex` reads each picture's ink once at a reduced size, `drawnInk` gives the block's box at a frame. The Stage's hugged box, the bones skin and the Warp and Distort box read it (v0.90.0) |
 | `flip-draw.ts` | draws Flipbook rows, including row masks |
 | `subtitles.ts` | the subtitle cues and their one look (`Movie.subtitles`): edits that return a new movie, cues from a sound's `spoken` words or from timed lines, and `drawSubtitles`, which `render.ts` calls over the finished frame |
 | `scene-fx.ts` | scene effects (`Movie.sceneFx`): the 13 kinds, edits that return a new movie, and `drawSceneFx`, which `render.ts` calls over the content, outside the camera and before the subtitles |
@@ -29,6 +31,12 @@
 | `vector-paths.ts` | editable paths in a Vector drawing (`VecFrame.paths`): Bezier points with handles, their geometry (ported from FormPath) and point edits |
 | `vector-path-ops.ts` | cutting, joining, fitting and converting paths: Scissors, Knife, Path Eraser, Join, Pencil, Smooth, Stroke and Fill to Path |
 | `vector-path-keys.ts` | point animation: a path's keys (its points at frames of its drawing, with Linear, Smooth or Hold easing), their evaluation and edits |
+| `vector-palette.ts` | a Vector drawing's palette (`VectorDoc.palette`, v0.89.0): `ensurePalette`, `addStyle`, `patchStyle`, `duplicateStyle`, `deleteStyle`, `moveStyle`, `linkItems`, `refsUsing`, `styleUse`, and `paletteAt`, the palette with the Palette lane's color keys laid over it at a frame |
+| `vector-style-kinds.ts` | the registry of style kinds (`registerStyleKind`, `styleKind`, `styleKinds`): a kind gives `paint` (a color, a gradient or a repeating tile), `outline` (a brush line's shape) or `stamps` (shapes along a line), and its settings. A new kind is one call and nothing else |
+| `vector-style-fills.ts`, `vector-style-brushes.ts`, `vector-style-stamps.ts` | the built-in kinds: the gradients and the checker, stripe, dot and noise tiles; tapered, rough, dashed, zigzag, wavy and calligraphic brushes; the stamps, and `artOf`, which copies a drawing's shapes into a drawing stamp. `vector-styles.ts` imports all three once |
+| `vector-style-draw.ts`, `vector-style-svg.ts` | draw an item by its style on a canvas, and write it to SVG, from the same kind hooks, so the Stage, onion skins, PNG and video and the SVG export match |
+| `steady.ts` | `steadyStep`, the Smooth and Rope steadying of a freehand line, used by the Vector Brush and the Board's pen (v0.89.0) |
+| `board.ts` | the Board's panels and sketches, with `duplicatePanels` and `removePanels` |
 | `time.ts` | frame rates and timecode |
 | `events.ts` | a small typed emitter |
 
@@ -41,7 +49,7 @@
 
 ## Keys
 
-Distort is a projective map of the content's own rectangle. Warp is a Catmull-Rom surface through a 2x2 to 6x6 mesh of nodes. Both apply before move, scale and rotation.
+Distort is a projective map of the content's own rectangle. Warp is a Catmull-Rom surface through a 2x2 to 6x6 mesh of nodes. Both apply before move, scale and rotation. A lane made by this version or later covers the box of what its block draws over all its frames, kept on the lane (`bx`, `by`, `bw`, `bh`); the rest of the rectangle is drawn unbent. A lane without a box (an older movie's) covers the whole rectangle.
 
 ## The GPU compositor
 
@@ -49,7 +57,7 @@ The processor path is the reference and the fallback. The GPU path walks the tra
 
 ## Keys
 
-Each key lane has a kind (Move, Scale, Warp, Distort, Opacity, Blur, Sharpen, Noise, HSB, Lens blur, Volume). Easing of the span after a key is Linear, Ease in, Ease out, Ease in and out, or Hold, evaluated as a temporal Bezier. Perform mode records one key per frame, smooths the path with a zero-phase filter and thins it with Ramer-Douglas-Peucker.
+Each key lane has a kind (Move, Scale, Warp, Distort, Opacity, Blur, Sharpen, Noise, HSB, Lens blur, Volume, and on a Vector drawing Palette, its styles' colors). Easing of the span after a key is Linear, Ease in, Ease out, Ease in and out, or Hold, evaluated as a temporal Bezier. Perform mode records one key per frame, smooths the path with a zero-phase filter and thins it with Ramer-Douglas-Peucker.
 
 ## The voice routes (`/api/voice`)
 
@@ -86,5 +94,7 @@ The rule: the engine process never imports the Kokoro packages (`kokoro_onnx`, `
 ## Fields the movie file gains
 
 `Track.color` (a colour label) and `Track.pinned` (kept in the Timeline whichever layer is active) are optional. A Vector drawing's `VecFrame.paths` is an optional list of editable paths: points of six numbers (the point, its in handle and its out handle, absolute), `closed`, a line colour and width, a fill and an opacity, and `keys` for point animation (a frame counted from the start of the drawing, a full set of points, and an easing). `frontend/src/engine/normalize.ts` drops points that are not numbers and keys whose point count differs from the path's.
+
+Since v0.89.0 a Vector drawing may carry `VectorDoc.palette`: styles, each with a whole number `n` that names it for good (0 is None), a name, a color, an opacity, a `kind`, its settings `p`, a gradient `grad` (now with an optional focus `fx`, `fy`) and, for a drawing stamp, `art` and `artFrom` (the block and drawing it was copied from, for Refresh From Drawing; not a live link). Strokes and fills link with `style`, a path with `lineStyle` and `fillStyle`; each keeps its own color, which an older build, or a style that is gone, paints with. A style's color is keyed on a `palette` key lane with three channels per style (`s3R`, `s3G`, `s3B`, made on demand by `paletteSpec` in `keys.ts`). `normalize.ts` keeps a kind this build lacks (it paints as its color) and drops links that are not whole numbers. A layer folder's `color`, already in the file, is now set by Folder Color.
 
 `Movie.sceneFx` is the list of scene effects (`id`, `kind`, `start` and `end` frame, `amount` from 0 to 1 as the strength, and a `seed` for the drawing) and `Movie.scenes` is the list of scenes (id, name, start frame; a scene runs to the next one's start). Both are optional, read back through `frontend/src/engine/normalize.ts`, and saved in the `.fmo` like any other field of the movie. A scene saved with Save as Scene keeps neither, and keeps its size, length, background, floor guide and the ticked tracks.

@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Deformer",
+  "Blur and Sharpen": "Uskarphet og skarphet",
+  "Light and Shadow": "Lys og skygge",
+  "Adds to": "Legger til i",
+  "Nothing picked": "Ingenting valgt",
+  "Added": "Lagt til",
+  "Movie FX": "Film-FX",
+  "Layer FX": "Lag-FX",
+  "Layer Effects": "Lageffekter",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Velg en blokk på tidslinjen (ikke et lag i en gruppe) for {kind}.",
+  "A sound has no picture for {kind}.": "En lyd har ikke noe bilde for {kind}.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Vis tidslinjen med spillehodet på blokken for å stille inn denne effekten.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Velg et lag eller en blokk på tidslinjen eller scenen, og trykk så på en effekt for å legge den til ved spillehodet.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "Kortet til en effekt åpnes for en hel blokk. Velg selve blokken for å stille den inn.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "En lyd har ikke noe bilde for lageffekter. Velg et bildelag eller en bildeblokk.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Trykk på en effekt for å legge den til ved spillehodet. Trykk på en som er lagt til, for å stille den inn.",
+  "Effects over the whole movie: weather, particles and light": "Effekter over hele filmen: vær, partikler og lys",
+  "Effects on the picked layer or block": "Effekter på det valgte laget eller den valgte blokken",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Åpner delen Lag-FX i fanen Effekter i panelet Bygg: alle effekter et lag eller en blokk kan få, lagt til med et trykk.",
+};

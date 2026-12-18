@@ -3,12 +3,12 @@
 // so a drag under a rotated parent still follows the pointer. No DOM.
 import { hasWorldFx, inGroup, invert, levelFrameOf, mul, parentWorld, worldMatrix, type Mat } from '../engine/transform';
 import type { Content, Movie } from '../engine/types';
-import { canvasOf } from '../engine/canvas';
-import { end, flipIndexAt } from '../engine/model';
-import { srcFrame } from '../engine/retime';
+import { end } from '../engine/model';
 import { stageBox } from '../engine/shape-ops';
 import { layoutText } from '../engine/text-layout';
-import { vectorBox } from '../engine/vector-bounds';
+import { drawnInk, type InkOf, type R4 } from '../engine/ink';
+
+export { inkIndex, type InkOf } from '../engine/ink';
 
 interface ViewLike { scale: number; ox: number; oy: number }
 
@@ -46,25 +46,6 @@ export function mapPt(s: Mat | null, x: number, y: number): [number, number] {
 // ---- the hugged box: what a content draws at a frame, in its own picture space ------------------------------
 // A Group (a character) or a Drawing covers the whole movie, but its outline and handles hug what is drawn.
 
-/** Ink bounds of a pixels asset as shares of its size [x0, y0, x1, y1]; null: no ink; undefined: not decoded yet. */
-export type InkOf = (asset: string) => [number, number, number, number] | null | undefined;
-
-type R4 = [number, number, number, number];
-
-/** Union of the visible layers' ink, in movie pixels of the canvas `k`; null: no ink; undefined: a layer is not decoded. */
-function layersInk(layers: Content['layers'], k: { x: number; y: number; w: number; h: number }, ink: InkOf): R4 | null | undefined {
-  let out: R4 | null = null;
-  for (const l of layers) {
-    if (l.group || !l.visible || l.opacity <= 0 || !l.pixels) continue;
-    const f = ink(l.pixels);
-    if (f === undefined) return undefined;
-    if (!f) continue;
-    const r: R4 = [k.x + f[0] * k.w, k.y + f[1] * k.h, k.x + f[2] * k.w, k.y + f[3] * k.h];
-    out = out ? [Math.min(out[0], r[0]), Math.min(out[1], r[1]), Math.max(out[2], r[2]), Math.max(out[3], r[3])] : r;
-  }
-  return out;
-}
-
 /** What one non-group content draws at its own local frame `local`, in its picture space; null: nothing; undefined: unknown yet. */
 function leafBox(m: Movie, c: Content, local: number, ink: InkOf): R4 | null | undefined {
   const sb = stageBox(c, local + c.start, m);
@@ -74,64 +55,8 @@ function leafBox(m: Movie, c: Content, local: number, ink: InkOf): R4 | null | u
     return a ? [(m.width - a.width) / 2, (m.height - a.height) / 2, (m.width + a.width) / 2, (m.height + a.height) / 2] : null;
   }
   if (c.kind === 'text' && c.text) { const r = layoutText(c.text, m).inner; return [r.x, r.y, r.x + r.w, r.y + r.h]; }
-  if (c.kind === 'drawing') return layersInk(c.layers, canvasOf(c, m), ink);
-  if (c.kind === 'vector') return vectorBox(c, local);
-  if (c.kind === 'flipbook') {
-    const k = canvasOf(c, m), f = srcFrame(c, local);
-    let out: R4 | null = null;
-    for (const t of c.flip) {
-      if (t.hidden || t.opacity <= 0) continue;
-      const i = flipIndexAt(t, f);
-      if (i < 0) continue;
-      const r = layersInk(t.frames[i].layers, k, ink);
-      if (r === undefined) return undefined;
-      if (r) out = out ? [Math.min(out[0], r[0]), Math.min(out[1], r[1]), Math.max(out[2], r[2]), Math.max(out[3], r[3])] : r;
-    }
-    return out;
-  }
+  if (c.kind === 'drawing' || c.kind === 'vector' || c.kind === 'flipbook') return drawnInk(m, c, local, ink);
   return null;
-}
-
-/** Longest side a picture is read at to find its ink (a 4K layer is read at 512, so one cell is under 8 movie pixels). */
-const INK_SIDE = 512;
-
-/**
- * Ink bounds of decoded pictures, read once per asset at a reduced size on one reused surface and kept by asset id
- * (a painted layer gets a new asset on every change). `bitmap` gives the decoded picture, or null while it decodes.
- */
-export function inkIndex(bitmap: (id: string) => ImageBitmap | null): InkOf {
-  const kept = new Map<string, { bmp: ImageBitmap; out: [number, number, number, number] | null }>();
-  let surface: OffscreenCanvas | null = null;
-  return (id) => {
-    const bmp = bitmap(id);
-    if (!bmp || bmp.width < 1 || bmp.height < 1) return undefined;
-    // kept while the renderer holds the same decoded picture for the id
-    const have = kept.get(id);
-    if (have && have.bmp === bmp) return have.out;
-    const k = Math.min(1, INK_SIDE / Math.max(bmp.width, bmp.height));
-    const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
-    const cv = surface ?? (surface = new OffscreenCanvas(w, h));
-    if (cv.width < w || cv.height < h) { cv.width = Math.max(cv.width, w); cv.height = Math.max(cv.height, h); }
-    const g = cv.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalCompositeOperation = 'copy';
-    g.drawImage(bmp, 0, 0, w, h);
-    const px = g.getImageData(0, 0, w, h).data;
-    let x0 = w, y0 = h, x1 = -1, y1 = -1;
-    for (let y = 0; y < h; y++) {
-      const o = y * w * 4;
-      for (let x = 0; x < w; x++) {
-        if (px[o + x * 4 + 3] === 0) continue;
-        if (x < x0) x0 = x; if (x > x1) x1 = x;
-        if (y < y0) y0 = y; y1 = y;
-      }
-    }
-    // one cell of slack each side: a faint line read small can round away
-    const out: [number, number, number, number] | null = x1 < 0 ? null : [Math.max(0, x0 - 1) / w, Math.max(0, y0 - 1) / h, Math.min(w, x1 + 2) / w, Math.min(h, y1 + 2) / h];
-    if (kept.size > 400) kept.clear();
-    kept.set(id, { bmp, out });
-    return out;
-  };
 }
 
 /** Grows `acc` by the box `b` carried through `s`. */

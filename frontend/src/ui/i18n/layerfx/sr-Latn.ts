@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Deformisanje",
+  "Blur and Sharpen": "Zamućenje i izoštravanje",
+  "Light and Shadow": "Svetlo i senka",
+  "Adds to": "Dodaje se u",
+  "Nothing picked": "Ništa nije izabrano",
+  "Added": "Dodato",
+  "Movie FX": "FX filma",
+  "Layer FX": "FX sloja",
+  "Layer Effects": "Efekti sloja",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Izaberite blok na vremenskoj liniji (ne sloj unutar grupe) za {kind}.",
+  "A sound has no picture for {kind}.": "Zvuk nema sliku za {kind}.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Prikažite vremensku liniju sa glavom za reprodukciju na bloku da biste podesili ovaj efekat.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Izaberite sloj ili blok na vremenskoj liniji ili na sceni, zatim dodirnite efekat da biste ga dodali kod glave za reprodukciju.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "Kartica efekta se otvara za ceo blok. Izaberite sam blok da biste ga podesili.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "Zvuk nema sliku za efekte sloja. Izaberite sloj ili blok sa slikom.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Dodirnite efekat da biste ga dodali kod glave za reprodukciju. Dodirnite dodati da biste ga podesili.",
+  "Effects over the whole movie: weather, particles and light": "Efekti preko celog filma: vreme, čestice i svetlo",
+  "Effects on the picked layer or block": "Efekti na izabranom sloju ili bloku",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Otvara deo FX sloja na kartici Efekti panela Gradnja: svaki efekat koji sloj ili blok može da dobije, dodat jednim dodirom.",
+};

@@ -315,14 +315,6 @@ export class ShapePanel {
     return { ...d, stroke: { ...(d.stroke ?? { color: '#ffffff', width: 12, cap: 'round', join: 'round' }), ...patch } };
   }
 
-  private stopColor(d: ShapeDef, i: number, hex: string): ShapeDef {
-    const f = d.fill;
-    if (!f) return d;
-    const stops = (f.stops && f.stops.length >= 2 ? f.stops : defaultStops(f.color)).map((s) => ({ ...s }));
-    if (stops[i]) stops[i].color = hex;
-    return { ...d, fill: { ...f, stops, color: i === 0 ? hex : f.color } };
-  }
-
   private removeStop(d: ShapeDef, i: number): ShapeDef {
     const f = d.fill;
     if (!f?.stops || f.stops.length <= 2) return d;

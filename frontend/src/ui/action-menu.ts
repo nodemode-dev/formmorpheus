@@ -22,6 +22,7 @@ import { bonesMode } from './bones-view';
 import '../engine/fx';
 import { eyedropButton } from './fx-stage-tools';
 import { ActionGroups, FILTER_GROUPS, MOTION_GROUPS } from './action-groups';
+import { DEFORM } from './layer-fx-groups';
 import { FxStack } from './fx-stack';
 import { PERSON_SVG } from './character-glyph';
 import { pickedPart } from './inner-pick';
@@ -154,7 +155,7 @@ export class ActionMenu {
     mback.addEventListener('click', () => this.show('action'));
     q(motion, '.fm-ka-title').prepend(mback);
     const mlist = q(motion, '.fm-ka-list');
-    this.groups.fill(mlist, MOTION_GROUPS, ['move', 'warp', 'distort', 'bones', 'time', 'textanim'], (k) => this.kindRow(k));
+    this.groups.fill(mlist, MOTION_GROUPS, ['move', 'time', 'textanim'], (k) => this.kindRow(k));
 
     const filter = el('<div class="fm-ka-view" hidden><div class="fm-ka-title"><span class="fm-ka-tico"></span><span>Filter</span></div><div class="fm-ka-list"></div></div>');
     q(filter, '.fm-ka-tico').innerHTML = SPARKLE;
@@ -162,7 +163,7 @@ export class ActionMenu {
     fback.addEventListener('click', () => this.show('action'));
     q(filter, '.fm-ka-title').prepend(fback);
     const flist = q(filter, '.fm-ka-list');
-    this.groups.fill(flist, FILTER_GROUPS, KEY_KINDS.filter((k) => k.group === 'filter').map((k) => k.kind), (k) => this.kindRow(k));
+    this.groups.fill(flist, FILTER_GROUPS, [...DEFORM, ...KEY_KINDS.filter((k) => k.group === 'filter').map((k) => k.kind)], (k) => this.kindRow(k));
     flist.appendChild(this.groups.emptyNote);
 
     this.moveGrp = motion;
@@ -330,8 +331,8 @@ export class ActionMenu {
     }
     this.groups.refresh();
     const has = (kinds: KeyKind[]): boolean => !!t && kinds.some((k) => laneOf(t.c, k) !== null);
-    setClass(this.moveBtn, 'is-keyed', has(['move', 'warp', 'distort', 'bones', 'time']));
-    setClass(this.filterBtn, 'is-keyed', has(KEY_KINDS.filter((k) => k.group === 'filter').map((k) => k.kind)));
+    setClass(this.moveBtn, 'is-keyed', has(['move', 'time']));
+    setClass(this.filterBtn, 'is-keyed', has([...DEFORM, ...KEY_KINDS.filter((k) => k.group === 'filter').map((k) => k.kind)]));
     setClass(this.levelBtn, 'is-keyed', has(['volume']));
   }
 

@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Torzítás",
+  "Blur and Sharpen": "Elmosás és élesítés",
+  "Light and Shadow": "Fény és árnyék",
+  "Adds to": "Ide kerül:",
+  "Nothing picked": "Nincs kijelölés",
+  "Added": "Hozzáadva",
+  "Movie FX": "Film FX",
+  "Layer FX": "Réteg FX",
+  "Layer Effects": "Rétegeffektusok",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Jelöljön ki egy blokkot az idővonalon (ne egy csoporton belüli réteget) ehhez: {kind}.",
+  "A sound has no picture for {kind}.": "Egy hangnak nincs képe ehhez: {kind}.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Jelenítse meg az idővonalat úgy, hogy a lejátszófej a blokkon álljon, és állítsa be ezt az effektust.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Jelöljön ki egy réteget vagy blokkot az idővonalon vagy a színpadon, majd koppintson egy effektusra, hogy a lejátszófejnél hozzáadja.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "Egy effektus kártyája egy teljes blokkhoz nyílik meg. Jelölje ki magát a blokkot a beállításhoz.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "Egy hangnak nincs képe a rétegeffektusokhoz. Jelöljön ki egy képréteget vagy képblokkot.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Koppintson egy effektusra, hogy a lejátszófejnél hozzáadja. Koppintson egy hozzáadottra a beállításához.",
+  "Effects over the whole movie: weather, particles and light": "Effektusok az egész filmen: időjárás, részecskék és fény",
+  "Effects on the picked layer or block": "Effektusok a kijelölt rétegen vagy blokkon",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Megnyitja az Építés panel Effektusok lapjának Réteg FX részét: minden effektus, amelyet egy réteg vagy blokk kaphat, egy koppintással hozzáadva.",
+};

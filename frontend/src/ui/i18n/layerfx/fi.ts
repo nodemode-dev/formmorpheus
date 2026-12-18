@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Vääristä",
+  "Blur and Sharpen": "Sumennus ja terävöinti",
+  "Light and Shadow": "Valo ja varjo",
+  "Adds to": "Lisää kohteeseen",
+  "Nothing picked": "Mitään ei ole valittu",
+  "Added": "Lisätty",
+  "Movie FX": "Elokuvan FX",
+  "Layer FX": "Tason FX",
+  "Layer Effects": "Tasoefektit",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Valitse aikajanalta lohko (ei ryhmän sisäistä tasoa) kohteelle {kind}.",
+  "A sound has no picture for {kind}.": "Äänellä ei ole kuvaa kohteelle {kind}.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Näytä aikajana toistopää lohkon kohdalla, niin voit säätää tätä efektiä.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Valitse taso tai lohko aikajanalta tai näyttämöltä ja napauta sitten efektiä lisätäksesi sen toistopään kohtaan.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "Efektin kortti avautuu kokonaiselle lohkolle. Valitse itse lohko säätääksesi sitä.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "Äänellä ei ole kuvaa tasoefekteille. Valitse kuvataso tai kuvalohko.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Napauta efektiä lisätäksesi sen toistopään kohtaan. Napauta lisättyä säätääksesi sitä.",
+  "Effects over the whole movie: weather, particles and light": "Efektit koko elokuvan päällä: sää, hiukkaset ja valo",
+  "Effects on the picked layer or block": "Efektit valitussa tasossa tai lohkossa",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Avaa Rakenna-paneelin Efektit-välilehden Tason FX -osan: jokainen efekti, jonka taso tai lohko voi saada, lisättynä yhdellä napautuksella.",
+};

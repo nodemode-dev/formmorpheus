@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Déformer",
+  "Blur and Sharpen": "Flou et netteté",
+  "Light and Shadow": "Lumière et ombre",
+  "Adds to": "Ajoute à",
+  "Nothing picked": "Rien de choisi",
+  "Added": "Ajouté",
+  "Movie FX": "FX du film",
+  "Layer FX": "FX de calque",
+  "Layer Effects": "Effets de calque",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Choisissez un bloc dans la chronologie (pas un calque dans un groupe) pour {kind}.",
+  "A sound has no picture for {kind}.": "Un son n’a pas d’image pour {kind}.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Affichez la chronologie avec la tête de lecture sur le bloc pour régler cet effet.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Choisissez un calque ou un bloc dans la chronologie ou sur la scène, puis touchez un effet pour l’ajouter à la tête de lecture.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "La carte d’un effet s’ouvre pour un bloc entier. Choisissez le bloc lui-même pour le régler.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "Un son n’a pas d’image pour les effets de calque. Choisissez un calque ou un bloc d’image.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Touchez un effet pour l’ajouter à la tête de lecture. Touchez un effet ajouté pour le régler.",
+  "Effects over the whole movie: weather, particles and light": "Effets sur tout le film : météo, particules et lumière",
+  "Effects on the picked layer or block": "Effets sur le calque ou le bloc choisi",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Ouvre la partie FX de calque de l’onglet Effets du panneau Construire : chaque effet qu’un calque ou un bloc peut recevoir, ajouté d’un toucher.",
+};

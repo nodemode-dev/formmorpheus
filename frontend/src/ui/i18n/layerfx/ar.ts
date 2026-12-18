@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "تشويه الشكل",
+  "Blur and Sharpen": "التمويه والتوضيح",
+  "Light and Shadow": "الضوء والظل",
+  "Adds to": "يُضاف إلى",
+  "Nothing picked": "لم يُختر شيء",
+  "Added": "مُضاف",
+  "Movie FX": "مؤثرات الفيلم",
+  "Layer FX": "مؤثرات الطبقة",
+  "Layer Effects": "مؤثرات الطبقة",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "اختر كتلة واحدة في الخط الزمني (لا طبقة داخل مجموعة) من أجل {kind}.",
+  "A sound has no picture for {kind}.": "الصوت ليس له صورة من أجل {kind}.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "اعرض الخط الزمني ورأس التشغيل على الكتلة لضبط هذا المؤثر.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "اختر طبقة أو كتلة في الخط الزمني أو على المسرح، ثم المس مؤثرًا لإضافته عند رأس التشغيل.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "تُفتح بطاقة المؤثر لكتلة كاملة. اختر الكتلة نفسها لضبطه.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "الصوت ليس له صورة لمؤثرات الطبقة. اختر طبقة أو كتلة فيها صورة.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "المس مؤثرًا لإضافته عند رأس التشغيل. المس مؤثرًا مضافًا لضبطه.",
+  "Effects over the whole movie: weather, particles and light": "مؤثرات على الفيلم كله: الطقس والجسيمات والضوء",
+  "Effects on the picked layer or block": "مؤثرات على الطبقة أو الكتلة المختارة",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "يفتح قسم مؤثرات الطبقة في علامة تبويب المؤثرات في لوحة البناء: كل مؤثر يمكن أن تأخذه طبقة أو كتلة، يُضاف بلمسة واحدة.",
+};

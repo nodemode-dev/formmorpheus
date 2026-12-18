@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Deforma",
+  "Blur and Sharpen": "Sfocatura e nitidezza",
+  "Light and Shadow": "Luce e ombra",
+  "Adds to": "Aggiunge a",
+  "Nothing picked": "Niente scelto",
+  "Added": "Aggiunto",
+  "Movie FX": "FX del filmato",
+  "Layer FX": "FX del livello",
+  "Layer Effects": "Effetti del livello",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Scegli un blocco nella timeline (non un livello dentro un gruppo) per {kind}.",
+  "A sound has no picture for {kind}.": "Un suono non ha un’immagine per {kind}.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Mostra la timeline con la testina sul blocco per regolare questo effetto.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Scegli un livello o un blocco nella timeline o sullo stage, poi tocca un effetto per aggiungerlo alla testina.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "La scheda di un effetto si apre per un blocco intero. Scegli il blocco stesso per regolarlo.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "Un suono non ha un’immagine per gli effetti del livello. Scegli un livello o un blocco con un’immagine.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Tocca un effetto per aggiungerlo alla testina. Tocca uno aggiunto per regolarlo.",
+  "Effects over the whole movie: weather, particles and light": "Effetti su tutto il filmato: meteo, particelle e luce",
+  "Effects on the picked layer or block": "Effetti sul livello o sul blocco scelto",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Apre la parte FX del livello della scheda Effetti del pannello Costruisci: ogni effetto che un livello o un blocco può avere, aggiunto con un tocco.",
+};

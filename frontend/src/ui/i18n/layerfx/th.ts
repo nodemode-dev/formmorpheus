@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "บิดรูป",
+  "Blur and Sharpen": "เบลอและเพิ่มความคม",
+  "Light and Shadow": "แสงและเงา",
+  "Adds to": "เพิ่มให้",
+  "Nothing picked": "ยังไม่ได้เลือกอะไร",
+  "Added": "เพิ่มแล้ว",
+  "Movie FX": "FX ภาพยนตร์",
+  "Layer FX": "FX เลเยอร์",
+  "Layer Effects": "เอฟเฟกต์เลเยอร์",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "เลือกบล็อกหนึ่งบล็อกบนไทม์ไลน์ (ไม่ใช่เลเยอร์ในกลุ่ม) สำหรับ {kind}",
+  "A sound has no picture for {kind}.": "เสียงไม่มีภาพสำหรับ {kind}",
+  "Show the Timeline with the Playhead on the block to set this effect.": "แสดงไทม์ไลน์โดยให้หัวเล่นอยู่บนบล็อกเพื่อตั้งค่าเอฟเฟกต์นี้",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "เลือกเลเยอร์หรือบล็อกบนไทม์ไลน์หรือบนเวที แล้วแตะเอฟเฟกต์เพื่อเพิ่มที่หัวเล่น",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "การ์ดของเอฟเฟกต์เปิดสำหรับทั้งบล็อก เลือกตัวบล็อกเองเพื่อตั้งค่า",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "เสียงไม่มีภาพสำหรับเอฟเฟกต์เลเยอร์ เลือกเลเยอร์หรือบล็อกที่มีภาพ",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "แตะเอฟเฟกต์เพื่อเพิ่มที่หัวเล่น แตะเอฟเฟกต์ที่เพิ่มแล้วเพื่อตั้งค่า",
+  "Effects over the whole movie: weather, particles and light": "เอฟเฟกต์ทั่วทั้งภาพยนตร์: สภาพอากาศ อนุภาค และแสง",
+  "Effects on the picked layer or block": "เอฟเฟกต์บนเลเยอร์หรือบล็อกที่เลือก",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "เปิดส่วน FX เลเยอร์ในแท็บเอฟเฟกต์ของแผงสร้าง: ทุกเอฟเฟกต์ที่เลเยอร์หรือบล็อกใช้ได้ เพิ่มได้ด้วยการแตะครั้งเดียว",
+};

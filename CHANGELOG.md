@@ -2,6 +2,25 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.90.0 · 2026-12-18
+
+From the tester's notes passed on by Morpheus on the FormAI Discord, and the loose ends 0.89.0 left open.
+
+### Added
+- Warp, Distort and Bones are now effects. They moved out of Move & Scale into a Deform group, first in every Add Effect list (the Sequencer, Channels, Schematic and the Action menu's Filter view). Every Add Effect list now uses the same groups: Deform, Color, Blur and Sharpen, Light and Shadow, Stylize and Keying. Movies made before open unchanged.
+- The Build panel's Effects tab has two large buttons at its top: Movie FX, the whole-movie effects as before, and Layer FX, a card with a picture for every layer effect. Pick a layer or block and tap a card to add the effect at the Playhead, with no right-click, so it works on a tablet. An added card can be opened or removed.
+- Refresh From Drawing on a drawing stamp copies the shapes again from the drawing it was taken from, as that drawing is now.
+
+### Fixed
+- Warp and Distort on the Main Stage now sit on the drawing's own box, as they do in Raster Drawing and Flipbook Edit, instead of the whole canvas. A drawing that changes size from frame to frame gets one box over every frame, so a bend keeps its place. Warps and Distorts keyed in earlier versions look the same.
+- Show Weights on Bones covers only the drawing, following its shape frame by frame, instead of the whole canvas, and the tint is smooth. Posed drawings bend as before, and frames with bones draw faster.
+- A new gradient's handles no longer hide under the transform box's handles.
+- The Palette lane's channel names (Style 3 red) and the Graph's channel tooltips show in the interface language.
+
+### Changed
+- The Vector Brush's steadying uses the same code as the Board's pen; strokes come out the same.
+- The manual and the wiki describe the 0.89.0 features: palette styles, style kinds, gradient points, the docked drawing panels, the colour picker, Board smoothing and shapes, Duplicate Panel, timeline folders and point keys picked together.
+
 ## 0.89.0 · 2026-12-18
 
 Issue #103 from the FormAI Discord, Bug 2.2 from the bug-report channel, and the tester's notes on the Vector studio and colours.

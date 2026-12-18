@@ -34,7 +34,7 @@ It heads the right column and lists the movie's layers, top layer first.
 - Each row has its **Timeline box** (tick it to keep the layer's channels in the Timeline), the kind of content, the name and color, the **eye** and the **lock**.
 - Click a layer to make it active; its block at the Playhead is picked too. Ctrl-click adds a layer to the pick, Shift-click picks the run from the active layer. Since v0.87.1 the picked layers' blocks are picked on the Stage together, so Group and Duplicate act on all of them, and on a Mac a Ctrl-click picks instead of opening the menu.
 - F2 or a double-click renames. Drag a row to reorder, or into a group or folder.
-- **Folders** keep layers together; their eye, lock and Timeline box act on every layer inside. Right-click a folder for Opacity, Color Filter, **Duplicate Folder**, Ungroup Folder and Delete Folder and Its Layers.
+- **Folders** keep layers together; their eye, lock and Timeline box act on every layer inside. Right-click a folder for Opacity, Color Filter, **Duplicate Folder**, Ungroup Folder and Delete Folder and Its Layers. Since v0.89.0 the menu also has **Folder Color** (eight colors or No Color) and **Fold Folder** / **Unfold Folder**, and a folder has its own tinted row in Channels and the Sequencer too, with its layers banded in its color; folding it in one list folds it in all three.
 - Right-click a layer for Select All Keys on Layer, Paste Keys, Rename, Duplicate, Layer Color, the Timeline menu, Save Clip, New Layer, New Frame-by-Frame Layer, **Group** and **Ungroup** (the Ctrl+G commands), Clipping Mask and Delete Layer.
 - The arrow at the panel's top (**Collapse Layers**, **Expand Layers**) folds it to its header in Frames, and the space goes to Properties (v0.88.0).
 

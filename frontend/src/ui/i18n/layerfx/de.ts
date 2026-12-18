@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Verformen",
+  "Blur and Sharpen": "Weichzeichnen und Schärfen",
+  "Light and Shadow": "Licht und Schatten",
+  "Adds to": "Fügt hinzu zu",
+  "Nothing picked": "Nichts gewählt",
+  "Added": "Hinzugefügt",
+  "Movie FX": "Film-FX",
+  "Layer FX": "Ebenen-FX",
+  "Layer Effects": "Ebeneneffekte",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Wählen Sie einen Block in der Zeitleiste (keine Ebene in einer Gruppe) für {kind}.",
+  "A sound has no picture for {kind}.": "Ein Ton hat kein Bild für {kind}.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Zeigen Sie die Zeitleiste mit dem Abspielkopf auf dem Block, um diesen Effekt einzustellen.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Wählen Sie eine Ebene oder einen Block in der Zeitleiste oder auf der Bühne und tippen Sie dann auf einen Effekt, um ihn am Abspielkopf hinzuzufügen.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "Die Karte eines Effekts öffnet sich für einen ganzen Block. Wählen Sie den Block selbst, um ihn einzustellen.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "Ein Ton hat kein Bild für Ebeneneffekte. Wählen Sie eine Bildebene oder einen Bildblock.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Tippen Sie auf einen Effekt, um ihn am Abspielkopf hinzuzufügen. Tippen Sie auf einen hinzugefügten, um ihn einzustellen.",
+  "Effects over the whole movie: weather, particles and light": "Effekte über dem ganzen Film: Wetter, Partikel und Licht",
+  "Effects on the picked layer or block": "Effekte auf der gewählten Ebene oder dem gewählten Block",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Öffnet den Bereich Ebenen-FX im Effekte-Tab des Bauen-Bedienfelds: jeder Effekt, den eine Ebene oder ein Block annehmen kann, mit einem Tippen hinzugefügt.",
+};

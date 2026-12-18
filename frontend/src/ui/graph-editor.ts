@@ -588,7 +588,7 @@ export class GraphEditor {
           if (!b) {
             b = el<HTMLButtonElement>('<button class="fm-gr-chip" type="button" role="tab"></button>');
             b.textContent = s.short;
-            b.title = s.label;
+            b.title = t(s.label);
             b.setAttribute('aria-pressed', 'true');
             const ch = s.id;
             b.addEventListener('click', () => {

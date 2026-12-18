@@ -22,6 +22,31 @@ export function warpActive(a: Animated): boolean {
   return !!a.warp || !!a.distort;
 }
 
+/** The box a Warp or Distort lane was made on (options bx, by, bw, bh, content-space px); null for an older lane, which covers the whole rectangle. */
+export function laneBox(lane: { options: Record<string, string | number | boolean> } | null | undefined): Rect | null {
+  const o = lane?.options;
+  if (!o) return null;
+  const x = o.bx, y = o.by, w = o.bw, h = o.bh;
+  if (typeof x !== 'number' || typeof y !== 'number' || typeof w !== 'number' || typeof h !== 'number') return null;
+  return Number.isFinite(x) && Number.isFinite(y) && w >= 1 && h >= 1 ? { x, y, w, h } : null;
+}
+
+/** The lane options that hold a box. */
+export function boxOptions(r: Rect): { bx: number; by: number; bw: number; bh: number } {
+  return { bx: r.x, by: r.y, bw: r.w, bh: r.h };
+}
+
+const sameRect = (a: Rect, b: Rect): boolean => a === b || (a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h);
+
+/** The part of `outer` the Warp or Distort bends: the lane's box clipped to it, else all of it. */
+export function bentRect(a: Animated, outer: Rect): Rect {
+  const b = a.wbox;
+  if (!b || sameRect(b, outer)) return outer;
+  const x0 = Math.max(b.x, outer.x), y0 = Math.max(b.y, outer.y);
+  const x1 = Math.min(b.x + b.w, outer.x + outer.w), y1 = Math.min(b.y + b.h, outer.y + outer.h);
+  return x1 - x0 >= 1 && y1 - y0 >= 1 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : outer;
+}
+
 /** Catmull-Rom weights of the 4 neighbours at fraction t. */
 function cr(t: number, w: number[]): void {
   const t2 = t * t, t3 = t2 * t;
@@ -83,6 +108,16 @@ function homography(p: number[]): (u: number, v: number, out: number[]) => void 
 
 /** Content-space point at (u, v) once the Distort or Warp is applied. */
 export function warpPoint(a: Animated, r: Rect, u: number, v: number, out: number[]): void {
+  const b = bentRect(a, r);
+  if (b !== r) {
+    // (u, v) are shares of `r`: taken to the lane's box, and a point outside that box stays where it is
+    const px = r.x + u * r.w, py = r.y + v * r.h;
+    const e = 1e-6;
+    if (px < b.x - e || py < b.y - e || px > b.x + b.w + e || py > b.y + b.h + e) { out[0] = px; out[1] = py; return; }
+    u = (px - b.x) / b.w;
+    v = (py - b.y) / b.h;
+    r = b;
+  }
   if (a.distort) {
     const o = a.distort;
     if (a.bilinear) {
@@ -105,7 +140,7 @@ export function warpPoint(a: Animated, r: Rect, u: number, v: number, out: numbe
   out[1] = r.y + v * r.h;
 }
 
-/** The part of content space a Warp or Distort covers: the picture's own rectangle, else the whole movie frame. */
+/** The part of content space a Warp or Distort may cover: the picture's own rectangle, else the drawing's canvas (a lane's own box sits inside it, bentRect). */
 export interface Rect { x: number; y: number; w: number; h: number }
 
 export function contentRect(c: Content, movie: Movie): Rect {
@@ -182,12 +217,13 @@ function steps(a: Animated): number {
 
 /**
  * The triangles of the warped content: 12 numbers each, the source corners (x, y) x3 in content space
- * of `rect` (default the whole w x h movie frame; contentRect gives a picture's own) and then the destination
- * corners x3 in Stage space (movie pixels, the content's move / scale / rotation already applied). Empty
- * when the content is neither warped nor distorted.
+ * of `outer` (default the whole w x h movie frame; contentRect gives a picture's own) and then the destination
+ * corners x3 in Stage space (movie pixels, the content's move / scale / rotation already applied). The mesh
+ * covers the lane's box (bentRect); the rest of `outer` follows unbent. Empty when neither warped nor distorted.
  */
-export function warpQuads(a: Animated, w: number, h: number, rect: Rect = { x: 0, y: 0, w, h }): Float32Array {
+export function warpQuads(a: Animated, w: number, h: number, outer: Rect = { x: 0, y: 0, w, h }): Float32Array {
   if (!warpActive(a)) return new Float32Array(0);
+  const rect = bentRect(a, outer);
   const g = steps(a);
   const ptsD = grab('pts', (g + 1) * (g + 1) * 2);
   const o = [0, 0], s = [0, 0];
@@ -200,8 +236,25 @@ export function warpQuads(a: Animated, w: number, h: number, rect: Rect = { x: 0
       ptsD[k + 1] = s[1];
     }
   }
-  const out = grab('quads', g * g * 2 * 12);
+  // the parts of `outer` around the lane's box, drawn as they are: 4 bands of 2 triangles
+  const bands: Rect[] = [];
+  if (rect !== outer) {
+    const ox1 = outer.x + outer.w, oy1 = outer.y + outer.h, rx1 = rect.x + rect.w, ry1 = rect.y + rect.h;
+    if (rect.y > outer.y) bands.push({ x: outer.x, y: outer.y, w: outer.w, h: rect.y - outer.y });
+    if (ry1 < oy1) bands.push({ x: outer.x, y: ry1, w: outer.w, h: oy1 - ry1 });
+    if (rect.x > outer.x) bands.push({ x: outer.x, y: rect.y, w: rect.x - outer.x, h: rect.h });
+    if (rx1 < ox1) bands.push({ x: rx1, y: rect.y, w: ox1 - rx1, h: rect.h });
+  }
+  const out = grab('quads', (g * g + bands.length) * 2 * 12);
   let p = 0;
+  for (const b of bands) {
+    const cs = [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]];
+    const ds = cs.map(([x, y]) => { localToStage(a, w, h, x, y, s); return [s[0], s[1]]; });
+    for (const [i0, i1, i2] of [[0, 1, 3], [1, 2, 3]]) {
+      for (const i of [i0, i1, i2]) { out[p++] = cs[i][0]; out[p++] = cs[i][1]; }
+      for (const i of [i0, i1, i2]) { out[p++] = ds[i][0]; out[p++] = ds[i][1]; }
+    }
+  }
   const corner = (i: number, j: number): void => { out[p++] = rect.x + (i / g) * rect.w; out[p++] = rect.y + (j / g) * rect.h; };
   const dest = (i: number, j: number): void => { const k = (j * (g + 1) + i) * 2; out[p++] = ptsD[k]; out[p++] = ptsD[k + 1]; };
   const tri = (i0: number, j0: number, i1: number, j1: number, i2: number, j2: number): void => {

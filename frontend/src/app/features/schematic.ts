@@ -14,6 +14,8 @@ import type { Content, KeyKind } from '../../engine/types';
 import { ensureLane } from '../../ui/action-menu';
 import { SchematicView } from '../../ui/schematic';
 import { PopupMenu, type MenuItem } from '../../ui/menu';
+import { isDeform } from '../../ui/layer-fx-groups';
+import { effectAddId, effectIds } from './effect-add';
 import '../../styles/schematic.css';
 
 export function installSchematic(kit: FeatureKit): SchematicView {
@@ -122,7 +124,8 @@ export function installSchematic(kit: FeatureKit): SchematicView {
       },
     })),
   );
-  const ADD_MENU: MenuItem = { label: 'Add Effect', items: allEffects().map((e) => `sch-fx-add-${e.id}`) };
+  // a right-click on a block node picks it, so Warp, Distort and Bones run the Sequencer's commands on it
+  const ADD_MENU: MenuItem = { label: 'Add Effect', items: effectIds(true, (id) => (isDeform(id) ? effectAddId(id) : `sch-fx-add-${id}`)) };
 
   const nodeMenu = new PopupMenu(commands, null, true);
   nodeMenu.onClose = () => { setTimeout(() => { menuNode = null; }, 0); };

@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Deformasi",
+  "Blur and Sharpen": "Buram dan tajam",
+  "Light and Shadow": "Cahaya dan bayangan",
+  "Adds to": "Ditambahkan ke",
+  "Nothing picked": "Tidak ada yang dipilih",
+  "Added": "Ditambahkan",
+  "Movie FX": "FX film",
+  "Layer FX": "FX lapisan",
+  "Layer Effects": "Efek lapisan",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Pilih satu blok di linimasa (bukan lapisan di dalam grup) untuk {kind}.",
+  "A sound has no picture for {kind}.": "Suara tidak punya gambar untuk {kind}.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Tampilkan linimasa dengan playhead di atas blok untuk mengatur efek ini.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Pilih lapisan atau blok di linimasa atau di panggung, lalu ketuk efek untuk menambahkannya di playhead.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "Kartu efek terbuka untuk satu blok utuh. Pilih bloknya sendiri untuk mengaturnya.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "Suara tidak punya gambar untuk efek lapisan. Pilih lapisan atau blok bergambar.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Ketuk efek untuk menambahkannya di playhead. Ketuk efek yang sudah ditambahkan untuk mengaturnya.",
+  "Effects over the whole movie: weather, particles and light": "Efek di seluruh film: cuaca, partikel, dan cahaya",
+  "Effects on the picked layer or block": "Efek pada lapisan atau blok yang dipilih",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Membuka bagian FX lapisan di tab Efek pada panel Bangun: setiap efek yang bisa dipakai lapisan atau blok, ditambahkan dengan satu ketukan.",
+};

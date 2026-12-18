@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Deformera",
+  "Blur and Sharpen": "Oskärpa och skärpa",
+  "Light and Shadow": "Ljus och skugga",
+  "Adds to": "Lägger till i",
+  "Nothing picked": "Inget valt",
+  "Added": "Tillagd",
+  "Movie FX": "Film-FX",
+  "Layer FX": "Lager-FX",
+  "Layer Effects": "Lagereffekter",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Välj ett block på tidslinjen (inte ett lager i en grupp) för {kind}.",
+  "A sound has no picture for {kind}.": "Ett ljud har ingen bild för {kind}.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Visa tidslinjen med spelhuvudet på blocket för att ställa in den här effekten.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Välj ett lager eller block på tidslinjen eller scenen och tryck sedan på en effekt för att lägga till den vid spelhuvudet.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "En effekts kort öppnas för ett helt block. Välj själva blocket för att ställa in den.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "Ett ljud har ingen bild för lagereffekter. Välj ett bildlager eller bildblock.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Tryck på en effekt för att lägga till den vid spelhuvudet. Tryck på en tillagd för att ställa in den.",
+  "Effects over the whole movie: weather, particles and light": "Effekter över hela filmen: väder, partiklar och ljus",
+  "Effects on the picked layer or block": "Effekter på det valda lagret eller blocket",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Öppnar delen Lager-FX på fliken Effekter i panelen Bygg: alla effekter ett lager eller block kan få, tillagda med ett tryck.",
+};

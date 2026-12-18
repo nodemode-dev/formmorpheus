@@ -68,8 +68,9 @@ const GRAPH: Partial<Record<Exclude<Lang, 'en'>, () => Promise<Table>>> = Object
 // directions, timeline, animatic and scene links (board, 0.85.0), skew in the Vector studio's box (skew, 0.86.0),
 // Duplicate Panel, layer folders in the timelines and point keys picked together (boardfold, 0.89.0), the shared
 // colour picker from FormVis (colour, 0.89.0), palette styles, vector fills and strokes and the docked Vector studio
-// (palette, 0.89.0)
-const LATE_PACKS = ['transform', 'keys', 'suite', 'snap', 'objects', 'fxprops', 'board', 'skew', 'panels', 'boardfold', 'colour', 'palette'] as const;
+// (palette, 0.89.0), Layer FX and Movie FX in the Build panel's Effects tab (layerfx, 0.90.0), the Palette lane's
+// channel names and Refresh From Drawing (paltidy)
+const LATE_PACKS = ['transform', 'keys', 'suite', 'snap', 'objects', 'fxprops', 'board', 'skew', 'panels', 'boardfold', 'colour', 'palette', 'layerfx', 'paltidy'] as const;
 const latePack = (dir: string, code: string): Promise<Table> => import(`./i18n/${dir}/${code}.ts`).then((m: { table: Table }) => m.table).catch(() => ({}));
 const tables = new Map<Lang, Table>([['en', {}]]);
 
@@ -97,6 +98,16 @@ async function load(l: Lang): Promise<void> {
   }
 }
 
+/** Names the engine builds from a number (a Palette lane's channels, engine/keys.ts paletteSpec), found by their template. */
+const NUMBERED = new Set(['Style {n} red', 'Style {n} green', 'Style {n} blue']);
+
+function numbered(text: string, look: (k: string) => string | undefined): string | undefined {
+  const m = /\d+/.exec(text);
+  const key = m ? text.replace(m[0], '{n}') : '';
+  const found = m && NUMBERED.has(key) ? look(key) : undefined;
+  return found && m ? found.replace('{n}', m[0]) : undefined;
+}
+
 /** The text for `english` in the current language: its own table, then its parent's, then English. A trailing "..."
  *  is set aside before the lookup and put back after, so "Save As..." and "Save As" share one entry. */
 export function t(english: string): string {
@@ -107,7 +118,7 @@ export function t(english: string): string {
   const parent = LANG_PARENT[current];
   const look = (k: string): string | undefined => tables.get(current)?.[k] ?? (parent ? tables.get(parent)?.[k] : undefined);
   const found = look(base) ?? (tail ? look(english) : undefined);
-  if (found === undefined) return english;
+  if (found === undefined) return numbered(base, look) ?? english;
   return tail && look(base) !== undefined ? `${found}${tail}` : found;
 }
 

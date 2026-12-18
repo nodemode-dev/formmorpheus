@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Deformovat",
+  "Blur and Sharpen": "Rozostření a zaostření",
+  "Light and Shadow": "Světlo a stín",
+  "Adds to": "Přidává do",
+  "Nothing picked": "Nic nevybráno",
+  "Added": "Přidáno",
+  "Movie FX": "FX filmu",
+  "Layer FX": "FX vrstvy",
+  "Layer Effects": "Efekty vrstvy",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Vyberte blok na časové ose (ne vrstvu ve skupině) pro {kind}.",
+  "A sound has no picture for {kind}.": "Zvuk nemá obraz pro {kind}.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Zobrazte časovou osu s přehrávací hlavou na bloku, abyste nastavili tento efekt.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Vyberte vrstvu nebo blok na časové ose nebo na scéně a pak klepněte na efekt, abyste jej přidali u přehrávací hlavy.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "Karta efektu se otevírá pro celý blok. Vyberte samotný blok, abyste jej nastavili.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "Zvuk nemá obraz pro efekty vrstvy. Vyberte vrstvu nebo blok s obrazem.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Klepněte na efekt, abyste jej přidali u přehrávací hlavy. Klepněte na přidaný, abyste jej nastavili.",
+  "Effects over the whole movie: weather, particles and light": "Efekty přes celý film: počasí, částice a světlo",
+  "Effects on the picked layer or block": "Efekty na vybrané vrstvě nebo bloku",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Otevře část FX vrstvy na kartě Efekty panelu Sestavit: každý efekt, který může mít vrstva nebo blok, přidaný jedním klepnutím.",
+};

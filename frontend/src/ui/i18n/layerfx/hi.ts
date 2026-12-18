@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "विकृत करें",
+  "Blur and Sharpen": "धुंधला और तीखा",
+  "Light and Shadow": "रोशनी और छाया",
+  "Adds to": "इसमें जुड़ेगा",
+  "Nothing picked": "कुछ नहीं चुना",
+  "Added": "जोड़ा गया",
+  "Movie FX": "मूवी FX",
+  "Layer FX": "लेयर FX",
+  "Layer Effects": "लेयर इफ़ेक्ट",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "{kind} के लिए टाइमलाइन पर एक ब्लॉक चुनें (ग्रुप के अंदर की लेयर नहीं)।",
+  "A sound has no picture for {kind}.": "ध्वनि में {kind} के लिए कोई तस्वीर नहीं होती।",
+  "Show the Timeline with the Playhead on the block to set this effect.": "यह इफ़ेक्ट सेट करने के लिए प्लेहेड को ब्लॉक पर रखकर टाइमलाइन दिखाएँ।",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "टाइमलाइन या स्टेज पर कोई लेयर या ब्लॉक चुनें, फिर प्लेहेड पर जोड़ने के लिए किसी इफ़ेक्ट पर टैप करें।",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "इफ़ेक्ट का कार्ड पूरे ब्लॉक के लिए खुलता है। सेट करने के लिए ब्लॉक को ही चुनें।",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "ध्वनि में लेयर इफ़ेक्ट के लिए कोई तस्वीर नहीं होती। तस्वीर वाली लेयर या ब्लॉक चुनें।",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "प्लेहेड पर जोड़ने के लिए किसी इफ़ेक्ट पर टैप करें। सेट करने के लिए जोड़े गए इफ़ेक्ट पर टैप करें।",
+  "Effects over the whole movie: weather, particles and light": "पूरी मूवी पर इफ़ेक्ट: मौसम, कण और रोशनी",
+  "Effects on the picked layer or block": "चुनी गई लेयर या ब्लॉक पर इफ़ेक्ट",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "बिल्ड पैनल के इफ़ेक्ट टैब का लेयर FX भाग खोलता है: हर इफ़ेक्ट जो कोई लेयर या ब्लॉक ले सकता है, एक टैप में जुड़ता है।",
+};

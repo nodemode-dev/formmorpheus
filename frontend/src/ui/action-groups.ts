@@ -9,13 +9,15 @@ import '../styles/fx-stack.css';
 export interface ActionGroup { title: string; kinds: string[]; rest?: boolean }
 
 export const MOTION_GROUPS: ActionGroup[] = [
-  { title: 'Transform', kinds: ['move', 'warp', 'distort', 'bones'] },
+  { title: 'Transform', kinds: ['move'] },
   { title: 'Time', kinds: ['time', 'textanim'] },
 ];
 
-/** The reference's six in its order, then everything this app adds under More (which is also where a kind with no entry lands). */
+/** The reference's six in its order, Warp, Distort and Bones (the effects that bend the picture), then everything this
+ *  app adds under More (which is also where a kind with no entry lands). */
 export const FILTER_GROUPS: ActionGroup[] = [
   { title: 'Filters', kinds: ['opacity', 'blur', 'sharpen', 'noise', 'hsb', 'lensblur'] },
+  { title: 'Deform', kinds: ['warp', 'distort', 'bones'] },
   {
     title: 'More',
     rest: true,

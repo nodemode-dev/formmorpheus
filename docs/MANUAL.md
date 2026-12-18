@@ -49,7 +49,7 @@ The Build panel sits beside the Stage, not over it. Choose View · Build Panel t
 - **Actions**: the actions of the selected character, its own first and then the starter actions. A click applies one the way Apply Action... does, so it plays once. With no character selected the tab says "Select a character to see its actions."
 - **Scenes**: **My scenes** at the top, with **Save as Scene...** above them, and then the starter scenes. A click on a scene adds its backdrop and props behind everything in the movie. **Background Color...** under the starter scenes sets the Stage's background. See Starter scenes and My scenes.
 - **Props**: 49 ready-made objects to add to the movie, in three styles and eight categories, with a search box. See Props.
-- **Effects**: weather, particles and light to lay over the whole movie, and a list of the ones already in it. See Scene effects.
+- **Effects**: **Movie FX**, weather, particles and light to lay over the whole movie with a list of the ones already in it, and **Layer FX**, every effect for the picked layer or block. See Scene effects and layer effects.
 - **Create**: the rows of the Create card: Drawing, Flipbook, Text, Track, shapes, pictures, video and sound to import, Record sound, AI Voice and Subtitles. A row is greyed out when its command is.
 - **Camera**: **Camera mode**, which turns the camera frame on the Stage on; **Camera moves**, ready-made moves with a length of 0.5, 1, 2 or 4 seconds; **Transitions**, the group transitions Crossfade, Dip to Color, Wipe and Push, and Remove Transition; and **Depth**, which sets how much each picture track moves with the camera. See Camera.
 
@@ -85,7 +85,8 @@ The Layers panel heads the right column, over Properties, Objects and the Librar
 - Drag a layer up or down to change the order; a line shows where it will go. Drop it between the layers of a group to move it into that group, or onto the middle of a layer that holds a group (the row lights up) to put it at the top of that group; drop it between top-level layers to take it out. Its blocks keep the frames they play at. A layer that would start before its new group, or run past its end, stays where it was.
 - Drop a Library row on a layer to put it there at the Playhead; the blocks after it on the layer move along to make room. Drop it on the line between two layers, or under the last one, to put it on a new layer there. An action goes on the layer's block at the Playhead.
 - **Folders** keep layers together. The folder button at the top of the panel (or **New Folder** in a layer's Folder menu) puts the active layer and the layers picked with Ctrl or Shift in a new folder, where the top one of them was. The folder's row heads its layers, which sit one step in; its arrow (or a click on the row) folds them away, and a double-click renames it. Drag a layer onto the middle of a folder or between its layers to put it in, and between layers outside it (or **Take Out of Folder**) to take it out; drag the folder itself to move it with all its layers. A new layer made between two layers of a folder joins it. Only the movie's own layers go in folders; a group keeps its own layers.
-- A folder's **eye**, **lock** and **Timeline box** hide, lock or show in the Timeline every layer in it at once (a dash means only some are). Right-click the folder for **Opacity** and **Color Filter**, laid over each of its layers on the Stage and in what you export, as a swatch and a percent on its row; **Ungroup Folder** removes the folder and keeps its layers, **Delete Folder and Its Layers** removes both. In the Channels Timeline a folder's layers show its name before theirs.
+- A folder's **eye**, **lock** and **Timeline box** hide, lock or show in the Timeline every layer in it at once (a dash means only some are). Right-click the folder for **Opacity** and **Color Filter**, laid over each of its layers on the Stage and in what you export, as a swatch and a percent on its row; **Ungroup Folder** removes the folder and keeps its layers, **Delete Folder and Its Layers** removes both.
+- **Folders in the Timeline.** In Channels and in the Sequencer a folder has its own row before its layers, tinted in its color, with a fold arrow, the folder sign and its name; its layers carry a band of the folder's color at their start. Click the row (or its arrow) to fold the folder's layers away or bring them back: a fold in the Layers panel, Channels or the Sequencer folds it in all three. A folded row marks where its layers have blocks. Double-click the row in Channels to rename the folder, and right-click it, in any of the three, for the folder menu. **Folder Color** on that menu (and in the Folder submenu of a layer's menu) gives the folder one of eight colors, or No Color; **Fold Folder** and **Unfold Folder** fold it.
 - **Layer Color** (right-click a layer) gives it one of eight colors, shown as a dot in the panel. **New Frame-by-Frame Layer** (the brush button) adds a layer with one Vector drawing from the Playhead to the end of the movie, open for drawing.
 - Drag the bottom edge of the panel to make it taller or shorter.
 
@@ -151,7 +152,7 @@ Properties shows the picked block's name, place, scale, Scale X % and Scale Y % 
 - **Key buttons.** Each value has a small diamond after it: filled where that value has a key at the Playhead. Click it to add a key there with the value shown, or to remove the one that is there. The Playhead has to be inside the block.
 - **Drag to change a value.** Drag a number's label left or right to change it; Shift takes bigger steps. The whole drag is one Undo step. A click on the label without moving puts the cursor in the field.
 - **Effect settings.** Pick an effect's key in Channels (or click the effect's channel name), or in the Sequencer, and Properties shows that effect's settings at the Playhead, each with its key button, and the block's own settings step aside.
-- **Add Effect** is on the right-click menu of a block in the Sequencer and of a layer or a channel in Channels. It lists every effect, as Schematic does, and adds it to the picked block.
+- **Add Effect** is on the right-click menu of a block in the Sequencer and of a layer or a channel in Channels. It lists every effect, as Schematic does, and adds it to the picked block. The effects come in groups: Deform (Warp, Distort and Bones), Color, Blur and Sharpen, Light and Shadow, Stylize, and Keying. Warp, Distort and Bones open their card and their handles on the Stage, as they do from the Action menu. Without a right-click, the same list is the **Layer FX** part of the Build panel's Effects tab (see Scene effects and layer effects).
 - In Schematic, Properties is read-only (keys do not show there); a note says to pick Channels or the Sequencer to change values.
 
 Objects lists what is on one layer in time order: each block with its frames, and under a Vector drawing or a Flipbook each of its drawings. Click a block to pick it, a drawing to go to where it starts. The picked block is marked, inside a group too.
@@ -190,7 +191,8 @@ Double-click a vector block, or use Content > Draw on Vector Drawing, to open it
 
 - **The tools column** holds every tool with the **Fill** and **Stroke** colors under them: click a swatch to change its color, and the small arrow (Shift+X) swaps the two. Fill colors what Fill, Auto Fill and the shape tools fill; Stroke colors lines and path outlines. Preferences · Timeline · **Vector tools** sets the layout: **Two columns with every tool** (the default), **One column with grouped tools**, where related tools share a slot (right-click a slot, or hold it, for the others; the one you choose stays in the slot), or **A bar across the top**, the two-row bar of earlier versions.
 - **Moving the column.** Drag its grip (the dotted strip at its top) to take it off and float it anywhere over the Stage. Drop it at the window's left edge, double-click the grip, or press the arrow on the grip (**Dock the tools**) to put it back. Its place is kept for next time.
-- **The control bar** starts with the tool in use, its icon and name, then Size and Smooth and the controls of that tool. Then come the sections **Shapes**, **Arrange**, **Stroke**, **Drawings** and **In-between**. When the window is too narrow for all of them, the last ones move into **More** at the end of the bar, so the bar stays one row. Done is always at its end.
+- **The control bar** starts with the tool in use, its icon and name, then Size and Smooth and the controls of that tool, and Done at its end. When the window is too narrow for all of the tool's controls, the row scrolls sideways: drag the thin bar under it, or use the wheel. Nothing is hidden in a More menu.
+- **The drawing panels** dock in a column on the right of the Stage: **Palette**, **Style**, **Stroke**, **Shapes**, **Arrange**, **Drawings**, **Onion Skin and In-betweens** and **Objects**. See The drawing panels below.
 - Preferences · Timeline · **One Direct Selection tool for path points and drawn-line points** makes A edit both: a click on a path point works as Direct Selection, a click on a brush line as Edit Points.
 
 - **Vector Brush** (B) draws a stroke whose width follows pen pressure. With a mouse, a quick movement draws thinner and a slow one draws full width. Size sets the width. With the brush, the bar also shows:
@@ -229,8 +231,8 @@ Double-click a vector block, or use Content > Draw on Vector Drawing, to open it
 - **Add, Subtract, Intersect and Exclude** join the picked items into one fill: their outlines merged, the ones above cut out of the lowest one, only where they overlap, or everywhere but where they overlap.
 - **Shape tools.** **Rectangle** (S) and **Ellipse** (O) draw from corner to corner (Shift for a square or circle, Alt to draw from the middle). **Polygon** and **Star** draw from the middle out (Shift keeps them upright). **Line** (\) draws a straight line (Shift in 45 degree steps). A preview follows the drag. Each makes an editable path in the Stroke color, filled with the Fill color when it is closed. While a shape tool is in use, the control bar sets the rectangle's corner radius (**Corners**), the polygon's sides, the star's points and how deep the star dips between them.
 - **Eyedropper** (I): click a line, a fill or a path to take its colors, and a path's width and stroke style, into the swatches.
-- **Stroke.** The section sets the picked paths' ends (**Round ends**, **Flat ends**, **Square ends**), corners (**Round corners**, **Sharp corners**, **Beveled corners**), dashes (**Solid**, **Dashed**, **Dotted**, **Long dashes**) and where the line sits on a closed shape's edge (**Line on the edge**, **Line inside**, **Line outside**), and fills closed shapes with a **Plain fill**, a **Linear gradient** or a **Radial gradient** from the Fill color to a second color. New paths take the settings; with paths picked, a change applies to them. All of it goes into Drawing as SVG.
-- **Arrange.** With items picked: **Align** left, center or right edges and top, middle or bottom edges; **Distribute** three or more evenly across or down; turn the pick 90 degrees left or right; **Round Corners** of the picked paths (by the Corners value, or twice Size); **Grow** and **Shrink** offset them outward or inward by Size (corners come out rounded); **Reverse Path** runs a path the other way. These need paths without point keys.
+- **Stroke.** The Stroke panel sets the picked paths' ends (**Round ends**, **Flat ends**, **Square ends**), corners (**Round corners**, **Sharp corners**, **Beveled corners**), dashes (**Solid**, **Dashed**, **Dotted**, **Long dashes**) and where the line sits on a closed shape's edge (**Line on the edge**, **Line inside**, **Line outside**), and fills closed shapes with a **Plain fill**, a **Linear gradient** or a **Radial gradient** from the Fill color to a second color. A picked path with a gradient fill also shows a stop bar here (see Gradient points). New paths take the settings; with paths picked, a change applies to them. All of it goes into Drawing as SVG.
+- **Arrange.** The Arrange panel, with items picked: **Align** left, center or right edges and top, middle or bottom edges; **Distribute** three or more evenly across or down; turn the pick 90 degrees left or right; **Round Corners** of the picked paths (by the Corners value, or twice Size); **Grow** and **Shrink** offset them outward or inward by Size (corners come out rounded); **Reverse Path** runs a path the other way. These need paths without point keys.
 - **Snap** (the magnet, or ;) pulls the pointer to path points, line ends, and the movie frame's corners, the middles of its edges and its centre while you draw, drag or place points. A ring shows where it snapped. It is kept for next time.
 - With Snap on, a **brush line joins** what it starts or ends near: its first and last points land on a nearby point, line end, or anywhere along another brush line or path, so a shape drawn up to a line closes onto it with no gap. A line that comes back to where it began joins its own start, and closes when Close is on. Beside the magnet, **Low**, **Medium** and **High** set how close is close enough (6, 12 or 20 screen pixels). Shift-straight lines snap their end the same way.
 
@@ -271,7 +273,66 @@ A path can move point by point inside one drawing, without new drawings: its poi
 - With Onion skin on, the path's shape at the key before the Playhead shows in red and at the key after in the accent color.
 - The button beside Animate Points removes the point keys at the Playhead of the picked paths (or of every path when none is picked).
 - In the Timeline, the Vector drawing's row opens into a **Points** row for each animated path, with a mark at each key: a diamond for Linear, a circle for Smooth, a square for Hold. Drag a mark to move the key in time, press Delete to remove it, or right-click it for its easing (Linear, Smooth, Hold) and Delete Point Key.
+- **Several point keys at once.** Point keys pick like any other keys in Channels, on the Stage and in Edit Drawing alike:
+  - drag a lasso from an empty spot (an empty part of a Points row too) to pick every key it takes;
+  - Shift-click picks every key from the last one you clicked to this one, across Points rows and key channels;
+  - Ctrl-click (Cmd-click on a Mac) adds a key to the pick or takes it out;
+  - click a Points row's name to pick all its keys (Shift adds them).
+- Drag any picked key and the whole pick moves, point keys and other keys together, in one Undo step. Hold Alt and drag the first or last picked key to stretch the pick in time. The easing buttons and menus apply to the whole pick: a point key has Linear, Smooth and Hold, so an ease in or out sets Smooth on it. Delete takes out every picked key. **Copy** and **Paste** on the point key menu copy the picked point keys of one path and paste them on the picked point key's path, the first at the Playhead; a path with another number of points refuses them.
 - The Stage, export and Drawing as SVG show the path as it is at that frame.
+
+### The drawing panels
+
+While a Vector drawing is open, its panels dock in a column on the right of the Stage. Each panel folds on its head (the arrow), and the folds are kept. Drag the column's left edge to make it wider or narrower (a double-click puts it back), and use the panels button beside Done to show or hide the whole column. With a pen or a finger, drag the thin bar beside the column to scroll it.
+
+- **Palette**: the drawing's numbered styles. See Palette styles.
+- **Style**: the picked style's name, color, opacity and kind. See Style kinds.
+- **Stroke**: line ends, corners, dashes, line position and the fill of paths, with a stop bar for a path's gradient.
+- **Shapes**: Add, Subtract, Intersect and Exclude, and To Path.
+- **Arrange**: align, distribute, turn, Round Corners, Grow, Shrink and Reverse Path.
+- **Drawings**: the arrows to step between drawings, New Drawing, Copy Drawing, the hold and Reverse.
+- **Onion Skin and In-betweens**: how many drawings show before and after, Light Table and In-between.
+- **Objects**: the drawing's object layers and groups, each with its eye and lock. Click a layer to make it the one new lines go on. The Objects tab in the right column, with drag and drop, is still there too.
+
+### Palette styles
+
+A Vector drawing has a palette of numbered styles, shared by every drawing in its block. Pick a style, paint with it, and later change the style: everything painted with it changes, in every drawing of the block, in one step.
+
+- **Paint with a style.** Click a swatch in the Palette panel. New lines and new fills then paint with that style, and whatever is picked takes it at once. The ring on a swatch marks the style new lines use, the corner mark the one new fills use. Right-click a swatch for **Paint Lines With This** or **Paint Fills With This** to set only one of them. **Plain Lines** and **Plain Fills** under the swatches go back to the plain Stroke and Fill colors.
+- **Change a style.** Click a swatch, then change its color, opacity or kind in the Style panel. Everything that uses it repaints. The Stroke and Fill swatches under the tools show the current styles' colors; with nothing picked, changing them edits those styles.
+- **Style 0, None**, the first swatch, draws nothing: lines and fills linked to it are hidden.
+- **New Style** (the plus) adds a copy of the style you picked last. Drag a swatch to reorder the palette, or hold Alt and press the left or right arrow on it; the numbers stay the same.
+- **The swatch menu** (right-click, or the menu key) also has **Rename Style...**, **Duplicate Style**, **Select All Using This Style** (picks every item of the drawing at the Playhead that uses it), **Key Color at Playhead** and **Delete Style...**. Delete asks what the items that use the style become: they keep its color as their own, they become None (hidden), or they move to another style.
+- **A style's color over time.** Key Color at Playhead (also the key button in the Style panel) sets a key of the style's color at the Playhead, on a **Palette** lane of the block. Change the color at another frame and it animates between the keys. The lane is an ordinary key lane: it shows in Channels, the Sequencer, the Graph and Properties, with a red, green and blue channel per style.
+- A plain color given to a picked item (the Stroke or Fill swatch, or Fill with no style) takes it off its style. The Eyedropper takes an item's styles as well as its colors.
+
+### Style kinds
+
+The Style panel shows each kind as a small tile, painted in the style's color. Click one to change the picked style's kind; the settings of that kind show above the tiles.
+
+- **Color**: a plain color.
+- **Generated fills**: **Linear gradient**, **Radial gradient**, **Checker**, **Stripes**, **Dots** and **Noise**. The patterns have a Second color and a Scale, and their own settings: an Angle, the Thickness of stripes, the Dot size of dots, the Amount and Seed of noise.
+- **Vector brushes** change the shape of a brush line: **Tapered**, **Rough** (Roughness, Grain and Seed), **Dashed** (Dash and Gap), **Zigzag** and **Wavy**, and **Calligraphic** (Nib angle and Thinnest, so the line is thin or wide by its direction, like a flat nib).
+- **Custom styles** stamp shapes along a line: **Dots along**, **Stars**, **Sparkles**, **Hearts**, **Leaves**, **Diamonds**, **Flowers**, **Drops** and **Drawing stamp**. Stamp size, Spacing, Follow the line and Scatter set how they sit.
+- **Drawing stamp** uses the shapes of any Vector drawing, in their own colors. Press **Take Shapes From a Drawing...** and pick a drawing: its drawing at the Playhead is copied into the style. The copy does not follow later changes to that drawing. To bring them in, press **Refresh From Drawing**: the shapes are copied again from the same drawing as it is now, in one Undo step. If that drawing has been deleted or is empty, the stamp stays as it was and a notice says so.
+
+What each item takes: a brush line takes every kind (a fill kind paints its body, a brush reshapes it, a custom style stamps along it). A fill takes the fill kinds; with a brush or stamp style it paints the style's plain color. A path's line takes a color or a gradient, and a brush or stamp style draws it as an even brush line along the path; a path's fill takes every fill kind. Styles look the same on the Stage, in PNG and video exports and in Drawing as SVG.
+
+### Gradient points
+
+- **Stops.** A gradient style shows a stop bar in the Style panel; a path's own gradient fill shows one in the Stroke panel. Click the bar to add a stop with the color the gradient has there. Drag a stop along the bar to move it. Drag it off the bar, press Delete, or press the delete button to take it out; two always stay. The picked stop shows its color and its position in percent, and the arrow keys nudge it.
+- **Handles on the Stage.** With Select Strokes or Fill and an item picked that is painted with a gradient, its handles show on the Stage. A linear gradient shows its start and end; a radial one its centre, its radius (with a dashed circle) and its focus (a diamond, kept inside the circle). Drag them to set the direction. A drag is one Undo step, and a style's handles move the gradient of every item that uses the style, each in its own box.
+- A new gradient runs from the middle of the item's left edge to the middle of its right edge, where the transform box has handles too. There the gradient's handles show a little inside the box, with a small dot where the gradient really starts and ends, so both the gradient handles and the box handles can be picked.
+
+### The color picker
+
+Every color swatch in FormMorpheus opens the same color picker (the Fill and Stroke swatches, the Style panel, text, shapes, the Character Builder, effects, subtitles, the Board and so on). It is part of the app, so Linux no longer opens the desktop's own color dialog.
+
+- **Wheel**, **Field** and **Sliders** at the top switch the view. Wheel is a hue ring around a triangle of saturation and brightness. Field is a square and a strip: choose which of H, S, B, R, G, B, L, a or b the strip runs along, and the square shows the other two. Sliders has four sets: **HSB**, **RGB**, **Lab** and **Gray**, each with a number field.
+- **Alpha** (where the color can be see-through), the **Hex** field, and the old and new colors side by side: click the old one to go back to it.
+- **The eyedropper** picks a color from the screen where the system allows it, or else from the pictures in the window: press on the Stage (or another picture) and drag for a live preview.
+- **Recent colors** keeps the colors you chose. **Saved colors** starts with 22; the plus saves the current color (up to 64), and a right-click or a long press removes one.
+- A drag shows the color live and is one Undo step. Escape puts back the color the picker opened with; a press outside it, or the close button, keeps the new one. Drag the picker by its header to move it. Its view, sliders and colors are kept for next time.
 
 ## Symbols
 
@@ -301,7 +362,11 @@ A symbol is a piece of animation you make once and place as often as you like. E
 Board is the third interface (the switch in the title bar, View > Interface, or Ctrl+Alt+3), on the desktop and on the iPad. It is for planning a movie before animating it: a row of story panels, each with a sketch, a note, the dialogue and a length.
 
 - **Add Panel** adds a two-second panel after the picked one. Click a panel to pick it; its sketch pad, Length (seconds), Note and Dialogue open on the right.
-- **Sketching.** Draw on the pad with the pen; pen pressure sets the line's width. Choose the color and Pen size; Undo Stroke takes back the last line and Clear Sketch empties the pad. The Eraser takes out every line it touches (one Undo brings back the whole erase).
+- **Sketching.** Draw on the pad with the pen; pen pressure sets the line's width. Choose the color and Size; Undo Stroke takes back the last line or shape and Clear Sketch empties the pad. The Eraser takes out every line and shape it touches (one Undo brings back the whole erase).
+- **Smoothing.** The pen has the Vector Brush's steadying: **Smooth** eases the line after the pen (the Smooth slider sets how far it trails), **Rope** keeps the line still until the pen is a rope length away, and **Off** follows the pen exactly.
+- **Shapes.** **Line**, **Rectangle**, **Ellipse**, **Polygon** and **Star** sit in the tool strip after the eraser. Drag to draw one: Shift makes a square, a circle or an upright shape, or a line in 45 degree steps, and Alt draws from the centre. Set the polygon's Sides and the star's Points beside the pad. A shape is an outline in the pen's color and Size, and Make Scenes carries it into the Vector drawing as a path you can edit point by point.
+- The tool, the color, each tool's size, the smoothing, the sides and the points are kept for next time.
+- **Duplicate Panel** (Ctrl+D, Cmd+D on a Mac, the panel's right-click menu, or Movie · Duplicate Panel) copies the picked panels, each right after itself, with its sketch, picture, sound and camera directions; the copies become the pick. Ctrl-click (Cmd-click) a panel to add it to the pick or take it out, and Shift-click to pick a run of panels. A panel's right-click menu also has Add Panel, Drawing Layout, Use as Reference, Open Scene and Delete Panel, which deletes every picked panel in one step.
 - **Drawing Layout.** Double-click a panel (or press Drawing Layout above the pad) to draw on it large, over the whole board, with the same tools beside it. Back to Board, or Escape, returns.
 - **Camera directions.** With the camera tool, choose Pan, Zoom In, Zoom Out, Truck, Shake or Frame and drag on the pad: a move is drawn as a labelled arrow, a shake as a zigzag and a frame as a dashed box. They show on the board, in the animatic and on the contact sheet, never in the sketch or the scenes. Undo Direction and Clear Directions take them back.
 - **Pictures.** Import Picture puts a picture under the panel's sketch, fitted inside it. Import Pictures in the bar makes a new panel of each picture you pick. You can also drop pictures on the board: on a panel, the first goes under its sketch and the rest become new panels after it.
@@ -484,12 +549,13 @@ Switch to Keyframe mode (Ctrl+3). Move or scale a block at a chosen Playhead fra
 
 ### Warp and Distort
 
-Both are on the **Action** menu in Keyframe mode, each with a card and handles on the Stage.
+Both are effects now, with Bones: on the **Action** menu in Keyframe mode they are under **Filter**, in its Deform group (no longer under Move), and they are in **Add Effect** and in the Build panel's **Layer FX**. Each has a card and handles on the Stage. Movies made before keep their Warp, Distort and Bones keys as they were.
 
 - **Distort** skews the picture by its four corners. Drag a corner.
 - **Warp** bends it through a mesh of nodes. Drag a node. **Mesh size** on the card picks 2x2 up to 6x6; the shape you made is kept when the size changes.
 - Each drag writes a key at the Playhead. **Reset** puts every node back at the Playhead, and **Done** closes the card.
 - The offsets are in the picture's own pixels and apply before move, scale and rotation.
+- The mesh and the corners sit on the block's box, the area its drawing covers, as the Warp and Distort of Draw & Paint and Flipbook Edit do. For a Flipbook or a Vector drawing that changes size from frame to frame, the box covers every frame, so a bend keeps its place. Anything drawn outside the box later is not bent. Warp and Distort keyed in earlier versions keep the whole canvas, so older movies look the same.
 - In Perform mode, dragging a node while the movie plays records its keys, and one undo removes the take.
 
 ## Camera
@@ -812,11 +878,20 @@ The **Props** tab of the Build panel (also Content · **Add Prop...**, which ope
 
 A prop that cannot be loaded says so in a notice and adds nothing.
 
-## Scene effects
+## Scene effects and layer effects
 
 ![The Effects tab of the Build panel with Snow listed under In this movie with its Strength slider, and the Weather and Particles tiles below, beside a park scene with snow falling.](img/build-panel-effects.webp)
 
-A scene effect is weather, particles or light drawn over the whole frame: choose Movie · **Scene Effects**, or open the **Effects** tab of the Build panel.
+The **Effects** tab of the Build panel has two large buttons at its top: **Movie FX**, the scene effects below, and **Layer FX**, the effects for one layer or block. The tab keeps the last one you chose.
+
+A scene effect is weather, particles or light drawn over the whole frame: choose Movie · **Scene Effects**, or open **Movie FX** in the **Effects** tab of the Build panel.
+
+**Layer FX** lists every effect Add Effect lists, in the same groups, each as a card with a picture of the effect on a small scene. It needs no right-click, so it suits a tablet. Choose Content · **Layer Effects...** to open it.
+
+- Pick a layer or block on the Timeline or the Stage. The top of the list names what the effects will go on; with nothing picked it says what to pick.
+- Tap a card, or its **Add** button, to add the effect at the Playhead. That is one undo step. Warp, Distort and Bones open their card and Stage handles; Bones adds its lane with the first pose.
+- A card the block already has reads **Added**. **Open** (or a tap on the card) opens its settings on the Action menu card, and **Remove** takes it off with its keys.
+- Warp, Distort and Bones go on one whole block, not on a part picked inside a group, and Warp and Distort need a picture, so an adjustment layer cannot take them; their cards are dimmed and say why. A sound takes no layer effects.
 
 ![A looping demonstration: snow falling over a park scene.](img/demo-snow.webp)
 

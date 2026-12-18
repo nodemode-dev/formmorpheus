@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Деформація",
+  "Blur and Sharpen": "Розмиття й різкість",
+  "Light and Shadow": "Світло й тінь",
+  "Adds to": "Додається до",
+  "Nothing picked": "Нічого не вибрано",
+  "Added": "Додано",
+  "Movie FX": "FX фільму",
+  "Layer FX": "FX шару",
+  "Layer Effects": "Ефекти шару",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Виберіть блок на шкалі часу (не шар усередині групи) для ефекту «{kind}».",
+  "A sound has no picture for {kind}.": "Звук не має зображення для ефекту «{kind}».",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Покажіть шкалу часу з головкою відтворення на блоці, щоб налаштувати цей ефект.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Виберіть шар або блок на шкалі часу чи на сцені, потім торкніться ефекту, щоб додати його біля головки відтворення.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "Картка ефекту відкривається для цілого блока. Виберіть сам блок, щоб налаштувати його.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "Звук не має зображення для ефектів шару. Виберіть шар або блок із зображенням.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Торкніться ефекту, щоб додати його біля головки відтворення. Торкніться доданого, щоб налаштувати його.",
+  "Effects over the whole movie: weather, particles and light": "Ефекти на весь фільм: погода, частинки й світло",
+  "Effects on the picked layer or block": "Ефекти на вибраному шарі чи блоці",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Відкриває розділ «FX шару» на вкладці «Ефекти» панелі «Збірка»: кожен ефект, який може отримати шар чи блок, додається одним дотиком.",
+};
