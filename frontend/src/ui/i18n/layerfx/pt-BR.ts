@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Deformar",
+  "Blur and Sharpen": "Desfoque e nitidez",
+  "Light and Shadow": "Luz e sombra",
+  "Adds to": "Adiciona a",
+  "Nothing picked": "Nada escolhido",
+  "Added": "Adicionado",
+  "Movie FX": "FX do filme",
+  "Layer FX": "FX de camada",
+  "Layer Effects": "Efeitos de camada",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Escolha um bloco na linha do tempo (não uma camada dentro de um grupo) para {kind}.",
+  "A sound has no picture for {kind}.": "Um som não tem imagem para {kind}.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Mostre a linha do tempo com o cursor de reprodução sobre o bloco para ajustar este efeito.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Escolha uma camada ou um bloco na linha do tempo ou no palco e toque em um efeito para adicioná-lo no cursor de reprodução.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "O cartão de um efeito abre para um bloco inteiro. Escolha o próprio bloco para ajustá-lo.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "Um som não tem imagem para efeitos de camada. Escolha uma camada ou um bloco de imagem.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Toque em um efeito para adicioná-lo no cursor de reprodução. Toque em um adicionado para ajustá-lo.",
+  "Effects over the whole movie: weather, particles and light": "Efeitos sobre o filme inteiro: clima, partículas e luz",
+  "Effects on the picked layer or block": "Efeitos na camada ou no bloco escolhido",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Abre a parte FX de camada da aba Efeitos do painel Construir: cada efeito que uma camada ou um bloco pode receber, adicionado com um toque.",
+};

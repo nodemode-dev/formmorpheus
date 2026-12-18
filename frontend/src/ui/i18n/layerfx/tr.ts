@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Biçim bozma",
+  "Blur and Sharpen": "Bulanıklaştırma ve keskinleştirme",
+  "Light and Shadow": "Işık ve gölge",
+  "Adds to": "Eklenecek yer",
+  "Nothing picked": "Hiçbir şey seçilmedi",
+  "Added": "Eklendi",
+  "Movie FX": "Film FX",
+  "Layer FX": "Katman FX",
+  "Layer Effects": "Katman efektleri",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "{kind} için zaman çizelgesinde bir blok seçin (bir grubun içindeki katman değil).",
+  "A sound has no picture for {kind}.": "Bir sesin {kind} için resmi yoktur.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Bu efekti ayarlamak için oynatma kafası blokun üzerindeyken zaman çizelgesini gösterin.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Zaman çizelgesinde ya da sahnede bir katman veya blok seçin, sonra oynatma kafasına eklemek için bir efekte dokunun.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "Bir efektin kartı bütün bir blok için açılır. Ayarlamak için blokun kendisini seçin.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "Bir sesin katman efektleri için resmi yoktur. Resim içeren bir katman veya blok seçin.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Oynatma kafasına eklemek için bir efekte dokunun. Ayarlamak için eklenmiş olana dokunun.",
+  "Effects over the whole movie: weather, particles and light": "Tüm filmin üzerindeki efektler: hava, parçacıklar ve ışık",
+  "Effects on the picked layer or block": "Seçilen katman ya da bloktaki efektler",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Oluştur panelinin Efektler sekmesindeki Katman FX bölümünü açar: bir katmanın ya da blokun alabileceği her efekt, tek dokunuşla eklenir.",
+};

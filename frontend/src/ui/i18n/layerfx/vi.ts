@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Biến dạng",
+  "Blur and Sharpen": "Làm mờ và làm nét",
+  "Light and Shadow": "Ánh sáng và bóng",
+  "Adds to": "Thêm vào",
+  "Nothing picked": "Chưa chọn gì",
+  "Added": "Đã thêm",
+  "Movie FX": "FX phim",
+  "Layer FX": "FX lớp",
+  "Layer Effects": "Hiệu ứng lớp",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Hãy chọn một khối trên dòng thời gian (không phải lớp trong nhóm) cho {kind}.",
+  "A sound has no picture for {kind}.": "Âm thanh không có hình cho {kind}.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Hãy hiện dòng thời gian với đầu phát nằm trên khối để chỉnh hiệu ứng này.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Chọn một lớp hoặc khối trên dòng thời gian hoặc sân khấu, rồi chạm vào một hiệu ứng để thêm nó tại đầu phát.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "Thẻ của hiệu ứng mở cho cả một khối. Hãy chọn chính khối đó để chỉnh.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "Âm thanh không có hình cho hiệu ứng lớp. Hãy chọn một lớp hoặc khối có hình.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Chạm vào một hiệu ứng để thêm nó tại đầu phát. Chạm vào hiệu ứng đã thêm để chỉnh.",
+  "Effects over the whole movie: weather, particles and light": "Hiệu ứng trên toàn bộ phim: thời tiết, hạt và ánh sáng",
+  "Effects on the picked layer or block": "Hiệu ứng trên lớp hoặc khối đã chọn",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Mở phần FX lớp trong thẻ Hiệu ứng của bảng Dựng: mọi hiệu ứng mà một lớp hoặc khối có thể nhận, thêm bằng một lần chạm.",
+};

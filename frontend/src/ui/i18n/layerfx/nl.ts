@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Vervormen",
+  "Blur and Sharpen": "Vervagen en verscherpen",
+  "Light and Shadow": "Licht en schaduw",
+  "Adds to": "Voegt toe aan",
+  "Nothing picked": "Niets gekozen",
+  "Added": "Toegevoegd",
+  "Movie FX": "Film-FX",
+  "Layer FX": "Laag-FX",
+  "Layer Effects": "Laageffecten",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Kies een blok in de tijdlijn (geen laag in een groep) voor {kind}.",
+  "A sound has no picture for {kind}.": "Een geluid heeft geen beeld voor {kind}.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Toon de tijdlijn met de afspeelkop op het blok om dit effect in te stellen.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Kies een laag of blok in de tijdlijn of op het podium en tik dan op een effect om het bij de afspeelkop toe te voegen.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "De kaart van een effect opent voor een heel blok. Kies het blok zelf om het in te stellen.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "Een geluid heeft geen beeld voor laageffecten. Kies een beeldlaag of beeldblok.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Tik op een effect om het bij de afspeelkop toe te voegen. Tik op een toegevoegd effect om het in te stellen.",
+  "Effects over the whole movie: weather, particles and light": "Effecten over de hele film: weer, deeltjes en licht",
+  "Effects on the picked layer or block": "Effecten op de gekozen laag of het gekozen blok",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Opent het deel Laag-FX van het tabblad Effecten in het paneel Bouwen: elk effect dat een laag of blok kan krijgen, met een tik toegevoegd.",
+};

@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Deformar",
+  "Blur and Sharpen": "Desenfocar y enfocar",
+  "Light and Shadow": "Luz y sombra",
+  "Adds to": "Se añade a",
+  "Nothing picked": "Nada elegido",
+  "Added": "Añadido",
+  "Movie FX": "FX de película",
+  "Layer FX": "FX de capa",
+  "Layer Effects": "Efectos de capa",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Elige un bloque en la línea de tiempo (no una capa dentro de un grupo) para {kind}.",
+  "A sound has no picture for {kind}.": "Un sonido no tiene imagen para {kind}.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Muestra la línea de tiempo con el cabezal de reproducción sobre el bloque para ajustar este efecto.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Elige una capa o un bloque en la línea de tiempo o en el escenario y toca un efecto para añadirlo en el cabezal de reproducción.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "La tarjeta de un efecto se abre para un bloque entero. Elige el propio bloque para ajustarlo.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "Un sonido no tiene imagen para los efectos de capa. Elige una capa o un bloque de imagen.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Toca un efecto para añadirlo en el cabezal de reproducción. Toca uno añadido para ajustarlo.",
+  "Effects over the whole movie: weather, particles and light": "Efectos sobre toda la película: clima, partículas y luz",
+  "Effects on the picked layer or block": "Efectos en la capa o el bloque elegido",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Abre la parte FX de capa de la pestaña Efectos del panel Construir: cada efecto que puede llevar una capa o un bloque, añadido con un toque.",
+};

@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "変形",
+  "Blur and Sharpen": "ぼかしとシャープ",
+  "Light and Shadow": "光と影",
+  "Adds to": "追加先",
+  "Nothing picked": "何も選ばれていません",
+  "Added": "追加済み",
+  "Movie FX": "ムービーFX",
+  "Layer FX": "レイヤーFX",
+  "Layer Effects": "レイヤーエフェクト",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "{kind} にはタイムラインのブロックを1つ選んでください（グループ内のレイヤーは不可）。",
+  "A sound has no picture for {kind}.": "サウンドには {kind} をかける画像がありません。",
+  "Show the Timeline with the Playhead on the block to set this effect.": "このエフェクトを設定するには、再生ヘッドをブロックに置いてタイムラインを表示してください。",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "タイムラインかステージでレイヤーかブロックを選び、エフェクトをタップすると再生ヘッドの位置に追加されます。",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "エフェクトのカードはブロック全体に対して開きます。設定するにはブロックそのものを選んでください。",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "サウンドにはレイヤーエフェクトをかける画像がありません。画像のレイヤーかブロックを選んでください。",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "エフェクトをタップすると再生ヘッドの位置に追加されます。追加済みのものをタップすると設定できます。",
+  "Effects over the whole movie: weather, particles and light": "ムービー全体にかかるエフェクト：天気、パーティクル、光",
+  "Effects on the picked layer or block": "選んだレイヤーかブロックにかかるエフェクト",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "ビルドパネルのエフェクトタブのレイヤーFXを開きます：レイヤーやブロックにかけられるすべてのエフェクトを、タップひとつで追加できます。",
+};

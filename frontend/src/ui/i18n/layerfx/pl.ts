@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Deformuj",
+  "Blur and Sharpen": "Rozmycie i wyostrzanie",
+  "Light and Shadow": "Światło i cień",
+  "Adds to": "Dodaje do",
+  "Nothing picked": "Nic nie wybrano",
+  "Added": "Dodano",
+  "Movie FX": "FX filmu",
+  "Layer FX": "FX warstwy",
+  "Layer Effects": "Efekty warstwy",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Wybierz blok na osi czasu (nie warstwę w grupie) dla: {kind}.",
+  "A sound has no picture for {kind}.": "Dźwięk nie ma obrazu dla: {kind}.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Pokaż oś czasu z głowicą odtwarzania na bloku, aby ustawić ten efekt.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Wybierz warstwę lub blok na osi czasu albo na scenie, a potem stuknij efekt, aby dodać go przy głowicy odtwarzania.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "Karta efektu otwiera się dla całego bloku. Wybierz sam blok, aby go ustawić.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "Dźwięk nie ma obrazu dla efektów warstwy. Wybierz warstwę lub blok z obrazem.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Stuknij efekt, aby dodać go przy głowicy odtwarzania. Stuknij dodany, aby go ustawić.",
+  "Effects over the whole movie: weather, particles and light": "Efekty na cały film: pogoda, cząsteczki i światło",
+  "Effects on the picked layer or block": "Efekty na wybranej warstwie lub bloku",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Otwiera część FX warstwy na karcie Efekty panelu Buduj: każdy efekt, jaki może mieć warstwa lub blok, dodawany jednym stuknięciem.",
+};

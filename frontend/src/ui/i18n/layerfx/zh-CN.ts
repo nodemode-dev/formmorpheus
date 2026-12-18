@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "变形",
+  "Blur and Sharpen": "模糊与锐化",
+  "Light and Shadow": "光与影",
+  "Adds to": "添加到",
+  "Nothing picked": "未选择任何内容",
+  "Added": "已添加",
+  "Movie FX": "影片特效",
+  "Layer FX": "图层特效",
+  "Layer Effects": "图层效果",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "请为{kind}在时间轴上选择一个整块（不能是群组内的图层）。",
+  "A sound has no picture for {kind}.": "声音没有可用于{kind}的画面。",
+  "Show the Timeline with the Playhead on the block to set this effect.": "请显示时间轴并把播放头放在该整块上，以设置此效果。",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "在时间轴或舞台上选择一个图层或整块，然后轻点一个效果，即可在播放头处添加。",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "效果卡片针对整个整块打开。请选择整块本身来设置。",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "声音没有可用于图层效果的画面。请选择带画面的图层或整块。",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "轻点一个效果即可在播放头处添加。轻点已添加的效果即可设置。",
+  "Effects over the whole movie: weather, particles and light": "作用于整部影片的效果：天气、粒子和光线",
+  "Effects on the picked layer or block": "作用于所选图层或整块的效果",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "打开构建面板“效果”标签中的“图层特效”部分：图层或整块可用的每个效果，轻点一下即可添加。",
+};

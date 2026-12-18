@@ -1,0 +1,22 @@
+// Layer FX in the Build panel's Effects tab, Movie FX beside it, and Warp, Distort and Bones under Add Effect (0.90.0).
+export const table: Record<string, string> = {
+  "Deform": "Deformér",
+  "Blur and Sharpen": "Sløring og skarphed",
+  "Light and Shadow": "Lys og skygge",
+  "Adds to": "Tilføjer til",
+  "Nothing picked": "Intet valgt",
+  "Added": "Tilføjet",
+  "Movie FX": "Film-FX",
+  "Layer FX": "Lag-FX",
+  "Layer Effects": "Lageffekter",
+  "Pick one block on the Timeline (not a layer inside a group) for {kind}.": "Vælg en blok på tidslinjen (ikke et lag i en gruppe) til {kind}.",
+  "A sound has no picture for {kind}.": "En lyd har intet billede til {kind}.",
+  "Show the Timeline with the Playhead on the block to set this effect.": "Vis tidslinjen med afspilningshovedet på blokken for at indstille denne effekt.",
+  "Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.": "Vælg et lag eller en blok på tidslinjen eller scenen, og tryk så på en effekt for at tilføje den ved afspilningshovedet.",
+  "An effect's card opens for a whole block. Pick the block itself to set it.": "En effekts kort åbner for en hel blok. Vælg selve blokken for at indstille den.",
+  "A sound has no picture for layer effects. Pick a picture layer or block.": "En lyd har intet billede til lageffekter. Vælg et billedlag eller en billedblok.",
+  "Tap an effect to add it at the Playhead. Tap an added one to set it.": "Tryk på en effekt for at tilføje den ved afspilningshovedet. Tryk på en tilføjet for at indstille den.",
+  "Effects over the whole movie: weather, particles and light": "Effekter over hele filmen: vejr, partikler og lys",
+  "Effects on the picked layer or block": "Effekter på det valgte lag eller den valgte blok",
+  "Opens the Layer FX part of the Build panel's Effects tab: every effect a layer or block can take, with a tap to add it.": "Åbner delen Lag-FX under fanen Effekter i panelet Byg: alle effekter et lag eller en blok kan få, tilføjet med et tryk.",
+};
