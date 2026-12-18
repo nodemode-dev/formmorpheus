@@ -5,7 +5,10 @@ import * as ops from '../engine/ops';
 import { setTrackLocked } from '../engine/lock-ops';
 import { renameLayer, setLayerHidden, setLayerLocked, trackById } from '../engine/layer-ops';
 import { groupCtx } from '../engine/group-ctx';
-import type { Movie, Track } from '../engine/types';
+import type { LayerFolder, Movie, Track } from '../engine/types';
+import { folderFold } from './folder-fold';
+import { icon } from './icons';
+import { t as tx } from './i18n';
 import { setMute, setSolo } from '../media/audio-edit';
 import { el, q, setClass, setHidden, setText, setTitle } from './dom';
 import '../styles/timeline-heads.css';
@@ -37,6 +40,10 @@ export interface HeadsGeo {
   menu?(x: number, y: number, id: string): void;
   /** The own layers of the groups opened on the Timeline: each with the top of its row and how deep it sits. */
   inner?(): Array<{ track: Track; y: number; depth: number }>;
+  /** Whether track `i` has a row (a folded folder's tracks have none). */
+  shown?(i: number): boolean;
+  /** The layer folders' bands: each folder, the top and height of its band, and whether it is folded. */
+  folders?(): Array<{ folder: LayerFolder; y: number; h: number; shut: boolean }>;
 }
 
 interface Row {
@@ -132,6 +139,17 @@ export class TrackHeads {
     return row;
   }
 
+  /** A layer folder's header: a press folds or opens it (in the Layers panel and Channels too), a right-click opens its menu. */
+  private makeFolder(id: string): Row {
+    const node = el<HTMLElement>(`<div class="fm-th-row is-folder" role="button"><button class="fm-th-fold" type="button"></button><span class="fm-th-gicon" aria-hidden="true"></span><span class="fm-th-name"></span></div>`);
+    const none = node.querySelector('.fm-th-fold') as HTMLButtonElement;
+    const row: Row = { el: node, name: q(node, '.fm-th-name'), input: none as unknown as HTMLInputElement, eye: none, lock: none, mute: none, solo: none, key: '' };
+    node.addEventListener('click', () => folderFold.toggle(id));
+    node.addEventListener('contextmenu', (e) => { e.preventDefault(); folderFold.menu?.(id, e.clientX, e.clientY); });
+    this.el.appendChild(node);
+    return row;
+  }
+
   private make(m: Movie, t: Track): Row {
     const node = el<HTMLElement>(`<div class="fm-th-row"><span class="fm-th-grip" title="Drag to reorder">${GRIP}</span><span class="fm-th-name"></span><input class="fm-th-input" type="text" maxlength="80" spellcheck="false" aria-label="Track name" hidden>` +
       `<button class="fm-th-b fm-th-eye" type="button" aria-label="Hide or show">${EYE}</button><button class="fm-th-b fm-th-lock" type="button" aria-label="Lock or unlock">${UNLOCK}</button>` +
@@ -219,9 +237,15 @@ export class TrackHeads {
       if (!row) { row = this.make(m, t); this.rows.set(t.id, row); }
       const top = Math.round(this.geo.laneTop(i)), h = this.geo.blockH();
       const sound = hasSound(m, t), sel = this.engine.selection.track === t.id;
-      const key = `${top}|${h}|${t.name}|${t.hidden ? 1 : 0}|${t.locked ? 1 : 0}|${t.mute ? 1 : 0}|${t.solo ? 1 : 0}|${sound ? 1 : 0}|${sel ? 1 : 0}|${anySolo && !t.solo ? 1 : 0}`;
+      // a folder's track carries its color as a band; a folded folder's tracks have no row
+      const fo = t.folder ? m.folders?.find((x) => x.id === t.folder) : undefined;
+      const fhl = fo ? fo.color ?? 'plain' : '';
+      const shown = this.geo.shown ? this.geo.shown(i) : true;
+      const key = `${top}|${h}|${t.name}|${t.hidden ? 1 : 0}|${t.locked ? 1 : 0}|${t.mute ? 1 : 0}|${t.solo ? 1 : 0}|${sound ? 1 : 0}|${sel ? 1 : 0}|${anySolo && !t.solo ? 1 : 0}|${fhl}|${shown ? 1 : 0}`;
       if (key === row.key) return;
       row.key = key;
+      if ((row.el.dataset.fhl ?? '') !== fhl) { if (fhl) row.el.dataset.fhl = fhl; else delete row.el.dataset.fhl; }
+      setHidden(row.el, !shown);
       row.el.style.transform = `translateY(${top}px)`;
       row.el.style.height = `${h}px`;
       setText(row.name, t.name);
@@ -273,6 +297,28 @@ export class TrackHeads {
       setClass(row.lock, 'is-on', !!tr.locked);
       row.lock.innerHTML === (tr.locked ? LOCK : UNLOCK) || (row.lock.innerHTML = tr.locked ? LOCK : UNLOCK);
       setTitle(row.lock, tr.locked ? 'Unlock layer' : 'Lock layer');
+    }
+    // each layer folder's band: its fold, glyph and name, in its color
+    for (const fr of this.geo.folders?.() ?? []) {
+      const f = fr.folder, key0 = `fd:${f.id}`;
+      live.add(key0);
+      let row = this.rows.get(key0);
+      if (!row) { row = this.makeFolder(f.id); this.rows.set(key0, row); }
+      const top = Math.round(fr.y), hh = Math.round(fr.h);
+      const key = `${top}|${hh}|${f.name}|${f.color ?? ''}|${fr.shut ? 1 : 0}`;
+      if (key === row.key) continue;
+      row.key = key;
+      row.el.style.transform = `translateY(${top}px)`;
+      row.el.style.height = `${hh}px`;
+      setText(row.name, f.name);
+      setTitle(row.name, f.name);
+      const hl = f.color ?? '';
+      if ((row.el.dataset.hl ?? '') !== hl) { if (hl) row.el.dataset.hl = hl; else delete row.el.dataset.hl; }
+      setClass(row.el, 'is-shut', fr.shut);
+      const fold = q<HTMLButtonElement>(row.el, '.fm-th-fold'), gi = q(row.el, '.fm-th-gicon');
+      const st = fr.shut ? 'shut' : 'open';
+      if (fold.dataset.state !== st) { fold.dataset.state = st; fold.innerHTML = icon(fr.shut ? 'chevronRight' : 'chevronDown', 12); gi.innerHTML = icon(fr.shut ? 'folder' : 'folderOpen', 12); }
+      setTitle(fold, tx(fr.shut ? 'Show its layers' : 'Hide its layers'));
     }
     for (const [id, row] of this.rows) if (!live.has(id)) { row.el.remove(); this.rows.delete(id); }
     const st = `${this.width}`;

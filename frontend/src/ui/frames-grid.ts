@@ -7,7 +7,9 @@ import { followPick } from './follow-pick';
 import { blockOfLayer } from '../engine/span';
 import { keyEase, keyZero, moveKeysBy, type KeyRef } from '../engine/key-select-ops';
 import { KeyStretch } from './key-stretch';
-import type { Content, KeyKind, Mode, Movie, Track } from '../engine/types';
+import type { Content, KeyKind, LayerFolder, Mode, Movie, Track } from '../engine/types';
+import { renameFolder } from '../engine/folder-ops';
+import { folderFold, folderInk } from './folder-fold';
 import { timecode } from '../engine/time';
 import { isBlankFrame, vecStarts } from '../engine/vector';
 import { findContent } from '../engine/transform';
@@ -95,9 +97,11 @@ export function exposures(c: Content, last: number): Exposure[] {
  * inside a group sits under its group's row, indented by `depth`; `base` is the movie frame of its tracks' frame 0 and
  * `inner` says it is inside a group (its blocks are edited through the group).
  */
-type Where = { depth: number; base: number; inner: boolean };
+type Where = { depth: number; base: number; inner: boolean; fold?: LayerFolder };
 type Line =
   | ({ kind: 'track'; track: Track } & Where)
+  /** A layer folder's own row, above its layers; `track` is its first layer shown, so the code that reads a row's layer still has one. */
+  | ({ kind: 'folder'; track: Track; folder: LayerFolder } & Where)
   | ({ kind: 'group'; track: Track; group: Content } & Where)
   | ({ kind: 'lane'; track: Track; lane: KeyKind; owner: Content; owners: Content[] } & Where)
   | ({ kind: 'points'; track: Track; owner: Content; row: PointRow } & Where);
@@ -250,6 +254,9 @@ export class FrameGrid {
     });
     for (const ev of ['movie', 'selection', 'time', 'projects', 'mode'] as const) engine.on(ev, () => this.schedule());
     layerPick.on(() => this.schedule());
+    folderFold.on(() => this.schedule());
+    // the cells are drawn in the theme's colors: a theme change draws them again
+    document.addEventListener('nm:ui-settings-changed', () => this.schedule());
     // the play button shows what a press does now: pause while playing, play while stopped
     const play = q<HTMLButtonElement>(this.root, '.fm-fr-play');
     engine.on('playing', (on) => {
@@ -265,6 +272,7 @@ export class FrameGrid {
       const line = this.lineOfRow(e.target);
       if (!line || this.scope || !this.hooks) return;
       e.preventDefault();
+      if (line.kind === 'folder') { folderFold.menu?.(line.folder.id, e.clientX, e.clientY); return; }
       if (line.kind === 'lane') { this.pickBlock(line, line.owner); this.hooks.channelMenu?.(line.lane, e.clientX, e.clientY, line.track.id); return; }
       if (line.kind === 'points') { this.pickBlock(line, line.owner); return; }
       if (line.kind === 'group') this.pickBlock(line, line.group);
@@ -443,9 +451,20 @@ export class FrameGrid {
       return false;
     };
     if (active) find(m.tracks, []);
+    const shows = (track: Track): boolean => this.all || track.id === active || !!track.pinned || layerPick.has(track.id) || around.has(track.id);
     const visit = (tracks: Track[], base: number, inner: boolean): void => {
+      // a folder's row comes before the first of its layers shown, and its layers sit under it with its color; a folded
+      // folder keeps its row and hides its layers, as in the Layers panel
+      let head: string | null = null;
       for (const track of tracks) {
-        if (this.all || track.id === active || track.pinned || layerPick.has(track.id) || around.has(track.id)) this.flatLayer(out, track, base, inner);
+        const f = !inner && track.folder ? m.folders?.find((x) => x.id === track.folder) ?? null : null;
+        if (f && head !== f.id) {
+          head = f.id;
+          const first = tracks.find((x) => x.folder === f.id && shows(x));
+          if (first) out.push({ kind: 'folder', track: first, folder: f, depth: 0, base, inner });
+        } else if (!f) head = null;
+        if (f && folderFold.isShut(f.id)) continue;
+        if (shows(track)) this.flatLayer(out, track, base, inner, f ?? undefined);
         for (const c of track.content) if (c.kind === 'group' && c.tracks.length) visit(c.tracks, base + c.start, true);
       }
     };
@@ -454,7 +473,13 @@ export class FrameGrid {
   }
 
   /** One layer as Moho shows it: its row, then (unless shut) a row per keyed channel across its blocks and a Points row per animated path. */
-  private flatLayer(out: Line[], track: Track, base: number, inner: boolean): void {
+  private flatLayer(out: Line[], track: Track, base: number, inner: boolean, fold?: LayerFolder): void {
+    const from = out.length;
+    this.flatRows(out, track, base, inner);
+    if (fold) for (let i = from; i < out.length; i++) out[i].fold = fold;
+  }
+
+  private flatRows(out: Line[], track: Track, base: number, inner: boolean): void {
     out.push({ kind: 'track', track, depth: 0, base, inner });
     if (!this.layerOpen(track.id) || out.length > 4000) return;
     const lanes = new Map<KeyKind, Content[]>();
@@ -564,7 +589,7 @@ export class FrameGrid {
 
   /** A block on a line's layer at movie frame `f` (a group row only answers for its group). */
   private blockOn(line: Line | undefined, f: number): Content | null {
-    if (!line) return null;
+    if (!line || line.kind === 'folder') return null;
     // a block's row and its channels are that block only; the header finds whichever block is at the frame
     if (line.kind === 'lane') return line.owners.find((o) => f >= line.base + o.start && f <= line.base + blockEnd(o)) ?? null;
     const own = line.kind === 'group' ? line.group : line.kind === 'points' ? line.owner : null;
@@ -747,6 +772,7 @@ export class FrameGrid {
       return;
     }
     if (!line) return;
+    if (line.kind === 'folder') { folderFold.menu?.(line.folder.id, e.clientX, e.clientY); return; }
     const pk = this.pointAt(line, e.clientX);
     if (pk && line.kind === 'points') {
       // a right-click on a picked point key keeps the whole pick, so the menu works on all of them
@@ -1072,7 +1098,7 @@ export class FrameGrid {
       if (Math.abs(lz.x1 - lz.x0) < 4 && Math.abs(lz.y1 - lz.y0) < 4) {
         const { frame, line, shift } = lz.click;
         this.engine.seek(frame);
-        if (!shift && line?.kind !== 'lane') {
+        if (!shift && line?.kind !== 'lane' && line?.kind !== 'folder') {
           if (!line) this.engine.select([]);
           else if (!line.inner) this.engine.select([], line.track.id);
         }
@@ -1166,6 +1192,8 @@ export class FrameGrid {
     if (!line) return;
     const track = line.track;
     const what = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
+    // a folder's row folds and opens its layers, in the Layers panel and the Sequencer too
+    if (line.kind === 'folder') { folderFold.toggle(line.folder.id); return; }
     if (line.kind === 'group') {
       if (what === 'fold') this.toggleTree(line.group.id);
       else { this.keys = []; followPick(this.engine, line.group.id); this.pickBlock(line, line.group); }
@@ -1211,6 +1239,13 @@ export class FrameGrid {
 
   private rename(e: MouseEvent): void {
     const line = this.lineOfRow(e.target);
+    if (line?.kind === 'folder' && !this.scope) {
+      // the first click of the double-click folded it: open it again
+      const f = line.folder;
+      folderFold.set(f.id, false);
+      void promptName(t('Rename Folder'), f.name).then((name) => { if (name) this.engine.run('Rename Folder', (m) => renameFolder(m, f.id, name)); });
+      return;
+    }
     if (!line || line.kind !== 'track' || line.inner || this.scope || (e.target as HTMLElement).closest('[data-act]')) return;
     const track = line.track;
     void promptName(t('Rename Layer'), track.name).then((name) => { if (name) this.engine.run('Rename Layer', (m) => ops.renameTrack(m, track.id, name)); });
@@ -1238,12 +1273,14 @@ export class FrameGrid {
     this.byKey.clear();
     for (const line of lines) {
       const track = line.track;
-      const key = line.kind === 'lane' ? (line.owners.length > 1 || line.depth === 1 ? `c:${track.id}:${line.lane}` : `l:${line.owner.id}:${line.lane}`) : line.kind === 'points' ? `p:${line.owner.id}:${line.row.path}` : line.kind === 'group' ? `g:${line.group.id}` : `t:${track.id}`;
+      const key = line.kind === 'lane' ? (line.owners.length > 1 || line.depth === 1 ? `c:${track.id}:${line.lane}` : `l:${line.owner.id}:${line.lane}`) : line.kind === 'points' ? `p:${line.owner.id}:${line.row.path}` : line.kind === 'group' ? `g:${line.group.id}` : line.kind === 'folder' ? `f:${line.folder.id}` : `t:${track.id}`;
       seen.add(key);
       this.byKey.set(key, line);
       let row = this.rows.get(key);
       if (!row) {
-        row = line.kind === 'lane' || line.kind === 'points'
+        row = line.kind === 'folder'
+          ? el(`<div class="fm-fr-row is-folder"><button class="fm-fr-ic fm-fr-fold" type="button" data-act="fold"></button><span class="fm-fr-gicon" aria-hidden="true"></span><span class="fm-fr-name"></span></div>`)
+          : line.kind === 'lane' || line.kind === 'points'
           ? el(`<div class="fm-fr-row is-lane"><span class="fm-fr-diamond" aria-hidden="true"></span><span class="fm-fr-name"></span></div>`)
           : line.kind === 'group'
             ? el(`<div class="fm-fr-row is-group"><button class="fm-fr-ic fm-fr-fold" type="button" data-act="fold"></button><span class="fm-fr-gicon" aria-hidden="true"></span><span class="fm-fr-name"></span></div>`)
@@ -1257,6 +1294,22 @@ export class FrameGrid {
       prev = row;
       const depth = String(line.depth);
       if (row.style.getPropertyValue('--depth') !== depth) row.style.setProperty('--depth', depth);
+      // a folder's layers and their channels carry its color as a band at their start, set in from its row
+      const fhl = line.fold ? line.fold.color ?? 'plain' : '';
+      if ((row.dataset.fhl ?? '') !== fhl) { if (fhl) row.dataset.fhl = fhl; else delete row.dataset.fhl; }
+      if (line.kind === 'folder') {
+        const f = line.folder, shut = folderFold.isShut(f.id);
+        this.setFold(row, shut ? 'shut' : 'open', t(shut ? 'Show its layers' : 'Hide its layers'));
+        const gi = q(row, '.fm-fr-gicon');
+        const gs = shut ? 'shut' : 'open';
+        if (gi.dataset.state !== gs) { gi.dataset.state = gs; gi.innerHTML = icon(shut ? 'folder' : 'folderOpen', 12); }
+        setText(q(row, '.fm-fr-name'), f.name);
+        setTitle(row, t('Folder'));
+        const hl = f.color ?? '';
+        if ((row.dataset.hl ?? '') !== hl) { if (hl) row.dataset.hl = hl; else delete row.dataset.hl; }
+        setClass(row, 'is-shut', shut);
+        continue;
+      }
       // the row that is current is the one the Stage's pick is on: a layer inside a group when a part is picked
       const onTrack = pickedTrack ? pickedTrack.id === track.id : !line.inner && track.id === current;
       if (line.kind === 'lane') {
@@ -1291,10 +1344,9 @@ export class FrameGrid {
       setHidden(q(row, '[data-act="eye"]'), line.inner);
       setHidden(q(row, '[data-act="lock"]'), line.inner);
       // no tree: a layer inside a group says where it is in its name instead of an indent
+      // a layer in a folder sits under the folder's own row, so its name stands alone
       const holder = line.inner && !this.scope ? groupOfTrack(m.tracks, track.id) : null;
-      const folder = !line.inner && !this.scope && track.folder ? m.folders?.find((f) => f.id === track.folder) : null;
-      const from = holder?.name ?? folder?.name;
-      setText(q(row, '.fm-fr-name'), from ? `${from} / ${track.name}` : track.name);
+      setText(q(row, '.fm-fr-name'), holder ? `${holder.name} / ${track.name}` : track.name);
       const eye = q<HTMLButtonElement>(row, '[data-act="eye"]');
       const lock = q<HTMLButtonElement>(row, '[data-act="lock"]');
       const eyeState = track.hidden ? 'off' : 'on';
@@ -1386,14 +1438,42 @@ export class FrameGrid {
       if (hollow) { b.strokeStyle = fill; b.lineWidth = 1.2; b.stroke(); } else { b.fillStyle = fill; b.fill(); }
     };
     b.font = `10px ${cs.fontFamily}`; b.textBaseline = 'middle';
+    const inks = new Map<string, string>();
+    const inkOf = (f: LayerFolder): string => { let v = inks.get(f.id); if (!v) { v = folderInk(f, cs); inks.set(f.id, v); } return v; };
     for (let r = firstRow; r <= lastRow; r++) {
       const row = rows[r], track = row.track;
       const y = r * ROW - y0;
-      b.globalAlpha = track.hidden ? 0.45 : 1;
+      b.globalAlpha = track.hidden && row.kind !== 'folder' ? 0.45 : 1;
       for (let f = first; f <= lastVis; f++) {
         const x = f * CELL - x0;
         b.fillStyle = row.kind === 'lane' || row.kind === 'points' ? lane : (f + 1) % step === 0 ? lane : alt;
         b.fillRect(x, y, CELL - 1, ROW - 1);
+      }
+      if (row.kind === 'folder') {
+        // a folder's row: its color across the frames, and, folded, a thin mark where each of its layers has a block
+        const ink = inkOf(row.folder), xa = Math.max(0, first * CELL - x0), xb = Math.min(vw, (lastVis + 1) * CELL - x0);
+        b.fillStyle = ink;
+        b.globalAlpha = 0.26; b.fillRect(xa, y, xb - xa, ROW - 1);
+        b.globalAlpha = 0.9; b.fillRect(xa, y + ROW - 3, xb - xa, 2);
+        if (folderFold.isShut(row.folder.id)) {
+          b.globalAlpha = 0.75; b.fillStyle = ink;
+          for (const t2 of m.tracks) {
+            if (t2.folder !== row.folder.id) continue;
+            for (const c of t2.content) {
+              const sx = Math.max(xa, c.start * CELL - x0), ex = Math.min(xb, (c.start + c.duration) * CELL - x0);
+              if (ex > sx) b.fillRect(sx, y + ROW / 2 - 2, ex - sx - 1, 4);
+            }
+          }
+        }
+        b.globalAlpha = 1;
+        continue;
+      }
+      if (row.fold) {
+        // a folder's layer: a light wash of the folder's color across its frames
+        const xa = Math.max(0, first * CELL - x0), xb = Math.min(vw, (lastVis + 1) * CELL - x0);
+        b.fillStyle = inkOf(row.fold);
+        b.globalAlpha = 0.09; b.fillRect(xa, y, xb - xa, ROW - 1);
+        b.globalAlpha = track.hidden ? 0.45 : 1;
       }
       if (row.kind === 'points') {
         // an animated path: its keys as marks (diamond linear, circle smooth, square hold), joined where it moves

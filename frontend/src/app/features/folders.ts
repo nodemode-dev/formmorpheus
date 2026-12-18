@@ -3,9 +3,14 @@
 import type { FeatureKit } from '../feature-kit';
 import {
   deleteFolder, duplicateFolder, FOLDER_FILTERS, folderById, folderCount, folderOf, leaveFolder, newFolder, renameFolder, setFolderFilter,
-  setFolderLayers, setFolderOpacity, tidyFolders, ungroupFolder,
+  setFolderColor, setFolderLayers, setFolderOpacity, tidyFolders, ungroupFolder,
 } from '../../engine/folder-ops';
-import type { FolderFilter } from '../../engine/types';
+import { HIGHLIGHTS, type FolderFilter, type Highlight } from '../../engine/types';
+import { folderFold } from '../../ui/folder-fold';
+import '../../styles/timeline-folders.css';
+
+/** The colors a folder can take: the layers' highlight colors. */
+const FOLDER_COLORS = HIGHLIGHTS.filter((h): h is Exclude<Highlight, 'none'> => h !== 'none');
 import type { LayersTree } from '../../ui/layers-tree';
 import { layerPick } from '../../ui/layer-pick';
 import { PopupMenu, type MenuItem } from '../../ui/menu';
@@ -118,6 +123,22 @@ export function installFolders(kit: FeatureKit, layers: LayersTree, layerOf: () 
       checked: () => { const id = folderId(), f = id && engine.movie ? folderById(engine.movie, id) : null; return !!f && !f.filter; },
       run: () => { const id = folderId(); if (id) engine.run('Folder Color Filter', (m) => setFolderFilter(m, id, null)); },
     },
+    ...FOLDER_COLORS.map((c) => ({
+      id: `folder-color-${c}`, label: c[0].toUpperCase() + c.slice(1), enabled: () => !!folderId(), mutates: true, group: 'Edit',
+      description: 'Gives the folder a color: its row and the band beside its layers show it in the Layers panel, Channels and the Sequencer.',
+      checked: () => { const id = folderId(), f = id && engine.movie ? folderById(engine.movie, id) : null; return f?.color === c; },
+      run: () => { const id = folderId(); if (id) engine.run('Folder Color', (m) => setFolderColor(m, id, c)); },
+    })),
+    {
+      id: 'folder-color-none', label: 'No Color', enabled: () => !!folderId(), mutates: true, group: 'Edit',
+      checked: () => { const id = folderId(), f = id && engine.movie ? folderById(engine.movie, id) : null; return !!f && !f.color; },
+      run: () => { const id = folderId(); if (id) engine.run('Folder Color', (m) => setFolderColor(m, id, null)); },
+    },
+    {
+      id: 'folder-fold', label: () => (folderId() && folderFold.isShut(folderId() as string) ? 'Unfold Folder' : 'Fold Folder'), enabled: () => !!folderId(), group: 'View',
+      description: 'Folds the folder to its row in the Layers panel, Channels and the Sequencer, or opens it again.',
+      run: () => { const id = folderId(); if (id) folderFold.toggle(id); },
+    },
     {
       id: 'folder-duplicate', label: 'Duplicate Folder', enabled: () => !!folderId(), mutates: true, group: 'Edit',
       description: 'Copies the folder with every layer in it, above the folder.',
@@ -137,12 +158,15 @@ export function installFolders(kit: FeatureKit, layers: LayersTree, layerOf: () 
 
   const OPACITY_MENU: MenuItem = { label: 'Opacity', items: OPACITIES.map((p) => `folder-opacity-${p}`) };
   const FILTER_MENU: MenuItem = { label: 'Color Filter', items: [...FOLDER_FILTERS.map((c) => `folder-filter-${c}`), '-', 'folder-filter-none'] };
+  const COLOR_MENU: MenuItem = { label: 'Folder Color', items: [...FOLDER_COLORS.map((c) => `folder-color-${c}`), '-', 'folder-color-none'] };
   const menu = new PopupMenu(commands, null, true);
-  menu.setItems(['folder-rename', 'folder-duplicate', '-', 'folder-hide', 'folder-lock', 'folder-pin', '-', OPACITY_MENU, FILTER_MENU, '-', 'folder-new', 'folder-ungroup', 'folder-delete']);
+  menu.setItems(['folder-rename', 'folder-duplicate', 'folder-fold', COLOR_MENU, '-', 'folder-hide', 'folder-lock', 'folder-pin', '-', OPACITY_MENU, FILTER_MENU, '-', 'folder-new', 'folder-ungroup', 'folder-delete']);
   menu.onClose = () => { setTimeout(() => { menuFolder = null; }, 0); };
+  // Channels and the Sequencer open the same menu from a folder's row
+  folderFold.menu = (id, x, y) => { menuFolder = id; menu.openAt(x, y); };
 
   return {
-    layerItems: { label: 'Folder', items: ['folder-new', 'folder-leave', '-', 'folder-hide', 'folder-lock', 'folder-pin', '-', OPACITY_MENU, FILTER_MENU] },
+    layerItems: { label: 'Folder', items: ['folder-new', 'folder-leave', '-', 'folder-hide', 'folder-lock', 'folder-pin', '-', COLOR_MENU, OPACITY_MENU, FILTER_MENU] },
     menu: (id, x, y) => { menuFolder = id; menu.openAt(x, y); },
   };
 }
