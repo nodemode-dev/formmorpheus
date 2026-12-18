@@ -15,7 +15,7 @@
   background: var(--fm-fhl);
   pointer-events: none;
 }
-.fm-fr-row[data-fhl] { padding-inline-start: calc(var(--space-1) + 10px + var(--depth, 0) * var(--fm-fr-indent)); background-image: linear-gradient(color-mix(in srgb, var(--fm-fhl) 9%, transparent), color-mix(in srgb, var(--fm-fhl) 9%, transparent)); }
+.fm-fr-row[data-fhl] { padding-inline-start: calc(var(--space-1) + 6px + var(--depth, 0) * var(--fm-fr-indent)); background-image: linear-gradient(color-mix(in srgb, var(--fm-fhl) 9%, transparent), color-mix(in srgb, var(--fm-fhl) 9%, transparent)); }
 .fm-fr-row.is-lane[data-fhl] { padding-inline-start: calc(var(--space-1) + 32px + var(--depth, 0) * var(--fm-fr-indent)); }
 .fm-lt-row[data-fhl]::before { inset-inline-start: 2px; width: 3px; border-radius: var(--radius-pill); }
 
