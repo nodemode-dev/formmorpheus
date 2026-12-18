@@ -23,13 +23,32 @@ Add one with Content, **Vector Drawing**, or the Brush in the Frames tools colum
 | Pencil, Smooth, Join | N, M, J | Freehand paths, refit them, join two ends |
 | Scissors, Knife, Path Eraser | C, Y, R | Cut paths |
 
-The **Fill** and **Stroke** swatches sit under the tools (Shift+X swaps them). The bar's sections are **Shapes** (Add, Subtract, Intersect, Exclude), **Arrange** (align, distribute, turn, Round Corners, Grow, Shrink, Reverse Path), **Stroke** (ends, corners, dashes, line position, plain or gradient fill), **Drawings** and **In-between**. **Snap** (the magnet, or ;) pulls to points, line ends and the frame. The tools column can be dragged off by its grip and docked again.
+The **Fill** and **Stroke** swatches sit under the tools (Shift+X swaps them). The bar across the top holds the tool's own controls and Done; when they do not fit it scrolls sideways, with nothing in a More menu (v0.89.0). **Snap** (the magnet, or ;) pulls to points, line ends and the frame. The tools column can be dragged off by its grip and docked again.
+
+**The drawing panels (v0.89.0)** dock on the right of the Stage, each folding on its head: **Palette**, **Style**, **Stroke** (ends, corners, dashes, line position, plain or gradient fill), **Shapes** (Add, Subtract, Intersect, Exclude, To Path), **Arrange** (align, distribute, turn, Round Corners, Grow, Shrink, Reverse Path), **Drawings**, **Onion Skin and In-betweens** and **Objects** (layers and groups with eye and lock). Drag the column's left edge to size it; the panels button beside Done shows or hides it.
+
+**Palette styles (v0.89.0).** Each Vector block has numbered styles. Click a swatch to paint new lines and fills with it; the picked items take it too. Change the style's color, opacity or kind in the Style panel and everything that uses it repaints, in every drawing of the block, in one step. Style 0 (None) draws nothing. The swatch menu: Paint Lines With This, Paint Fills With This, Rename Style..., Duplicate Style, Select All Using This Style, Key Color at Playhead and Delete Style... (keep the color, become None, or move to another style). **Plain Lines** and **Plain Fills** go back to the plain colors. A keyed style color animates on the block's **Palette** lane.
+
+**Style kinds (v0.89.0)** are tiles in the Style panel:
+
+| Group | Kinds |
+|---|---|
+| Color | a plain color |
+| Generated fills | Linear gradient, Radial gradient, Checker, Stripes, Dots, Noise |
+| Vector brushes | Tapered, Rough, Dashed, Zigzag, Wavy, Calligraphic |
+| Custom styles | Dots along, Stars, Sparkles, Hearts, Leaves, Diamonds, Flowers, Drops, Drawing stamp |
+
+A **Drawing stamp** copies the shapes of a Vector drawing (**Take Shapes From a Drawing...**). The copy does not follow that drawing; **Refresh From Drawing** copies it again as it is now, in one Undo step. Styles look the same on the Stage, in PNG and video and in SVG.
+
+**Gradient points (v0.89.0).** A stop bar in the Style panel (and in the Stroke panel for a path's own gradient): click to add a stop, drag to move, drag off or Delete to remove (two stay). On the Stage, with Select Strokes or Fill, a linear gradient shows its two ends and a radial one its centre, radius and focus. Where an end meets a transform box handle it shows a little inside the box, with a dot at its true place, so both can be picked.
+
+**The color picker (v0.89.0).** Every color swatch opens the app's own picker: **Wheel**, **Field** (a square and a strip along H, S, B, R, G, B, L, a or b) and **Sliders** (HSB, RGB, Lab, Gray), alpha, Hex, an eyedropper, **Recent colors** and **Saved colors**. Escape puts back the color it opened with. On Linux it replaces the desktop's color dialog.
 
 Fixed in v0.87.1: a Fill (K) inside shapes drawn with the Line tool now reaches every corner (issue #99), and with Large gaps a thin area between two lines fills.
 
 **Drawings in time.** A vector block holds a sequence of drawings: **New Blank Drawing** (F7) and **Copy Drawing to Playhead** (F6). Hold, Reverse, Onion skin (up to 5 before and after), **Light Table**, Flip (hold Q) and **In-between** (1 to 5 drawings, Even or eased) are in the bar.
 
-**Point animation.** Turn on **Animate Points** (Shift+K) and change a path at another frame: the path gets point keys and moves point by point. The keys show on a Points row in the Timeline.
+**Point animation.** Turn on **Animate Points** (Shift+K) and change a path at another frame: the path gets point keys and moves point by point. The keys show on a Points row in the Timeline. Since v0.89.0 point keys pick together with a lasso, Shift-click or Ctrl-click, move and Alt-stretch as one, take the easing of the whole pick, and copy and paste.
 
 **Object layers.** The Objects panel groups, drags, folds and hides a drawing's strokes, fills and paths. See [[Manual-Screen-and-Panels]].
 
@@ -62,5 +81,12 @@ A Flipbook is frame-by-frame animation inside one block, with one or more tracks
 ## Sketching on the Board
 
 In the Board interface each panel has a sketch pad: pen color and size, Undo Stroke, Clear Sketch and an Eraser. Double-click a panel for its drawing layout, with the pen, eraser and camera in a vertical strip beside the sketch (v0.88.0). The camera tool draws Pan, Zoom In, Zoom Out, Truck, Shake and Frame directions.
+
+Since v0.89.0:
+
+- The pen has **Smooth** (with its slider), **Rope** and **Off** steadying, as the Vector Brush has.
+- **Line**, **Rectangle**, **Ellipse**, **Polygon** and **Star** draw outlines (Shift: square, circle, upright, 45 degree steps; Alt: from the centre). Make Scenes turns them into editable paths.
+- **Duplicate Panel** (Ctrl+D, Cmd+D on a Mac, the panel's right-click menu, or the Movie menu) copies the picked panels. Ctrl-click and Shift-click pick several panels.
+- The tool, color, sizes and steadying are kept for next time.
 
 Related: [[User-Manual]] · [[Manual-Animating]] · [[Paint-Core]]

@@ -55,6 +55,9 @@ Moving around: the wheel scrolls tracks, Shift+wheel moves in time, Ctrl+wheel z
 - The easing buttons in the bar set the picked keys' easing. Right-click for Easing, Copy Keys, Paste Keys, Reverse Keys, Save Action and Delete Key.
 - **Insert Keyframe** (F6), **Remove Keyframe** (Shift+F6), **Blank Keyframe** (F7), **Insert Frame** (F5), **Remove Frame** (Shift+F5).
 - Alt-drag a block's right edge to retime it, so its keys and drawings stretch.
+- Point keys on a Vector drawing's Points rows pick with the other keys (lasso, Shift, Ctrl, or a Points row's name), move and stretch with them in one Undo step, and copy and paste onto a path with the same number of points (v0.89.0).
+- A folder has its own row in Channels and the Sequencer, in its Folder Color; click it to fold its layers away (v0.89.0).
+- A Vector drawing with keyed style colors has a **Palette** lane, with a red, green and blue channel per style, shown in the interface language (v0.89.0).
 
 ## Frame by frame
 
