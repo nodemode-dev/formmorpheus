@@ -17,7 +17,7 @@ export class ObjectsPanel {
   private readonly rows = new Map<string, HTMLElement>();
 
   constructor(private readonly content: () => Content | null, private readonly run: (label: string, fn: (d: VectorDoc) => VectorDoc) => boolean) {
-    this.root = el(`<div class="fm-vobj"><div class="fm-vobj-bar"><button class="fm-vec-txt" type="button" data-cmd="vobj-new-layer" title="${t('New Object Layer')}">${icon('add', 12)}${t('Layer')}</button><button class="fm-vec-txt" type="button" data-cmd="vobj-new-group" title="${t('New Object Group')}">${icon('folder', 12)}${t('Group')}</button></div><div class="fm-vobj-list" role="list" aria-label="${t('Object layers')}"></div></div>`);
+    this.root = el(`<div class="fm-vobj"><div class="fm-vobj-bar"><button class="fm-vec-txt" type="button" data-cmd="vobj-new-layer" title="${t('New Object Layer')}">${icon('add', 12)}${t('Layer')}</button></div><div class="fm-vobj-list" role="list" aria-label="${t('Object layers')}"></div></div>`);
     this.list = q(this.root, '.fm-vobj-list');
     this.list.addEventListener('click', (e) => {
       const row = (e.target as HTMLElement).closest<HTMLElement>('[data-obj]');

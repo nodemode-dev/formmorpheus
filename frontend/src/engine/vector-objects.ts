@@ -211,7 +211,7 @@ export function groupPick(doc: VectorDoc, pick: ObjPick, names: { group: string;
   const outer = ids.filter((id) => !ids.some((o) => o !== id && under(doc, id, o)));
   if (!outer.length && !pick.base && !pick.refs.length) throw new OpError('Pick layers, groups, strokes, fills or paths to group.');
   const top = outer.map((id) => need(doc, id)).sort((a, b) => all.indexOf(b) - all.indexOf(a))[0];
-  let next = addObjLayer(doc, names.group, top ? { above: top.id } : {});
+  let next = addObjLayer(doc, names.group, { group: true, ...(top ? { above: top.id } : {}) });
   const gid = next.id;
   let d = next.doc;
   const at = (id: string): number => all.findIndex((l) => l.id === id);

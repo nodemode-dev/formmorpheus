@@ -7,6 +7,20 @@ Last updated: 2026-12-18 · Warp, Distort and Bones under Add Effect, Movie FX a
 
 ---
 
+## 0.90.1 · Grouping picked objects no longer hides them; Group and Group Picked leave the Objects bar (Discord, Morpheus)
+
+- refers-to: engine/vector-objects.ts :: `groupPick`; engine/normalize.ts :: the object layers of a Vector drawing (`holds`); ui/frames-dock.ts :: the Objects bar; ui/vector-objects-panel.ts :: the bar
+- kind: fix (Bug 2, Discord: "Selecting any or all Objects (Paths/Strokes) and pressing Group or Group Picked permanently deleting the selected Objects from Canvas and Objects Panel and creating empty groups"; and the owner's suggestion to keep only + Layer and drag and drop)
+- logged: 2026-12-18
+
+**Cause.** `groupPick` made its group with `addObjLayer(doc, names.group, ...)` and no `group: true`, so the "group" was a plain object layer. The new layer for the picked strokes, fills and paths was then made inside it (`parent` set to a layer, not a group). `objTree` only gives children to groups, so that inner layer and everything on it were in the file but drawn nowhere and listed nowhere: "Group 1, 0 objects" and an empty base layer. Group did the same when anything was picked, since it hands over to `groupPick`. Reproduced in Chromium: two brush strokes, both picked in Objects, Group: the Stage and the panel lost both.
+
+**Fix.** The group is made with `group: true`. Called on a drawing with two strokes picked, `groupPick` now gives a group holding "Object Layer 1" with both strokes on it, and `itemsUnder` the group finds both.
+
+**Movies saved after the bug.** `normalizeMovie` dropped a parent that is not a group, so such a file opened with the strokes back on a loose layer beside an empty layer named Group 1. A plain layer that other layers name as their parent and that holds no strokes, fills or paths of its own can only be a group made by this bug, so it is made a group again on opening and the layout is the one that was meant. A layer that holds items keeps being a layer, and its children move to the top level as before. Checked through `normalizeMovie` both ways.
+
+**The bar.** As the owner suggested, the Objects bar keeps + Layer and Delete; Group and Group Picked are gone, as is Group in the Vector studio's Objects panel. A new layer and drag and drop do what they did. Group Object Layers and New Object Group stay in the layer rows' right-click menu, now that they group what they should.
+
 ## 0.90.1 · The Movie FX and Layer FX switch is smaller (Discord, Morpheus)
 
 - refers-to: styles/layer-fx.css :: `.fm-lfx-seg` (min-height, gap, font-size), `.fm-lfx-seg > svg`

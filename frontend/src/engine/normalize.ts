@@ -205,6 +205,8 @@ function vectorDef(c: Obj, kind: string): void {
     if (typeof l.parent === 'string' && l.parent) o.parent = l.parent;
     return o;
   });
+  const holds = new Set(frames.flatMap((f) => [f.strokes, f.fills, f.paths].flatMap((list) => arr(list).filter(isObj).map((x) => x.obj))));
+  for (const l of layers) if (!l.group && !holds.has(l.id) && layers.some((x) => x.parent === l.id)) l.group = true;
   const groups = new Set(layers.filter((l) => l.group).map((l) => l.id));
   for (const l of layers) if (l.parent !== undefined && !groups.has(l.parent)) delete l.parent;
   for (const f of frames) for (const list of [f.strokes, f.fills, f.paths]) for (const x of arr(list).filter(isObj)) if (typeof x.obj !== 'string' || !x.obj) delete x.obj;
