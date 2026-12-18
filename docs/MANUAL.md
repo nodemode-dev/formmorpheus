@@ -49,7 +49,7 @@ The Build panel sits beside the Stage, not over it. Choose View · Build Panel t
 - **Actions**: the actions of the selected character, its own first and then the starter actions. A click applies one the way Apply Action... does, so it plays once. With no character selected the tab says "Select a character to see its actions."
 - **Scenes**: **My scenes** at the top, with **Save as Scene...** above them, and then the starter scenes. A click on a scene adds its backdrop and props behind everything in the movie. **Background Color...** under the starter scenes sets the Stage's background. See Starter scenes and My scenes.
 - **Props**: 49 ready-made objects to add to the movie, in three styles and eight categories, with a search box. See Props.
-- **Effects**: weather, particles and light to lay over the whole movie, and a list of the ones already in it. See Scene effects.
+- **Effects**: **Movie FX**, weather, particles and light to lay over the whole movie with a list of the ones already in it, and **Layer FX**, every effect for the picked layer or block. See Scene effects and layer effects.
 - **Create**: the rows of the Create card: Drawing, Flipbook, Text, Track, shapes, pictures, video and sound to import, Record sound, AI Voice and Subtitles. A row is greyed out when its command is.
 - **Camera**: **Camera mode**, which turns the camera frame on the Stage on; **Camera moves**, ready-made moves with a length of 0.5, 1, 2 or 4 seconds; **Transitions**, the group transitions Crossfade, Dip to Color, Wipe and Push, and Remove Transition; and **Depth**, which sets how much each picture track moves with the camera. See Camera.
 
@@ -151,7 +151,7 @@ Properties shows the picked block's name, place, scale, Scale X % and Scale Y % 
 - **Key buttons.** Each value has a small diamond after it: filled where that value has a key at the Playhead. Click it to add a key there with the value shown, or to remove the one that is there. The Playhead has to be inside the block.
 - **Drag to change a value.** Drag a number's label left or right to change it; Shift takes bigger steps. The whole drag is one Undo step. A click on the label without moving puts the cursor in the field.
 - **Effect settings.** Pick an effect's key in Channels (or click the effect's channel name), or in the Sequencer, and Properties shows that effect's settings at the Playhead, each with its key button, and the block's own settings step aside.
-- **Add Effect** is on the right-click menu of a block in the Sequencer and of a layer or a channel in Channels. It lists every effect, as Schematic does, and adds it to the picked block.
+- **Add Effect** is on the right-click menu of a block in the Sequencer and of a layer or a channel in Channels. It lists every effect, as Schematic does, and adds it to the picked block. The effects come in groups: Deform (Warp, Distort and Bones), Color, Blur and Sharpen, Light and Shadow, Stylize, and Keying. Warp, Distort and Bones open their card and their handles on the Stage, as they do from the Action menu. Without a right-click, the same list is the **Layer FX** part of the Build panel's Effects tab (see Scene effects and layer effects).
 - In Schematic, Properties is read-only (keys do not show there); a note says to pick Channels or the Sequencer to change values.
 
 Objects lists what is on one layer in time order: each block with its frames, and under a Vector drawing or a Flipbook each of its drawings. Click a block to pick it, a drawing to go to where it starts. The picked block is marked, inside a group too.
@@ -484,7 +484,7 @@ Switch to Keyframe mode (Ctrl+3). Move or scale a block at a chosen Playhead fra
 
 ### Warp and Distort
 
-Both are on the **Action** menu in Keyframe mode, each with a card and handles on the Stage.
+Both are effects now, with Bones: on the **Action** menu in Keyframe mode they are under **Filter**, in its Deform group (no longer under Move), and they are in **Add Effect** and in the Build panel's **Layer FX**. Each has a card and handles on the Stage. Movies made before keep their Warp, Distort and Bones keys as they were.
 
 - **Distort** skews the picture by its four corners. Drag a corner.
 - **Warp** bends it through a mesh of nodes. Drag a node. **Mesh size** on the card picks 2x2 up to 6x6; the shape you made is kept when the size changes.
@@ -812,11 +812,20 @@ The **Props** tab of the Build panel (also Content · **Add Prop...**, which ope
 
 A prop that cannot be loaded says so in a notice and adds nothing.
 
-## Scene effects
+## Scene effects and layer effects
 
 ![The Effects tab of the Build panel with Snow listed under In this movie with its Strength slider, and the Weather and Particles tiles below, beside a park scene with snow falling.](img/build-panel-effects.webp)
 
-A scene effect is weather, particles or light drawn over the whole frame: choose Movie · **Scene Effects**, or open the **Effects** tab of the Build panel.
+The **Effects** tab of the Build panel has two large buttons at its top: **Movie FX**, the scene effects below, and **Layer FX**, the effects for one layer or block. The tab keeps the last one you chose.
+
+A scene effect is weather, particles or light drawn over the whole frame: choose Movie · **Scene Effects**, or open **Movie FX** in the **Effects** tab of the Build panel.
+
+**Layer FX** lists every effect Add Effect lists, in the same groups, each as a card with a picture of the effect on a small scene. It needs no right-click, so it suits a tablet. Choose Content · **Layer Effects...** to open it.
+
+- Pick a layer or block on the Timeline or the Stage. The top of the list names what the effects will go on; with nothing picked it says what to pick.
+- Tap a card, or its **Add** button, to add the effect at the Playhead. That is one undo step. Warp, Distort and Bones open their card and Stage handles; Bones adds its lane with the first pose.
+- A card the block already has reads **Added**. **Open** (or a tap on the card) opens its settings on the Action menu card, and **Remove** takes it off with its keys.
+- Warp, Distort and Bones go on one whole block, not on a part picked inside a group, and Warp and Distort need a picture, so an adjustment layer cannot take them; their cards are dimmed and say why. A sound takes no layer effects.
 
 ![A looping demonstration: snow falling over a park scene.](img/demo-snow.webp)
 

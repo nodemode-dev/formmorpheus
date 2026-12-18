@@ -30,7 +30,7 @@ Pick a block, press Ctrl+3, set the Playhead and change the block: a key is writ
 - **Move** and **Scale** keys from the Stage; live filters (Opacity, Gaussian Blur, Sharpen, Noise, Hue Saturation Brightness, Lens Blur) from the block's card; **Volume** keys for sound.
 - **Easing** of the span that leaves a key: Linear, Ease in, Ease out, Ease in and out, Hold.
 - A value typed in Properties on a block without keys starts its Move keys at the Playhead, as a drag does (v0.87.0).
-- **Warp** and **Distort** are on the Action menu in Keyframe mode; each drag writes a key.
+- **Warp**, **Distort** and **Bones** are effects: on the Action menu in Keyframe mode under Filter (the Deform group), in **Add Effect**, and in the Build panel's **Layer FX**; each drag writes a key.
 - Content, **Keyframe tools**: Reverse Keyframes, Loop Keys to End of Block, Ping-pong Keys to End of Block, Cycle Keys with Offset, Turn Along Motion Path and Thin Keys.
 
 ## Perform
