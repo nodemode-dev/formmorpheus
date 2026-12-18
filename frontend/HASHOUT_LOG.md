@@ -7,6 +7,14 @@ Last updated: 2026-12-18 · Warp, Distort and Bones under Add Effect, Movie FX a
 
 ---
 
+## 0.90.1 · A new movie no longer freezes the window while the engine is not up
+
+- refers-to: app/app.ts :: `adopt`
+- kind: fix (found while reproducing Bug 1 with no engine running)
+- logged: 2026-12-18
+
+`adopt` puts a new movie in the library. When `serviceReady()` said no, it returned before noting the movie's id, so its `finally` saw a movie with no library name and an id different from `''` and started `adopt` again. Each round awaits only already-settled promises, so the loop ran in microtasks and the window stopped answering: no paint, no input. Seen in Chromium with the engine down: New Movie, Empty, then the page hung. The id is now noted before the engine is asked, so the `finally` leaves the movie alone until the next `projects` event, as when a save is refused. With the engine up nothing changes.
+
 ## 0.90.1 · Grouping picked objects no longer hides them; Group and Group Picked leave the Objects bar (Discord, Morpheus)
 
 - refers-to: engine/vector-objects.ts :: `groupPick`; engine/normalize.ts :: the object layers of a Vector drawing (`holds`); ui/frames-dock.ts :: the Objects bar; ui/vector-objects-panel.ts :: the bar
