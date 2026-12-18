@@ -490,6 +490,7 @@ Both are effects now, with Bones: on the **Action** menu in Keyframe mode they a
 - **Warp** bends it through a mesh of nodes. Drag a node. **Mesh size** on the card picks 2x2 up to 6x6; the shape you made is kept when the size changes.
 - Each drag writes a key at the Playhead. **Reset** puts every node back at the Playhead, and **Done** closes the card.
 - The offsets are in the picture's own pixels and apply before move, scale and rotation.
+- The mesh and the corners sit on the block's box, the area its drawing covers, as the Warp and Distort of Draw & Paint and Flipbook Edit do. For a Flipbook or a Vector drawing that changes size from frame to frame, the box covers every frame, so a bend keeps its place. Anything drawn outside the box later is not bent. Warp and Distort keyed in earlier versions keep the whole canvas, so older movies look the same.
 - In Perform mode, dragging a node while the movie plays records its keys, and one undo removes the take.
 
 ## Camera

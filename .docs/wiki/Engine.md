@@ -41,7 +41,7 @@
 
 ## Keys
 
-Distort is a projective map of the content's own rectangle. Warp is a Catmull-Rom surface through a 2x2 to 6x6 mesh of nodes. Both apply before move, scale and rotation.
+Distort is a projective map of the content's own rectangle. Warp is a Catmull-Rom surface through a 2x2 to 6x6 mesh of nodes. Both apply before move, scale and rotation. A lane made by this version or later covers the box of what its block draws over all its frames, kept on the lane (`bx`, `by`, `bw`, `bh`); the rest of the rectangle is drawn unbent. A lane without a box (an older movie's) covers the whole rectangle.
 
 ## The GPU compositor
 
