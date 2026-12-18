@@ -39,6 +39,26 @@ import { t } from './i18n';
 import { icon } from './icons';
 import { toast } from './toast';
 import { roundCorners, shapeFromDrag, type ShapeKind, type ShapeOpts } from '../engine/vector-shapes';
+import type { VectorDoc } from '../engine/vector-types';
+import {
+  PALETTE_KIND, colorChannels, colorKeyed, deleteStyle, dropColorKeys, duplicateStyle, ensurePalette, hexRgb, linkItems, paletteAt, patchStyle,
+  refsUsing, styleMap,
+} from '../engine/vector-palette';
+import { styleKind } from '../engine/vector-style-kinds';
+import { fillBox, gradInBox, strokeGeo, type Box } from '../engine/vector-style-draw';
+import { artOf } from '../engine/vector-style-stamps';
+import { pathBoxOf } from '../engine/vector-paths';
+import { laneOf as keyLaneOf } from '../engine/keys';
+import * as keyOps from '../engine/key-ops';
+import { updateAny } from '../engine/group-inner-ops';
+import { findContent } from '../engine/transform';
+import { tn } from './i18n';
+import { promptName } from './dialogs';
+import { Popover, popRow } from './popover';
+import { PalettePanel, type PaletteHost } from './vector-palette-panel';
+import { StylePanel } from './vector-style-panel';
+import { ObjectsPanel } from './vector-objects-panel';
+import { GradStops } from './vector-grad-editor';
 
 export type VecTool = 'brush' | 'eraser' | 'select' | 'points' | 'width' | 'fill' | 'gap' | 'eyedropper' | ShapeKind | PathTool;
 const SHAPE_TOOLS = new Set<string>(['rect', 'ellipse', 'polygon', 'star', 'line']);
@@ -116,7 +136,13 @@ type Drag =
   | { kind: 'width'; stroke: VecStroke; at: number; from: [number, number]; reach: number; pointer: number }
   | { kind: 'move'; from: [number, number]; moved: [number, number]; pointer: number }
   | { kind: 'marquee'; from: [number, number]; to: [number, number]; pointer: number; add: boolean }
-  | { kind: 'bend'; stroke: VecStroke; at: number; reach: number; from: [number, number]; pointer: number };
+  | { kind: 'bend'; stroke: VecStroke; at: number; reach: number; from: [number, number]; pointer: number }
+  /** A gradient handle on the Stage: the start or centre (`a`), the end or radius (`b`), a radial one's focus (`f`). */
+  | { kind: 'grad'; which: 'a' | 'b' | 'f'; target: GradTarget; pointer: number; merge: string };
+
+/** The gradient the on-Stage handles edit: a palette style's (in fractions of the item's box) or a path's own. */
+type GradTarget = { mode: 'style'; n: number; grad: VecGradient; box: Box } | { mode: 'path'; id: string; grad: VecGradient; box: Box };
+let gradSeq = 0;
 
 /**
  * Edits a Vector block on the Stage: brush strokes with pressure, a stroke eraser, picking and moving strokes and
@@ -162,6 +188,17 @@ export class VectorEditor {
   private sizeSet = false;
   /** Pen, Curvature, Direct Selection and the point tools: they work on the drawing's editable paths. */
   readonly paths: PathTools;
+  /** The palette styles new lines and new fills link to; null paints the plain Stroke and Fill colors. */
+  private lineN: number | null = null;
+  private fillN: number | null = null;
+  /** Each drawing's last styles, for the next visit. */
+  private readonly usedStyles = new Map<string, { line: number | null; fill: number | null }>();
+  private readonly palPanel: PalettePanel;
+  private readonly stylePanel: StylePanel;
+  private readonly objPanel: ObjectsPanel;
+  /** The stops of a picked path's own gradient (a shape drawn with Linear or Radial gradient), in the Stroke panel. */
+  private readonly pathStops = new GradStops((stops, live) => this.editPathStops(stops, live), () => this.engine.endGesture());
+  private readonly artPop = new Popover('fm-pal-menu', 260, true);
 
   constructor(private readonly host: HTMLElement, private readonly engine: Engine, private readonly hooks: VectorEditorHooks) {
     this.overlay = el<HTMLCanvasElement>('<canvas class="fm-vec-overlay" hidden></canvas>');
@@ -252,6 +289,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
 </div>
 <button class="fm-vec-txt" type="button" data-act="light" aria-pressed="false" title="${t('Light Table: everything else on the Stage washed out while you draw. Hold Q to flip through the drawings before this one.')}">${t('Light Table')}</button>
 </div>
+<button class="fm-vec-btn fm-vec-docktg" type="button" data-act="dock" aria-pressed="true" title="${t('Show or hide the drawing panels')}" aria-label="${t('Drawing panels')}">${icon('panelProps', 16)}</button>
 <button class="fm-vec-done" type="button" data-act="done">${t('Done')}</button>
 </div>
 </div>`);
@@ -294,6 +332,21 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     window.addEventListener('blur', () => this.stopFlip());
     host.append(this.overlay, this.bar);
     this.layout = new VecWorkspace(this.bar, host, (e) => this.barClick(e));
+    const pal = this.palHost();
+    this.palPanel = new PalettePanel(pal);
+    this.stylePanel = new StylePanel({ ...pal, focus: () => this.palPanel.focus ?? this.lineN ?? this.fillN, pickArt: (n, anchor) => this.pickArt(n, anchor) });
+    this.palPanel.onFocus = () => this.patchBar();
+    this.objPanel = new ObjectsPanel(() => this.content(), (label, fn) => { const c = this.content(); return !!c && this.engine.run(label, (mv) => withDoc(mv, c.id, fn)); });
+    const dock = this.layout.dock;
+    dock.panel('palette', 'Palette', 'swatchGrid').appendChild(this.palPanel.root);
+    dock.panel('style', 'Style', 'gradient').appendChild(this.stylePanel.root);
+    const strokeBody = dock.panel('stroke', 'Stroke', 'vWidth');
+    strokeBody.append(q(this.bar, '[data-sec="stroke"]'), this.pathStops.root);
+    dock.panel('shapes', 'Shapes', 'merge').appendChild(q(this.bar, '[data-sec="shapes"]'));
+    dock.panel('arrange', 'Arrange', 'alignLeftEdge').appendChild(q(this.bar, '[data-sec="arrange"]'));
+    dock.panel('drawings', 'Drawings', 'film').appendChild(q(this.bar, '[data-sec="drawings"]'));
+    dock.panel('onion', 'Onion Skin and In-betweens', 'layers').appendChild(q(this.bar, '[data-sec="tween"]'));
+    dock.panel('objects', 'Objects', 'folder').appendChild(this.objPanel.root);
 
     this.bar.addEventListener('click', (e) => this.barClick(e));
     this.colorIn.addEventListener('change', () => this.recolor());
@@ -313,7 +366,8 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       pixel: (c) => this.pixel(c),
       style: () => {
         const c = this.content(), obj = c ? this.onObj<VecPath>(c, { id: '', pts: [], closed: false }).obj : undefined;
-        return { color: this.colorIn.value, width: Number(this.sizeIn.value), extra: { ...this.strokeStyle(), ...(obj ? { obj } : {}) } };
+        const line = this.paint('line');
+        return { color: line.color, width: Number(this.sizeIn.value), extra: { ...this.strokeStyle(), ...(obj ? { obj } : {}), ...(line.style !== undefined ? { lineStyle: line.style } : {}) } };
       },
       schedule: () => { this.patchBar(); this.schedule(); },
       setPicked: (refs) => { this.picked = refs; },
@@ -511,6 +565,279 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
   }
 
   /** The brush settings kept between sessions. */
+  // ---- palette styles ----
+
+  /** What a new line or fill is painted with: the current style (its color kept as the item's own), or the swatch. */
+  private paint(role: 'line' | 'fill'): { color: string; style?: number } {
+    const n = role === 'line' ? this.lineN : this.fillN;
+    const s = n !== null ? styleMap(this.content()?.vec)?.get(n) : undefined;
+    if (s && n !== null) return { color: s.color, style: n };
+    return { color: role === 'line' ? this.colorIn.value : this.fillIn.value };
+  }
+
+  private docRun(label: string, fn: (doc: VectorDoc) => VectorDoc, merge: string | null = null): boolean {
+    const c = this.content();
+    return !!c?.vec && this.engine.run(label, (mv) => withDoc(mv, c.id, fn), merge);
+  }
+
+  /** Style `n`'s color set from a swatch: a key at the Playhead when its color is keyed. */
+  private styleColor(n: number, hex: string): void {
+    const c = this.content();
+    if (!c) return;
+    if (colorKeyed(c, n)) {
+      const [r, g, b] = hexRgb(hex), ids = colorChannels(n);
+      this.engine.run('Key Color', (mv) => updateAny(mv, c.id, (cc) => keyOps.setKeys(cc, PALETTE_KIND, this.localOf(cc), { [ids[0]]: r, [ids[1]]: g, [ids[2]]: b })));
+    } else this.docRun('Style Color', (doc) => patchStyle(doc, n, { color: hex }));
+  }
+
+  /** The Palette and Style panels' way into the editor. */
+  private palHost(): PaletteHost {
+    return {
+      content: () => this.content(),
+      local: () => { const c = this.content(); return c ? Math.max(0, this.localOf(c)) : 0; },
+      current: () => ({ line: this.lineN, fill: this.fillN }),
+      use: (n, role) => this.useStyle(n, role),
+      run: (label, fn, merge) => this.docRun(label, fn, merge ?? null),
+      runContent: (label, fn, merge) => { const c = this.content(); return !!c && this.engine.run(label, (mv) => updateAny(mv, c.id, fn), merge ?? null); },
+      endGesture: () => this.engine.endGesture(),
+      selectUsing: (n) => this.selectUsing(n),
+      keyColor: (n) => this.keyColor(n),
+      rename: (n) => {
+        const s = styleMap(this.content()?.vec)?.get(n);
+        if (!s) return;
+        void promptName(t('Rename Style'), s.name).then((name) => { if (name !== null) this.docRun('Rename Style', (doc) => patchStyle(doc, n, { name: name.trim().slice(0, 80) })); });
+      },
+      duplicate: (n) => {
+        let made = 0;
+        this.docRun('Duplicate Style', (doc) => { const r = duplicateStyle(doc, n); made = r?.n ?? 0; return r?.doc ?? doc; });
+        if (made) { this.palPanel.focus = made; this.patchBar(); }
+      },
+      remove: (n, to) => {
+        const c = this.content();
+        if (!c?.vec) return;
+        this.engine.run('Delete Style', (mv) => updateAny(mv, c.id, (cc) => (cc.vec ? dropColorKeys({ ...cc, vec: deleteStyle(cc.vec, n, to) }, n) : cc)));
+        if (this.lineN === n) this.lineN = null;
+        if (this.fillN === n) this.fillN = null;
+        if (this.palPanel.focus === n) this.palPanel.focus = null;
+        this.patchBar();
+      },
+      colors: () => ({ ink: this.colorIn.value, paint: this.fillIn.value }),
+    };
+  }
+
+  /**
+   * Style `n` becomes the one new lines, fills or both paint with, and every picked item (strokes, fills and paths
+   * alike) takes it, in one step. A drawing without a palette gets one first, in the same step.
+   */
+  private useStyle(n: number, role: 'both' | 'line' | 'fill'): void {
+    const c = this.content();
+    if (!c?.vec) return;
+    if (role !== 'fill') this.lineN = n;
+    if (role !== 'line') this.fillN = n;
+    const i = this.index(c), refs = this.picked;
+    const ink = this.colorIn.value, paintC = this.fillIn.value;
+    if (!c.vec.palette?.length || (refs.length && i >= 0)) {
+      this.engine.run(refs.length ? 'Apply Style' : 'New Palette', (mv) => {
+        let out = withDoc(mv, c.id, (doc) => ensurePalette(doc, ink, paintC));
+        if (refs.length && i >= 0) {
+          out = editFrame(out, c.id, i, (fr) => {
+            const doc = findContent(out, c.id)?.vec;
+            const s = styleMap(doc)?.get(n);
+            return s ? linkItems(fr, refs, n, s.color, role) : fr;
+          });
+        }
+        return out;
+      });
+    }
+    this.patchBar();
+    this.schedule();
+  }
+
+  /** Picks every item of the drawing at the Playhead that uses style `n`. */
+  private selectUsing(n: number): void {
+    const c = this.content();
+    const i = c ? this.index(c) : -1;
+    if (!c?.vec || i < 0) return;
+    const refs = refsUsing(c.vec.frames[i], n);
+    if (this.tool !== 'select') this.setTool('select');
+    this.picked = refs;
+    toast(refs.length ? tn(refs.length, '1 item picked.', '{n} items picked.') : t('Nothing in this drawing uses that style.'), 'info', { ms: 1600 });
+    this.patchBar();
+    this.schedule();
+  }
+
+  /** Keys style `n`'s color at the Playhead on the block's Palette lane, or takes that key out when one is there. */
+  private keyColor(n: number): void {
+    const c = this.content();
+    if (!c?.vec) return;
+    const local = Math.max(0, this.localOf(c)), ids = colorChannels(n);
+    const lane = keyLaneOf(c, PALETTE_KIND);
+    if (lane && ids.some((id) => lane.channels[id]?.some((k) => k.frame === local))) {
+      this.engine.run('Remove Color Key', (mv) => updateAny(mv, c.id, (cc) => ids.reduce((acc, id) => keyOps.deleteKey(acc, PALETTE_KIND, local, id), cc)));
+      return;
+    }
+    const s = paletteAt(c, local)?.get(n);
+    if (!s) return;
+    const [r, g, b] = hexRgb(s.color);
+    this.engine.run('Key Color', (mv) => updateAny(mv, c.id, (cc) => keyOps.setKeys(cc, PALETTE_KIND, local, { [ids[0]]: r, [ids[1]]: g, [ids[2]]: b })));
+  }
+
+  /** The Vector drawings of the movie, listed next to `anchor`: the shapes of the pick's drawing at the Playhead become style `n`'s stamp. */
+  private pickArt(n: number, anchor: HTMLElement): void {
+    const m = this.engine.movie;
+    if (!m) return;
+    const list: Content[] = [];
+    const walk = (tracks: Track[]): void => { for (const tr of tracks) for (const x of tr.content) { if (x.kind === 'vector' && x.vec) list.push(x); walk(x.tracks); } };
+    walk(m.tracks);
+    const rows = list.map((v) => {
+      const r = popRow('penTool', v.name || t('Vector Drawing'));
+      r.el.addEventListener('click', () => {
+        this.artPop.hide();
+        const i = Math.max(0, vecIndexAt(v.vec, srcFrame(v, Math.max(0, Math.min(v.duration - 1, this.engine.frame - v.start)))));
+        const art = v.vec ? artOf(v.vec.frames[i]) : null;
+        if (!art) { toast(t('That drawing is empty at the Playhead.'), 'info', { ms: 1800 }); return; }
+        this.docRun('Stamp From Drawing', (doc) => patchStyle(doc, n, { art }));
+      });
+      return r.el;
+    });
+    this.artPop.body.replaceChildren(...rows);
+    this.artPop.showFor(anchor, 'below');
+  }
+
+  /** The gradient the handles on the Stage edit: the first picked item's, through its style or its own. */
+  private gradTarget(c: Content, f: VecFrame): GradTarget | null {
+    if (this.tool !== 'select' && this.tool !== 'fill') return null;
+    const r = this.picked[0];
+    if (!r) return null;
+    const pal = paletteAt(c, Math.max(0, this.localOf(c)));
+    const fromStyle = (n: number | undefined, box: () => Box | null): GradTarget | null => {
+      const s = n !== undefined ? pal?.get(n) : undefined;
+      const p = s ? styleKind(s).paint?.(s) : undefined;
+      const b = p && p.type === 'grad' ? box() : null;
+      return s && p && p.type === 'grad' && b ? { mode: 'style', n: s.n, grad: p.grad, box: b } : null;
+    };
+    if (r.kind === 'stroke') { const st = f.strokes.find((x) => x.id === r.id); return st ? fromStyle(st.style, () => strokeGeo(st, pal?.get(st.style ?? -1) ?? null).box) : null; }
+    if (r.kind === 'fill') { const x = f.fills.find((y) => y.id === r.id); return x ? fromStyle(x.style, () => fillBox(x)) : null; }
+    const p = pathsOf(f).find((y) => y.id === r.id);
+    if (!p) return null;
+    const pts = this.pathPoints(c, p);
+    const viaFill = fromStyle(p.fillStyle, () => pathBoxOf(p, pts)) ?? fromStyle(p.lineStyle, () => pathBoxOf(p, pts));
+    if (viaFill) return viaFill;
+    return p.closed && p.grad && p.fillStyle === undefined ? { mode: 'path', id: p.id, grad: p.grad, box: { x: 0, y: 0, w: 1, h: 1 } } : null;
+  }
+
+  /** The handles in movie pixels: start or centre, end or radius, and a radial gradient's focus. */
+  private gradPoints(g: GradTarget): { a: [number, number]; b: [number, number]; f: [number, number] | null } {
+    const q2 = gradInBox(g.grad, g.box);
+    return { a: [q2.x1, q2.y1], b: [q2.x2, q2.y2], f: g.grad.type === 'radial' ? [q2.fx, q2.fy] : null };
+  }
+
+  private drawGradHandles(ctx: CanvasRenderingContext2D, c: Content, f: VecFrame, px: number, accent: string): void {
+    const g = this.drag?.kind === 'grad' ? this.gradTarget(c, f) ?? this.drag.target : this.gradTarget(c, f);
+    if (!g) return;
+    const h = this.gradPoints(g);
+    ctx.save();
+    ctx.lineWidth = 1.5 * px;
+    ctx.strokeStyle = accent;
+    if (g.grad.type === 'radial') {
+      ctx.setLineDash([4 * px, 3 * px]);
+      ctx.beginPath();
+      ctx.arc(h.a[0], h.a[1], Math.hypot(h.b[0] - h.a[0], h.b[1] - h.a[1]), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.beginPath(); ctx.moveTo(h.a[0], h.a[1]); ctx.lineTo(h.b[0], h.b[1]); ctx.stroke();
+    const dot = (p: [number, number], color: string, square: boolean): void => {
+      const r = 6 * px;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      if (square) { ctx.moveTo(p[0], p[1] - r); ctx.lineTo(p[0] + r, p[1]); ctx.lineTo(p[0], p[1] + r); ctx.lineTo(p[0] - r, p[1]); ctx.closePath(); } else ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 2 * px;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.lineWidth = 1 * px;
+      ctx.strokeStyle = accent;
+      ctx.stroke();
+    };
+    const stops = g.grad.stops;
+    dot(h.a, stops[0]?.color ?? '#000000', false);
+    dot(h.b, stops[stops.length - 1]?.color ?? '#ffffff', false);
+    if (h.f) dot(h.f, accent, true);
+    ctx.restore();
+  }
+
+  /** A press on a gradient handle starts its drag. */
+  private gradDown(c: Content, f: VecFrame, at: [number, number], px: number, pointer: number): boolean {
+    const g = this.gradTarget(c, f);
+    if (!g) return false;
+    const h = this.gradPoints(g), near = (p: [number, number] | null): boolean => !!p && Math.hypot(p[0] - at[0], p[1] - at[1]) <= 9 * px;
+    const which = near(h.f) ? 'f' : near(h.b) ? 'b' : near(h.a) ? 'a' : null;
+    if (!which) return false;
+    this.drag = { kind: 'grad', which, target: g, pointer, merge: `grad-${++gradSeq}` };
+    return true;
+  }
+
+  /** A gradient handle dragged to `at`: live, one undo step for the whole drag. */
+  private gradMove(c: Content, i: number, d: Extract<Drag, { kind: 'grad' }>, at: [number, number]): void {
+    const t0 = d.target, b = t0.box, g0 = t0.grad;
+    const u = (b.w ? (at[0] - b.x) / b.w : 0), v = (b.h ? (at[1] - b.y) / b.h : 0);
+    let g: VecGradient;
+    if (d.which === 'a') {
+      const dx = u - g0.x1, dy = v - g0.y1;
+      g = g0.type === 'radial' ? { ...g0, x1: u, y1: v, x2: g0.x2 + dx, y2: g0.y2 + dy, ...(g0.fx !== undefined && g0.fy !== undefined ? { fx: g0.fx + dx, fy: g0.fy + dy } : {}) } : { ...g0, x1: u, y1: v };
+    } else if (d.which === 'b') g = { ...g0, x2: u, y2: v };
+    else {
+      // the focus stays inside the circle
+      const r = Math.hypot((g0.x2 - g0.x1) * b.w, (g0.y2 - g0.y1) * b.h), ox = (u - g0.x1) * b.w, oy = (v - g0.y1) * b.h, l = Math.hypot(ox, oy), k = l > r * 0.98 ? (r * 0.98) / l : 1;
+      g = { ...g0, fx: g0.x1 + (ox * k) / (b.w || 1), fy: g0.y1 + (oy * k) / (b.h || 1) };
+    }
+    if (t0.mode === 'style') {
+      const n = t0.n;
+      this.docRun('Gradient', (doc) => { const s = styleMap(doc)?.get(n); return s ? patchStyle(doc, n, { grad: { ...g, stops: s.grad?.stops ?? g.stops } }) : doc; }, d.merge);
+    } else {
+      const id = t0.id;
+      this.engine.run('Gradient', (mv) => editFrame(mv, c.id, i, (fr) => updatePath(fr, id, (p) => ({ ...p, grad: { ...g, stops: p.grad?.stops ?? g.stops } }))), d.merge);
+    }
+    d.target = { ...t0, grad: g } as GradTarget;
+    this.schedule();
+  }
+
+  /** The stops of the picked path's own gradient changed in the Stroke panel. */
+  private editPathStops(stops: Array<{ at: number; color: string }>, live: boolean): void {
+    const c = this.content();
+    const i = c ? this.index(c) : -1;
+    const r = this.picked.find((x) => x.kind === 'path');
+    if (!c || i < 0 || !r) return;
+    this.engine.run('Gradient Stops', (mv) => editFrame(mv, c.id, i, (fr) => updatePath(fr, r.id, (p) => (p.grad ? { ...p, grad: { ...p.grad, stops }, fill: stops[0].color } : p))), live ? `pstops-${r.id}` : null);
+  }
+
+  /** The dock's panels follow the open drawing, the current styles and the pick. */
+  private patchPanels(c: Content | null): void {
+    const pal = styleMap(c?.vec);
+    if (this.lineN !== null && !pal?.has(this.lineN)) this.lineN = null;
+    if (this.fillN !== null && !pal?.has(this.fillN)) this.fillN = null;
+    if (this.palPanel.focus !== null && !pal?.has(this.palPanel.focus)) this.palPanel.focus = null;
+    if (c) this.usedStyles.set(c.id, { line: this.lineN, fill: this.fillN });
+    this.palPanel.patch();
+    this.stylePanel.patch();
+    this.objPanel.patch();
+    // the Stroke and Fill swatches show the current styles, and editing them edits those styles
+    const live = c ? paletteAt(c, Math.max(0, this.localOf(c))) : undefined;
+    if (this.lineN !== null) { const s = live?.get(this.lineN); if (s && this.lineN) setValue(this.colorIn, s.color); }
+    if (this.fillN !== null) { const s = live?.get(this.fillN); if (s && this.fillN) setValue(this.fillIn, s.color); }
+    const f = c ? this.frame(c) : null;
+    const r = this.picked.find((x) => x.kind === 'path');
+    const p = f && r ? pathsOf(f).find((x) => x.id === r.id) : null;
+    const own = p?.closed && p.grad && p.fillStyle === undefined ? p.grad : null;
+    setHidden(this.pathStops.root, !own);
+    if (own) this.pathStops.set(own.stops);
+    const tg = q(this.bar, '[data-act="dock"]');
+    const on = this.layout.dock.isOpen;
+    setClass(tg, 'is-on', on);
+    if (tg.getAttribute('aria-pressed') !== String(on)) tg.setAttribute('aria-pressed', String(on));
+  }
+
   private loadBrush(): void {
     try {
       const s = JSON.parse(localStorage.getItem(BRUSH_KEY) ?? '{}') as Record<string, unknown>;
@@ -555,7 +882,13 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
   open(id: string, tool?: VecTool): void {
     const c = this.content(id);
     if (!c) return;
-    if (this.id !== id) this.fresh = isBlank(c) ? { id, rev: this.engine.revision } : null;
+    if (this.id !== id) {
+      this.fresh = isBlank(c) ? { id, rev: this.engine.revision } : null;
+      const used = this.usedStyles.get(id);
+      this.lineN = used?.line ?? null;
+      this.fillN = used?.fill ?? null;
+      this.palPanel.focus = null;
+    }
     this.id = id;
     if (tool) this.tool = tool;
     // a brush width that reads at the movie's size, until the person sets one
@@ -751,6 +1084,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     for (const fn of this.watchers) fn();
     const c = this.content();
     vecObjects.setPicked(c ? c.id : null, this.picked);
+    this.patchPanels(c);
     for (const b of Array.from(this.layout.tools.querySelectorAll<HTMLButtonElement>('[data-tool]'))) {
       setClass(b, 'is-on', b.dataset.tool === this.tool);
       const want = String(b.dataset.tool === this.tool);
@@ -853,6 +1187,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     const accent = cs.getPropertyValue('--accent-color').trim() || '#7c6cff';
     const i = this.index(c);
     const m = this.engine.movie;
+    const pal = paletteAt(c, this.localOf(c));
     if (this.light && m && i >= 0) {
       // the light table: everything else on the Stage washed out under the drawing being worked on, which is drawn again on top
       ctx.save();
@@ -869,12 +1204,12 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       this.skinCache.begin();
       for (const sk of plan) {
         const col = sk.side === 'back' ? (o?.backColor ?? (cs.getPropertyValue('--danger').trim() || '#ef4444')) : (o?.foreColor ?? accent);
-        this.skinCache.draw(ctx, c.vec.frames[sk.index], o?.tint === false ? undefined : col, sk.alpha);
+        this.skinCache.draw(ctx, c.vec.frames[sk.index], o?.tint === false ? undefined : col, sk.alpha, pal);
       }
       this.skinCache.end();
       ctx.globalAlpha = 1;
     }
-    if (this.light && i >= 0) drawVectorFrame(ctx, c.vec.frames[i], undefined, this.drawLocal(c, i), c.vec);
+    if (this.light && i >= 0) drawVectorFrame(ctx, c.vec.frames[i], undefined, this.drawLocal(c, i), c.vec, pal);
     const f = i >= 0 ? c.vec.frames[i] : null;
     if (this.onion && f?.paths?.some((p) => p.keys?.length)) {
       // animated paths: their pose at the key before the Playhead and at the key after it, faintly
@@ -956,6 +1291,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       if (b) ctx.strokeRect(b.x - 2 * px, b.y - 2 * px, b.w + 4 * px, b.h + 4 * px);
     }
     ctx.setLineDash([]);
+    this.drawGradHandles(ctx, c, f, px, accent);
     // the transform box: its frame, eight handles to scale and a knob above to turn
     const tb = this.tool === 'select' && this.picked.length && d?.kind !== 'move' ? this.pickBox(c, f) : null;
     if (tb) {
@@ -1042,7 +1378,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       const path = new Path2D();
       tracePath(path, c ? this.pathPoints(c, ph) : ph.pts, ph.closed);
       ctx.lineWidth = Math.max(slop * 2, ph.width ?? 4);
-      if ((ph.closed && ph.fill && ctx.isPointInPath(path, x, y, 'nonzero')) || ctx.isPointInStroke(path, x, y)) return { kind: 'path', id: ph.id };
+      if ((((ph.closed && ph.fill) || (ph.fillStyle !== undefined && ph.fillStyle !== 0)) && ctx.isPointInPath(path, x, y, 'nonzero')) || ctx.isPointInStroke(path, x, y)) return { kind: 'path', id: ph.id };
     }
     for (let k = f.fills.length - 1; k >= 0; k--) {
       const fl = f.fills[k];
@@ -1070,6 +1406,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       const want: VecTool = r?.kind === 'stroke' || (this.tool === 'points' && !!this.pointsOf && !r) ? 'points' : 'direct';
       if (want !== this.tool) { this.tool = want; if (want !== 'points') this.pointsOf = null; }
     }
+    if (this.gradDown(c, f, at, px, e.pointerId)) { this.schedule(); return; }
     if (this.paths.handles(this.tool)) { this.paths.down(this.tool, e, c, i, f, at); this.patchBar(); this.schedule(); return; }
     switch (this.tool) {
       case 'brush': {
@@ -1160,25 +1497,26 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
         // a click on a fill already there recolors it rather than laying a second one over it
         const onFill = this.hit(f, at[0], at[1], 0);
         if (onFill?.kind === 'fill') {
-          const color = this.fillIn.value;
-          this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => colorItems(fr, [onFill], color)));
+          const paint = this.paint('fill');
+          this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => (paint.style !== undefined ? linkItems(fr, [onFill], paint.style, paint.color, 'fill') : colorItems(fr, [onFill], paint.color))));
           break;
         }
         // inside a closed path the path itself takes the fill
         const pctx = probe();
         const inPath = pctx ? [...pathsOf(f)].reverse().find((p) => { if (!p.closed) return false; const pp = new Path2D(); tracePath(pp, this.pathPoints(c, p), true); return pctx.isPointInPath(pp, at[0], at[1], 'nonzero'); }) : null;
         if (inPath) {
-          const color = this.fillIn.value, pid = inPath.id;
-          this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => updatePath(fr, pid, (p) => ({ ...p, fill: color }))));
+          const paint = this.paint('fill'), pid = inPath.id;
+          this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => (paint.style !== undefined ? linkItems(fr, [{ kind: 'path', id: pid }], paint.style, paint.color, 'fill') : updatePath(fr, pid, ({ fillStyle: _f, ...p }) => ({ ...p, fill: paint.color })))));
           break;
         }
         const r = fillAt(f, m.width, m.height, at[0], at[1], Number(this.gapIn.value));
         if ('d' in r) {
-          const color = this.fillIn.value;
-          this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => addFill(fr, this.onObj(c, { id: uid('vp'), d: r.d, color }))));
+          const paint = this.paint('fill');
+          this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => addFill(fr, this.onObj(c, { id: uid('vp'), d: r.d, ...paint }))));
         } else if (r.error === 'line') {
           const hitLine = this.hit(f, at[0], at[1], 2 * px);
-          if (hitLine) this.engine.run('Color', (mv) => editFrame(mv, c.id, i, (fr) => colorItems(fr, [hitLine], this.colorIn.value)));
+          const paint = this.paint('line');
+          if (hitLine) this.engine.run('Color', (mv) => editFrame(mv, c.id, i, (fr) => (paint.style !== undefined ? linkItems(fr, [hitLine], paint.style, paint.color, 'line') : colorItems(fr, [hitLine], paint.color))));
         } else toast(t('No closed area under the click. Close the lines, or choose a larger gap.'), 'info', { ms: 2400 });
         break;
       }
@@ -1216,6 +1554,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     const i = this.index(c);
     const f = i >= 0 ? c.vec.frames[i] : null;
     const px = this.pixel(c);
+    if (d.kind === 'grad') { const at = this.local(c, e); if (at) this.gradMove(c, i, d, at); return; }
     const events = d.kind === 'stroke' && typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
     for (const ev of events.length ? events : [e]) {
       const at = this.local(c, ev);
@@ -1329,10 +1668,10 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       // fewer samples where the line is straight and steady, and a loop when it ends where it began
       const done = d.straight ? { pts: d.pts, closed: false } : finishStroke(d.pts, size, Math.max(0.35 * px, size * 0.04), this.brushOpt.close);
       const style = d.straight ? { thin: 0 } : this.brushStyle();
-      const stroke: VecStroke = this.onObj(c, { id: uid('vs'), pts: done.pts.map((v) => Math.round(v * 100) / 100), color: this.colorIn.value, size, ...style, ...(done.closed ? { closed: true as const } : {}) });
+      const stroke: VecStroke = this.onObj(c, { id: uid('vs'), pts: done.pts.map((v) => Math.round(v * 100) / 100), ...this.paint('line'), size, ...style, ...(done.closed ? { closed: true as const } : {}) });
       if (done.closed) delete stroke.taper;
       const behind = this.brushOpt.behind;
-      const fill = done.closed && this.brushOpt.autofill ? this.onObj(c, { id: uid('vp'), d: ringsToD([centreRing(stroke)]), color: this.fillIn.value, rule: 'nonzero' as const }) : null;
+      const fill = done.closed && this.brushOpt.autofill ? this.onObj(c, { id: uid('vp'), d: ringsToD([centreRing(stroke)]), ...this.paint('fill'), rule: 'nonzero' as const }) : null;
       this.engine.run(done.closed ? 'Draw Shape' : 'Draw Stroke', (mv) => editFrame(mv, c.id, i, (fr) => {
         const withLine = behind ? { ...fr, strokes: [stroke, ...fr.strokes] } : addStroke(fr, stroke);
         // the fill of a closed line goes on top of the other fills, under every line
@@ -1347,7 +1686,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
         // erased lines come back as new pieces: a pick of them would point at lines that are gone
         this.picked = this.picked.filter((r) => r.kind === 'path');
       }
-    } else if (d.kind === 'xform' || d.kind === 'width') this.engine.endGesture();
+    } else if (d.kind === 'xform' || d.kind === 'width' || d.kind === 'grad') this.engine.endGesture();
     else if (d.kind === 'lassoPick') {
       const ring: Array<[number, number]> = [];
       for (let k = 0; k + 1 < d.pts.length; k += 2) ring.push([d.pts[k], d.pts[k + 1]]);
@@ -1363,16 +1702,17 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       const ring: Array<[number, number]> = [];
       for (let k = 0; k + 1 < d.pts.length; k += 2) ring.push([d.pts[k], d.pts[k + 1]]);
       const ds = m ? fillAllIn(c.vec.frames[i], m.width, m.height, ring, Number(this.gapIn.value)) : [];
-      const color = this.fillIn.value;
-      if (ds.length) this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => ds.reduce((acc, dd) => addFill(acc, this.onObj(c, { id: uid('vp'), d: dd, color })), fr)));
+      const paint = this.paint('fill');
+      if (ds.length) this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => ds.reduce((acc, dd) => addFill(acc, this.onObj(c, { id: uid('vp'), d: dd, ...paint })), fr)));
       else toast(t('No closed area in the lasso. Close the lines, or choose a larger gap.'), 'info', { ms: 2400 });
     } else if (d.kind === 'shape') {
       const px = this.pixel(c);
       if (Math.hypot(d.to[0] - d.from[0], d.to[1] - d.from[1]) < 3 * px) { this.schedule(); return; }
       const s = shapeFromDrag(d.shape, d.from, d.to, d.shift, d.alt, this.shapeOpts());
       // closed shapes fill with the Fill color and outline with the Stroke color; a line has a stroke only
-      const grad = this.gradFor(s.pts, s.closed);
-      const p = this.onObj(c, { ...newPath(s.pts, s.closed, { stroke: this.colorIn.value, width: Number(this.sizeIn.value), ...(s.closed ? { fill: this.fillIn.value } : {}) }), ...this.strokeStyle(), ...(grad ? { grad } : {}) });
+      const line = this.paint('line'), area = this.paint('fill');
+      const grad = area.style === undefined ? this.gradFor(s.pts, s.closed) : undefined;
+      const p = this.onObj(c, { ...newPath(s.pts, s.closed, { stroke: line.color, width: Number(this.sizeIn.value), ...(s.closed ? { fill: area.color } : {}) }), ...this.strokeStyle(), ...(grad ? { grad } : {}), ...(line.style !== undefined ? { lineStyle: line.style } : {}), ...(s.closed && area.style !== undefined ? { fillStyle: area.style } : {}) });
       const label = TOOLS.find(([id]) => id === d.shape)?.[2].split(':')[0] ?? 'Shape';
       if (this.engine.run(label, (mv) => editFrame(mv, c.id, i, (fr) => addPath(fr, p)))) this.picked = [{ kind: 'path', id: p.id }];
     } else if (d.kind === 'erase' && d.hits.size) {
@@ -1503,13 +1843,15 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     if (!r) { toast(t('Click a line, a fill or a path to take its colors.'), 'info', { ms: 1800 }); return; }
     if (r.kind === 'stroke') {
       const s = f.strokes.find((x) => x.id === r.id);
-      if (s) { this.colorIn.value = s.color; this.sizeIn.value = String(Math.round(s.size)); this.sizeSet = true; }
+      if (s) { this.colorIn.value = s.color; this.sizeIn.value = String(Math.round(s.size)); this.sizeSet = true; this.lineN = s.style ?? null; }
     } else if (r.kind === 'fill') {
       const x = f.fills.find((y) => y.id === r.id);
-      if (x) this.fillIn.value = x.color;
+      if (x) { this.fillIn.value = x.color; this.fillN = x.style ?? null; }
     } else {
       const p = pathsOf(f).find((y) => y.id === r.id);
       if (p) {
+        this.lineN = p.lineStyle ?? null;
+        if (p.closed) this.fillN = p.fillStyle ?? null;
         if (p.stroke) this.colorIn.value = p.stroke;
         if (p.fill) this.fillIn.value = p.fill;
         if (p.width !== undefined) { this.sizeIn.value = String(Math.round(p.width)); this.sizeSet = true; }
@@ -1541,6 +1883,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
   /** The Fill swatch changed: the picked fills, and the fills of the picked closed paths, take it. */
   private refill(): void {
     const c = this.content();
+    if (c && !this.picked.length && this.fillN) { this.styleColor(this.fillN, this.fillIn.value); return; }
     if (!c || !this.picked.length) return;
     const i = this.index(c);
     if (i < 0) return;
@@ -1550,12 +1893,13 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     if (!fills.length && !paths.size) return;
     this.engine.run('Fill', (mv) => editFrame(mv, c.id, i, (fr) => {
       const out = fills.length ? colorItems(fr, fills, color) : fr;
-      return { ...out, paths: (out.paths ?? []).map((p) => (paths.has(p.id) && p.closed ? { ...p, fill: color } : p)) };
+      return { ...out, paths: (out.paths ?? []).map((p) => { if (!paths.has(p.id) || !p.closed) return p; const { fillStyle: _f, ...rest } = p; return { ...rest, fill: color }; }) };
     }));
   }
 
   private recolor(): void {
     const c = this.content();
+    if (c && !this.picked.length && this.lineN) { this.styleColor(this.lineN, this.colorIn.value); return; }
     if (!c || !this.picked.length) return;
     const i = this.index(c);
     if (i < 0) return;
@@ -1586,6 +1930,9 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     else if (act === 'holdless' || act === 'holdmore') this.nudgeHold(act === 'holdmore' ? 1 : -1);
     else if (act === 'tween') this.inbetween();
     else if (act === 'reverse') { const c = this.content(); if (c?.vec && c.vec.frames.length > 1) this.engine.run('Reverse Drawings', (mv) => withDoc(mv, c.id, (doc) => reverseDrawings(doc))); }
+    else if (act === 'dock') { this.layout.dock.toggle(); this.patchBar(); }
+    else if (act === 'plainline') { this.lineN = null; this.patchBar(); }
+    else if (act === 'plainfill') { this.fillN = null; this.patchBar(); }
     else if (act === 'animpts') this.toggleAnimPoints();
     else if (act === 'unkey') this.removePointKeys();
     else if (act === 'prev' || act === 'next') this.step(act === 'prev' ? -1 : 1);
