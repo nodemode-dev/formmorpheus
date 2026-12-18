@@ -1,13 +1,16 @@
 // The story board (#44 part 4): panels, Make Scenes (the board laid out as scenes with its sketches on a Board
 // track, which plays and exports as an animatic) and a contact sheet of every panel as a picture.
 import type { FeatureKit } from '../feature-kit';
-import { addPanel, boardOf, clearCams, clearSketch, makeScenes, movePanel, panelStarts, panelsFromImages, removePanel, setBoardRef, setBoardSound, setPanelImage, setPanelSound, undoCam, undoSketchStroke } from '../../engine/board';
+import { addPanel, boardOf, clearCams, clearSketch, duplicatePanels, makeScenes, movePanel, panelStarts, panelsFromImages, removePanel, removePanels, setBoardRef, setBoardSound, setPanelImage, setPanelSound, undoCam, undoSketchStroke } from '../../engine/board';
 import { uid } from '../../engine/model';
 import type { Asset, Movie } from '../../engine/types';
 import { importMedia } from '../../media/import';
 import { BoardAnimatic } from '../../ui/board-animatic';
 import { BoardView, drawCams, drawPanel } from '../../ui/board-view';
 import { t } from '../../ui/i18n';
+import { comboOf } from '../../ui/commands';
+import { anyDialogOpen } from '../../ui/dialogs';
+import { PopupMenu } from '../../ui/menu';
 import { tf } from '../../ui/i18n-fill';
 import { toast } from '../../ui/toast';
 import { platform } from '../../platform';
@@ -208,7 +211,37 @@ export function installBoard(kit: FeatureKit): BoardView {
     { id: 'board-draw', label: 'Drawing Layout', keys: [], enabled: picked, checked: () => view.focusOn, group: 'View', description: 'Opens the picked panel large, over the whole board, to draw on; Back to Board or Escape returns.', run: () => { showBoard(); view.setFocus(!view.focusOn); } },
     { id: 'board-ref', label: 'Use as Reference', enabled: picked, checked: () => has() && boardOf(engine.movie as Movie).ref?.panel === view.current, mutates: true, group: 'View', description: 'Shows the picked panel faintly under the Stage while you draw, in its scene once Make Scenes has linked it. It is never exported.', run: toggleRef },
     { id: 'board-open-scene', label: 'Open Scene', enabled: picked, group: 'View', description: 'Goes to the scene Make Scenes made for the picked panel, in the Dream interface.', run: openScene },
+    {
+      id: 'board-duplicate', label: 'Duplicate Panel', keys: ['Mod+D'], scope: 'board', enabled: () => has() && view.pickedIds().length > 0, mutates: true, group: 'Edit',
+      description: 'Copies the picked panels (Ctrl or Shift picks several) with their drawing, picture, sound, note, dialogue, length and camera directions, each right after its own, in one step.',
+      run: () => {
+        const ids = view.pickedIds();
+        if (!ids.length) return;
+        showBoard();
+        let made: string[] = [];
+        if (engine.run(ids.length > 1 ? 'Duplicate Panels' : 'Duplicate Panel', (m) => { const r = duplicatePanels(m, ids); made = r.ids; return r.movie; })) view.pickMany(made);
+      },
+    },
+    {
+      id: 'board-delete', label: 'Delete Panel', enabled: () => has() && view.pickedIds().length > 0, mutates: true, group: 'Edit',
+      description: 'Takes the picked panels off the board (Undo brings them back).',
+      run: () => { const ids = view.pickedIds(); if (ids.length) engine.run(ids.length > 1 ? 'Delete Panels' : 'Delete Panel', (m) => removePanels(m, ids)); },
+    },
   );
-  kit.menu('Movie', ['-', 'board-add', 'board-import', 'board-sound', 'board-sound-off', 'board-scenes', 'board-play', 'board-sheet']);
+  kit.menu('Movie', ['-', 'board-add', 'board-duplicate', 'board-import', 'board-sound', 'board-sound-off', 'board-scenes', 'board-play', 'board-sheet']);
+  // a panel card's right-click menu
+  const cardMenu = new PopupMenu(commands, null, true);
+  cardMenu.setItems(['board-duplicate', 'board-add', '-', 'board-draw', 'board-ref', 'board-open-scene', '-', 'board-delete']);
+  view.onMenu = (x, y) => cardMenu.openAt(x, y);
+  // the Board's own keys (Duplicate Panel on Mod+D) win over the global ones while the Board shows
+  window.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || !view.root.offsetParent || anyDialogOpen()) return;
+    if ((e.target as Element | null)?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    const cmd = commands.forScoped('board', comboOf(e));
+    if (!cmd) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) commands.run(cmd.id);
+  }, true);
   return view;
 }

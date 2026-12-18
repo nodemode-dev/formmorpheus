@@ -1,20 +1,56 @@
 // The Board interface (#44 part 4): the movie's story panels as cards, and the picked panel's sketch pad, note,
 // dialogue and length. Cards are kept by panel id and only what changed is written; a thumbnail is redrawn only when
-// its panel changed.
+// its panel changed. The pad draws with a steadied pen, an eraser, the shape tools and camera directions.
 import type { Engine } from '../engine/engine';
-import { BOARD_CAMS, addCam, addSketchStroke, boardOf, eraseSketch, panelStarts, patchPanel, placePanel, setBoardRef, setPanelCut, setPanelFrames, setPanelSound } from '../engine/board';
+import { BOARD_CAMS, addCam, addSketchPath, addSketchStroke, boardOf, eraseSketch, panelStarts, patchPanel, placePanel, setBoardRef, setPanelCut, setPanelFrames, setPanelSound } from '../engine/board';
 import { uid } from '../engine/model';
 import type { BoardCam, BoardCamKind, BoardCut, BoardPanel, Movie } from '../engine/types';
 import type { VecStroke } from '../engine/vector-types';
 import { drawVectorFrame } from '../engine/vector-draw';
+import { finishStroke } from '../engine/vector-brush';
+import { newPath, tracePath } from '../engine/vector-paths';
+import { shapeFromDrag, type ShapeKind } from '../engine/vector-shapes';
+import { isSteadyMode, steadyStep, type SteadyMode } from '../engine/steady';
 import { boardImage, boardImageSettled, onBoardImage } from './board-images';
-import { el, q, setHidden, setText } from './dom';
+import { el, isMac, q, setHidden, setText } from './dom';
 import { t } from './i18n';
 import { icon } from './icons';
 
+const r2 = (v: number): number => Math.round(v * 100) / 100;
 const seconds = (frames: number, fps: number): string => `${Math.round((frames / Math.max(1, fps)) * 10) / 10} s`;
 
 type Ctx2 = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
+/** The shape tools of the pad, as the Frames toolbar names them: kind, icon, label (its words before the colon are the short name). */
+const SHAPE_TOOLS: Array<[ShapeKind, string, string]> = [
+  ['line', 'shLine', 'Line: drag its two ends (Shift in 45 degree steps)'],
+  ['rect', 'shRect', 'Rectangle: drag a box (Shift square, Alt from the centre)'],
+  ['ellipse', 'shEllipse', 'Ellipse: drag a box (Shift circle, Alt from the centre)'],
+  ['polygon', 'shPolygon', 'Polygon: drag from the centre (Shift upright)'],
+  ['star', 'shStar', 'Star: drag from the centre (Shift upright)'],
+];
+type BoardTool = 'pen' | 'eraser' | 'camera' | ShapeKind;
+const BOARD_TOOLS: readonly BoardTool[] = ['pen', 'eraser', 'camera', ...SHAPE_TOOLS.map(([k]) => k)];
+const isShape = (tool: BoardTool): tool is ShapeKind => SHAPE_TOOLS.some(([k]) => k === tool);
+
+/** The pad's tool settings, kept for the next start: the tool, the color, each tool's own size, the pen's steadying, and the polygon's sides and the star's points. */
+const TOOLS_KEY = 'formmorpheus.board.tools';
+interface ToolPrefs { tool: BoardTool; color: string; size: Partial<Record<BoardTool, number>>; smooth: number; steady: SteadyMode; sides: number; points: number }
+function loadToolPrefs(): ToolPrefs {
+  const out: ToolPrefs = { tool: 'pen', color: '#1b1b1f', size: {}, smooth: 45, steady: 'smooth', sides: 6, points: 5 };
+  try {
+    const raw = JSON.parse(localStorage.getItem(TOOLS_KEY) ?? '{}') as Record<string, unknown>;
+    const num = (v: unknown, lo: number, hi: number): number | null => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : null);
+    if (BOARD_TOOLS.includes(raw.tool as BoardTool)) out.tool = raw.tool as BoardTool;
+    if (typeof raw.color === 'string' && /^#[0-9a-f]{6}$/i.test(raw.color)) out.color = raw.color;
+    if (raw.size && typeof raw.size === 'object') for (const k of BOARD_TOOLS) { const v = num((raw.size as Record<string, unknown>)[k], 1, 10); if (v !== null) out.size[k] = v; }
+    out.smooth = num(raw.smooth, 0, 100) ?? out.smooth;
+    if (isSteadyMode(raw.steady)) out.steady = raw.steady;
+    out.sides = num(raw.sides, 3, 64) ?? out.sides;
+    out.points = num(raw.points, 3, 64) ?? out.points;
+  } catch { /* the defaults */ }
+  return out;
+}
 
 /** One panel's sketch over its picture (fitted inside, centred) and the movie's background, fitted to a canvas `w` wide. */
 export function drawPanel(ctx: Ctx2, p: BoardPanel, m: Movie, x: number, y: number, w: number, img: CanvasImageSource | null = null): void {
@@ -99,7 +135,18 @@ export class BoardView {
   private live: number[] | null = null;
   private cam: { x1: number; y1: number; x2: number; y2: number } | null = null;
   private erasing: string | null = null;
-  private tool: 'pen' | 'eraser' | 'camera' = 'pen';
+  private readonly prefs = loadToolPrefs();
+  private tool: BoardTool = this.prefs.tool;
+  /** The pen's drawn point as the steadying moves it after the pen. */
+  private steadyAt = { x: 0, y: 0 };
+  /** A shape tool's drag: Shift and Alt are read as it moves. */
+  private shape: { kind: ShapeKind; from: [number, number]; to: [number, number]; shift: boolean; alt: boolean } | null = null;
+  private readonly smoothIn: HTMLInputElement;
+  private readonly steadyIn: HTMLSelectElement;
+  private readonly sidesIn: HTMLInputElement;
+  private readonly pointsIn: HTMLInputElement;
+  /** Panels picked together with Ctrl or Shift (the current one among them), for Duplicate and Delete. */
+  private readonly chosen = new Set<string>();
   private focused = false;
   private clipDrag: { id: string; mode: 'move' | 'edge'; x0: number; w0: number; moved: boolean; to: number; frames: number; ppf: number } | null = null;
   private queued = 0;
@@ -134,11 +181,16 @@ export class BoardView {
 <span class="fm-bd-seg" role="group" aria-label="${t('Tool')}">
 <button class="fm-fr-ic" type="button" data-tool="pen" title="${t('Pen')}" aria-label="${t('Pen')}">${icon('brush', 14)}</button>
 <button class="fm-fr-ic" type="button" data-tool="eraser" title="${t('Eraser')}" aria-label="${t('Eraser')}">${icon('eraser', 14)}</button>
+${SHAPE_TOOLS.map(([k, ic, label]) => `<button class="fm-fr-ic" type="button" data-tool="${k}" title="${t(label)}" aria-label="${t(label).split(/[:：]/)[0].trim()}">${icon(ic, 14)}</button>`).join('')}
 <button class="fm-fr-ic" type="button" data-tool="camera" title="${t('Camera Direction')}" aria-label="${t('Camera Direction')}">${icon('camera', 14)}</button>
 </span>
 <select class="fm-fr-in fm-bd-camkind" aria-label="${t('Camera Direction')}">${cams}</select>
 <label class="fm-bd-swatch" title="${t('Color')}"><input type="color" value="#1b1b1f" aria-label="${t('Color')}"></label>
-<label class="fm-bd-size"><span>${t('Pen size')}</span><input type="range" min="1" max="10" step="1" value="3"></label>
+<label class="fm-bd-size" data-opt="size"><span>${t('Size')}</span><input data-f="size" type="range" min="1" max="10" step="1" value="3"></label>
+<label class="fm-bd-size" data-opt="smooth" title="${t('Smoothing')}"><span>${t('Smooth')}</span><input data-f="smooth" type="range" min="0" max="100" step="1" value="45"></label>
+<select class="fm-fr-in fm-bd-steady" data-opt="steady" data-f="steady" title="${t('Steadying: Smooth eases the line after the pen, Rope lets the pen move a rope length before the line follows')}" aria-label="${t('Smoothing')}"><option value="smooth">${t('Smooth')}</option><option value="rope">${t('Rope')}</option><option value="off">${t('Off')}</option></select>
+<label class="fm-bd-num" data-opt="sides" title="${t('Sides of new polygons')}"><span>${t('Sides')}</span><input class="fm-fr-in" data-f="sides" type="number" min="3" max="64" step="1" value="6"></label>
+<label class="fm-bd-num" data-opt="points" title="${t('Points of new stars')}"><span>${t('Points')}</span><input class="fm-fr-in" data-f="points" type="number" min="3" max="64" step="1" value="5"></label>
 <button class="fm-fr-txt" type="button" data-act="undo">${t('Undo Stroke')}</button>
 <button class="fm-fr-txt" type="button" data-act="clear">${t('Clear Sketch')}</button>
 <button class="fm-fr-txt" type="button" data-act="cam-undo">${t('Undo Direction')}</button>
@@ -174,7 +226,17 @@ export class BoardView {
     this.dialogue = q<HTMLTextAreaElement>(this.root, '[data-f="dialogue"]');
     this.length = q<HTMLInputElement>(this.root, '[data-f="len"]');
     this.color = q<HTMLInputElement>(this.root, '.fm-bd-swatch input');
-    this.size = q<HTMLInputElement>(this.root, '.fm-bd-size input');
+    this.size = q<HTMLInputElement>(this.root, '[data-f="size"]');
+    this.smoothIn = q<HTMLInputElement>(this.root, '[data-f="smooth"]');
+    this.steadyIn = q<HTMLSelectElement>(this.root, '[data-f="steady"]');
+    this.sidesIn = q<HTMLInputElement>(this.root, '[data-f="sides"]');
+    this.pointsIn = q<HTMLInputElement>(this.root, '[data-f="points"]');
+    this.color.value = this.prefs.color;
+    this.smoothIn.value = String(this.prefs.smooth);
+    this.steadyIn.value = this.prefs.steady;
+    this.sidesIn.value = String(this.prefs.sides);
+    this.pointsIn.value = String(this.prefs.points);
+    for (const inp of [this.color, this.size, this.smoothIn, this.steadyIn, this.sidesIn, this.pointsIn]) inp.addEventListener('change', () => this.savePrefs());
     this.strip = q(this.root, '.fm-bd-strip');
     this.clips = q(this.root, '.fm-bd-clips');
     this.ins = q(this.root, '.fm-bd-ins');
@@ -197,8 +259,16 @@ export class BoardView {
       if (e.key === 'Escape' && this.focused && !(e.target as HTMLElement).closest('input, textarea, select')) { this.setFocus(false); e.stopPropagation(); }
     });
     q(this.root, '.fm-bd-seg').addEventListener('click', (e) => {
-      const tool = (e.target as HTMLElement).closest<HTMLElement>('[data-tool]')?.dataset.tool;
-      if (tool === 'pen' || tool === 'eraser' || tool === 'camera') { this.tool = tool; this.markTool(); }
+      const tool = (e.target as HTMLElement).closest<HTMLElement>('[data-tool]')?.dataset.tool as BoardTool | undefined;
+      if (tool && BOARD_TOOLS.includes(tool)) { this.tool = tool; this.markTool(); this.savePrefs(); }
+    });
+    this.cards.addEventListener('contextmenu', (e) => {
+      const id = (e.target as HTMLElement).closest<HTMLElement>('[data-panel]')?.dataset.panel;
+      if (!id || !this.onMenu) return;
+      e.preventDefault();
+      // a right-click outside the pick picks that panel alone; inside it keeps the pick, so the menu works on all of them
+      if (!this.pickedIds().includes(id)) { this.chosen.clear(); this.pick(id); }
+      this.onMenu(e.clientX, e.clientY);
     });
     q(this.root, '.fm-bd-head').addEventListener('click', (e) => {
       const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
@@ -252,8 +322,8 @@ export class BoardView {
       if (!card?.dataset.panel) return;
       const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
       const id = card.dataset.panel;
-      if (act === 'earlier' || act === 'later' || act === 'delete') { this.current = id; this.onAct?.(act); return; }
-      this.pick(id);
+      if (act === 'earlier' || act === 'later' || act === 'delete') { this.chosen.clear(); this.current = id; this.onAct?.(act); return; }
+      this.choose(id, isMac ? e.metaKey : e.ctrlKey, e.shiftKey);
     });
     const text = (input: HTMLTextAreaElement, key: 'note' | 'dialogue', label: string): void => {
       input.addEventListener('change', () => { const id = this.current; if (id) this.engine.run(label, (m) => patchPanel(m, id, (p) => ({ ...p, [key]: input.value }))); });
@@ -271,7 +341,7 @@ export class BoardView {
     this.pad.addEventListener('pointerdown', (e) => this.down(e));
     this.pad.addEventListener('pointermove', (e) => this.moveTo(e));
     this.pad.addEventListener('pointerup', () => this.up());
-    this.pad.addEventListener('pointercancel', () => { this.live = null; this.cam = null; if (this.erasing) { this.erasing = null; this.engine.endGesture(); } this.paintPad(); });
+    this.pad.addEventListener('pointercancel', () => { this.live = null; this.cam = null; this.shape = null; if (this.erasing) { this.erasing = null; this.engine.endGesture(); } this.paintPad(); });
   }
 
   /** Runs the card and pad buttons (move, delete, undo stroke, clear, picture, sound, directions, scene, reference) on the current panel. */
@@ -281,9 +351,59 @@ export class BoardView {
   /** Thumbnails drawn while their picture was still decoding, drawn again once it is ready. */
   private readonly early = new WeakSet<HTMLCanvasElement>();
 
+  /** A panel card's right-click menu, at client pixels. */
+  onMenu: ((x: number, y: number) => void) | null = null;
+
   pick(id: string | null): void {
     this.current = id;
+    if (!id) this.chosen.clear();
     this.schedule();
+  }
+
+  /** A card clicked: alone, with Ctrl or Cmd in or out of the pick, or with Shift every panel from the current one to it. */
+  private choose(id: string, toggle: boolean, range: boolean): void {
+    const ids = this.engine.movie ? boardOf(this.engine.movie).panels.map((p) => p.id) : [];
+    if (range && this.current && ids.includes(this.current)) {
+      const a = ids.indexOf(this.current), b = ids.indexOf(id);
+      this.chosen.clear();
+      for (const x of ids.slice(Math.min(a, b), Math.max(a, b) + 1)) this.chosen.add(x);
+    } else if (toggle) {
+      if (!this.chosen.size && this.current) this.chosen.add(this.current);
+      if (this.chosen.has(id) && this.chosen.size > 1) {
+        this.chosen.delete(id);
+        if (this.current === id) id = ids.find((x) => this.chosen.has(x)) ?? id;
+      } else this.chosen.add(id);
+    } else this.chosen.clear();
+    this.pick(id);
+  }
+
+  /** The picked panels in board order: the Ctrl or Shift pick, else the current panel. */
+  pickedIds(): string[] {
+    const m = this.engine.movie;
+    if (!m) return [];
+    const ids = boardOf(m).panels.map((p) => p.id);
+    if (this.chosen.size > 1) return ids.filter((x) => this.chosen.has(x));
+    return this.current && ids.includes(this.current) ? [this.current] : [];
+  }
+
+  /** Picks several panels at once (the copies a duplicate made), the first of them current. */
+  pickMany(ids: string[]): void {
+    this.chosen.clear();
+    if (ids.length > 1) for (const x of ids) this.chosen.add(x);
+    this.pick(ids[0] ?? null);
+  }
+
+  private savePrefs(): void {
+    const p = this.prefs;
+    p.tool = this.tool;
+    p.color = this.color.value;
+    const n = (inp: HTMLInputElement, d: number): number => { const v = Number(inp.value); return Number.isFinite(v) ? v : d; };
+    p.size[this.tool] = Math.max(1, Math.min(10, Math.round(n(this.size, 3))));
+    p.smooth = Math.max(0, Math.min(100, Math.round(n(this.smoothIn, 45))));
+    if (isSteadyMode(this.steadyIn.value)) p.steady = this.steadyIn.value;
+    p.sides = Math.max(3, Math.min(64, Math.round(n(this.sidesIn, 6))));
+    p.points = Math.max(3, Math.min(64, Math.round(n(this.pointsIn, 5))));
+    try { localStorage.setItem(TOOLS_KEY, JSON.stringify(p)); } catch { /* this visit only */ }
   }
 
   /** The large drawing layout: the pad over the whole board, the cards and the timeline put away. */
@@ -307,7 +427,16 @@ export class BoardView {
       b.setAttribute('aria-pressed', String(on));
     }
     setHidden(this.camKind, this.tool !== 'camera');
-    this.pad.dataset.tool = this.tool;
+    // each tool shows its own options: the pen its steadying, the polygon its sides, the star its points
+    const opt = (name: string, on: boolean): void => setHidden(q(this.root, `.fm-bd-tools [data-opt="${name}"]`), !on);
+    opt('size', this.tool !== 'camera');
+    opt('smooth', this.tool === 'pen');
+    opt('steady', this.tool === 'pen');
+    opt('sides', this.tool === 'polygon');
+    opt('points', this.tool === 'star');
+    const size = String(this.prefs.size[this.tool] ?? 3);
+    if (this.size.value !== size) this.size.value = size;
+    if (this.pad.dataset.tool !== this.tool) this.pad.dataset.tool = this.tool;
   }
 
   schedule(): void {
@@ -334,8 +463,19 @@ export class BoardView {
     e.preventDefault();
     if (this.tool === 'camera') { this.cam = { x1: x, y1: y, x2: x, y2: y }; return; }
     if (this.tool === 'eraser') { this.erasing = `board-erase:${uid('g')}`; this.eraseAt(x, y); return; }
+    if (isShape(this.tool)) { this.shape = { kind: this.tool, from: [x, y], to: [x, y], shift: e.shiftKey, alt: e.altKey }; return; }
+    this.steadyAt = { x, y };
     this.live = [x, y, e.pointerType === 'pen' ? e.pressure || 0.5 : 1];
   }
+
+  /** Movie pixels per screen pixel on the pad. */
+  private padPx(): number {
+    const m = this.engine.movie;
+    return m ? m.width / Math.max(1, this.pad.getBoundingClientRect().width) : 1;
+  }
+
+  /** Line width in movie pixels for a size of 1 to 10, as the pen has always drawn. */
+  private lineWidth(m: Movie): number { return (Math.max(m.width, m.height) / 640) * Number(this.size.value); }
 
   private eraseAt(x: number, y: number): void {
     const id = this.current, m = this.engine.movie, tag = this.erasing;
@@ -347,9 +487,18 @@ export class BoardView {
   private moveTo(e: PointerEvent): void {
     if (this.cam) { const [x, y] = this.toMovie(e); this.cam.x2 = x; this.cam.y2 = y; this.paintPad(); return; }
     if (this.erasing) { const [x, y] = this.toMovie(e); this.eraseAt(x, y); return; }
+    if (this.shape) { const [x, y] = this.toMovie(e); this.shape.to = [x, y]; this.shape.shift = e.shiftKey; this.shape.alt = e.altKey; this.paintPad(); return; }
     if (!this.live) return;
-    const [x, y] = this.toMovie(e);
-    this.live.push(x, y, e.pointerType === 'pen' ? e.pressure || 0.5 : 1);
+    // every sample the pointer gave since the last event, each steadied after the pen by the Smooth strength
+    const px = this.padPx(), strength = Number(this.smoothIn.value) / 100, mode = isSteadyMode(this.steadyIn.value) ? this.steadyIn.value : 'smooth';
+    const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+    for (const ev of events.length ? events : [e]) {
+      const [x, y] = this.toMovie(ev);
+      steadyStep(this.steadyAt, x, y, strength, mode, px);
+      const n = this.live.length;
+      if (Math.hypot(this.steadyAt.x - this.live[n - 3], this.steadyAt.y - this.live[n - 2]) < 0.75 * px) continue;
+      this.live.push(Math.round(this.steadyAt.x * 10) / 10, Math.round(this.steadyAt.y * 10) / 10, ev.pointerType === 'pen' ? ev.pressure || 0.5 : 1);
+    }
     this.paintPad();
   }
 
@@ -363,11 +512,30 @@ export class BoardView {
       else this.paintPad();
       return;
     }
+    const sh = this.shape;
+    if (sh) {
+      this.shape = null;
+      if (!cid || !mv || Math.hypot(sh.to[0] - sh.from[0], sh.to[1] - sh.from[1]) < 3 * this.padPx()) { this.paintPad(); return; }
+      const s = shapeFromDrag(sh.kind, sh.from, sh.to, sh.shift, sh.alt, this.shapeOpts());
+      const path = newPath(s.pts.map((a) => ({ x: r2(a.x), y: r2(a.y), ix: r2(a.ix), iy: r2(a.iy), ox: r2(a.ox), oy: r2(a.oy), ...(a.smooth ? { smooth: true } : {}) })), s.closed, { stroke: this.color.value, width: Math.round(this.lineWidth(mv) * 100) / 100 });
+      const label = SHAPE_TOOLS.find(([k]) => k === sh.kind)?.[2].split(':')[0] ?? 'Shape';
+      this.engine.run(label, (mm) => addSketchPath(mm, cid, path));
+      return;
+    }
     const pts = this.live, id = this.current, m = this.engine.movie;
     this.live = null;
     if (!pts || !id || !m || pts.length < 6) { this.paintPad(); return; }
-    const stroke: VecStroke = { id: uid('vs'), pts, color: this.color.value, size: (Math.max(m.width, m.height) / 640) * Number(this.size.value) };
+    const size = this.lineWidth(m), px = this.padPx();
+    // fewer samples where the line runs straight and steady, as the Vector Brush keeps when the pen lifts
+    const done = finishStroke(pts, size, Math.max(0.35 * px, size * 0.04), false);
+    const stroke: VecStroke = { id: uid('vs'), pts: done.pts.map((v) => Math.round(v * 100) / 100), color: this.color.value, size };
     this.engine.run('Sketch', (mm) => addSketchStroke(mm, id, stroke));
+  }
+
+  /** The shape tools' options: the polygon's sides and the star's points. */
+  private shapeOpts(): { sides: number; points: number; inner: number; radius: number } {
+    const n = (inp: HTMLInputElement, d: number): number => { const v = Math.round(Number(inp.value)); return Number.isFinite(v) ? Math.max(3, Math.min(64, v)) : d; };
+    return { sides: n(this.sidesIn, 6), points: n(this.pointsIn, 5), inner: 0.5, radius: 0 };
   }
 
   private paintPad(): void {
@@ -393,6 +561,21 @@ export class BoardView {
       for (let i = 0; i < this.live.length; i += 3) { const x = this.live[i] * s, y = this.live[i + 1] * s; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
       ctx.stroke();
     }
+    const sh = this.shape;
+    if (sh) {
+      // the shape as it will be drawn, in the pen's color and width
+      const shp = shapeFromDrag(sh.kind, sh.from, sh.to, sh.shift, sh.alt, this.shapeOpts());
+      const s = w / m.width;
+      ctx.save();
+      ctx.scale(s, s);
+      ctx.beginPath();
+      tracePath(ctx, shp.pts, shp.closed);
+      ctx.strokeStyle = this.color.value;
+      ctx.lineWidth = Math.max(1 / s, this.lineWidth(m));
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   private patch(): void {
@@ -405,6 +588,7 @@ export class BoardView {
     const ar = `${m.width} / ${m.height}`;
     if (this.root.style.getPropertyValue('--bd-ar') !== ar) { this.root.style.setProperty('--bd-ar', ar); this.root.style.setProperty('--bd-k', String(m.width / m.height)); }
     if (this.current && !b.panels.some((p) => p.id === this.current)) this.current = null;
+    for (const id of this.chosen) if (!b.panels.some((p) => p.id === id)) this.chosen.delete(id);
     if (this.focused && !this.current) this.setFocus(false);
     // cards, kept by panel id
     const seen = new Set<string>();
@@ -429,6 +613,7 @@ export class BoardView {
       setText(q(card, '.fm-bd-len'), `${seconds(p.frames, m.fps)} · ${starts[i] + 1}`);
       setText(q(card, '.fm-bd-cap'), p.note.split('\n')[0] || p.dialogue.split('\n')[0] || '');
       card.classList.toggle('is-on', p.id === this.current);
+      card.classList.toggle('is-picked', this.chosen.size > 1 && this.chosen.has(p.id));
       setHidden(q(card, '[data-tag="sound"]'), !p.sound);
       setHidden(q(card, '[data-tag="scene"]'), !p.scene || !(m.scenes ?? []).some((s) => s.id === p.scene));
       const cv = q<HTMLCanvasElement>(card, '.fm-bd-thumb');
