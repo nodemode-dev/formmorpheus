@@ -23,7 +23,7 @@ export class Popover {
     const t = e.target as Node | null;
     if (!t || this.el.contains(t) || this.anchor?.contains(t)) return;
     // the Color panel opened from a popover is part of it
-    if (t instanceof Element && t.closest('.fm-col')) return;
+    if (t instanceof Element && t.closest('.fm-col, .fm-cp')) return;
     // the Warp / Distort card stays open while its handles are dragged on the Stage
     if (t instanceof Element && t.closest('.fm-warp-h')) return;
     // a dropdown list opened from a select inside the card sits in the overlay layer, outside the card
