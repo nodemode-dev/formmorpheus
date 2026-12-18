@@ -7,6 +7,14 @@ Last updated: 2026-12-18 · Warp, Distort and Bones under Add Effect, Movie FX a
 
 ---
 
+## 0.90.1 · The Movie FX and Layer FX switch is smaller (Discord, Morpheus)
+
+- refers-to: styles/layer-fx.css :: `.fm-lfx-seg` (min-height, gap, font-size), `.fm-lfx-seg > svg`
+- kind: fix (Discord: "The Layer FX and Movie FX switch buttons could be a bit smaller")
+- logged: 2026-12-18
+
+The two buttons were `--ctl-xl` plus a space unit high (44 px on a desktop) with 13 px bold words and 18 px icons. They are now the standard control height, `--ctl` (32 px on a desktop, still the touch size on an iPad, where `--ctl` is the touch target), with 12 px words, a smaller gap and 16 px icons. The thumbnails' brightness is left as it was: the owner saw Layer FX brighten once a layer is picked, which is how the cards show what the picked block would look like.
+
 ## 0.90.1 · Dream shows the Stage again, the side panels leave it room, and Frames gets the panels button (Discord, Morpheus)
 
 - refers-to: styles/studio.css :: the Dream grid (columns, `.fm-stage-wrap` placement, dock-off, the narrow window), `.fm-ui-panels`; styles/frames.css :: `.is-frames.dock-off`; app/features/interfaces.ts :: `STAGE_MIN_W`, `DOCK_STORE`, `widthOf`, `room`, the two `attachSizer` calls, the layout `apply`, `studio-panels`
