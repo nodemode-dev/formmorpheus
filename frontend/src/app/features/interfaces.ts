@@ -18,7 +18,7 @@ import type { KeyClip } from '../../engine/key-ops';
 import { layerPick } from '../../ui/layer-pick';
 import { findContent } from '../../engine/transform';
 import type { PathEase } from '../../engine/vector-types';
-import { deletePointKey, easePointKey, pointEase } from '../../ui/frames-points';
+import { copyPointKeys, deletePointKeys, easePointKeys, pastePointKeys, pointEase, pointMovieFrame, type PointClip } from '../../ui/frames-points';
 import { applyLibAction, deleteLibItem, DRAWING_KINDS, dropLibItem, placeDrawing, renameLibItem, saveAction, saveClip, saveDrawing } from '../../engine/library-ops';
 import { duplicateTrack } from '../../engine/track-ops';
 import { flipIndexAt, flipStartOf } from '../../engine/model';
@@ -485,6 +485,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   /** The layer whose channel was right-clicked, and the keys last copied in the Timeline. */
   let menuChannelTrack: string | null = null;
   let keyClip: KeyClip[] | null = null;
+  /** Point keys last copied from the Points rows; while set, Paste Keys puts them on the picked point key's path. */
+  let pointClip: PointClip[] | null = null;
   const allTracks = (m: Movie): Track[] => {
     const out: Track[] = [];
     const walk = (list: Track[]): void => { for (const tr of list) { out.push(tr); for (const c of tr.content) if (c.kind === 'group') walk(c.tracks); } };
@@ -799,23 +801,40 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => { const id = layerOf(); if (id && !grid.pickChannel(id, null)) toast(t('This layer has no keys in the Timeline.'), 'info', { ms: 2000 }); },
     },
     {
-      id: 'frames-copy-keys', label: 'Copy Keys', enabled: () => grid.pickedKeys.length > 0, group: 'Animate',
-      description: 'Keeps the picked keys of one block (the first one picked) to paste at the Playhead on any block.',
+      id: 'frames-copy-keys', label: 'Copy Keys', enabled: () => grid.pickedKeys.length > 0 || grid.pickedPoints.length > 0, group: 'Animate',
+      description: 'Keeps the picked keys of one block (the first one picked) to paste at the Playhead on any block; with only point keys picked, those of the first picked path.',
       run: () => {
         const m = engine.movie;
         const keys = grid.pickedKeys;
+        if (m && !keys.length) {
+          const got = copyPointKeys(m, grid.pickedPoints);
+          if (!got.length) return;
+          pointClip = got;
+          toast(tf('Copied {n} keys.', { n: got.length }), 'info', { ms: 1600 });
+          return;
+        }
         const c = m && keys.length ? findContent(m, keys[0].id) : null;
         if (!c) return;
         const clips = copyRefs(c, keys.filter((k) => k.id === c.id).map((k) => ({ kind: k.kind, frame: k.frame })));
         if (!clips.length) return;
         keyClip = clips;
+        pointClip = null;
         toast(tf('Copied {n} keys.', { n: keys.filter((k) => k.id === c.id).length }), 'info', { ms: 1600 });
       },
     },
     {
-      id: 'frames-paste-keys', label: 'Paste Keys', enabled: () => !!keyClip && !!target(), mutates: true, group: 'Animate',
-      description: 'Puts the copied keys on the picked block, the first of them at the Playhead.',
+      id: 'frames-paste-keys', label: 'Paste Keys', enabled: () => (!!pointClip && !!grid.pickedPoint) || (!pointClip && !!keyClip && !!target()), mutates: true, group: 'Animate',
+      description: 'Puts the copied keys on the picked block, the first of them at the Playhead; copied point keys go on the path of the picked point key.',
       run: () => {
+        const pc = pointClip, pk = grid.pickedPoint, mm = engine.movie;
+        if (pc && pk && mm) {
+          const zero = pointMovieFrame(mm, { ...pk, frame: 0 });
+          const ref = { ...pk, frame: Math.max(0, engine.frame - (zero ?? 0)) };
+          const next = pastePointKeys(mm, ref, pc);
+          if (!next) { toast(t('The copied point keys fit only a path with as many points.'), 'info', { ms: 2400 }); return; }
+          engine.run('Paste Keys', () => next);
+          return;
+        }
         const c = target(), clips = keyClip, m = engine.movie;
         if (!c || !clips || !m) return;
         const at = engine.frame - innerBase(m.tracks, c.id) - c.start;
@@ -845,28 +864,37 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       },
     },
     {
-      id: 'frames-delete-key', label: 'Delete Key', enabled: () => grid.pickedKeys.length > 0, mutates: true, group: 'Animate',
-      description: 'Takes out every key picked in the key channels (a click, Shift-clicks or a lasso).',
+      id: 'frames-delete-key', label: 'Delete Key', enabled: () => grid.pickedKeys.length > 0 || grid.pickedPoints.length > 0, mutates: true, group: 'Animate',
+      description: 'Takes out every key picked in the key channels and on the Points rows (a click, Shift-clicks or a lasso).',
       run: () => {
-        const keys = grid.pickedKeys;
-        if (keys.length && engine.run(keys.length > 1 ? 'Delete Keys' : 'Delete Key', (m) => deleteKeys(m, keys))) grid.clearKey();
+        const keys = grid.pickedKeys, pts = grid.pickedPoints;
+        const n = keys.length + pts.length;
+        if (n && engine.run(n > 1 ? 'Delete Keys' : pts.length ? 'Delete Point Key' : 'Delete Key', (m) => deletePointKeys(deleteKeys(m, keys), pts))) { grid.clearKey(); grid.clearPoint(); }
       },
     },
     {
-      id: 'frames-point-delete', label: 'Delete Point Key', enabled: () => !!grid.pickedPoint, mutates: true, group: 'Animate',
-      description: 'Takes out the point key picked on a Points row. A path left with one key stops being animated and keeps that pose.',
-      run: () => { const k = grid.pickedPoint; if (k && engine.run('Delete Point Key', (m) => deletePointKey(m, k))) grid.clearPoint(); },
+      id: 'frames-point-delete', label: 'Delete Point Key', enabled: () => grid.pickedPoints.length > 0, mutates: true, group: 'Animate',
+      description: 'Takes out the point keys picked on the Points rows. A path left with one key stops being animated and keeps that pose.',
+      run: () => commands.run('frames-delete-key'),
     },
     ...POINT_EASES.map(([ease, label]) => ({
-      id: `frames-point-${ease}`, label, enabled: () => !!grid.pickedPoint, mutates: true, group: 'Animate',
+      id: `frames-point-${ease}`, label, enabled: () => grid.pickedPoints.length > 0, mutates: true, group: 'Animate',
       checked: () => { const k = grid.pickedPoint; return !!k && pointEase(engine.movie ? findContent(engine.movie, k.block) : null, k) === ease; },
-      description: 'Sets how the picked point key moves to the next one: in a straight run, easing in and out, or holding until it.',
-      run: () => { const k = grid.pickedPoint; if (k) engine.run('Point Key Easing', (m) => easePointKey(m, k, ease)); },
+      description: 'Sets how the picked point keys move to the next one: in a straight run, easing in and out, or holding until it. Lane keys picked with them take the nearest easing.',
+      run: () => {
+        const pts = grid.pickedPoints, keys = grid.pickedKeys;
+        const lane: Ease = ease === 'smooth' ? 'inout' : ease;
+        if (pts.length) engine.run('Point Key Easing', (m) => easePointKeys(keys.length ? easeKeys(m, keys, lane) : m, pts, ease));
+      },
     })),
     ...EASES_MENU.map(([ease, label]) => ({
       id: `frames-key-${ease}`, label, enabled: () => grid.pickedKeys.length > 0, checked: () => pickedEase() === ease, mutates: true, group: 'Animate',
-      description: 'Sets the easing of every picked key: how the value travels from it to the next key.',
-      run: () => { const keys = grid.pickedKeys; if (keys.length) engine.run('Key Easing', (m) => easeKeys(m, keys, ease)); },
+      description: 'Sets the easing of every picked key: how the value travels from it to the next key. Point keys picked with them take the nearest easing.',
+      run: () => {
+        const keys = grid.pickedKeys, pts = grid.pickedPoints;
+        const point: PathEase = ease === 'linear' || ease === 'hold' ? ease : 'smooth';
+        if (keys.length) engine.run('Key Easing', (m) => (pts.length ? easePointKeys(easeKeys(m, keys, ease), pts, point) : easeKeys(m, keys, ease)));
+      },
     })),
     {
       id: 'lib-save-action', label: 'Save Action', enabled: () => grid.pickedKeys.length > 0 || !!target()?.keys.some((l) => l.kind !== 'time' && laneFrames(l).length), mutates: true, group: 'Animate',
@@ -932,7 +960,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   const chanMenu = new PopupMenu(commands, null, true);
   chanMenu.setItems(['frames-select-channel-keys', EASE_MENU, 'frames-copy-keys', 'frames-paste-keys', '-', 'lib-save-action', '-', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
   const pointMenu = new PopupMenu(commands, null, true);
-  pointMenu.setItems([{ label: 'Easing', items: POINT_EASES.map(([e]) => `frames-point-${e}`) }, '-', 'frames-point-delete']);
+  pointMenu.setItems([{ label: 'Easing', items: POINT_EASES.map(([e]) => `frames-point-${e}`) }, '-', 'frames-copy-keys', 'frames-paste-keys', '-', 'frames-point-delete']);
   chanMenu.onClose = () => { setTimeout(() => { menuChannel = null; }, 0); };
   const libMenu = new PopupMenu(commands, null, true);
   libMenu.setItems(['lib-use', 'lib-rename', '-', 'lib-delete']);

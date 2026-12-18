@@ -7,6 +7,17 @@ Last updated: 2026-12-17 · Ripple keys missing from Channels and Properties (Di
 
 ---
 
+## 0.89.0 · Point keys picked, moved and stretched together (Discord Batch 2, Bug 2.2)
+
+- refers-to: ui/frames-grid.ts :: points, pointAnchor, pickedPoints, setPickedPoints, rowPoints, pointsIn, pointSpot, stretchAt, anchorSpot, pickRange, cellDown, cellMenu, nameClick, move, the lasso; ui/frames-points.ts :: samePoint, pointMovieFrame, movePointKeysBy, stretchPointKeys, deletePointKeys, easePointKeys, copyPointKeys, pastePointKeys, PointClip; engine/vector-path-keys.ts :: remapKeys; ui/key-stretch.ts :: startAt, points; app/features/interfaces.ts :: frames-delete-key, frames-point-delete, frames-point-*, frames-key-*, frames-copy-keys, frames-paste-keys, pointClip, pointMenu
+- kind: fix
+Bug report (Discord, 0.87.0 desktop): the keys of animated points on the Frames timeline could not be multi-picked with a lasso, Shift or Ctrl, so they could not be Alt-stretched either, on the Stage and in Edit Drawing. The recording shows a lasso drawn over the Points 4, 5 and 6 rows with only one point key ever picked.
+- Cause: the grid kept one picked point key (`point: PointKeyRef | null`). `keysIn` (the lasso) read lane rows only, a press on a Points row never started a lasso (the row's block counts as "under" the press), Shift and Ctrl were not read on a point key, and its drag moved that one key (`movePointKey`). KeyStretch took lane keys only.
+- Fix: the grid keeps `points: PointKeyRef[]` beside `keys`. The lasso (from an empty spot of a Points row too) takes point keys through `pointsIn`; Shift picks the box from the last key clicked (lane or point, `anchorSpot`) to this one across both kinds; Ctrl or Cmd toggles one; a Points row's name picks all its keys (Shift adds). A drag moves the lane keys and the point keys by one delta in one `engine.run` tag (`moveKeysBy`, then `movePointKeysBy`), so it is one undo step and stops where any key would meet another. Alt on the first or last key of the whole pick stretches it with `KeyStretch.startAt`, which runs `stretchKeys` and `stretchPointKeys` on the same anchor and ratio and writes both in one step.
+- `remapKeys` moves several keys of one path at once and refuses when two would meet, so a stretch never loses a key. A point key's movie frame is `keyZero` of its block plus its drawing's start, less the block offset, plus its frame (`pointMovieFrame`), the same frame the grid draws it at.
+- Delete Key takes the lane keys and point keys out in one step (the grid's Delete runs it for both). Delete Point Key runs it. The easing commands of both menus apply to the whole pick: a point key has Linear, Smooth and Hold, so a lane ease of In, Out or In and Out sets Smooth on point keys, and Smooth sets In and Out on lane keys. Copy Keys with only point keys picked keeps those of the first picked path (`copyPointKeys`); Paste Keys then puts them on the picked point key's path with the first at the Playhead, and refuses a path with a different number of points. The point key menu has Copy and Paste.
+- Removed: `movePointKey`, `pointFrameFree`, `deletePointKey` and `easePointKey` in ui/frames-points.ts (one key at a time), and the grid's `pointDrag`.
+
 ## 0.88.1 · Ripple keys missing from Channels and Properties (Discord Batch 2, Bug 2.1)
 
 - refers-to: ui/action-menu.ts :: ensureLane; ui/frames-grid.ts :: hiddenLanes, setLaneHidden, blockLanes, flatLayer; app/features/interfaces.ts :: frames-hide-channel

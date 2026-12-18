@@ -78,6 +78,14 @@ export function moveKey(p: VecPath, from: number, to: number): VecPath {
   return settle(p, [...(p.keys ?? []).filter((x) => x.frame !== from), { ...k, frame: t }]);
 }
 
+/** Keys moved at once, `map` from each key's frame to its new one; null when two would meet or one lands on a key left in place. */
+export function remapKeys(p: VecPath, map: ReadonlyMap<number, number>): VecPath | null {
+  const keys = p.keys ?? [];
+  const out = keys.map((k) => (map.has(k.frame) ? { ...k, frame: Math.max(0, Math.round(map.get(k.frame) as number)) } : k));
+  if (new Set(out.map((k) => k.frame)).size !== out.length) return null;
+  return settle(p, out);
+}
+
 /** The easing from the key at `frame` to the next one. */
 export function setKeyEase(p: VecPath, frame: number, kind: PathEase): VecPath {
   if (!keyAt(p, frame)) return p;
