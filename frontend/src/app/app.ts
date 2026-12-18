@@ -581,8 +581,9 @@ export function startApp(): void {
     try {
       await Promise.resolve();
       const m = engine.movie;
-      if (!m || engine.libraryName || !(await serviceReady())) return;
+      if (!m || engine.libraryName) return;
       id = m.id;
+      if (!(await serviceReady())) return;
       const name = await freeLibraryName(m.name || 'Untitled Movie');
       if (engine.movie?.id !== id || engine.libraryName) return;
       engine.nameMovie(name);

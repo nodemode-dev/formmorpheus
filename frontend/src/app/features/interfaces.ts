@@ -59,6 +59,10 @@ import '../../styles/frames.css';
 /** The easings a key's right-click menu offers (the full set is in the Dream Timeline's key card). */
 const EASES_MENU: Array<[Ease, string]> = [['linear', 'Linear'], ['out', 'Ease in'], ['in', 'Ease out'], ['inout', 'Ease in & out'], ['hold', 'Hold']];
 const POINT_EASES: Array<[PathEase, string]> = [['linear', 'Linear'], ['smooth', 'Smooth'], ['hold', 'Hold']];
+/** The Stage keeps at least this width when the Build panel or the right column is widened. */
+const STAGE_MIN_W = 320;
+/** Where each layout keeps whether its right column (Layers, Properties, Objects, the Library) is off. */
+const DOCK_STORE: Partial<Record<UiLayout, string>> = { dream: 'formmorpheus.studio.dock', frames: 'formmorpheus.frames.dock' };
 
 const TOOLS: Array<[string, string, string]> = [
   ['select', 'cursor', 'Selection'],
@@ -101,13 +105,15 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   const layers = new LayersTree(engine, (id) => commands.run(id));
   dock.root.prepend(layers.root);
   // the right column and the Build panel widen and narrow from their inner edges; a double-click there resets
-  attachSizer({ panel: dock.root, host: main, name: '--fm-fr-dock-w', store: 'formmorpheus.frames.dockW', edge: 'start', min: 220, max: () => window.innerWidth * 0.5, label: 'Resize this panel (double-click resets)' });
+  const build = main.querySelector<HTMLElement>('.fm-build');
+  const widthOf = (e: HTMLElement | null): number => (e && e.offsetParent ? e.getBoundingClientRect().width : 0);
+  const room = (other: HTMLElement | null, min: number): number => Math.max(min, Math.min(window.innerWidth * 0.5, window.innerWidth - widthOf(other) - widthOf(tools) - STAGE_MIN_W));
+  attachSizer({ panel: dock.root, host: main, name: '--fm-fr-dock-w', store: 'formmorpheus.frames.dockW', edge: 'start', min: 220, max: () => room(build, 220), label: 'Resize this panel (double-click resets)' });
   // drag bars a pen can hold, where the app hides native scrollbars: the frame grid both ways, Layers, each dock pane
   scrollerBars(q(grid.root, '.fm-fr-scroll'), ['x', 'y'], 'Scroll the frame grid');
   scrollerBars(q(layers.root, '.fm-lt-list'), ['y'], 'Scroll the Layers');
   for (const pane of Array.from(dock.root.querySelectorAll<HTMLElement>(':scope > .fm-fr-pane'))) scrollerBars(pane, ['y'], 'Scroll this panel');
-  const build = main.querySelector<HTMLElement>('.fm-build');
-  if (build) attachSizer({ panel: build, host: main, name: '--fm-build-w', store: 'formmorpheus.build.w', edge: 'end', min: 200, max: () => window.innerWidth * 0.5, label: 'Resize this panel (double-click resets)' });
+  if (build) attachSizer({ panel: build, host: main, name: '--fm-build-w', store: 'formmorpheus.build.width', edge: 'end', min: 200, max: () => room(dock.root, 200), label: 'Resize this panel (double-click resets)' });
   // the shape bar: over the top of the Stage while a drawing or a block of the current layer is active
   const shapeBar = el(`<div class="fm-fr-shapebar" role="toolbar" aria-label="${t('Shapes')}" hidden>
 <span class="fm-fr-shapewhat"></span>
@@ -371,8 +377,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     setClass(main, 'is-dream', l === 'dream');
     setClass(main, 'is-chan', l === 'dream' && tabs.tab === 'channels');
     let dockOff = false;
-    try { dockOff = localStorage.getItem('formmorpheus.studio.dock') === '0'; } catch { /* shown */ }
-    setClass(main, 'dock-off', l === 'dream' && dockOff);
+    try { dockOff = localStorage.getItem(DOCK_STORE[l] ?? '') === '0'; } catch { /* shown */ }
+    setClass(main, 'dock-off', (l === 'dream' || l === 'frames') && dockOff);
     setClass(main, 'show-dock', false);
     // the Build column and the Timeline tab come back as they were left in Frames
     let fr = false;
@@ -730,14 +736,14 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => tabs.set('schematic'),
     },
     {
-      id: 'studio-panels', label: 'Layers and Properties', enabled: () => has() && shown() === 'dream', checked: () => !main.classList.contains('dock-off'), group: 'View',
-      description: 'Shows or hides the right column of the Studio: the Layers panel, Properties, Objects and the Library. On a narrow window it opens over the Stage.',
+      id: 'studio-panels', label: 'Layers and Properties', enabled: () => has() && (shown() === 'dream' || shown() === 'frames'), checked: () => !main.classList.contains('dock-off'), group: 'View',
+      description: 'Shows or hides the right column of Dream and Frames: the Layers panel, Properties, Objects and the Library. On a narrow window in Dream it opens over the Stage.',
       run: () => {
-        const narrow = window.matchMedia('(max-width: 1100px)').matches;
+        const narrow = shown() === 'dream' && window.matchMedia('(max-width: 1100px)').matches;
         if (narrow) setClass(main, 'show-dock', !main.classList.contains('show-dock'));
         else {
           setClass(main, 'dock-off', !main.classList.contains('dock-off'));
-          try { localStorage.setItem('formmorpheus.studio.dock', main.classList.contains('dock-off') ? '0' : '1'); } catch { /* not kept */ }
+          try { localStorage.setItem(DOCK_STORE[shown()] ?? '', main.classList.contains('dock-off') ? '0' : '1'); } catch { /* not kept */ }
         }
         window.dispatchEvent(new Event('resize'));
         layers.schedule(); dock.schedule();

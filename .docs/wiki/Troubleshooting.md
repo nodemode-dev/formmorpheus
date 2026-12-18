@@ -31,6 +31,8 @@ Real failure modes, taken from `CHANGELOG.md`, the HASHOUT logs and the manual's
 | Symptom | Fixed in |
 |---|---|
 | Group and Group Picked in Objects made empty groups | v0.88.0 |
+| Grouping picked strokes, fills or paths made them vanish from the Stage and Objects | v0.90.1 (a movie saved since opens with them back) |
+| Dream showed no Stage, and the Build panel and the right column took each other's width | v0.90.1 |
 | The base layer of a Vector drawing could not be hidden or locked | v0.88.0 |
 | A repeated "1-10 Frames" row at the top of Objects | v0.88.0 |
 | A pen or finger could not scroll the panels (no scrollbars to hold) | v0.88.0, drag bars |

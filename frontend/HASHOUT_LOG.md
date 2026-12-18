@@ -2,10 +2,56 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.90.0
-Last updated: 2026-12-18 · Warp, Distort and Bones under Add Effect, Movie FX and Layer FX, Warp and Distort on the drawing's box, bone weights on the drawing (Discord, Morpheus), and the loose ends of 0.89.0; 2026-12-18 · Palette styles, vector fills and strokes, the docked Vector studio and gradient points, the colour picker from FormVis, Board tools, timeline folders (issue #103) and point keys picked together (Discord Bug 2.2); 2026-12-17 · Ripple keys missing from Channels and Properties (Discord Batch 2, Bug 2.1); 2026-12-17 · The Objects panel and the tablet panels from the second Discord round; 2026-12-17 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
+Current build version: v0.90.1
+Last updated: 2026-12-18 · v0.90.1: Dream shows the Stage again and the side panels leave it room, the panels button in Frames, a smaller Movie FX and Layer FX switch, grouping picked objects keeps them and Group and Group Picked leave the Objects bar (Discord, Morpheus), and a new movie no longer freezes the window with the engine down; 2026-12-18 · Warp, Distort and Bones under Add Effect, Movie FX and Layer FX, Warp and Distort on the drawing's box, bone weights on the drawing (Discord, Morpheus), and the loose ends of 0.89.0; 2026-12-18 · Palette styles, vector fills and strokes, the docked Vector studio and gradient points, the colour picker from FormVis, Board tools, timeline folders (issue #103) and point keys picked together (Discord Bug 2.2); 2026-12-17 · Ripple keys missing from Channels and Properties (Discord Batch 2, Bug 2.1); 2026-12-17 · The Objects panel and the tablet panels from the second Discord round; 2026-12-17 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
 
 ---
+
+## 0.90.1 · A new movie no longer freezes the window while the engine is not up
+
+- refers-to: app/app.ts :: `adopt`
+- kind: fix (found while reproducing Bug 1 with no engine running)
+- logged: 2026-12-18
+
+`adopt` puts a new movie in the library. When `serviceReady()` said no, it returned before noting the movie's id, so its `finally` saw a movie with no library name and an id different from `''` and started `adopt` again. Each round awaits only already-settled promises, so the loop ran in microtasks and the window stopped answering: no paint, no input. Seen in Chromium with the engine down: New Movie, Empty, then the page hung. The id is now noted before the engine is asked, so the `finally` leaves the movie alone until the next `projects` event, as when a save is refused. With the engine up nothing changes.
+
+## 0.90.1 · Grouping picked objects no longer hides them; Group and Group Picked leave the Objects bar (Discord, Morpheus)
+
+- refers-to: engine/vector-objects.ts :: `groupPick`; engine/normalize.ts :: the object layers of a Vector drawing (`holds`); ui/frames-dock.ts :: the Objects bar; ui/vector-objects-panel.ts :: the bar
+- kind: fix (Bug 2, Discord: "Selecting any or all Objects (Paths/Strokes) and pressing Group or Group Picked permanently deleting the selected Objects from Canvas and Objects Panel and creating empty groups"; and the owner's suggestion to keep only + Layer and drag and drop)
+- logged: 2026-12-18
+
+**Cause.** `groupPick` made its group with `addObjLayer(doc, names.group, ...)` and no `group: true`, so the "group" was a plain object layer. The new layer for the picked strokes, fills and paths was then made inside it (`parent` set to a layer, not a group). `objTree` only gives children to groups, so that inner layer and everything on it were in the file but drawn nowhere and listed nowhere: "Group 1, 0 objects" and an empty base layer. Group did the same when anything was picked, since it hands over to `groupPick`. Reproduced in Chromium: two brush strokes, both picked in Objects, Group: the Stage and the panel lost both.
+
+**Fix.** The group is made with `group: true`. Called on a drawing with two strokes picked, `groupPick` now gives a group holding "Object Layer 1" with both strokes on it, and `itemsUnder` the group finds both.
+
+**Movies saved after the bug.** `normalizeMovie` dropped a parent that is not a group, so such a file opened with the strokes back on a loose layer beside an empty layer named Group 1. A plain layer that other layers name as their parent and that holds no strokes, fills or paths of its own can only be a group made by this bug, so it is made a group again on opening and the layout is the one that was meant. A layer that holds items keeps being a layer, and its children move to the top level as before. Checked through `normalizeMovie` both ways.
+
+**The bar.** As the owner suggested, the Objects bar keeps + Layer and Delete; Group and Group Picked are gone, as is Group in the Vector studio's Objects panel. A new layer and drag and drop do what they did. Group Object Layers and New Object Group stay in the layer rows' right-click menu, now that they group what they should.
+
+## 0.90.1 · The Movie FX and Layer FX switch is smaller (Discord, Morpheus)
+
+- refers-to: styles/layer-fx.css :: `.fm-lfx-seg` (min-height, gap, font-size), `.fm-lfx-seg > svg`
+- kind: fix (Discord: "The Layer FX and Movie FX switch buttons could be a bit smaller")
+- logged: 2026-12-18
+
+The two buttons were `--ctl-xl` plus a space unit high (44 px on a desktop) with 13 px bold words and 18 px icons. They are now the standard control height, `--ctl` (32 px on a desktop, still the touch size on an iPad, where `--ctl` is the touch target), with 12 px words, a smaller gap and 16 px icons. The thumbnails' brightness is left as it was: the owner saw Layer FX brighten once a layer is picked, which is how the cards show what the picked block would look like.
+
+## 0.90.1 · Dream shows the Stage again, the side panels leave it room, and Frames gets the panels button (Discord, Morpheus)
+
+- refers-to: styles/studio.css :: the Dream grid (columns, `.fm-stage-wrap` placement, dock-off, the narrow window), `.fm-ui-panels`; styles/frames.css :: `.is-frames.dock-off`; app/features/interfaces.ts :: `STAGE_MIN_W`, `DOCK_STORE`, `widthOf`, `room`, the two `attachSizer` calls, the layout `apply`, `studio-panels`
+- kind: fix (Bug 1, Discord: in Dream mode "Canvas is completely missing ... Build Panel and Layers & Properties Panel are fighting each other for space while resizing"; and the ask that the Layers & Properties button work in Frames too)
+- logged: 2026-12-18
+
+**Why the Stage was gone.** 0.88.0 put the tools column in Dream through frames.css: `.cv-main.fm-main.is-dream` with three columns (tools, Build, Stage) and the Stage at `grid-column: -2`. studio.css, which arrived with the Studio and is more specific (`.cv-app` first), sets Dream's columns as Build, Stage, right column and never learned about the tools column. Its columns won. The tools column landed in the Build column's width, the Build panel in the stretching column, and `grid-column: -2` put the Stage in the right column's slot, where the Layers panel covered it. Measured in Chromium at 1907 x 1015: the Stage at x 1651, 256 px wide, under the Layers panel.
+
+**Now.** studio.css holds Dream's whole grid: tools, Build (when open), Stage, right column, and places the Stage at `-3 / -2`; with the right column off, or a window under 1100 px, the Stage is at `-2 / -1` and the tools column is still first. Measured: tools at 8 (36 wide), Build at 52 (272), Stage at 324 (1327), right column at 1651 (248).
+
+**The fight while resizing.** Each edge handle allowed up to half the window on its own, so the Build panel and the right column together could take the whole width. Worse, with the grid wrong, the Build panel sat in the stretching column and its handle saved that width (about 950 px) when let go, which every start then read back. `room(other)` caps a panel at half the window and at the window less the other panel, the tools column and `STAGE_MIN_W` (320 px). The Build width is kept under a new key, `formmorpheus.build.width`, so the width saved by the broken layout (`formmorpheus.build.w`) is not read again; a double-click on the edge still resets it. Dragged both handles as far as they go, with and without 4x CPU and slow network throttling: the Stage stays at 304 px (320 less the grid gaps) and the canvas in it.
+
+**The panels button in Frames.** The title bar's button and the `studio-panels` command worked in Dream only. They now work in Frames too, each layout keeping its own choice (`DOCK_STORE`: `formmorpheus.studio.dock`, `formmorpheus.frames.dock`). frames.css lays Frames out without the right column (`.is-frames.dock-off`): the Stage, the frame grid and the Sequencer take its width, with or without the Build column. The fold arrows on Layers and Properties stay as they were. Checked: the button shows in Frames, hides and shows the column, the choice survives a switch to Dream and back, and Dream keeps its own.
+
+**DOM.** One class on the main grid and one CSS variable change, as before; no panel is rebuilt.
 
 ## 0.90.0 · The Warp and Distort box reads ink through engine/ink.ts
 

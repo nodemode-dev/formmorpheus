@@ -46,9 +46,9 @@ The picked block's name, place, scale, Scale X % and Scale Y %, Skew X and Skew 
 
 Objects lists what is on one layer in time order, and, for a picked Vector drawing, its **object layers** and groups with every stroke, fill and path at the Playhead under the layer it is on. What was drawn before any layer was added sits on the **Base layer** at the bottom. As of v0.88.0:
 
-- **The bar** stays in view at the top while you scroll: **Layer** (New Object Layer), **Group** (New Object Group), **Group Picked** and **Delete** (Delete Picked Objects).
+- **The bar** stays in view at the top while you scroll: **Layer** (New Object Layer) and **Delete** (Delete Picked Objects). Group and Group Picked left the bar in v0.90.1: a new layer and drag and drop do the same.
 - **Picking.** Click a layer, group, the base layer, or a stroke, fill or path; Ctrl or Shift adds more.
-- **Group Picked** (and Group, when anything is picked) makes one group of everything picked: picked layers and groups move in, and the base layer's items and the picked strokes, fills and paths go onto new layers inside it. The layers no longer have to sit side by side. Group makes an empty group only when nothing is picked; with nothing picked, Group Picked says "Pick layers, groups, strokes, fills or paths to group."
+- **Group Object Layers** on a layer row's right-click menu makes one group of everything picked: picked layers and groups move in, and the base layer's items and the picked strokes, fills and paths go onto new layers inside it. **New Object Group** there makes an empty group.
 - **Delete** removes the picked layers and groups, or else the picked strokes, fills and paths.
 - **Drag and drop** with a mouse, a pen or a finger: a layer or group drops into a group (the middle of its row) or above or below another; strokes, fills and paths drop onto any layer, onto the base layer, or into a group, where they get a new layer. Dragging a picked row carries everything picked.
 - **Fold.** Each layer and group has an arrow (**Collapse**, **Expand**).
@@ -63,7 +63,8 @@ What the movie holds: saved actions, drawings and clips, symbols, drawings and F
 
 ## Sizing the panels (v0.88.0)
 
-- The right column in Frames and the Build panel widen and narrow from their inner edge ("Resize this panel (double-click resets)"). The width is kept.
+- The right column in Frames and the Build panel widen and narrow from their inner edge ("Resize this panel (double-click resets)"). The width is kept. Since v0.90.1 neither can take the Stage below 320 px.
+- The **Layers and Properties** button in the title bar, beside Board, hides and shows the right column in Dream and, since v0.90.1, in Frames; each layout keeps its own choice.
 - The app hides native scrollbars, so thin **drag bars** stand in for them on the Timeline (across and down), the frame grid, the Layers panel and each pane of the right column. A pen or finger can drag them or tap beside them to page.
 - A pen slide on the Timeline's ruler scales time. A thin strip at the Timeline's right edge changes the track height when dragged up or down ("Drag up or down to change the track height"); double-click it for the standard height.
 

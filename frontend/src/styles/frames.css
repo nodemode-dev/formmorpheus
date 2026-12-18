@@ -36,6 +36,17 @@
 .cv-main.fm-main.is-frames.has-build.fr-build.is-seq > .fm-tl-host { grid-column: 1 / 4; }
 /* the shape strip floats over the Stage's top, so it moves with the Stage when the Build panel takes column 2 */
 .cv-main.fm-main.is-frames.has-build.fr-build > .fm-fr-shapebar:not([hidden]) { grid-column: 3; }
+/* the right column off from the title bar's panels button: the Stage and the frame grid take its width */
+.cv-main.fm-main.is-frames.dock-off,
+.cv-main.fm-main.is-frames.has-build.dock-off { grid-template-columns: var(--fm-fr-tools-w) minmax(0, 1fr); }
+.cv-main.fm-main.is-frames.has-build.fr-build.dock-off { grid-template-columns: var(--fm-fr-tools-w) var(--fm-build-w) minmax(0, 1fr); }
+.cv-main.fm-main.is-frames.dock-off > .fm-fr-dock { display: none; }
+.cv-main.fm-main.is-frames.dock-off > .fm-split,
+.cv-main.fm-main.is-frames.dock-off > .fm-fr-grid,
+.cv-main.fm-main.is-frames.dock-off.is-seq > .fm-tl-host,
+.cv-main.fm-main.is-frames.has-build.fr-build.dock-off > .fm-split,
+.cv-main.fm-main.is-frames.has-build.fr-build.dock-off > .fm-fr-grid,
+.cv-main.fm-main.is-frames.has-build.fr-build.dock-off.is-seq > .fm-tl-host { grid-column: 1 / -1; }
 
 /* drag bars (ui/drag-bar.ts): thin scrollbars a pen or finger can drag, where the app hides the native ones */
 .fm-dbar { position: absolute; z-index: var(--z-local-4); touch-action: none; border-radius: 4px; }

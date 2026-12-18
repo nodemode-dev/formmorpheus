@@ -164,8 +164,6 @@ export class FramesDock {
 <p class="fm-fr-k" data-v="objtrack"></p>
 <div class="fm-fr-objbar" role="toolbar" aria-label="${t('Object layers')}" hidden>
 <button class="fm-fr-txt" type="button" data-cmd="vobj-new-layer" title="${t('New Object Layer')}">${icon('add', 13)}${t('Layer')}</button>
-<button class="fm-fr-txt" type="button" data-cmd="vobj-new-group" title="${t('New Object Group')}">${icon('folder', 13)}${t('Group')}</button>
-<button class="fm-fr-txt" type="button" data-cmd="vobj-group" title="${t('Group Object Layers')}">${t('Group Picked')}</button>
 <button class="fm-fr-txt" type="button" data-cmd="vobj-delete-picked" title="${t('Delete Picked Objects')}">${icon('delete', 13)}${t('Delete')}</button>
 </div>
 <div class="fm-fr-objs"></div>

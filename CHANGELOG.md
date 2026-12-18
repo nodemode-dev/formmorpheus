@@ -2,6 +2,23 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.90.1 · 2026-12-18
+
+From the tester's notes passed on by Morpheus on the FormAI Discord.
+
+### Fixed
+
+- Dream shows the Stage again. Since 0.88.0 added the tools column, the Stage could end up under the Layers panel and the Build panel stretched across the middle; the tools column, the Build panel, the Stage and the right column now sit side by side.
+- The Build panel and the right column no longer push each other or the Stage away when you drag their edges: each stops where the Stage would get narrower than 320 px. A Build panel width saved by the broken layout is not used again.
+- Picking strokes, fills or paths in Objects and pressing Group or Group Picked no longer makes them vanish and leaves an empty group. A movie saved since then opens with them back, inside the group.
+- With the FormMorpheus engine not running, New Movie no longer freezes the window.
+
+### Changed
+
+- The **Layers and Properties** button in the title bar, beside Board, now works in Frames too. Dream and Frames each remember whether the right column is shown. The fold arrows on Layers and Properties stay.
+- The Movie FX and Layer FX switch in the Build panel's Effects tab is smaller.
+- The Objects bar keeps **+ Layer** and **Delete**. Group and Group Picked are gone (Group from the Vector studio's Objects panel too): make a layer and drag what you picked onto it. Group Object Layers is still on a layer row's right-click menu.
+
 ## 0.90.0 · 2026-12-18
 
 From the tester's notes passed on by Morpheus on the FormAI Discord, and the loose ends 0.89.0 left open.
