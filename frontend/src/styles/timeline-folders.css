@@ -1,0 +1,60 @@
+/* Layer folders in the lists (#103 part 4): a folder's row with its fold, its color as a tint, and its layers set in under
+   it with a band of that color at their start, in Channels (frames-grid), the Sequencer's track headers and the Layers
+   panel alike. The cells and tracks are drawn on their canvases (ui/frames-grid.ts, ui/timeline.ts). */
+.fm-fr-row[data-fhl], .fm-lt-row[data-fhl] { position: relative; }
+[data-fhl="plain"] { --fm-fhl: var(--text-muted); }
+/* the header column's rows draw their ground in ::before, so their band is a shadow */
+.fm-th-row[data-fhl] { box-shadow: inset 4px 0 0 var(--fm-fhl); }
+.fm-th-row.is-folder::before { background: color-mix(in srgb, var(--fm-fhl) 26%, var(--fm-lane, var(--bg-tertiary))); }
+.fm-fr-row[data-fhl]::before, .fm-lt-row[data-fhl]::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 4px;
+  background: var(--fm-fhl);
+  pointer-events: none;
+}
+.fm-fr-row[data-fhl] { padding-inline-start: calc(var(--space-1) + 6px + var(--depth, 0) * var(--fm-fr-indent)); background-image: linear-gradient(color-mix(in srgb, var(--fm-fhl) 9%, transparent), color-mix(in srgb, var(--fm-fhl) 9%, transparent)); }
+.fm-fr-row.is-lane[data-fhl] { padding-inline-start: calc(var(--space-1) + 32px + var(--depth, 0) * var(--fm-fr-indent)); }
+.fm-lt-row[data-fhl]::before { inset-inline-start: 2px; width: 3px; border-radius: var(--radius-pill); }
+
+/* the folder's own row: its color as a tint and a rule under it, its name heavier */
+.fm-fr-row.is-folder, .fm-th-row.is-folder { --fm-fhl: var(--text-muted); }
+.fm-fr-row.is-folder, .fm-th-row.is-folder {
+  background: color-mix(in srgb, var(--fm-fhl) 24%, var(--bg-tertiary));
+  box-shadow: inset 0 -2px 0 var(--fm-fhl);
+  color: var(--text-primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+.fm-fr-row.is-folder .fm-fr-gicon, .fm-th-row.is-folder .fm-th-gicon { color: var(--fm-fhl); }
+.fm-fr-row.is-folder.is-shut, .fm-th-row.is-folder.is-shut { box-shadow: inset 0 -1px 0 var(--fm-fhl); }
+
+.fm-fr-row.is-folder[data-hl="red"], [data-fhl="red"] { --fm-fhl: var(--fm-hl-red); }
+.fm-fr-row.is-folder[data-hl="orange"], [data-fhl="orange"] { --fm-fhl: var(--fm-hl-orange); }
+.fm-fr-row.is-folder[data-hl="yellow"], [data-fhl="yellow"] { --fm-fhl: var(--fm-hl-yellow); }
+.fm-fr-row.is-folder[data-hl="green"], [data-fhl="green"] { --fm-fhl: var(--fm-hl-green); }
+.fm-fr-row.is-folder[data-hl="teal"], [data-fhl="teal"] { --fm-fhl: var(--fm-hl-teal); }
+.fm-fr-row.is-folder[data-hl="blue"], [data-fhl="blue"] { --fm-fhl: var(--fm-hl-blue); }
+.fm-fr-row.is-folder[data-hl="purple"], [data-fhl="purple"] { --fm-fhl: var(--fm-hl-purple); }
+.fm-fr-row.is-folder[data-hl="pink"], [data-fhl="pink"] { --fm-fhl: var(--fm-hl-pink); }
+.fm-th-row.is-folder[data-hl="red"] { --fm-fhl: var(--fm-hl-red); }
+.fm-th-row.is-folder[data-hl="orange"] { --fm-fhl: var(--fm-hl-orange); }
+.fm-th-row.is-folder[data-hl="yellow"] { --fm-fhl: var(--fm-hl-yellow); }
+.fm-th-row.is-folder[data-hl="green"] { --fm-fhl: var(--fm-hl-green); }
+.fm-th-row.is-folder[data-hl="teal"] { --fm-fhl: var(--fm-hl-teal); }
+.fm-th-row.is-folder[data-hl="blue"] { --fm-fhl: var(--fm-hl-blue); }
+.fm-th-row.is-folder[data-hl="purple"] { --fm-fhl: var(--fm-hl-purple); }
+.fm-th-row.is-folder[data-hl="pink"] { --fm-fhl: var(--fm-hl-pink); }
+
+/* the Layers panel's folder row takes the same tint */
+.fm-lt-folder[data-hl] { background: color-mix(in srgb, var(--fm-hl) 20%, transparent); box-shadow: inset 0 -1px 0 var(--fm-hl); }
+
+/* a Sequencer header for a folder: fold, glyph, name */
+.fm-th-row.is-folder { display: flex; align-items: center; gap: var(--space-1); padding-inline: var(--space-1); }
+.fm-th-row.is-folder .fm-th-fold { display: grid; place-items: center; width: 18px; height: 18px; flex: none; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); cursor: pointer; }
+.fm-th-row.is-folder .fm-th-gicon { display: grid; place-items: center; flex: none; }
+.fm-th-row.is-folder .fm-th-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-th-row[data-fhl] .fm-th-grip { margin-inline-start: 6px; }
+.fm-th-row[hidden] { display: none; }

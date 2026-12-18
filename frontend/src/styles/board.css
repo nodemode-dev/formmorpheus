@@ -53,6 +53,9 @@
 }
 .fm-bd-card:hover { box-shadow: inset 0 0 0 1px var(--text-muted); }
 .fm-bd-card.is-on { box-shadow: inset 0 0 0 2px var(--accent-color); }
+/* a panel picked with Ctrl or Shift beside the current one */
+.fm-bd-card.is-picked { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-color); }
+.fm-bd-card.is-picked.is-on { box-shadow: inset 0 0 0 2px var(--accent-color); }
 .fm-bd-thumb { display: block; width: 100%; height: auto; border-radius: var(--radius-sm); }
 .fm-bd-meta { display: flex; align-items: center; gap: var(--space-2); min-height: var(--ctl-sm); }
 .fm-bd-n { font-weight: 600; color: var(--text-primary); font-size: var(--fs-12); }
@@ -82,7 +85,7 @@
   cursor: crosshair;
 }
 .fm-bd-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.fm-bd-swatch input { width: var(--ctl-sm); height: var(--ctl-sm); padding: 0; border: 0; background: none; cursor: pointer; }
+.fm-bd-swatch .fm-cs { width: var(--ctl-sm); height: var(--ctl-sm); padding: 2px; cursor: pointer; }
 .fm-bd-size { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-11); color: var(--text-muted); }
 .fm-bd-size input { width: calc(var(--space-8) * 2); }
 .fm-bd-text { resize: vertical; min-height: calc(var(--ctl-sm) * 2); font: inherit; font-size: var(--fs-12); }
@@ -97,7 +100,10 @@
 .fm-bd-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-sm); background: var(--bg-secondary); }
 .fm-bd-seg .fm-fr-ic.is-on { background: var(--accent-color-dim); color: var(--text-primary); }
 .fm-bd-camkind[hidden], .fm-bd-tools > [hidden] { display: none; }
-.fm-bd-camkind { height: var(--ctl-sm); width: auto; }
+.fm-bd-camkind, .fm-bd-steady { height: var(--ctl-sm); width: auto; }
+.fm-bd-num { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-11); color: var(--text-muted); }
+.fm-bd-num input { width: calc(var(--space-8) * 1.2); height: var(--ctl-sm); }
+.fm-bd-pad[data-tool="line"], .fm-bd-pad[data-tool="rect"], .fm-bd-pad[data-tool="ellipse"], .fm-bd-pad[data-tool="polygon"], .fm-bd-pad[data-tool="star"] { cursor: crosshair; }
 .fm-bd-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: var(--ctl-sm); }
 .fm-bd-row[hidden], .fm-bd-row > [hidden] { display: none; }
 .fm-bd-row .fm-fr-field { flex: 1; min-width: calc(var(--space-8) * 3); }

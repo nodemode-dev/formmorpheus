@@ -161,7 +161,7 @@ export class Dialog {
     Array.from(this.body.querySelectorAll<HTMLInputElement | HTMLSelectElement>(REMEMBERED)).forEach((c, i) => {
       if (skip?.has(c) || c.closest('[data-forget]')) return;
       const host = c.closest('label, .cv-field, .cv-dialog-row'), span = host?.querySelector<HTMLElement>('span'), text = (c.getAttribute('aria-label') || span?.dataset.en || span?.textContent || host?.textContent || '').trim().slice(0, 60);   // the English label (35.5d), so remembered values keep their keys in every language
-      const base = `${c instanceof HTMLSelectElement ? 'select' : c.hasAttribute('data-numtext') ? 'number' : c.type}:${text || `#${i}`}`, n = (seen.get(base) ?? 0) + 1;
+      const base = `${c instanceof HTMLSelectElement ? 'select' : c.hasAttribute('data-numtext') ? 'number' : c.hasAttribute('data-colour') ? 'color' : c.type}:${text || `#${i}`}`, n = (seen.get(base) ?? 0) + 1;
       seen.set(base, n);
       out.push([n === 1 ? base : `${base}#${n}`, c]);
     });

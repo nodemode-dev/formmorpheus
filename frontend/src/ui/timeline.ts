@@ -7,7 +7,8 @@ import type { Renderer } from '../engine/render';
 import type { AudioEngine } from '../media/audio';
 import type { VideoPool } from '../media/video';
 import { timecode } from '../engine/time';
-import type { Content, Highlight, KeyKind, Mode, Movie, Track } from '../engine/types';
+import type { Content, Highlight, KeyKind, LayerFolder, Mode, Movie, Track } from '../engine/types';
+import { folderFold } from './folder-fold';
 import * as keyOps from '../engine/key-ops';
 import { kindSpec, laneFrames } from '../engine/keys';
 import { contentName, redrawOnLanguage, secondsLabel } from './canvas-words';
@@ -76,6 +77,8 @@ const EDGE_MIN = 4;
 const EDGE_MAX = 48;
 const EDGE_GAIN = 0.25;
 const TOP_PAD = 26;
+/** Height of a layer folder's band above its tracks, the gap under it included. */
+const FOLDER_H = 24;
 const EDGE = 7;
 const MIN_PPF = 0.05;
 const MAX_PPF = 64;
@@ -298,6 +301,8 @@ export class TimelineView {
       menu: (x, y, id) => { this.engine.select([], id); this.hooks.trackMenu(x, y, id); },
       layout: () => this.headsLayout(),
       inner: () => this.innerRows(),
+      shown: (i) => (this.rowH[i] ?? 1) > 0,
+      folders: () => this.folderRows(),
     });
     LEFT = LEFT_BASE + (this.heads.width ? this.heads.width + 4 : 0);
     setClass(q(this.root, '.fm-heads-btn'), 'is-on', this.heads.mode !== 'off');
@@ -402,6 +407,8 @@ export class TimelineView {
     redrawOnLanguage(() => this.schedule());
     // a group opened or closed anywhere (the Layers panel, Objects) opens or closes here too
     openGroups.on(() => { this.layoutFor = null; this.schedule(); this.revealSelected(); });
+    // a folder folded or opened anywhere (the Layers panel, Channels, a band here) moves the tracks under it
+    folderFold.on(() => { this.layoutFor = null; this.schedule(); });
     document.addEventListener('nm:ui-settings-changed', () => { this.pal = null; this.thumbs = new WeakMap(); this.schedule(); });
     cameraMode.onChange(() => {
       const b = q<HTMLButtonElement>(this.root, '[data-act="camera"]');
@@ -608,8 +615,14 @@ export class TimelineView {
     this.tops = [];
     this.rowH = [];
     this.lanesH.clear();
+    this.folderHeads = [];
     let y = 0;
-    for (const t of m.tracks) {
+    for (let i = 0; i < m.tracks.length; i++) {
+      const t = m.tracks[i];
+      // a folder's band comes before its first layer; a folded folder's layers take no room
+      const f = t.folder ? m.folders?.find((x) => x.id === t.folder) : undefined;
+      if (f && m.tracks[i - 1]?.folder !== f.id) { this.folderHeads.push({ folder: f, y, first: i }); y += FOLDER_H; }
+      if (f && folderFold.isShut(f.id)) { this.tops.push(y); this.rowH.push(0); continue; }
       let lh = 0;
       if (lanes) for (const c of t.content) lh = Math.max(lh, lanesHeight(this.laneItem(c)));
       if (lh) this.lanesH.set(t.id, lh);
@@ -619,6 +632,22 @@ export class TimelineView {
       y += STRIDE + extra;
     }
     this.totalH = y;
+  }
+
+  /** The layer folders' bands, each above its first track: the folder, the band's top (before TOP_PAD and the scroll), and that track's index. */
+  private folderHeads: Array<{ folder: LayerFolder; y: number; first: number }> = [];
+
+  /** Folder bands for the header column: each band's top in the lanes area and whether it is folded. */
+  private folderRows(): Array<{ folder: LayerFolder; y: number; h: number; shut: boolean }> {
+    const m = this.engine.movie;
+    if (m) this.layout(m);
+    return this.folderHeads.map((h) => ({ folder: h.folder, y: TOP_PAD + h.y - this.scrollY - 2, h: FOLDER_H - 6, shut: folderFold.isShut(h.folder.id) }));
+  }
+
+  /** The folder whose band is under a y of the lanes area, or null. */
+  private folderAt(y: number): LayerFolder | null {
+    for (const r of this.folderRows()) if (y >= r.y && y < r.y + r.h) return r.folder;
+    return null;
   }
 
   /** Height an opened group adds under its block: its tracks as full tracks, nested open groups included. */
@@ -1043,13 +1072,20 @@ export class TimelineView {
     const rows = this.visibleRows(m);
     const lanes = this.engine.mode !== 'compose';
     const lp = { bar: p.keyBar, row: p.keyRow, accent: p.accent, text: p.text, onAccent: p.onAccent };
+    this.drawFolders(c, m, p, endX);
     for (let i = 0; i < rows; i++) {
       const y = this.laneTop(i);
-      if (y + this.rowH[i] < 0 || y > this.height) continue;
+      if (!this.rowH[i] || y + this.rowH[i] < 0 || y > this.height) continue;
       const t = m.tracks[i];
       c.fillStyle = t.id === this.engine.selection.track ? p.laneAlt : p.lane;
       this.round(c, LEFT - 6, y - 2, Math.max(0, Math.min(endX, this.width) - LEFT + 12), BLOCK_H + 4, 8);
       c.fill();
+      const fo = t.folder ? m.folders?.find((x) => x.id === t.folder) : undefined;
+      if (fo) {
+        // a folder's track: a light wash of the folder's color over its lane
+        c.fillStyle = fo.color ? p.hl[fo.color] : p.muted;
+        c.globalAlpha = 0.1; c.fill(); c.globalAlpha = 1;
+      }
       if (i === this.hoverLane && !this.drag) { c.fillStyle = 'rgba(255,255,255,.045)'; c.fill(); }
       if (this.drag?.kind === 'lane' && this.drag.id === t.id) { c.fillStyle = p.accent; c.globalAlpha = 0.22; c.fill(); c.globalAlpha = 1; c.strokeStyle = p.accent; c.lineWidth = 1.5; c.stroke(); c.lineWidth = 1; }
       for (const item of t.content) this.drawBlock(c, m, t, item, y, sel.has(item.id), p);
@@ -1135,6 +1171,55 @@ export class TimelineView {
     }
     c.lineWidth = 1;
     this.ed.drawTracks(c, m, p, this.height);
+  }
+
+  /**
+   * Each layer folder's band above its tracks: tinted in the folder's color, with its fold triangle and name at frame zero,
+   * and a bar of that color down the side of its tracks. A folded folder's band shows where its tracks have blocks.
+   */
+  private drawFolders(c: CanvasRenderingContext2D, m: Movie, p: Palette, endX: number): void {
+    if (!this.folderHeads.length) return;
+    const w = Math.max(0, Math.min(endX, this.width) - LEFT + 12);
+    c.save();
+    c.font = `600 11px ${getComputedStyle(this.root).fontFamily}`;
+    c.textBaseline = 'middle';
+    for (const r of this.folderRows()) {
+      if (r.y > this.height || r.y + r.h < -400) continue;
+      const ink = r.folder.color ? p.hl[r.folder.color] : p.muted;
+      const members = m.tracks.map((t, i) => [t, i] as const).filter(([t]) => t.folder === r.folder.id);
+      const lastI = members[members.length - 1]?.[1] ?? -1;
+      // the bar beside its tracks, from the band down to the end of its last track
+      if (!r.shut && lastI >= 0) {
+        const bottom = this.laneTop(lastI) + BLOCK_H + 2;
+        c.fillStyle = ink;
+        this.round(c, LEFT - 12, r.y, 3, bottom - r.y, 1.5);
+        c.fill();
+      }
+      c.fillStyle = ink;
+      c.globalAlpha = 0.26;
+      this.round(c, LEFT - 6, r.y, w, r.h, 6);
+      c.fill();
+      c.globalAlpha = 1;
+      c.fillRect(LEFT - 6, r.y + r.h - 2, w, 2);
+      if (r.shut) {
+        // folded: a mark where each of its tracks has a block
+        c.globalAlpha = 0.8;
+        for (const [t] of members) for (const it of t.content) {
+          const x0 = Math.max(LEFT - 6, this.fx(it.start)), x1 = Math.min(LEFT - 6 + w, this.fx(it.start + it.duration));
+          if (x1 > x0) c.fillRect(x0, r.y + r.h - 7, x1 - x0, 3);
+        }
+        c.globalAlpha = 1;
+      }
+      // the fold triangle and the name, at the band's start
+      const cx = LEFT + 4, cy = r.y + (r.h - 2) / 2;
+      c.fillStyle = p.text;
+      c.beginPath();
+      if (r.shut) { c.moveTo(cx - 2, cy - 4); c.lineTo(cx + 3, cy); c.lineTo(cx - 2, cy + 4); } else { c.moveTo(cx - 4, cy - 2); c.lineTo(cx + 4, cy - 2); c.lineTo(cx, cy + 3); }
+      c.closePath();
+      c.fill();
+      c.fillText(r.folder.name, LEFT + 14, cy);
+    }
+    c.restore();
   }
 
   /** While a block is dragged: a dashed placeholder where it began, a ghost under the pointer, a red outline where a blocked drop was aimed, a line where a new track would be made. */
@@ -1798,6 +1883,9 @@ export class TimelineView {
     }
     if (e.button !== 0) return;
     if (this.ed.tracksDown(e)) return;
+    // a press on a folder's band folds or opens it, here, in Channels and in the Layers panel
+    const band = this.folderAt(e.clientY - this.tracksCanvas.getBoundingClientRect().top);
+    if (band) { folderFold.toggle(band.id); return; }
     this.engine.stop();
     const r = this.tracksCanvas.getBoundingClientRect();
     const x = e.clientX - r.left;
@@ -2070,7 +2158,7 @@ export class TimelineView {
     if (this.engine.mode === 'compose') return out;
     m.tracks.forEach((t, i) => {
       const top = this.laneTop(i) + BLOCK_H + LANES_GAP;
-      if (top > this.height + 200 || top + this.rowH[i] < -200) return;
+      if (!this.rowH[i] || top > this.height + 200 || top + this.rowH[i] < -200) return;
       for (const c of t.content) {
         if (!c.keys.length) continue;
         const seen = new Set<string>();
@@ -2256,7 +2344,7 @@ export class TimelineView {
       const f0 = this.xf(Math.min(d.x0, d.x1)), f1 = this.xf(Math.max(d.x0, d.x1));
       const l0 = this.laneAt(Math.min(d.y0, d.y1)), l1 = this.laneAt(Math.max(d.y0, d.y1));
       const ids = new Set(d.base);
-      m.tracks.forEach((t, i) => { if (i < l0 || i > l1 || t.locked) return; for (const c of t.content) if (end(c) > f0 && c.start < f1) ids.add(c.id); });
+      m.tracks.forEach((t, i) => { if (i < l0 || i > l1 || t.locked || !this.rowH[i]) return; for (const c of t.content) if (end(c) > f0 && c.start < f1) ids.add(c.id); });
       this.engine.select([...ids]);
       this.schedule();
     } else if (d.kind === 'lasso') {
@@ -2268,7 +2356,7 @@ export class TimelineView {
       const next = new Set(d.base), base = new Set(d.base);
       m.tracks.forEach((t, i) => {
         const y0 = this.laneTop(i);
-        if (t.locked) return;
+        if (t.locked || !this.rowH[i]) return;
         for (const c of t.content) {
           const a = this.fx(c.start), b = this.fx(end(c));
           if (!lassoTouches(d.pts, a, y0, Math.max(3, b - a), BLOCK_H)) continue;
@@ -2417,6 +2505,8 @@ export class TimelineView {
     e.preventDefault();
     const m = this.engine.movie;
     if (m && Math.abs(e.clientX - this.tracksCanvas.getBoundingClientRect().left - this.fx(m.duration) - 4) < 8) { this.endMenu.open(e.clientX, e.clientY); return; }
+    const band = this.folderAt(e.clientY - this.tracksCanvas.getBoundingClientRect().top);
+    if (band) { folderFold.menu?.(band.id, e.clientX, e.clientY); return; }
     const lh = this.laneHit(e);
     if (lh && this.keySel.size && (lh.hit.key === null ? this.multi : this.keySel.has(lh.c.id, lh.hit.slot.lane.kind, lh.hit.key))) { this.keyMenu.open(e.clientX, e.clientY); return; }
     if (lh) { this.openLaneMenu(lh, e.clientX, e.clientY); return; }

@@ -3,6 +3,7 @@
 // its drawing changes (a changed drawing is a new object), the tint, the view (pan, zoom, size) or the screen changes.
 import { drawVectorFrame } from '../engine/vector-draw';
 import type { VecFrame } from '../engine/vector-types';
+import type { Pal } from '../engine/vector-palette';
 
 type Surface = OffscreenCanvas | HTMLCanvasElement;
 
@@ -22,11 +23,16 @@ export class SkinCache {
   /** Start of an overlay redraw. */
   begin(): void { this.used.clear(); }
 
-  /** Drawing `f` in `tint` at `alpha`, through the context's current transform. */
-  draw(ctx: CanvasRenderingContext2D, f: VecFrame, tint: string | undefined, alpha: number): void {
+  private pals = new WeakMap<object, number>();
+  private palSeq = 0;
+
+  /** Drawing `f` in `tint` at `alpha`, through the context's current transform; `pal` gives styled strokes their shapes. */
+  draw(ctx: CanvasRenderingContext2D, f: VecFrame, tint: string | undefined, alpha: number, pal?: Pal): void {
     const m = ctx.getTransform();
     const w = ctx.canvas.width, h = ctx.canvas.height;
-    const key = `${tint ?? ''}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${w}x${h}`;
+    let pid = pal ? this.pals.get(pal) : 0;
+    if (pal && !pid) { pid = ++this.palSeq; this.pals.set(pal, pid); }
+    const key = `${tint ?? ''}|${pid}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${w}x${h}`;
     let e = this.skins.get(f);
     if (!e || e.key !== key) {
       let cv = e?.cv;
@@ -39,7 +45,7 @@ export class SkinCache {
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, w, h);
       g.setTransform(m);
-      drawVectorFrame(g, f, tint);
+      drawVectorFrame(g, f, tint, undefined, undefined, pal);
       e = { key, cv };
       this.skins.set(f, e);
     }

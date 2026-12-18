@@ -11,6 +11,11 @@ import { flattenPath, movePaths, pathD } from './vector-paths';
 import { pathAt } from './vector-path-keys';
 import { strokeRings } from './vector-brush';
 import { hasObjLayers, paintTree, type PaintNode } from './vector-objects';
+import { styleMap, type Pal } from './vector-palette';
+import { fillBox, linked } from './vector-style-draw';
+import { newDefs, strokeSvg, svgPaint, type SvgDefs } from './vector-style-svg';
+import { styleKind } from './vector-style-kinds';
+import { pathAsStroke, pathBoxOf } from './vector-paths';
 
 // the package's ES build exports one default object while its types declare named functions; this reads either
 const polygonClipping = (pcModule as unknown as { default?: typeof pcModule }).default ?? pcModule;
@@ -119,9 +124,11 @@ export function colorItems(f: VecFrame, refs: VecRef[], color: string): VecFrame
   const s = new Set(refs.filter((r) => r.kind === 'stroke').map((r) => r.id));
   const fl = new Set(refs.filter((r) => r.kind === 'fill').map((r) => r.id));
   const ph = new Set(refs.filter((r) => r.kind === 'path').map((r) => r.id));
-  const out: VecFrame = { ...f, strokes: f.strokes.map((x) => (s.has(x.id) ? { ...x, color } : x)), fills: f.fills.map((x) => (fl.has(x.id) ? { ...x, color } : x)) };
+  // a plain colour takes the item off its palette style
+  const plain = <T extends { style?: number }>(x: T): T => { const { style: _s, ...rest } = x; return { ...rest, color } as unknown as T; };
+  const out: VecFrame = { ...f, strokes: f.strokes.map((x) => (s.has(x.id) ? plain(x) : x)), fills: f.fills.map((x) => (fl.has(x.id) ? plain(x) : x)) };
   // a path's line takes the colour; its fill is set with the Fill tool
-  if (f.paths) out.paths = f.paths.map((p) => (ph.has(p.id) ? { ...p, stroke: color } : p));
+  if (f.paths) out.paths = f.paths.map((p) => { if (!ph.has(p.id)) return p; const { lineStyle: _l, ...rest } = p; return { ...rest, stroke: color }; });
   return out;
 }
 
@@ -207,9 +214,9 @@ export function combine(f: VecFrame, refs: VecRef[], op: AreaOp): { frame: VecFr
         : polygonClipping.xor(first, ...rest);
   const low = picked[0];
   const lowPath = low.kind === 'path' ? paths.find((x) => x.id === low.id) : null;
-  const src = lowPath ? { color: lowPath.fill ?? lowPath.stroke ?? '#000000', alpha: lowPath.alpha } : low.kind === 'fill' ? f.fills.find((x) => x.id === low.id) : f.strokes.find((x) => x.id === low.id);
+  const src: { color: string; alpha?: number; style?: number } | undefined = lowPath ? { color: lowPath.fill ?? lowPath.stroke ?? '#000000', alpha: lowPath.alpha, style: lowPath.fillStyle ?? lowPath.lineStyle } : low.kind === 'fill' ? f.fills.find((x) => x.id === low.id) : f.strokes.find((x) => x.id === low.id);
   const rings: Ring[] = out.flatMap((poly) => poly.map((ring) => simplify(ring as Ring, 0.25, true)));
-  const fill: VecFill = { id: uid('vp'), d: ringsToD(rings), color: src?.color ?? '#000000', ...(src?.alpha !== undefined && src.alpha < 1 ? { alpha: src.alpha } : {}) };
+  const fill: VecFill = { id: uid('vp'), d: ringsToD(rings), color: src?.color ?? '#000000', ...(src?.alpha !== undefined && src.alpha < 1 ? { alpha: src.alpha } : {}), ...(src?.style !== undefined ? { style: src.style } : {}) };
   const without = removeItems(f, picked);
   if (!rings.length) return { frame: without, id: '' };
   const at = low.kind === 'fill' ? Math.min(f.fills.findIndex((x) => x.id === low.id), without.fills.length) : without.fills.length;
@@ -238,7 +245,7 @@ export function insertDrawing(doc: VectorDoc, local: number, copy: boolean): { d
 
 /** Every drawing with its strokes and fills renumbered (a pasted or duplicated block must not share ids). */
 export function freshIds(doc: VectorDoc): VectorDoc {
-  return { frames: doc.frames.map((f) => ({ ...f, id: uid('vf'), strokes: f.strokes.map((s) => ({ ...s, id: uid('vs') })), fills: f.fills.map((x) => ({ ...x, id: uid('vp') })), ...(f.paths ? { paths: f.paths.map((p) => ({ ...p, id: uid('vh') })) } : {}) })) };
+  return { ...doc, frames: doc.frames.map((f) => ({ ...f, id: uid('vf'), strokes: f.strokes.map((s) => ({ ...s, id: uid('vs') })), fills: f.fills.map((x) => ({ ...x, id: uid('vp') })), ...(f.paths ? { paths: f.paths.map((p) => ({ ...p, id: uid('vh') })) } : {}) })) };
 }
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch] as string);
@@ -247,41 +254,66 @@ const esc = (s: string): string => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;',
  * One path as SVG, with its gradient, caps, joins and dashes. A line inside the edge is twice as wide and clipped to
  * the shape; one outside is twice as wide and painted under the fill (paint-order), which hides its inner half.
  */
-function pathSvg(p: VecPath, frame: number): string {
-  const d = esc(pathD(pathAt(p, frame), p.closed));
+function pathSvg(p: VecPath, frame: number, pal: Pal | undefined, defs: SvgDefs): string {
+  const pts = pathAt(p, frame);
+  const d = esc(pathD(pts, p.closed));
   const pre: string[] = [];
-  let fill = p.closed && p.fill ? esc(p.fill) : 'none';
-  if (p.closed && p.fill && p.grad && p.grad.stops.length >= 2) {
+  const fs = linked(pal, p.fillStyle), ls = linked(pal, p.lineStyle);
+  let fill = !fs && p.closed && p.fill ? esc(p.fill) : 'none';
+  let fop = '';
+  if (fs && fs !== 'none') { fill = svgPaint(fs, pathBoxOf(p, pts), defs); if (fs.alpha !== undefined && fs.alpha < 1) fop = ` fill-opacity="${fs.alpha}"`; }
+  if (!fs && p.closed && p.fill && p.grad && p.grad.stops.length >= 2) {
     const g = p.grad, id = `g-${p.id}`;
     const stops = g.stops.map((s) => `<stop offset="${Math.max(0, Math.min(1, s.at))}" stop-color="${esc(s.color)}"/>`).join('');
+    const focal = g.fx !== undefined && g.fy !== undefined ? ` fx="${g.fx}" fy="${g.fy}"` : '';
     pre.push(g.type === 'radial'
-      ? `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${g.x1}" cy="${g.y1}" r="${Math.max(1, Math.hypot(g.x2 - g.x1, g.y2 - g.y1))}">${stops}</radialGradient>`
+      ? `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${g.x1}" cy="${g.y1}" r="${Math.max(1, Math.hypot(g.x2 - g.x1, g.y2 - g.y1))}"${focal}>${stops}</radialGradient>`
       : `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${g.x1}" y1="${g.y1}" x2="${g.x2}" y2="${g.y2}">${stops}</linearGradient>`);
     fill = `url(#${id})`;
   }
+  const lk = ls && ls !== 'none' ? styleKind(ls) : null;
+  const lineColor = ls === 'none' ? null : ls ? (lk?.paint ? svgPaint(ls, pathBoxOf(p, pts), defs) : esc(ls.color)) : p.stroke ? esc(p.stroke) : null;
+  const op = p.alpha !== undefined && p.alpha < 1 ? ` opacity="${p.alpha}"` : '';
+  if (ls && ls !== 'none' && lk && (lk.outline || lk.stamps)) {
+    const st = pathAsStroke(p, pts), la = ls.alpha ?? 1;
+    return `${pre.join('')}<g${op}><path d="${d}" fill="${fill}"${fop}/>${strokeSvg(st, ls, la, () => strokeD(st), defs)}</g>`;
+  }
   let stroke = '';
-  if (p.stroke) {
+  if (lineColor) {
     const side = p.closed && p.align && p.align !== 'center' ? p.align : null;
     const w = (p.width ?? 4) * (side ? 2 : 1);
-    stroke = ` stroke="${esc(p.stroke)}" stroke-width="${w}" stroke-linecap="${p.cap ?? 'round'}" stroke-linejoin="${p.join ?? 'round'}"`;
+    stroke = ` stroke="${lineColor}" stroke-width="${w}" stroke-linecap="${p.cap ?? 'round'}" stroke-linejoin="${p.join ?? 'round'}"`;
+    if (ls && ls !== 'none' && ls.alpha !== undefined && ls.alpha < 1) stroke += ` stroke-opacity="${ls.alpha}"`;
     if (p.dash?.length) stroke += ` stroke-dasharray="${p.dash.join(' ')}"`;
     if (side === 'outside') stroke += ' paint-order="stroke"';
     if (side === 'inside') { pre.push(`<clipPath id="c-${p.id}"><path d="${d}"/></clipPath>`); stroke += ` clip-path="url(#c-${p.id})"`; }
   }
-  const op = p.alpha !== undefined && p.alpha < 1 ? ` opacity="${p.alpha}"` : '';
-  return `${pre.join('')}<path d="${d}" fill="${fill}"${stroke}${op}/>`;
+  return `${pre.join('')}<path d="${d}" fill="${fill}"${fop}${stroke}${op}/>`;
 }
 
 /**
  * One drawing of the block as an SVG file of the movie's size: its fills, then its strokes as filled outlines. With
  * `doc`'s object layers: one group per layer, hidden ones left out, a clipping one masked by the alpha of the one below.
  */
-export function frameSvg(f: VecFrame, movie: Movie, frame = -1, doc?: VectorDoc): string {
+export function frameSvg(f: VecFrame, movie: Movie, frame = -1, doc?: VectorDoc, palAt?: Pal): string {
+  const pal = palAt ?? styleMap(doc);
+  const sdefs = newDefs();
   const items = (fr: VecFrame): string[] => {
     const out: string[] = [];
-    for (const x of fr.fills) out.push(`<path d="${esc(x.d)}" fill="${esc(x.color)}"${x.alpha !== undefined && x.alpha < 1 ? ` fill-opacity="${x.alpha}"` : ''} fill-rule="${x.rule ?? 'evenodd'}"/>`);
-    for (const p of fr.paths ?? []) out.push(pathSvg(p, frame));
-    for (const s of fr.strokes) if (!s.guide) out.push(`<path d="${esc(strokeD(s))}" fill="${esc(s.color)}"${s.alpha !== undefined && s.alpha < 1 ? ` fill-opacity="${s.alpha}"` : ''}/>`);
+    for (const x of fr.fills) {
+      const s = linked(pal, x.style);
+      if (s === 'none') continue;
+      const a = (x.alpha ?? 1) * (s?.alpha ?? 1);
+      out.push(`<path d="${esc(x.d)}" fill="${s ? svgPaint(s, fillBox(x), sdefs) : esc(x.color)}"${a < 1 ? ` fill-opacity="${a}"` : ''} fill-rule="${x.rule ?? 'evenodd'}"/>`);
+    }
+    for (const p of fr.paths ?? []) out.push(pathSvg(p, frame, pal, sdefs));
+    for (const st of fr.strokes) {
+      if (st.guide) continue;
+      const s = linked(pal, st.style);
+      if (s === 'none') continue;
+      const a = (st.alpha ?? 1) * (s?.alpha ?? 1);
+      out.push(s ? strokeSvg(st, s, a, () => strokeD(st), sdefs) : `<path d="${esc(strokeD(st))}" fill="${esc(st.color)}"${a < 1 ? ` fill-opacity="${a}"` : ''}/>`);
+    }
     return out;
   };
   const defs: string[] = [];
@@ -301,6 +333,7 @@ export function frameSvg(f: VecFrame, movie: Movie, frame = -1, doc?: VectorDoc)
     return out;
   };
   const body = doc && hasObjLayers(doc) ? nodes(paintTree(doc, f)) : items(f);
+  defs.unshift(...sdefs.list);
   const head = defs.length ? `<defs>${defs.join('')}</defs>\n` : '';
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${movie.width}" height="${movie.height}" viewBox="0 0 ${movie.width} ${movie.height}">\n${head}${body.join('\n')}\n</svg>\n`;
 }

@@ -2,6 +2,8 @@ import { el, q, setClass, setHidden } from './dom';
 import { icon } from './icons';
 import { t } from './i18n';
 import { directMerged, onWorkflowPrefs, vecLayout, type VecLayout } from './workflow-prefs';
+import { VecDock } from './vector-dock';
+import { scrollerBars } from './drag-bar';
 
 /**
  * Related tools that share a slot in the one-column layout, as in illustration apps; the slot shows the last one used,
@@ -31,16 +33,16 @@ function readPlace(): Place {
 }
 function writePlace(p: Place): void { try { localStorage.setItem(PLACE_KEY, JSON.stringify(p)); } catch { return; } }
 
-/** The control bar's sections, in the order they give way to the More menu when the bar runs out of room. */
-const GIVE_WAY = ['tween', 'arrange', 'shapes', 'stroke', 'drawings', 'tool'];
-
 /**
  * The vector workspace laid out as in vector apps: the tools in a panel docked down the left of the Stage (two
  * columns with every tool, or one column of grouped slots), or in a row of their own at the top (Settings); the
- * options of the tool in use in one control bar along the top. The Stage gives them room rather than lying under them.
+ * options of the tool in use in one control bar along the top; the drawing panels (Palette, Style, Stroke and the
+ * rest, ui/vector-dock.ts) docked down the right. Nothing waits in a menu, and the Stage gives them room rather than
+ * lying under them.
  */
 export class VecWorkspace {
   readonly tools: HTMLElement;
+  readonly dock: VecDock;
   private readonly wrap: HTMLElement;
   private readonly main: HTMLElement | null;
   private readonly row1: HTMLElement;
@@ -49,9 +51,6 @@ export class VecWorkspace {
   private readonly panel: HTMLElement;
   private readonly foot: HTMLElement;
   private readonly fly: HTMLElement;
-  private readonly more: HTMLButtonElement;
-  private readonly morePop: HTMLElement;
-  private readonly secs: HTMLElement[];
   private layout: VecLayout = vecLayout();
   private shown = false;
   private tool = '';
@@ -68,17 +67,16 @@ export class VecWorkspace {
     this.row2 = q(bar, '.fm-vec-row2');
     this.tools = q(bar, '[data-g="tools"]');
     this.swatches = q(bar, '.fm-vec-swatches');
-    this.secs = Array.from(this.row2.querySelectorAll<HTMLElement>('.fm-vec-sec'));
     this.panel = el(`<nav class="fm-vec-tools" aria-label="${t('Vector tools')}" hidden><div class="fm-vec-tools-grip" title="${t('Drag to move the tools; double-click or drop at the left edge to dock them')}"><span class="fm-vec-gripmark" aria-hidden="true"></span><button class="fm-vec-tools-dock" type="button" title="${t('Dock the tools')}" aria-label="${t('Dock the tools')}">${icon('chevronLeft', 12)}</button></div><div class="fm-vec-tools-foot"></div><div class="fm-vec-fly" role="menu" hidden></div></nav>`);
     this.grip = q(this.panel, '.fm-vec-tools-grip');
     this.place = readPlace();
     this.foot = q(this.panel, '.fm-vec-tools-foot');
     this.fly = q(this.panel, '.fm-vec-fly');
-    this.more = el<HTMLButtonElement>(`<button class="fm-vec-txt fm-vec-more" type="button" aria-haspopup="true" aria-expanded="false" hidden>${t('More')}</button>`);
-    this.morePop = el(`<div class="fm-vec-morepop" role="group" aria-label="${t('More')}" hidden></div>`);
-    this.row2.insertBefore(this.more, q(this.row2, '.fm-vec-done'));
-    bar.appendChild(this.morePop);
+    this.dock = new VecDock(this.wrap);
+    bar.appendChild(this.dock.root);
     this.wrap.append(bar, this.panel);
+    this.dock.mount();
+    scrollerBars(this.row2, ['x'], 'Tool options');
 
     this.panel.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('[data-tool], [data-act]')) { onClick(e); this.closeFly(); }
@@ -109,18 +107,9 @@ export class VecWorkspace {
     window.addEventListener('pointerup', (e) => this.dragEnd(e));
     window.addEventListener('pointercancel', () => this.dragEnd(null));
     window.addEventListener('resize', () => { if (this.place.float && this.shown) this.position(); });
-    this.more.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const open = this.morePop.hidden;
-      setHidden(this.morePop, !open);
-      this.more.setAttribute('aria-expanded', String(open));
-    });
     window.addEventListener('pointerdown', (e) => {
-      const tgt = e.target as Node;
-      if (!this.morePop.hidden && !this.morePop.contains(tgt) && !this.more.contains(tgt)) { setHidden(this.morePop, true); this.more.setAttribute('aria-expanded', 'false'); }
-      if (!this.fly.hidden && !this.fly.contains(tgt)) this.closeFly();
+      if (!this.fly.hidden && !this.fly.contains(e.target as Node)) this.closeFly();
     }, true);
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.fit()).observe(this.bar);
     onWorkflowPrefs(() => this.apply());
     setClass(this.panel, 'is-float', this.place.float);
     setClass(this.wrap, 'vec-tools-float', this.place.float);
@@ -133,17 +122,12 @@ export class VecWorkspace {
     setClass(this.wrap, 'is-vec-docked', on);
     if (this.main) setClass(this.main, 'is-vec-docked', on);
     setHidden(this.panel, !on || this.layout === 'bar');
-    if (!on) { this.closeFly(); setHidden(this.morePop, true); }
-    else {
-      if (this.place.float) this.setFloat(true);
-      requestAnimationFrame(() => this.fit());
-    }
+    if (!on) this.closeFly();
+    else if (this.place.float) this.setFloat(true);
   }
 
   /** The tool in use: the slots, the one Direct Selection tool and its mark follow it. */
   patch(tool: string): void {
-    // another tool shows other options, so the control row is fitted again (its own size has not changed)
-    if (tool !== this.tool && this.shown) requestAnimationFrame(() => this.fit());
     this.tool = tool;
     const merged = directMerged();
     const shown = merged && tool === 'points' ? 'direct' : tool;
@@ -177,7 +161,6 @@ export class VecWorkspace {
     setHidden(this.panel, !this.shown || this.layout === 'bar');
     this.closeFly();
     if (this.tool) this.patch(this.tool);
-    this.fit();
   }
 
   /** The slot's other tools in a short list beside it. */
@@ -250,25 +233,5 @@ export class VecWorkspace {
     setClass(this.panel, 'is-dragging', false);
     setClass(this.wrap, 'vec-dock-hint', false);
     if (d.moved) { if (this.place.x < 24) this.setFloat(false); else writePlace(this.place); }
-  }
-
-  /** One row, never wrapped or scrolled: the sections that do not fit wait in the More menu, last ones first. */
-  private fit(): void {
-    if (!this.shown) return;
-    // back in the bar, in their own order, only when one of them is out
-    if (this.secs.some((s) => s.parentElement !== this.row2)) for (const s of this.secs) this.row2.insertBefore(s, this.more);
-    setHidden(this.more, true);
-    const over = (): boolean => this.row2.scrollWidth > this.row2.clientWidth + 1;
-    const out: HTMLElement[] = [];
-    for (const id of GIVE_WAY) {
-      if (!over()) break;
-      const s = this.secs.find((x) => x.dataset.sec === id);
-      if (!s) continue;
-      if (this.more.hidden) setHidden(this.more, false);
-      this.morePop.appendChild(s);
-      out.push(s);
-    }
-    for (const s of this.secs) if (out.includes(s)) this.morePop.appendChild(s);
-    if (!out.length) { setHidden(this.morePop, true); this.more.setAttribute('aria-expanded', 'false'); }
   }
 }

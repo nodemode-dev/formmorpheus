@@ -4,7 +4,8 @@
 import { content as makeContent, identity, track as makeTrack, uid } from './model';
 import { OpError } from './ops';
 import type { Board, BoardCam, BoardCut, BoardPanel, BoardSound, Content, Movie, SceneMark, Track, Transition } from './types';
-import type { VecStroke } from './vector-types';
+import type { VecPath, VecStroke } from './vector-types';
+import { addPath, nearestOnPath, pathsOf } from './vector-paths';
 
 export const BOARD_CUTS: readonly (BoardCut | 'cut')[] = ['cut', 'dissolve', 'wipe'];
 export const BOARD_CAMS = ['pan', 'zoomIn', 'zoomOut', 'truck', 'shake', 'frame'] as const;
@@ -50,8 +51,50 @@ export function patchPanel(m: Movie, id: string, fn: (p: BoardPanel) => BoardPan
 }
 
 export const addSketchStroke = (m: Movie, id: string, s: VecStroke): Movie => patchPanel(m, id, (p) => ({ ...p, sketch: { ...p.sketch, strokes: [...p.sketch.strokes, s] } }));
-export const undoSketchStroke = (m: Movie, id: string): Movie => patchPanel(m, id, (p) => ({ ...p, sketch: { ...p.sketch, strokes: p.sketch.strokes.slice(0, -1) } }));
-export const clearSketch = (m: Movie, id: string): Movie => patchPanel(m, id, (p) => ({ ...p, sketch: { ...p.sketch, strokes: [], fills: [] } }));
+/** A shape (line, rectangle, ellipse, polygon or star) on a panel's sketch, as an editable path. */
+export const addSketchPath = (m: Movie, id: string, path: VecPath): Movie => patchPanel(m, id, (p) => ({ ...p, sketch: addPath(p.sketch, path) }));
+
+/** When an item of a sketch was made: `uid` writes the time in base 36 after its two-letter prefix. */
+const madeAt = (id: string): number => { const n = parseInt(id.slice(2, 10), 36); return Number.isFinite(n) ? n : 0; };
+
+/** The last stroke or shape drawn on a panel taken out, whichever came last. */
+export const undoSketchStroke = (m: Movie, id: string): Movie => patchPanel(m, id, (p) => {
+  const s = p.sketch.strokes[p.sketch.strokes.length - 1], paths = pathsOf(p.sketch), h = paths[paths.length - 1];
+  if (h && (!s || madeAt(h.id) >= madeAt(s.id))) return { ...p, sketch: { ...p.sketch, paths: paths.slice(0, -1) } };
+  return { ...p, sketch: { ...p.sketch, strokes: p.sketch.strokes.slice(0, -1) } };
+});
+export const clearSketch = (m: Movie, id: string): Movie => patchPanel(m, id, (p) => { const { paths: _h, ...sk } = p.sketch; return { ...p, sketch: { ...sk, strokes: [], fills: [] } }; });
+
+/** Copies of panels `ids`, each right after its own: the sketch, picture, sound, note, dialogue, length, way in and camera
+ *  directions, with new ids throughout. A copy is not linked to a scene; Make Scenes gives it one. */
+export function duplicatePanels(m: Movie, ids: readonly string[]): { movie: Movie; ids: string[] } {
+  const want = new Set(ids);
+  const out: BoardPanel[] = [];
+  const made: string[] = [];
+  for (const p of boardOf(m).panels) {
+    out.push(p);
+    if (!want.has(p.id)) continue;
+    const { scene: _s, ...rest } = p;
+    const sk = p.sketch;
+    const copy: BoardPanel = {
+      ...rest,
+      id: uid('bp'),
+      sketch: { ...sk, id: uid('vf'), strokes: sk.strokes.map((s) => ({ ...s, id: uid('vs') })), fills: sk.fills.map((f) => ({ ...f, id: uid('vp') })), ...(sk.paths ? { paths: sk.paths.map((h) => ({ ...h, id: uid('vh') })) } : {}) },
+      ...(p.sound ? { sound: { ...p.sound } } : {}),
+      ...(p.camera ? { camera: p.camera.map((c) => ({ ...c, id: uid('bc') })) } : {}),
+    };
+    out.push(copy);
+    made.push(copy.id);
+  }
+  if (!made.length) throw new OpError('That panel is no longer on the board.');
+  return { movie: withPanels(m, out), ids: made };
+}
+
+/** Panels `ids` taken off the board. */
+export function removePanels(m: Movie, ids: readonly string[]): Movie {
+  const gone = new Set(ids);
+  return withPanels(m, boardOf(m).panels.filter((p) => !gone.has(p.id)));
+}
 
 /** Where each panel starts, in movie frames, and the board's whole length. */
 export function panelStarts(b: Board): { starts: number[]; total: number } {
@@ -149,7 +192,10 @@ export function eraseSketch(m: Movie, id: string, x: number, y: number, r: numbe
     return false;
   };
   const strokes = p.sketch.strokes.filter((s) => !near(s));
-  return strokes.length === p.sketch.strokes.length ? null : patchPanel(m, id, (q) => ({ ...q, sketch: { ...q.sketch, strokes } }));
+  // a shape goes when the eraser touches its outline
+  const paths = pathsOf(p.sketch).filter((h) => (nearestOnPath(h.pts, h.closed, { x, y })?.d ?? Infinity) > r + (h.width ?? 4) / 2);
+  if (strokes.length === p.sketch.strokes.length && paths.length === pathsOf(p.sketch).length) return null;
+  return patchPanel(m, id, (q) => ({ ...q, sketch: { ...q.sketch, strokes, ...(q.sketch.paths ? { paths } : {}) } }));
 }
 
 /** One new panel per picture, after `after`, each with the picture under an empty sketch. */

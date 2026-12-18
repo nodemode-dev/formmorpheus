@@ -11,6 +11,7 @@ import { defaultTransition, previousOf, TRANSITION_KINDS, MIN_TRANSITION } from 
 import type { Content, Movie, TransitionKind } from '../engine/types';
 import { importSize, setImportSize } from '../media/import-size';
 import { el, q, setClass, setHidden, setText } from './dom';
+import { colourSwatch, type ColourSwatch } from './colour';
 import { Popover, popRow, popSep, type PopRow } from './popover';
 import { toast } from './toast';
 import { t } from './i18n';
@@ -42,7 +43,7 @@ export class EdRows {
   private readonly trDirs = new Map<string, PopRow>();
   private readonly trLen: HTMLInputElement;
   private readonly trLenRow: HTMLElement;
-  private readonly trColor: HTMLInputElement;
+  private readonly trColor: ColourSwatch;
   private readonly trColorRow: HTMLElement;
   private readonly trSep: HTMLElement;
 
@@ -137,10 +138,11 @@ export class EdRows {
       this.trDirs.set(d, r);
       tp.appendChild(r.el);
     }
-    this.trColorRow = el<HTMLElement>('<label class="fm-pop-row fm-tr-field"><span class="fm-pop-label">Color</span><input class="fm-tr-color" type="color" value="#000000" aria-label="Dip color"></label>');
-    this.trColor = q<HTMLInputElement>(this.trColorRow, 'input');
-    this.trColor.addEventListener('input', () => { const v = this.trColor.value; this.patchTransition((t) => ({ ...t, color: v }), `trc-${this.ids()[0]}`); });
-    this.trColor.addEventListener('change', () => this.engine.endGesture());
+    this.trColorRow = el<HTMLElement>('<label class="fm-pop-row fm-tr-field"><span class="fm-pop-label">Color</span></label>');
+    this.trColor = colourSwatch({ value: '#000000', label: 'Dip color', className: 'fm-tr-color' });
+    this.trColorRow.append(this.trColor.el);
+    this.trColor.input.addEventListener('input', () => { const v = this.trColor.value; this.patchTransition((t) => ({ ...t, color: v }), `trc-${this.ids()[0]}`); });
+    this.trColor.input.addEventListener('change', () => this.engine.endGesture());
     this.trLenRow = el<HTMLElement>('<label class="fm-pop-row fm-tr-field"><span class="fm-pop-label">Frames</span><input class="fm-pop-input fm-tr-len" type="number" min="2" step="1" aria-label="Transition frames"></label>');
     this.trLen = q<HTMLInputElement>(this.trLenRow, 'input');
     this.trLen.addEventListener('change', () => {

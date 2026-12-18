@@ -10,6 +10,7 @@ import { EASES, type Content, type Ease, type TextStyle } from '../engine/types'
 import { ensureTextFont, fontCatalog } from '../media/fonts';
 import { embedLibraryFamily, inLibrary } from '../io/fonts-library';
 import { el, q, setClass, setHidden, setText } from './dom';
+import { colourSwatch } from './colour';
 import { textSel } from './text-sel';
 
 interface Ctl { sync(s: TextStyle): void }
@@ -90,13 +91,12 @@ export class TextFxPanes {
   }
 
   private color(host: HTMLElement, label: string, get: (s: TextStyle) => string | undefined, set: ((s: TextStyle, v: string) => TextStyle) | null, field: string, ...extra: HTMLElement[]): HTMLElement {
-    const input = el<HTMLInputElement>(`<input type="color" aria-label="${label}">`);
-    const sw = el<HTMLElement>('<label class="fm-tc-swatch"></label>');
-    sw.appendChild(input);
+    const sw = colourSwatch({ label, className: 'fm-tc-swatch' });
+    const input = sw.input;
     if (set) input.addEventListener('input', () => this.mutate((s) => set(s, input.value), field));
     input.addEventListener('change', () => this.end());
-    this.ctls.push({ sync: (s) => { const v = hex(get(s), '#000000'); if (input.value !== v) input.value = v; } });
-    return this.row(host, label, [sw, ...extra]);
+    this.ctls.push({ sync: (s) => { const v = hex(get(s), '#000000'); if (sw.value !== v) sw.value = v; } });
+    return this.row(host, label, [sw.el, ...extra]);
   }
 
   private select(host: HTMLElement, label: string, opts: Array<[string, string]>, get: (s: TextStyle) => string | undefined, set: ((s: TextStyle, v: string) => TextStyle) | null, field: string, blank = false): HTMLElement {
@@ -204,7 +204,7 @@ export class TextFxPanes {
     // outline of the span
     const sw = el<HTMLInputElement>('<input class="fm-tc-num" type="number" min="0" max="80" step="1" aria-label="Outline width in pixels">');
     this.color(host, 'Outline', (s) => val(s, 'stroke')?.color, null, 'stroke', sw);
-    const oc = q<HTMLInputElement>(host.lastElementChild as HTMLElement, 'input[type="color"]');
+    const oc = q<HTMLInputElement>(host.lastElementChild as HTMLElement, 'input[data-colour]');
     const outline = (): void => { const w = Math.max(0, Math.round(sw.valueAsNumber || 0)); this.run({ stroke: { color: oc.value, width: w } }, 'stroke'); };
     oc.addEventListener('input', () => { if (!(sw.valueAsNumber > 0)) sw.value = '4'; outline(); });
     sw.addEventListener('input', outline);

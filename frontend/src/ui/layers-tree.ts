@@ -8,6 +8,7 @@ import type { LayerFolder } from '../engine/types';
 import { el, q, setClass, setHidden, setTitle } from './dom';
 import { promptName } from './dialogs';
 import { layerPick } from './layer-pick';
+import { folderFold } from './folder-fold';
 import { t } from './i18n';
 import { icon } from './icons';
 import { openGroups } from './group-open';
@@ -52,7 +53,7 @@ export class LayersTree {
   /** Opened groups: shared with the Dream Timeline and Objects. */
   private readonly open = openGroups;
   /** Folders whose layers are folded away (the panel's own view, not saved). */
-  private readonly shutFolders = new Set<string>();
+  private readonly shutFolders = folderFold.shut;
   private queued = 0;
   /** A row being dragged: a layer's id, or `f:` and a folder's. `to.at` is the place in the target list without the dragged rows; `folder` the folder a top-level place is in. */
   private drag: { id: string; y0: number; pointer: number; on: boolean; to: { parent: string | null; at: number; folder?: string | null } | null } | null = null;
@@ -117,6 +118,7 @@ export class LayersTree {
     this.sizer();
     for (const ev of ['movie', 'selection', 'time', 'projects'] as const) engine.on(ev, () => this.schedule());
     layerPick.on(() => this.schedule());
+    folderFold.on(() => this.schedule());
     openGroups.on(() => this.schedule());
   }
 
@@ -168,8 +170,7 @@ export class LayersTree {
     if (act === 'eye') { const on = flip('hidden'); this.engine.run(on ? 'Hide Folder' : 'Show Folder', (mv) => setFolderLayers(mv, fid, 'hidden', on)); return; }
     if (act === 'lock') { const on = flip('locked'); this.engine.run(on ? 'Lock Folder' : 'Unlock Folder', (mv) => setFolderLayers(mv, fid, 'locked', on)); return; }
     if (act === 'pin') { const on = flip('pinned'); this.engine.view((mv) => setFolderLayers(mv, fid, 'pinned', on)); this.schedule(); return; }
-    if (this.shutFolders.has(fid)) this.shutFolders.delete(fid); else this.shutFolders.add(fid);
-    this.schedule();
+    folderFold.toggle(fid);
   }
 
   private nodeOf(target: EventTarget | null): LayerNode | null {
@@ -240,8 +241,7 @@ export class LayersTree {
     const f = fid && this.engine.movie ? folderById(this.engine.movie, fid) : null;
     if (f && !(e.target as HTMLElement).closest('[data-act]')) {
       // the first click of the double-click folded it: open it again
-      this.shutFolders.delete(f.id);
-      this.schedule();
+      folderFold.set(f.id, false);
       void promptName(t('Rename Folder'), f.name).then((name) => { if (name) this.engine.run('Rename Folder', (m) => renameFolder(m, f.id, name)); });
       return;
     }
@@ -413,7 +413,7 @@ export class LayersTree {
     if (!to.parent) {
       const folder = to.folder ?? null;
       if (same && to.at === from && (own.list[from].folder ?? null) === folder) return;
-      if (folder) this.shutFolders.delete(folder);
+      if (folder) folderFold.set(folder, false);
       this.engine.run('Move Layer', (mv) => (same ? placeLayer(mv, d.id, to.at, folder) : placeLayer(moveLayerTo(mv, d.id, null, to.at), d.id, to.at, folder)));
       return;
     }
@@ -549,6 +549,9 @@ export class LayersTree {
       }
       place(row);
       this.patchRow(row, n, active, inFolder ? 1 : 0);
+      // a folder's layers carry its color as a band at their start, as in Channels and the Sequencer
+      const fhl = inFolder ? inFolder.color ?? 'plain' : '';
+      if ((row.dataset.fhl ?? '') !== fhl) { if (fhl) row.dataset.fhl = fhl; else delete row.dataset.fhl; }
     }
     for (const [id, row] of this.rows) if (!seen.has(id)) { row.remove(); this.rows.delete(id); }
     // the drop line stays the list's last child, after every row

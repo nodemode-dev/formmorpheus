@@ -138,6 +138,16 @@ function vectorDef(c: Obj, kind: string): void {
   const v = isObj(c.vec) ? c.vec : {};
   const color = (x: unknown): string => (typeof x === 'string' && /^#[0-9a-f]{3,8}$/i.test(x) ? x : '#000000');
   const alpha = (o: Obj): void => { if (o.alpha === undefined) return; const a = num(o.alpha, 1); if (a >= 1) delete o.alpha; else o.alpha = Math.max(0, a); };
+  // palette links (0.89.0): a whole number of a style; anything else falls back to the item's own color
+  const link = (o: Obj, k: string): void => { if (o[k] === undefined) return; const n = o[k]; if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) delete o[k]; };
+  const grad = (g: unknown): Obj | null => {
+    if (!isObj(g) || (g.type !== 'linear' && g.type !== 'radial')) return null;
+    const stops = arr(g.stops).filter(isObj).map((s) => ({ at: Math.max(0, Math.min(1, num(s.at, 0))), color: color(s.color) })).sort((a, b) => a.at - b.at).slice(0, 32);
+    if (stops.length < 2) return null;
+    const out: Obj = { type: g.type, x1: num(g.x1, 0), y1: num(g.y1, 0.5), x2: num(g.x2, 1), y2: num(g.y2, 0.5), stops };
+    if (g.type === 'radial' && typeof g.fx === 'number' && typeof g.fy === 'number' && Number.isFinite(g.fx) && Number.isFinite(g.fy)) { out.fx = g.fx; out.fy = g.fy; }
+    return out;
+  };
   const frames = arr(v.frames).filter(isObj).map((f) => {
     fillId(f, 'vf');
     f.hold = Math.max(1, Math.round(num(f.hold, 1)));
@@ -153,6 +163,7 @@ function vectorDef(c: Obj, kind: string): void {
       if (s.closed !== true) delete s.closed;
       if (s.guide !== true) delete s.guide;
       alpha(s);
+      link(s, 'style');
       return s;
     });
     f.fills = arr(f.fills).filter(isObj).filter((x) => typeof x.d === 'string' && x.d.length > 0).map((x) => {
@@ -160,6 +171,7 @@ function vectorDef(c: Obj, kind: string): void {
       x.color = color(x.color);
       if (x.rule !== 'nonzero') delete x.rule;
       alpha(x);
+      link(x, 'style');
       return x;
     });
     // editable paths (0.56.0): points with finite numbers only; a path with no point is dropped
@@ -173,6 +185,9 @@ function vectorDef(c: Obj, kind: string): void {
         if (p.fill !== undefined) p.fill = color(p.fill);
         if (p.width !== undefined) p.width = Math.max(0.1, num(p.width, 4));
         alpha(p);
+        link(p, 'lineStyle');
+        link(p, 'fillStyle');
+        if (p.grad !== undefined) { const g = grad(p.grad); if (g) p.grad = g; else delete p.grad; }
         if (p.keys !== undefined) {
           const n = (p.pts as Obj[]).length;
           p.keys = arr(p.keys).filter(isObj).map((k) => ({ ...k, frame: Math.max(0, Math.round(num(k.frame, 0))), pts: anchors(k.pts) })).filter((k) => (k.pts as Obj[]).length === n);
@@ -195,7 +210,26 @@ function vectorDef(c: Obj, kind: string): void {
   for (const f of frames) for (const list of [f.strokes, f.fills, f.paths]) for (const x of arr(list).filter(isObj)) if (typeof x.obj !== 'string' || !x.obj) delete x.obj;
   const base: Obj = {};
   if (isObj(v.base)) for (const k of ['hidden', 'locked']) if (v.base[k] === true) base[k] = true;
-  c.vec = { frames: frames.length ? frames : [{ id: 'vf-0', hold: 1, fills: [], strokes: [] }], ...(layers.length ? { layers } : {}), ...(Object.keys(base).length ? { base } : {}) };
+  // the palette (0.89.0): each style a unique whole number with a color; settings numbers or colors; a kind this build
+  // lacks is kept (it paints as its color) so a newer file comes back whole
+  const seen = new Set<number>();
+  const palette = arr(v.palette).filter(isObj).filter((s) => typeof s.n === 'number' && Number.isInteger(s.n) && (s.n as number) >= 0 && !seen.has(s.n as number) && (seen.add(s.n as number), true)).slice(0, 512).map((s) => {
+    const o: Obj = { n: s.n, name: typeof s.name === 'string' ? s.name.slice(0, 80) : '', color: color(s.color) };
+    if (s.alpha !== undefined) { const a = num(s.alpha, 1); if (a < 1) o.alpha = Math.max(0, a); }
+    if (typeof s.kind === 'string' && s.kind && s.kind !== 'solid') o.kind = s.kind.slice(0, 40);
+    if (isObj(s.p)) {
+      const p: Obj = {};
+      for (const [k, val] of Object.entries(s.p)) if ((typeof val === 'number' && Number.isFinite(val)) || (typeof val === 'string' && /^#[0-9a-f]{3,8}$/i.test(val))) p[k] = val;
+      if (Object.keys(p).length) o.p = p;
+    }
+    const g = grad(s.grad);
+    if (g) o.grad = g;
+    const art = arr(s.art).filter(isObj).filter((a) => typeof a.d === 'string' && a.d.length > 0).slice(0, 200).map((a) => ({ d: (a.d as string).slice(0, 200000), color: color(a.color) }));
+    if (art.length) o.art = art;
+    return o;
+  });
+  if (palette.length && !seen.has(0)) palette.unshift({ n: 0, name: '', color: '#ffffff', alpha: 0 });
+  c.vec = { frames: frames.length ? frames : [{ id: 'vf-0', hold: 1, fills: [], strokes: [] }], ...(layers.length ? { layers } : {}), ...(Object.keys(base).length ? { base } : {}), ...(palette.length ? { palette } : {}) };
 }
 
 /** A character's own fields are checked; fields a newer build added stay as they are and are written back. */

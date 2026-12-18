@@ -3,6 +3,7 @@
 import type { FeatureKit } from '../feature-kit';
 import { editFrame, frameSvg, insertDrawing, vecIndexAt, vecStarts, withDoc } from '../../engine/vector';
 import { srcFrame } from '../../engine/retime';
+import { paletteAt } from '../../engine/vector-palette';
 import type { Content } from '../../engine/types';
 import type { VecObjLayer, VectorDoc } from '../../engine/vector-types';
 import { addObjLayer, assignItems, groupPick, nestObj, nextObjName, objLayers, patchBase, patchObj, removeObj, shiftObj, ungroupObj } from '../../engine/vector-objects';
@@ -17,6 +18,7 @@ import { t } from '../../ui/i18n';
 import { toast } from '../../ui/toast';
 import { platform } from '../../platform';
 import '../../styles/vector.css';
+import '../../styles/vector-dock.css';
 
 export interface VectorKit {
   editor: VectorEditor;
@@ -95,7 +97,7 @@ export function installVector(kit: FeatureKit): VectorKit {
         if (!c || !c.vec || !m) return;
         const src = srcFrame(c, engine.frame - c.start), i = vecIndexAt(c.vec, src);
         if (i < 0) return;
-        const blob = new Blob([frameSvg(c.vec.frames[i], m, src - vecStarts(c.vec)[i], c.vec)], { type: 'image/svg+xml' });
+        const blob = new Blob([frameSvg(c.vec.frames[i], m, src - vecStarts(c.vec)[i], c.vec, paletteAt(c, engine.frame - c.start))], { type: 'image/svg+xml' });
         const name = `${c.name || 'Drawing'} ${i + 1}.svg`;
         platform.files.download(blob, name);
         toast(t('{file} saved.').replace('{file}', name), 'info', { ms: 2000 });

@@ -682,9 +682,7 @@ body.narrow-options { --cv-options-h: 32px; }
 .cv-type-editor.is-mask { background: var(--type-mask-tint) !important; }
 .cv-type-editor.is-bidi { unicode-bidi: plaintext; }
 /* The options bar's colour swatch (1.50.4). */
-.cv-opt-color input[type="color"] { width: 26px; height: 20px; padding: 0; border: 1px solid var(--border-light); border-radius: var(--radius-sm); background: none; cursor: pointer; }
-.cv-opt-color input[type="color"]::-webkit-color-swatch-wrapper { padding: 1px; }
-.cv-opt-color input[type="color"]::-webkit-color-swatch { border: 0; border-radius: var(--radius-xs); }
+.cv-opt-color .fm-cs { width: 26px; height: 20px; padding: 1px; border: 1px solid var(--border-light); border-radius: var(--radius-sm); background: none; cursor: pointer; }
 
 /* The video timeline under the canvas (1.59.3, DEV_PLAN 25.2): a fixed height, so
    scrubbing and dragging change nothing around it; clips and the playhead move by transform alone. */

@@ -69,6 +69,7 @@ const ICONS: Record<KeyKind, string> = {
   shape: svg('<rect x="3.5" y="9.5" width="9" height="9" rx="1.5"/><circle cx="15.5" cy="8.5" r="5"/>'),
   time: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/><path d="M3.5 19.5l3-2M20.5 19.5l-3-2" opacity=".6"/>'),
   textanim: svg('<path d="M4.5 18.5l4-12 4 12M6 14.5h5"/><path d="M15.5 8.5h4M15.5 12.5h4M15.5 16.5h2.5" opacity=".7"/>'),
+  palette: svg('<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.3-1.6-1.3-2.8 0-1 .8-1.6 1.8-1.6h2.2a4 4 0 0 0 4-4C20.5 6.6 16.7 3.5 12 3.5z"/><circle cx="7.8" cy="11" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7.3" r="1.2" fill="currentColor"/><circle cx="15" cy="7.8" r="1.2" fill="currentColor"/>'),
 };
 
 const ch = (
@@ -265,6 +266,14 @@ export const KEY_KINDS: KindSpec[] = [
     channels: [ch('src', 'Source frame', 'Src', 0, 20000, 1, '', 1, 0)],
   },
   {
+    // Vector only: palette style colors keyed over time, three channels per style made on demand (engine/vector-palette.ts)
+    kind: 'palette',
+    label: 'Palette',
+    group: 'shape',
+    icon: ICONS.palette,
+    channels: [],
+  },
+  {
     // Shape, Solid and an Adjustment's mask: its card is the Shape panel (ui/shape-panel.ts)
     kind: 'shape',
     label: 'Shape',
@@ -313,9 +322,22 @@ export function boneSpec(id: string): ChannelSpec {
   return ch(id, m ? `Bone ${m[1]}` : id, m ? `B${m[1]}` : id, -3600, 3600, 0.1, 'deg', 1, 0);
 }
 
-/** The spec of one channel of a kind; bone channels are made on demand. */
+/** Spec of a Palette lane channel: style n's red, green or blue ("s3R" reads "Style 3 red"), 0 to 1 shown as 0 to 255. */
+export function paletteSpec(id: string): ChannelSpec {
+  const m = /^s(\d+)([RGB])$/.exec(id);
+  const part = m ? ({ R: 'red', G: 'green', B: 'blue' } as const)[m[2] as 'R' | 'G' | 'B'] : '';
+  return { ...ch(id, m ? `Style ${m[1]} ${part}` : id, m ? `S${m[1]} ${m[2]}` : id, 0, 1, 0.01, '', 255, 0), ...(m && m[2] === 'R' ? { swatch: `s${m[1]}` } : {}) };
+}
+
+/** Kinds whose channels are made on demand from their ids (a bone, a palette style). */
+export function dynamicSpec(kind: KeyKind): ((id: string) => ChannelSpec) | null {
+  return kind === 'bones' ? boneSpec : kind === 'palette' ? paletteSpec : null;
+}
+
+/** The spec of one channel of a kind; bone and palette channels are made on demand. */
 export function channelSpec(kind: KeyKind, id: string): ChannelSpec | undefined {
-  return kind === 'bones' ? boneSpec(id) : kindSpec(kind).channels.find((s) => s.id === id);
+  const dyn = dynamicSpec(kind);
+  return dyn ? dyn(id) : kindSpec(kind).channels.find((s) => s.id === id);
 }
 
 export function laneOf(c: Content, kind: KeyKind): KeyLane | null {
@@ -376,7 +398,8 @@ export function warpChannelIds(n: number, rows = n): string[] {
 
 /** The channels a lane shows and keys: all of them, except a Warp lane only has its own mesh's nodes. */
 export function laneChannels(lane: KeyLane): ChannelSpec[] {
-  if (lane.kind === 'bones') return Object.keys(lane.channels).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(boneSpec);
+  const dyn = dynamicSpec(lane.kind);
+  if (dyn) return Object.keys(lane.channels).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(dyn);
   const spec = kindSpec(lane.kind).channels;
   if (lane.kind === 'shape') return spec.filter((s) => lane.channels[s.id]?.length);
   if (lane.kind !== 'warp') return spec.some((s) => s.demand) ? spec.filter((s) => !s.demand || lane.channels[s.id]?.length) : spec;
@@ -512,7 +535,7 @@ export function evalChannel(keys: Key[], frame: number): number | null {
 export function evalLane(c: Content, lane: KeyLane, frame: number): Record<string, number> {
   const out = baseValues(c, lane.kind);
   const spec = kindSpec(lane.kind);
-  for (const s of lane.kind === 'bones' ? laneChannels(lane) : spec.channels) {
+  for (const s of dynamicSpec(lane.kind) ? laneChannels(lane) : spec.channels) {
     const keys = lane.channels[s.id];
     if (keys && keys.length) {
       const v = evalChannel(keys, frame);

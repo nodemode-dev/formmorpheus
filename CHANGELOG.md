@@ -2,6 +2,24 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.89.0 · 2026-12-18
+
+Issue #103 from the FormAI Discord, Bug 2.2 from the bug-report channel, and the tester's notes on the Vector studio and colours.
+
+### Added
+- Palette styles for vector drawings. Each drawing has numbered swatches in a Palette panel: pick one before you paint, and editing a swatch later recolours every stroke and fill that uses it, across every drawing of the block, in one step. A swatch's colour can be keyed over time.
+- Custom fills, strokes and styles: linear and radial gradients, checker, stripe, dot and noise patterns, tapered, rough, dashed, zigzag, wavy and calligraphic brush strokes, and stamps (dots, stars, sparkles, hearts, leaves, diamonds, flowers, drops, or any vector drawing) repeated along a line. They work on brush strokes, pen and line paths, fills and shapes, and look the same in SVG, PNG and video exports.
+- Gradient points you can edit: a stop bar to add, move, recolour and remove stops, and handles on the Stage for a linear gradient's ends and a radial gradient's centre, radius and focus.
+- The Vector studio is a full workspace: Palette, Style, Stroke, Shapes, Arrange, Drawings, Onion Skin, In-betweens and Objects panels dock beside the Stage, and nothing hides behind a More menu any more.
+- A colour picker in the app, from FormVis: a colour wheel, a field and strip in HSB, RGB or Lab, sliders, hex, alpha, an eyedropper, recent colours and saved swatches. Every colour field uses it, so Linux no longer opens GNOME's Select Color dialog.
+- The Board's pen has smoothing, the Board has line, rectangle, ellipse, polygon and star tools, and Duplicate Panel (Ctrl or Cmd+D, the panel's right-click menu or the Movie menu) copies the picked panels.
+- Folders show in the timeline: a tinted folder row with a fold in Channels and the Sequencer, its layers with the folder's colour band, and a Folder Color menu.
+
+### Fixed
+- Animated point keys on the Frames timeline can be picked together with a lasso, Shift or Ctrl, moved, Alt-stretched, eased, copied and deleted, on the Stage and in Edit Drawing (Bug 2.2).
+- Pasting or duplicating a vector block kept only its drawings, losing its object layers and base layer switches.
+- Scrolling the Sequencer no longer rewrites the track header icons on every frame.
+
 ## 0.88.1 · 2026-12-17
 
 From the FormAI Discord bug-report channel (Batch 2, Bug 2.1).

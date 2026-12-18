@@ -5,6 +5,7 @@ import type { Content, TextStyle } from '../engine/types';
 import { ensureTextFont, familyFaces, fontCatalog, previewFont, unregisterFont } from '../media/fonts';
 import { embedLibraryFamily, inLibrary, removeFamily } from '../io/fonts-library';
 import { ColourPanel } from './colour-panel';
+import { colourSwatch, type ColourSwatch } from './colour';
 import { confirmAction } from './dialogs';
 import { t } from './i18n';
 import { popRow } from './popover';
@@ -56,7 +57,7 @@ export class TextCard {
   private readonly caps = new Map<string, HTMLButtonElement>();
   private readonly kerns = new Map<string, HTMLButtonElement>();
   private readonly flags = new Map<string, HTMLButtonElement>();
-  private readonly strokeColor: HTMLInputElement;
+  private readonly strokeColor: ColourSwatch;
   private readonly strokeW: HTMLInputElement;
   private readonly wrapW: HTMLInputElement;
   private readonly wrapAuto: HTMLButtonElement;
@@ -83,7 +84,7 @@ export class TextCard {
         <div class="fm-tc-row"><span>Align</span><div class="fm-tc-seg" data-g="align"></div></div>
         <div class="fm-tc-row"><span>Case</span><div class="fm-tc-seg" data-g="caps"></div></div>
         <div class="fm-tc-row"><span>Lines</span><div class="fm-tc-seg" data-g="lines"></div></div>
-        <div class="fm-tc-row"><span>Outline</span><label class="fm-tc-swatch"><input type="color" data-f="strokeColor" aria-label="Outline color"></label><input class="fm-tc-num" type="number" min="0" max="80" step="1" data-f="strokeW" aria-label="Outline width in pixels"></div>
+        <div class="fm-tc-row"><span>Outline</span><i data-f="strokeColor"></i><input class="fm-tc-num" type="number" min="0" max="80" step="1" data-f="strokeW" aria-label="Outline width in pixels"></div>
         <div class="fm-tc-row"><span>Wrap</span><input class="fm-tc-num fm-tc-wide" type="number" min="20" max="8000" step="10" data-f="wrapW" aria-label="Wrap width in pixels"><button class="fm-tc-mini" type="button" data-f="wrapAuto">Auto</button></div>
       </div>
       </div>
@@ -97,7 +98,8 @@ export class TextCard {
     remove.el.addEventListener('click', () => { const f = this.menuFamily; this.fontMenu.hide(); if (f) void this.removeFont(f); });
     this.fontMenu.body.appendChild(remove.el);
     this.hex = q(root, '.fm-tc-hex');
-    this.strokeColor = q<HTMLInputElement>(root, '[data-f="strokeColor"]');
+    this.strokeColor = colourSwatch({ label: 'Outline color', className: 'fm-tc-swatch' });
+    q(root, '[data-f="strokeColor"]').replaceWith(this.strokeColor.el);
     this.strokeW = q<HTMLInputElement>(root, '[data-f="strokeW"]');
     this.wrapW = q<HTMLInputElement>(root, '[data-f="wrapW"]');
     this.wrapAuto = q<HTMLButtonElement>(root, '[data-f="wrapAuto"]');
@@ -212,8 +214,8 @@ export class TextCard {
       const w = Math.max(0, Math.round(this.strokeW.valueAsNumber || 0));
       this.commit({ stroke: w > 0 ? { color: this.strokeColor.value, width: w } : undefined }, 'stroke');
     };
-    this.strokeColor.addEventListener('input', () => { if (this.strokeW.valueAsNumber > 0) stroke(); else { this.strokeW.value = '4'; stroke(); } });
-    this.strokeColor.addEventListener('change', () => this.endGesture());
+    this.strokeColor.input.addEventListener('input', () => { if (this.strokeW.valueAsNumber > 0) stroke(); else { this.strokeW.value = '4'; stroke(); } });
+    this.strokeColor.input.addEventListener('change', () => this.endGesture());
     this.strokeW.addEventListener('input', stroke);
     this.strokeW.addEventListener('change', () => this.endGesture());
     this.wrapW.addEventListener('input', () => { const v = this.wrapW.valueAsNumber; if (Number.isFinite(v) && v >= 20) this.commit({ boxW: Math.round(v) }, 'boxW'); });

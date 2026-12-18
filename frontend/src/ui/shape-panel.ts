@@ -11,6 +11,7 @@ import type { ShapeDef, ShapePaint, ShapeStroke, ShapeType } from '../engine/sha
 import type { Content } from '../engine/types';
 import { newKeyState } from './action-menu';
 import { el, q, setClass, setHidden, setText } from './dom';
+import { colourPickerOpen, colourSwatch, type ColourSwatch } from './colour';
 import { Popover } from './popover';
 import '../styles/shape.css';
 
@@ -45,9 +46,9 @@ export class ShapePanel {
   private readonly alignSeg = new Map<string, HTMLButtonElement>();
   private readonly capSeg = new Map<string, HTMLButtonElement>();
   private readonly joinSeg = new Map<string, HTMLButtonElement>();
-  private readonly fillColor: HTMLInputElement;
-  private readonly strokeColor: HTMLInputElement;
-  private readonly stops: Array<{ wrap: HTMLElement; color: HTMLInputElement; del: HTMLButtonElement; key: HTMLButtonElement }> = [];
+  private readonly fillColor: ColourSwatch;
+  private readonly strokeColor: ColourSwatch;
+  private readonly stops: Array<{ wrap: HTMLElement; color: ColourSwatch; del: HTMLButtonElement; key: HTMLButtonElement }> = [];
   private readonly addStop: HTMLButtonElement;
   private readonly note: HTMLElement;
   private readonly closed: HTMLButtonElement;
@@ -70,13 +71,13 @@ export class ShapePanel {
         </div>
         <div class="fm-tc-pane" data-pane="fill" hidden>
           <div class="fm-tc-row"><span>Fill</span><div class="fm-tc-seg fm-tc-seg-wide" data-g="fill"></div></div>
-          <div class="fm-tc-row" data-r="fillcolor"><span>Color</span><label class="fm-tc-swatch"><input type="color" data-f="fillColor" aria-label="Fill color"></label><span class="fm-shp-keyc"></span></div>
+          <div class="fm-tc-row" data-r="fillcolor"><span>Color</span><i data-f="fillColor"></i><span class="fm-shp-keyc"></span></div>
           <div class="fm-shp-stops" data-g="stops"></div>
           <div class="fm-tc-row" data-r="addstop"><span>Stops</span><button class="fm-tc-mini" type="button" data-f="addStop">Add stop</button></div>
           <div class="fm-shp-rows" data-rows="fill"></div>
         </div>
         <div class="fm-tc-pane" data-pane="stroke" hidden>
-          <div class="fm-tc-row"><span>Color</span><label class="fm-tc-swatch"><input type="color" data-f="strokeColor" aria-label="Stroke color"></label><span class="fm-shp-keyc"></span></div>
+          <div class="fm-tc-row"><span>Color</span><i data-f="strokeColor"></i><span class="fm-shp-keyc"></span></div>
           <div class="fm-shp-rows" data-rows="stroke"></div>
           <div class="fm-tc-row"><span>Align</span><div class="fm-tc-seg fm-tc-seg-wide" data-g="align"></div></div>
           <div class="fm-tc-row"><span>Caps</span><div class="fm-tc-seg fm-tc-seg-wide" data-g="cap"></div></div>
@@ -101,8 +102,10 @@ export class ShapePanel {
     this.maskBtn = q<HTMLButtonElement>(root, '[data-f="mask"]');
     this.maskInvert = q<HTMLButtonElement>(root, '[data-f="invert"]');
     this.maskHost = q(root, '[data-g="mask"]');
-    this.fillColor = q<HTMLInputElement>(root, '[data-f="fillColor"]');
-    this.strokeColor = q<HTMLInputElement>(root, '[data-f="strokeColor"]');
+    this.fillColor = colourSwatch({ label: 'Fill color', className: 'fm-tc-swatch' });
+    this.strokeColor = colourSwatch({ label: 'Stroke color', className: 'fm-tc-swatch' });
+    q(root, '[data-f="fillColor"]').replaceWith(this.fillColor.el);
+    q(root, '[data-f="strokeColor"]').replaceWith(this.strokeColor.el);
     this.addStop = q<HTMLButtonElement>(root, '[data-f="addStop"]');
 
     const tabBar = q(root, '.fm-tc-tabs');
@@ -134,23 +137,24 @@ export class ShapePanel {
       const host = q(root, `[data-rows="${tab}"]`);
       for (const id of rowsFor[tab]) host.appendChild(this.makeRow(id).wrap);
     }
-    this.fillColor.addEventListener('input', () => this.color('fill', this.fillColor.value));
-    this.fillColor.addEventListener('change', () => this.end());
-    this.strokeColor.addEventListener('input', () => this.color('stroke', this.strokeColor.value));
-    this.strokeColor.addEventListener('change', () => this.end());
+    this.fillColor.input.addEventListener('input', () => this.color('fill', this.fillColor.value));
+    this.fillColor.input.addEventListener('change', () => this.end());
+    this.strokeColor.input.addEventListener('input', () => this.color('stroke', this.strokeColor.value));
+    this.strokeColor.input.addEventListener('change', () => this.end());
 
     // gradient stops: colour, position (keyable) and remove
     const stopHost = q(root, '[data-g="stops"]');
     for (let i = 0; i < MAX_STOPS; i++) {
-      const wrap = el<HTMLElement>(`<div class="fm-shp-stop"><label class="fm-tc-swatch"><input type="color" aria-label="Stop color"></label><span class="fm-shp-stopat"></span><button class="fm-shp-key fm-shp-stopkey" type="button" title="Animate this color" aria-label="Animate this color" aria-pressed="false">${DIAMOND}</button><button class="fm-tc-mini fm-shp-del" type="button" title="Remove stop" aria-label="Remove stop">x</button></div>`);
-      const color = q<HTMLInputElement>(wrap, 'input[type="color"]');
+      const wrap = el<HTMLElement>(`<div class="fm-shp-stop"><i class="fm-shp-stopsw"></i><span class="fm-shp-stopat"></span><button class="fm-shp-key fm-shp-stopkey" type="button" title="Animate this color" aria-label="Animate this color" aria-pressed="false">${DIAMOND}</button><button class="fm-tc-mini fm-shp-del" type="button" title="Remove stop" aria-label="Remove stop">x</button></div>`);
+      const color = colourSwatch({ label: 'Stop color', className: 'fm-tc-swatch' });
+      q(wrap, '.fm-shp-stopsw').replaceWith(color.el);
       const key = q<HTMLButtonElement>(wrap, '.fm-shp-stopkey');
       const del = q<HTMLButtonElement>(wrap, '.fm-shp-del');
       const at = q(wrap, '.fm-shp-stopat');
       at.appendChild(this.makeRow(`o${i}`, true).wrap);
       // written as three channels: a saved color, or a key when the stop's color is animated
-      color.addEventListener('input', () => { const [r, g, b] = rgbOf(color.value); this.write({ [`g${i}R`]: r, [`g${i}G`]: g, [`g${i}B`]: b }); });
-      color.addEventListener('change', () => this.end());
+      color.input.addEventListener('input', () => { const [r, g, b] = rgbOf(color.value); this.write({ [`g${i}R`]: r, [`g${i}G`]: g, [`g${i}B`]: b }); });
+      color.input.addEventListener('change', () => this.end());
       key.addEventListener('click', (e) => { this.toggleStopKey(i, e.altKey); });
       del.addEventListener('click', () => { this.edit('Remove gradient stop', (d) => this.removeStop(d, i)); this.end(); });
       this.stops.push({ wrap, color, del, key });
@@ -385,14 +389,14 @@ export class ShapePanel {
     show('gcx', kind === 'radial');
     show('gcy', kind === 'radial');
     const hex = hexOf(v.fillR, v.fillG, v.fillB);
-    if (document.activeElement !== this.fillColor && this.fillColor.value !== hex) this.fillColor.value = hex;
+    if (!colourPickerOpen(this.fillColor.el) && this.fillColor.value !== hex) this.fillColor.value = hex;
     const shex = hexOf(v.strokeR, v.strokeG, v.strokeB);
-    if (document.activeElement !== this.strokeColor && this.strokeColor.value !== shex) this.strokeColor.value = shex;
+    if (!colourPickerOpen(this.strokeColor.el) && this.strokeColor.value !== shex) this.strokeColor.value = shex;
     const stops = d.fill?.stops && d.fill.stops.length >= 2 ? d.fill.stops : defaultStops(d.fill?.color);
     this.stops.forEach((s, i) => {
       setHidden(s.wrap, !grad || i >= stops.length);
       const shown = i < stops.length ? hexOf(v[`g${i}R`], v[`g${i}G`], v[`g${i}B`]) : '';
-      if (shown && document.activeElement !== s.color && s.color.value !== shown) s.color.value = shown;
+      if (shown && !colourPickerOpen(s.color.el) && s.color.value !== shown) s.color.value = shown;
       const kd = !!c && ['R', 'G', 'B'].some((k) => isKeyed(c, `g${i}${k}`));
       setClass(s.key, 'is-keyed', kd);
       s.key.setAttribute('aria-pressed', String(kd));

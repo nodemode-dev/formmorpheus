@@ -13,6 +13,7 @@ import { parseTime, timecode } from '../engine/time';
 import { askSaveFile, canAskSaveFile, downloadBlob, folderWritable, keepExportFolder, keptExportFolder, writeSavedFile } from '../io/api';
 import { canPickFolder, pickDestination, saveFileTo, saveFramesTo, type Dest } from './export-where';
 import { Dialog } from './dialogs';
+import { colourSwatch } from './colour';
 import { ExportExtras } from './export-extra';
 import { askMissingFonts, substitutedFonts } from './fonts-missing';
 import { el, q, setClass, setDisabled, setHidden, setStyleVar, setText, setTitle } from './dom';
@@ -202,7 +203,7 @@ export class ExportDialog {
   private dir: FileSystemDirectoryHandle | null = null;
   private readonly exactFrames = el<HTMLInputElement>('<input type="checkbox" aria-label="One GIF frame for every movie frame">');
   private readonly palOn = el<HTMLInputElement>('<input type="checkbox" aria-label="Custom palette">');
-  private readonly palPick = el<HTMLInputElement>('<input type="color" class="fm-ex-pick" value="#ff6a00" aria-label="Add a palette color">');
+  private readonly palPick = colourSwatch({ value: '#ff6a00', label: 'Add a palette color', className: 'fm-ex-pick' });
   private readonly palAdd = el<HTMLButtonElement>('<button class="cv-btn" type="button">Add color</button>');
   private readonly palChips = el<HTMLElement>('<div class="fm-ex-chips"></div>');
   private preview!: ExportPreview;
@@ -517,7 +518,7 @@ export class ExportDialog {
     const inten = el<HTMLElement>('<div class="fm-ex-slide"></div>');
     inten.append(this.intensity, this.intensityValue);
     const pal = el<HTMLElement>('<div class="fm-ex-pal"></div>');
-    pal.append(this.palette, this.palPick, this.palAdd);
+    pal.append(this.palette, this.palPick.el, this.palAdd);
     const chipsRow = this.row('chips', '', this.palChips);
     const F = this.formBox;
     // extras.rows: 0 Delivery head, 1 to 2 presets, then frame rate, scale, reframe, focus x / y (3 to 7), watermark (8 to 13),

@@ -2,7 +2,10 @@
 // make. Pure, no DOM. The Bezier geometry is ported from FormPath (nodemode-dev/formpath, engine/geometry.ts,
 // Apache-2.0, the same owner), cut down to what a drawing needs.
 import { uid } from './model';
-import type { VecAnchor, VecFrame, VecGradient, VecPath } from './vector-types';
+import type { VecAnchor, VecFrame, VecGradient, VecPath, VecStroke } from './vector-types';
+import type { Pal } from './vector-palette';
+import { drawStyledStroke, fillArea, linked, plainPaint, type Box } from './vector-style-draw';
+import { styleKind } from './vector-style-kinds';
 
 export interface P { x: number; y: number }
 export type Seg = [P, P, P, P];
@@ -237,7 +240,7 @@ export function movePaths(f: VecFrame, ids: Set<string>, dx: number, dy: number)
 /** A canvas gradient for a path's gradient fill. */
 export function gradientOf(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, g: VecGradient): CanvasGradient {
   const out = g.type === 'radial'
-    ? ctx.createRadialGradient(g.x1, g.y1, 0, g.x1, g.y1, Math.max(1, Math.hypot(g.x2 - g.x1, g.y2 - g.y1)))
+    ? ctx.createRadialGradient(g.fx ?? g.x1, g.fy ?? g.y1, 0, g.x1, g.y1, Math.max(1, Math.hypot(g.x2 - g.x1, g.y2 - g.y1)))
     : ctx.createLinearGradient(g.x1, g.y1, g.x2, g.y2);
   for (const s of g.stops) out.addColorStop(Math.max(0, Math.min(1, s.at)), s.color);
   return out;
@@ -257,17 +260,54 @@ export function pathCache(p: VecPath, pts: VecAnchor[]): Path2D {
   return path;
 }
 
-/** Draws a frame's paths: the fill of a closed one, then its line. `tint` paints both in one colour. */
-export function drawPaths(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, paths: VecPath[], tint?: string, at?: (p: VecPath) => VecAnchor[]): void {
+const boxes = new WeakMap<VecAnchor[], { closed: boolean; b: Box | null }>();
+/** The box of a path's points as drawn (kept while the points are the same array), for a style's gradient. */
+export function pathBoxOf(p: VecPath, pts: VecAnchor[]): Box | null {
+  const hit = boxes.get(pts);
+  if (hit && hit.closed === p.closed) return hit.b;
+  const b = pathBox(pts, p.closed);
+  boxes.set(pts, { closed: p.closed, b });
+  return b;
+}
+
+const lines = new WeakMap<VecAnchor[], { key: string; st: VecStroke }>();
+/** A path's line as an even brush stroke along it, for a style that gives lines a profile or stamps. */
+export function pathAsStroke(p: VecPath, pts: VecAnchor[]): VecStroke {
+  const w = p.width ?? 4, key = `${w}|${p.closed}|${p.id}`;
+  const hit = lines.get(pts);
+  if (hit && hit.key === key) return hit.st;
+  const flat = flattenPath(pts, p.closed, 0.5);
+  const st: VecStroke = { id: p.id, pts: flat.flatMap((q) => [q.x, q.y, 1]), color: p.stroke ?? '#000000', size: w, thin: 0, ...(p.closed && flat.length > 2 ? { closed: true as const } : {}) };
+  lines.set(pts, { key, st });
+  return st;
+}
+
+/**
+ * Draws a frame's paths: the fill, then the line. `tint` paints both in one colour. A path linked to palette styles
+ * (`pal`) takes them: a fill style fills its inside (an open path's too, closed by a straight edge as SVG does), and a
+ * line style with a profile or stamps draws its line as a brush stroke would.
+ */
+export function drawPaths(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, paths: VecPath[], tint?: string, at?: (p: VecPath) => VecAnchor[], pal?: Pal): void {
   const base = ctx.globalAlpha;
   for (const p of paths) {
     const pts = at ? at(p) : p.pts;
     if (pts.length < 2) continue;
     const path = pathCache(p, pts);
     ctx.globalAlpha = base * (p.alpha ?? 1);
-    if (p.closed && p.fill) { ctx.fillStyle = tint ?? (p.grad ? gradientOf(ctx, p.grad) : p.fill); ctx.fill(path, 'nonzero'); }
-    if (p.stroke) {
-      ctx.strokeStyle = tint ?? p.stroke;
+    const fs = linked(pal, p.fillStyle), ls = linked(pal, p.lineStyle);
+    if (fs && fs !== 'none') {
+      ctx.globalAlpha = base * (p.alpha ?? 1) * (fs.alpha ?? 1);
+      fillArea(ctx, path, 'nonzero', fs, fs.color, () => pathBoxOf(p, pts), tint);
+      ctx.globalAlpha = base * (p.alpha ?? 1);
+    } else if (!fs && p.closed && p.fill) { ctx.fillStyle = tint ?? (p.grad ? gradientOf(ctx, p.grad) : p.fill); ctx.fill(path, 'nonzero'); }
+    if (ls === 'none') continue;
+    if (ls) {
+      const k = styleKind(ls);
+      ctx.globalAlpha = base * (p.alpha ?? 1) * (ls.alpha ?? 1);
+      if (k.outline || k.stamps) { drawStyledStroke(ctx, pathAsStroke(p, pts), ls, () => path, tint); continue; }
+    }
+    if (ls || p.stroke) {
+      ctx.strokeStyle = tint ?? (ls ? plainPaint(ctx, ls, pathBoxOf(p, pts)) ?? ls.color : p.stroke as string);
       const w = p.width ?? 4;
       ctx.lineCap = p.cap ?? 'round';
       ctx.lineJoin = p.join ?? 'round';

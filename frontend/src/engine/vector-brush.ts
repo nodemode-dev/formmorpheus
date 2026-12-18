@@ -16,16 +16,16 @@ export const BRUSH_PRESETS: BrushPreset[] = [
   { id: 'marker', label: 'Marker', thin: 0, taper: [0, 0] },
 ];
 
-type S = [number, number, number];
+export type S = [number, number, number];
 
 /** Radius of a stroke at one pen sample. */
-function radiusAt(s: VecStroke, p: number): number {
+export function radiusAt(s: VecStroke, p: number): number {
   const thin = s.thin ?? VEC_THIN;
   // a pen gives at most 1; the width tool may push a sample past it, up to four times the width
   return Math.max(0.25, (s.size / 2) * (1 - thin + thin * Math.max(0, Math.min(4, p))));
 }
 
-function samples(s: VecStroke): S[] {
+export function samples(s: VecStroke): S[] {
   const out: S[] = [];
   for (let i = 0; i + 2 < s.pts.length; i += 3) out.push([s.pts[i], s.pts[i + 1], s.pts[i + 2]]);
   return out;
@@ -82,7 +82,18 @@ export function strokeRings(s: VecStroke): Ring[] {
   const cum: number[] = [0];
   for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const total = cum[n - 1] || 1;
-  const left: Ring = [], right: Ring = [], dirs: Array<[number, number]> = [], rad: number[] = [];
+  const rad = pts.map((p, i) => radiusAt(s, p[2]) * (closed ? 1 : taperFactor(cum[i] / total, s.taper)));
+  return outlineAlong(pts, rad, closed);
+}
+
+/**
+ * The outline around a centre line with a radius at each point (`radR` for the right side when the sides differ):
+ * one ring with round caps for an open line, the outside and the inside for a closed one.
+ */
+export function outlineAlong(pts: S[] | Array<[number, number]>, rad: number[], closed: boolean, radR: number[] = rad): Ring[] {
+  const n = pts.length;
+  if (!n) return [];
+  const left: Ring = [], right: Ring = [], dirs: Array<[number, number]> = [];
   for (let i = 0; i < n; i++) {
     const a = closed ? pts[(i - 1 + n) % n] : pts[Math.max(0, i - 1)];
     const b = closed ? pts[(i + 1) % n] : pts[Math.min(n - 1, i + 1)];
@@ -90,10 +101,8 @@ export function strokeRings(s: VecStroke): Ring[] {
     const l = Math.hypot(dx, dy) || 1;
     dx /= l; dy /= l;
     dirs.push([dx, dy]);
-    const r = radiusAt(s, pts[i][2]) * (closed ? 1 : taperFactor(cum[i] / total, s.taper));
-    rad.push(r);
-    left.push([pts[i][0] - dy * r, pts[i][1] + dx * r]);
-    right.push([pts[i][0] + dy * r, pts[i][1] - dx * r]);
+    left.push([pts[i][0] - dy * rad[i], pts[i][1] + dx * rad[i]]);
+    right.push([pts[i][0] + dy * radR[i], pts[i][1] - dx * radR[i]]);
   }
   if (closed) return [left, right.reverse()];
   const cap = (i: number, from: number): Ring => {

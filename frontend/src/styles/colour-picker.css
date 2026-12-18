@@ -1,0 +1,106 @@
+/* The shared colour picker (ui/colour/): the card, its views, and the swatch button that opens it. */
+
+.fm-cp {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: var(--z-overlay-modal);
+  width: 252px;
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  background: var(--glass-menu-bg);
+  -webkit-backdrop-filter: var(--glass-menu-filter);
+  backdrop-filter: var(--glass-menu-filter);
+  border: 1px solid var(--glass-pop-border);
+  border-radius: var(--radius-pop);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+  color: var(--text-primary);
+  font-size: var(--fs-12);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.fm-cp[hidden] { display: none; }
+
+.fm-cp-head { display: flex; align-items: center; gap: var(--space-1); min-height: var(--ctl-sm); cursor: grab; touch-action: none; }
+.fm-cp-head:active { cursor: grabbing; }
+.fm-cp-grip { display: inline-flex; color: var(--text-muted); padding: 0 2px; }
+.fm-cp-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.fm-cp-ib { display: inline-flex; align-items: center; justify-content: center; width: var(--ctl-sm); height: var(--ctl-sm); padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-secondary); cursor: pointer; }
+.fm-cp-ib:hover { background: var(--bg-hover); color: var(--text-primary); }
+.fm-cp-ib:focus-visible, .fm-cp-seg button:focus-visible, .fm-cp-axes button:focus-visible, .fm-cp-sw:focus-visible, .fm-cp-old:focus-visible, .fm-cp-track:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
+.fm-cp-eye[aria-pressed="true"] { background: var(--accent-tint); color: var(--accent-color); }
+.fm-cp-save.is-off { opacity: 0.4; }
+/* laid over the view tabs while the eyedropper is on, so the card keeps its size */
+.fm-cp-hint { position: absolute; left: var(--space-2); right: var(--space-2); top: calc(var(--space-2) * 2 + var(--ctl-sm)); z-index: var(--z-local-2); margin: 0; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--glass-solid-bg); box-shadow: inset 0 0 0 1px var(--accent-color); color: var(--text-primary); font-size: var(--fs-11); pointer-events: none; }
+.fm-cp-hint[hidden] { display: none; }
+
+.fm-cp-seg { display: flex; gap: 2px; padding: 2px; border-radius: var(--radius); background: var(--surface-field); }
+.fm-cp-seg button { flex: 1 1 0; height: var(--ctl-sm); padding: 0 var(--space-1); border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-secondary); font: inherit; cursor: pointer; }
+.fm-cp-seg button:hover { color: var(--text-primary); }
+.fm-cp-seg button.is-on { background: var(--surface-raised); color: var(--text-primary); box-shadow: var(--shadow-sm); }
+
+/* every view has the same height, so changing view never moves the card */
+.fm-cp-panes { height: 212px; }
+.fm-cp-pane { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); }
+.fm-cp-pane[hidden] { display: none; }
+
+.fm-cp-mk { position: absolute; left: 0; top: 0; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--c); border: 2px solid var(--picker-tint); box-shadow: 0 0 0 1px var(--picker-shade); pointer-events: none; }
+.fm-cp-mk.is-light { border-color: var(--picker-shade); box-shadow: 0 0 0 1px var(--picker-tint); }
+
+.fm-cp-wheel { position: relative; width: 200px; height: 200px; touch-action: none; cursor: crosshair; }
+.fm-cp-wheel canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fm-cp-wheel .fm-cp-mk { transform: translate(var(--x, 0), var(--y, 0)); }
+.fm-cp-wheel .fm-cp-mk.is-ring { width: 14px; height: 14px; margin: -7px 0 0 -7px; }
+
+.fm-cp-fieldrow { display: flex; gap: var(--space-2); }
+.fm-cp-field, .fm-cp-strip { position: relative; height: 176px; border-radius: var(--radius-sm); touch-action: none; }
+.fm-cp-field { width: 176px; cursor: crosshair; }
+.fm-cp-strip { width: 18px; cursor: ns-resize; }
+.fm-cp-field canvas, .fm-cp-strip canvas { display: block; width: 100%; height: 100%; border-radius: var(--radius-sm); }
+.fm-cp-field .fm-cp-mk { left: var(--x, 0); top: var(--y, 0); }
+.fm-cp-smk { position: absolute; left: -2px; right: -2px; top: var(--y, 0); height: 4px; margin-top: -2px; border-radius: 2px; background: var(--picker-tint); box-shadow: 0 0 0 1px var(--picker-shade); pointer-events: none; }
+.fm-cp-axes { display: flex; align-items: center; gap: 2px; }
+.fm-cp-axes button { width: 22px; height: 22px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--text-secondary); font: inherit; cursor: pointer; }
+.fm-cp-axes button:hover { color: var(--text-primary); background: var(--bg-hover); }
+.fm-cp-axes button.is-on { border-color: var(--accent-color); color: var(--accent-color); background: var(--accent-tint); }
+.fm-cp-axgap { width: 6px; }
+
+.fm-cp-pane[data-pane="sliders"] { justify-content: flex-start; align-items: stretch; }
+.fm-cp-rows { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-1); }
+.fm-cp-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) 44px; align-items: center; gap: var(--space-2); }
+.fm-cp-row[hidden] { display: none; }
+.fm-cp-rl { color: var(--text-muted); text-align: center; }
+.fm-cp-track { position: relative; height: 16px; border-radius: var(--radius-pill); background: var(--track, var(--surface-field)); box-shadow: inset 0 0 0 1px var(--line-2); touch-action: none; cursor: pointer; }
+.fm-cp-track.is-alpha { background: var(--track), repeating-conic-gradient(var(--cv-checker-a) 0 25%, var(--cv-checker-b) 0 50%) 0 0 / 8px 8px; }
+.fm-cp-thumb { position: absolute; top: 50%; left: calc(6px + var(--p, 0) * (100% - 12px)); width: 10px; height: 20px; margin: -10px 0 0 -5px; border-radius: var(--radius-sm); background: var(--picker-tint); box-shadow: 0 0 0 1px var(--picker-shade), var(--shadow-sm); pointer-events: none; }
+.fm-cp-num, .fm-cp-hex { min-width: 0; width: 100%; height: var(--ctl-sm); padding: 0 var(--space-1); border: 1px solid var(--border-light); border-radius: var(--radius-sm); background: var(--bg-input); color: var(--text-primary); font: inherit; font-family: var(--font-mono); text-align: right; box-sizing: border-box; user-select: text; -webkit-user-select: text; }
+.fm-cp-hex { text-align: left; }
+.fm-cp-alpha[hidden] { display: none; }
+
+.fm-cp-foot { display: flex; align-items: center; gap: var(--space-2); }
+.fm-cp-pair { display: flex; flex: 0 0 auto; width: 64px; height: var(--ctl-md); border-radius: var(--radius-sm); overflow: hidden; box-shadow: inset 0 0 0 1px var(--line-2); background: repeating-conic-gradient(var(--cv-checker-a) 0 25%, var(--cv-checker-b) 0 50%) 0 0 / 8px 8px; }
+.fm-cp-old, .fm-cp-new { flex: 1 1 0; display: block; padding: 0; border: 0; background: var(--c); }
+.fm-cp-old { cursor: pointer; }
+.fm-cp-hexrow { flex: 1 1 auto; display: flex; align-items: center; gap: var(--space-1); color: var(--text-muted); }
+
+.fm-cp-lab { display: flex; align-items: center; justify-content: space-between; min-height: var(--ctl-sm); color: var(--text-muted); font-size: var(--fs-11); }
+.fm-cp-recent, .fm-cp-saved { display: grid; grid-template-columns: repeat(auto-fill, 18px); gap: 4px; }
+.fm-cp-recent { min-height: 18px; margin-top: calc(var(--space-1) * -1); }
+.fm-cp-saved { margin-top: calc(var(--space-1) * -1); max-height: 62px; overflow-y: auto; }
+.fm-cp-sw { width: 18px; height: 18px; padding: 0; border: 0; border-radius: var(--radius-xs); background: linear-gradient(var(--c), var(--c)), repeating-conic-gradient(var(--cv-checker-a) 0 25%, var(--cv-checker-b) 0 50%) 0 0 / 6px 6px; box-shadow: inset 0 0 0 1px var(--line-2); cursor: pointer; }
+.fm-cp-sw[hidden] { display: none; }
+.fm-cp-sw:hover { transform: scale(1.12); }
+
+.fm-cp.is-sampling { outline: 2px solid var(--accent-color); }
+.fm-cp-sampling, .fm-cp-sampling * { cursor: crosshair !important; }
+.fm-cp-sampling .fm-cp, .fm-cp-sampling .fm-cp * { cursor: auto !important; }
+
+/* the swatch button: hosts size it with their own class, which wins over this whatever order the sheets load in */
+:where(.fm-cs) { position: relative; display: inline-block; width: 36px; height: 22px; padding: 2px; border: 1px solid var(--line-2); border-radius: var(--radius-sm); background: var(--surface-field); cursor: pointer; flex: 0 0 auto; vertical-align: middle; }
+.fm-cs-chip { display: block; width: 100%; height: 100%; border-radius: inherit; background: linear-gradient(var(--c), var(--c)), repeating-conic-gradient(var(--cv-checker-a) 0 25%, var(--cv-checker-b) 0 50%) 0 0 / 8px 8px; box-shadow: inset 0 0 0 1px var(--line-1); }
+.fm-cs:hover { border-color: var(--line-3); }
+.fm-cs.is-open { border-color: var(--accent-color); box-shadow: 0 0 0 1px var(--accent-color); }
+.fm-cs:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
+.fm-cs:disabled { opacity: 0.45; cursor: default; }
