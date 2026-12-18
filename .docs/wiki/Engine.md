@@ -15,6 +15,8 @@
 | `render.ts` | draws a movie frame to a canvas, on the processor or through the GPU compositor |
 | `frontend/src/engine/gpu/` | the WebGL2 compositor: shaders, textures and a probe that decides whether it is used |
 | `warp-draw.ts` | draws Warp and Distort as textured triangles |
+| `warp-box.ts` | the box a new Warp or Distort lane bends (`warpBoxOf`) and the commit hook that keeps it on the lane (`stampWarpBoxes`, v0.90.0) |
+| `ink.ts` | what a Drawing, Flipbook or Vector block draws: `inkIndex` reads each picture's ink once at a reduced size, `drawnInk` gives the block's box at a frame. The Stage's hugged box, the bones skin and the Warp and Distort box read it (v0.90.0) |
 | `flip-draw.ts` | draws Flipbook rows, including row masks |
 | `subtitles.ts` | the subtitle cues and their one look (`Movie.subtitles`): edits that return a new movie, cues from a sound's `spoken` words or from timed lines, and `drawSubtitles`, which `render.ts` calls over the finished frame |
 | `scene-fx.ts` | scene effects (`Movie.sceneFx`): the 13 kinds, edits that return a new movie, and `drawSceneFx`, which `render.ts` calls over the content, outside the camera and before the subtitles |

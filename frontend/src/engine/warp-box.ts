@@ -2,21 +2,15 @@
 // kept on the lane (options bx, by, bw, bh) when the lane is made. A lane without one (an older movie's) still covers
 // the whole rectangle (warp-draw.ts contentRect), so older movies draw as they did. Pure, no DOM: the ink of painted
 // pictures comes from the caller.
-import type { Content, DrawingLayer, KeyLane, Movie, Track } from './types';
+import type { Content, KeyLane, Movie, Track } from './types';
 import { animate } from './keys';
-import { canvasOf } from './canvas';
-import { end, flipIndexAt } from './model';
+import { end } from './model';
 import { srcFrame } from './retime';
 import { stageBox } from './shape-ops';
 import { memberMatrix } from './transform';
-import { vectorBox } from './vector-bounds';
+import { drawnInk, type InkOf, type R4 } from './ink';
 import { boxOptions, contentRect, laneBox, type Rect } from './warp-draw';
 import { updateAny } from './group-inner-ops';
-
-/** Ink bounds of a pixels asset as shares of its size [x0, y0, x1, y1]; null: no ink; undefined: not decoded yet. */
-export type InkOf = (asset: string) => [number, number, number, number] | null | undefined;
-
-type R4 = [number, number, number, number];
 
 const PAD = 2;
 const MAX_SAMPLES = 480;
@@ -28,17 +22,7 @@ function grow(a: R4 | null, b: R4 | null): R4 | null {
 }
 
 /** A picture not decoded yet counts as its whole canvas, so the box never cuts into it. */
-function layersInk(layers: DrawingLayer[], k: Rect, ink: InkOf): R4 | null {
-  let out: R4 | null = null;
-  for (const l of layers) {
-    if (l.group || !l.visible || l.opacity <= 0 || !l.pixels) continue;
-    const f = ink(l.pixels);
-    if (f === null) continue;
-    const s = f ?? [0, 0, 1, 1];
-    out = grow(out, [k.x + s[0] * k.w, k.y + s[1] * k.h, k.x + s[2] * k.w, k.y + s[3] * k.h]);
-  }
-  return out;
-}
+const orWhole = (ink: InkOf): InkOf => (id) => { const f = ink(id); return f === undefined ? [0, 0, 1, 1] : f; };
 
 function leaf(m: Movie, c: Content, local: number, ink: InkOf, depth: number): R4 | null {
   const sb = stageBox(c, local + c.start, m);
@@ -48,18 +32,7 @@ function leaf(m: Movie, c: Content, local: number, ink: InkOf, depth: number): R
       const r = contentRect(c, m);
       return [r.x, r.y, r.x + r.w, r.y + r.h];
     }
-    case 'drawing': return layersInk(c.layers, canvasOf(c, m), ink);
-    case 'vector': return vectorBox(c, local);
-    case 'flipbook': {
-      const k = canvasOf(c, m), f = srcFrame(c, local);
-      let out: R4 | null = null;
-      for (const t of c.flip) {
-        if (t.hidden || t.opacity <= 0) continue;
-        const i = flipIndexAt(t, f);
-        if (i >= 0) out = grow(out, layersInk(t.frames[i].layers, k, ink));
-      }
-      return out;
-    }
+    case 'drawing': case 'vector': case 'flipbook': return drawnInk(m, c, local, ink) ?? null;
     case 'group': return depth < MAX_DEPTH ? members(m, c.tracks, srcFrame(c, local), ink, depth + 1) : null;
     default: return null;
   }
@@ -92,10 +65,10 @@ function members(m: Movie, tracks: Track[], f: number, ink: InkOf, depth: number
 export function warpBoxOf(m: Movie, c: Content, ink: InkOf): Rect | null {
   if (c.kind !== 'drawing' && c.kind !== 'flipbook' && c.kind !== 'vector' && c.kind !== 'group' && c.kind !== 'shape') return null;
   const n = c.kind === 'drawing' ? 1 : Math.max(1, c.duration);
-  const step = Math.max(1, Math.ceil(n / MAX_SAMPLES));
+  const step = Math.max(1, Math.ceil(n / MAX_SAMPLES)), whole = orWhole(ink);
   let r: R4 | null = null;
-  for (let f = 0; f < n; f += step) r = grow(r, leaf(m, c, f, ink, 0));
-  if (n > 1 && (n - 1) % step) r = grow(r, leaf(m, c, n - 1, ink, 0));
+  for (let f = 0; f < n; f += step) r = grow(r, leaf(m, c, f, whole, 0));
+  if (n > 1 && (n - 1) % step) r = grow(r, leaf(m, c, n - 1, whole, 0));
   if (!r) return null;
   const o = contentRect(c, m);
   const x0 = Math.max(o.x, Math.floor(r[0]) - PAD), y0 = Math.max(o.y, Math.floor(r[1]) - PAD);

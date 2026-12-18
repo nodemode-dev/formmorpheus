@@ -7,6 +7,16 @@ Last updated: 2026-12-18 · Palette styles, vector fills and strokes, the docked
 
 ---
 
+## 0.90.0 · The Warp and Distort box reads ink through engine/ink.ts
+
+- refers-to: engine/warp-box.ts :: orWhole, leaf, warpBoxOf; app/features/warp-box.ts :: installWarpBox; .docs/wiki/Engine.md :: the warp-box.ts and ink.ts rows
+- kind: refactor (the Warp and Distort box and the bone weights were made side by side, each with its own ink reader)
+- logged: 2026-12-18
+
+**One ink reader.** engine/warp-box.ts had its own `InkOf` type and its own walk over a Drawing's layers and a Flipbook's rows, the same walk engine/ink.ts now holds for the Stage's hugged box and the bones skin. `leaf` now asks `drawnInk` for a Drawing, a Flipbook and a Vector block. The one difference was a picture not decoded yet: the box counts it as its whole canvas, while `layersInk` gives up and says unknown. `orWhole` wraps the reader once in `warpBoxOf` so an unknown picture reads as [0, 0, 1, 1], which makes `layersInk` and `flipInk` give exactly what the old walk gave. The commit hook now uses the Renderer's own `ink` (the same `inkIndex` over `bitmap(id, 0.01)` it made for itself), so the pictures are read once for the bones, the Stage and the box.
+
+**Checked.** `warpBoxOf` on twelve blocks (one, two, hidden, faded, empty and undecoded layers, a drawing with its own canvas, a two-row Flipbook with an undecoded frame, an empty Vector drawing, an image, a Group of two scaled drawings) and `stampWarpBoxes` on a commit that adds lanes to three blocks gave the same JSON before and after. A movie made with 847cb1d's model (a Warp with bones on a drawing, a Distort on a drawing, a Warp with bones on a Flipbook, lanes without a box) renders frames 0, 3, 6 and 9 the same before and after this change, on the CPU and the GPU path. Against 847cb1d the GPU frames are identical and the CPU frames differ in at most 6 pixels by one level of 255, exactly as with the bone weights change alone (its triangle drawer's scratch edges).
+
 ## 0.90.0 · The loose ends of 0.89.0: gradient handles, Palette channel names, the Brush's steadying, unused code, Refresh From Drawing
 
 - refers-to: ui/vector-editor.ts :: gradShown, drawGradHandles, gradDown, gradMove, Drag 'grad' (off), refreshArt, pickArt, the stroke case of moveEv; ui/vector-style-panel.ts :: StyleHost.refreshArt, artRefresh; engine/vector-types.ts :: VecStyle.artFrom; engine/normalize.ts :: vectorDef (artFrom); styles/vector-dock.css :: fm-sty-art; ui/i18n.ts :: NUMBERED, numbered, t, LATE_PACKS `paltidy`; ui/i18n/paltidy/*.ts; ui/graph-editor.ts :: the channel chips' title; ui/export-dialog.ts; styles/export.css; ui/shape-panel.ts
