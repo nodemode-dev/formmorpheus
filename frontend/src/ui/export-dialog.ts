@@ -174,7 +174,6 @@ export class ExportDialog {
     '<div class="fm-ex-run" hidden><div class="fm-ex-run-head"><span class="fm-ex-run-title"></span><span class="fm-ex-run-count"></span></div><div class="cv-run-bar"><i></i></div><div class="fm-ex-run-time"></div></div>');
   private readonly notes = el<HTMLElement>('<div class="fm-ex-notes" hidden></div>');
   private readonly formBox = el<HTMLElement>('<div class="fm-ex-form"></div>');
-  private readonly actions = el<HTMLElement>('<div class="fm-ex-actions"></div>');
   private footerHost: HTMLElement | null = null;
   private readonly kind = el<HTMLSelectElement>(`<select class="cv-input" aria-label="Format">${KINDS.map((f) => `<option value="${f.id}">${f.label}</option>`).join('')}</select>`);
   private readonly codec = el<HTMLSelectElement>(`<select class="cv-input" aria-label="Video codec">${CODECS.map((f) => `<option value="${f.id}">${f.label}</option>`).join('')}</select>`);
@@ -235,12 +234,10 @@ export class ExportDialog {
   get running(): boolean {
     return this.job !== null;
   }
-  private engineJob: ReturnType<Engine['startJob']> | null = null;
   private busy = false;
   /** A short notice for the next result: the folder dialog was refused, so the file came as a download. */
   private fallback = '';
   // the running export's readout: shown in the window, and in a chip when the window is closed
-  private meter: ProgressMeter | null = null;
   private tick = 0;
   private runName = '';
   private runStage = '';
@@ -996,14 +993,12 @@ export class ExportDialog {
     this.paintBusy(true, `Starting`, 0);
     const label = t('Export {name}').replace('{name}', FORMAT_NAMES[opts.format] ?? opts.format.replace(/-/g, ' '));
     const ej = this.deps.engine.startJob(label, 1);
-    this.engineJob = ej;
     const off = this.deps.engine.on('progress', () => { if (ej.cancelled) job.cancel(); });
     const target = ENGINE[opts.format];
     const deps = { movie, renderer: this.deps.renderer, audio: this.deps.audio() };
     const job = target ? startEngineExport(deps, { ...opts, target }) : startExportRouted(deps, opts);
     this.job = job;
     const meter = new ProgressMeter(planFor(opts.format, { engine: !!target, audio: opts.includeAudio && VIDEO.includes(opts.format) }));
-    this.meter = meter;
     this.runName = label;
     this.runStage = t('Starting');
     this.runLast = null;
@@ -1069,14 +1064,12 @@ export class ExportDialog {
     this.chip.set(this.busy && !!this.job && !this.dlg.isOpen);
   }
 
-  private finish(off: () => void, ej: NonNullable<ExportDialog['engineJob']>): void {
+  private finish(off: () => void, ej: ReturnType<Engine['startJob']>): void {
     off();
     this.deps.engine.endJob(ej);
-    this.engineJob = null;
     this.job = null;
     this.busy = false;
     window.clearInterval(this.tick);
-    this.meter = null;
     this.runLast = null;
     this.syncChip();
     this.paintBusy(false, '', 0);
