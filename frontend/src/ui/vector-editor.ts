@@ -59,6 +59,7 @@ import { PalettePanel, type PaletteHost } from './vector-palette-panel';
 import { StylePanel } from './vector-style-panel';
 import { ObjectsPanel } from './vector-objects-panel';
 import { GradStops } from './vector-grad-editor';
+import { swatchInPlace } from './colour';
 
 export type VecTool = 'brush' | 'eraser' | 'select' | 'points' | 'width' | 'fill' | 'gap' | 'eyedropper' | ShapeKind | PathTool;
 const SHAPE_TOOLS = new Set<string>(['rect', 'ellipse', 'polygon', 'star', 'line']);
@@ -206,8 +207,8 @@ export class VectorEditor {
 <div class="fm-vec-row fm-vec-row1">
 <div class="fm-vec-group" data-g="tools"></div>
 <div class="fm-vec-swatches" role="group" aria-label="${t('Fill and Stroke')}">
-<label class="fm-vec-color fm-vec-fillsw" title="${t('Fill color')}"><input type="color" value="#5b7cfa" data-v="fill"></label>
-<label class="fm-vec-color fm-vec-strokesw" title="${t('Stroke color')}"><input type="color" value="#1b1b1f"></label>
+<label class="fm-vec-color fm-vec-fillsw" title="${t('Fill color')}"><input data-swatch value="#5b7cfa" data-v="fill" aria-label="${t('Fill color')}"></label>
+<label class="fm-vec-color fm-vec-strokesw" title="${t('Stroke color')}"><input data-swatch value="#1b1b1f" aria-label="${t('Stroke color')}"></label>
 <button class="fm-vec-swap" type="button" data-act="swapcolors" title="${t('Swap Fill and Stroke')} (Shift+X)" aria-label="${t('Swap Fill and Stroke')}">${icon('swap', 12)}</button>
 </div>
 </div>
@@ -265,7 +266,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
 <select class="fm-vec-sel" data-v="dash" title="${t('Dashes along the line')}"><option value="">${t('Solid')}</option><option value="dash">${t('Dashed')}</option><option value="dot">${t('Dotted')}</option><option value="long">${t('Long dashes')}</option></select>
 <select class="fm-vec-sel" data-v="align" title="${t('Where the line sits on the edge of a closed shape')}"><option value="center">${t('Line on the edge')}</option><option value="inside">${t('Line inside')}</option><option value="outside">${t('Line outside')}</option></select>
 <select class="fm-vec-sel" data-v="grad" title="${t('Fill closed shapes with a gradient')}"><option value="">${t('Plain fill')}</option><option value="linear">${t('Linear gradient')}</option><option value="radial">${t('Radial gradient')}</option></select>
-<label class="fm-vec-color" data-g="grad2" title="${t('Second gradient color')}"><input type="color" value="#ffffff" data-v="grad2"></label>
+<label class="fm-vec-color" data-g="grad2" title="${t('Second gradient color')}"><input data-swatch value="#ffffff" data-v="grad2" aria-label="${t('Second gradient color')}"></label>
 </div>
 <div class="fm-vec-sec" data-sec="drawings">
 <button class="fm-vec-btn" type="button" data-act="prev" title="${t('Previous drawing')}">${icon('chevronLeft', 16)}</button>
@@ -302,6 +303,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     }
     const opsBox = q(this.bar, '[data-g="ops"]');
     for (const [op, label] of OPS) opsBox.appendChild(el(`<button class="fm-vec-txt" type="button" data-op="${op}">${t(label)}</button>`));
+    for (const slot of Array.from(this.bar.querySelectorAll<HTMLInputElement>('input[data-swatch]'))) swatchInPlace(slot, 'fm-vec-sw');
     this.colorIn = q<HTMLInputElement>(this.bar, '.fm-vec-strokesw input');
     this.fillIn = q<HTMLInputElement>(this.bar, '[data-v="fill"]');
     this.sizeIn = q<HTMLInputElement>(this.bar, '[data-v="size"]');

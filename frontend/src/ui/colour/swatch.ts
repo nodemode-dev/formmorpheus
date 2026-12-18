@@ -44,6 +44,12 @@ export function colourSwatch(o: ColourSwatchOptions): ColourSwatch {
   let value = norm(o.value ?? '') ?? '#000000';
   let own = false;
   const paint = (): void => { const p = parseHex(value); setStyleVar(btn, '--c', p ? cssOf(p.c, p.a) : 'transparent'); };
+  const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value') as PropertyDescriptor;
+  Object.defineProperty(input, 'value', {
+    configurable: true,
+    get: () => native.get?.call(input) as string,
+    set: (v: string) => { native.set?.call(input, v); const n = norm(v); if (n && n !== value) { value = n; paint(); } },
+  });
   const write = (v: string): void => { value = v; if (input.value !== v) input.value = v; paint(); };
   const fire = (type: 'input' | 'change'): void => { own = true; try { input.dispatchEvent(new Event(type, { bubbles: true })); } finally { own = false; } };
   write(value);
@@ -91,4 +97,13 @@ export function colourSwatch(o: ColourSwatchOptions): ColourSwatch {
     set disabled(on: boolean) { if (btn.disabled !== on) btn.disabled = on; if (on && colourPickerOpen(btn)) closeColourPicker(); },
     open,
   };
+}
+
+/** Puts a swatch in place of a placeholder input (`<input data-swatch value="#rrggbb">`); its data and aria attributes move to the swatch's hidden input, so lookups and listeners added afterwards find it there. */
+export function swatchInPlace(slot: HTMLInputElement, className = ''): ColourSwatch {
+  const label = slot.getAttribute('aria-label') || slot.closest('[title]')?.getAttribute('title') || '';
+  const sw = colourSwatch({ value: slot.value || slot.getAttribute('value') || '#000000', label, className });
+  for (const a of Array.from(slot.attributes)) if (a.name.startsWith('data-') && a.name !== 'data-swatch') sw.input.setAttribute(a.name, a.value);
+  slot.replaceWith(sw.el);
+  return sw;
 }

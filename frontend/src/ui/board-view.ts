@@ -15,6 +15,7 @@ import { boardImage, boardImageSettled, onBoardImage } from './board-images';
 import { el, isMac, q, setHidden, setText } from './dom';
 import { t } from './i18n';
 import { icon } from './icons';
+import { swatchInPlace } from './colour';
 
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 const seconds = (frames: number, fps: number): string => `${Math.round((frames / Math.max(1, fps)) * 10) / 10} s`;
@@ -185,7 +186,7 @@ ${SHAPE_TOOLS.map(([k, ic, label]) => `<button class="fm-fr-ic" type="button" da
 <button class="fm-fr-ic" type="button" data-tool="camera" title="${t('Camera Direction')}" aria-label="${t('Camera Direction')}">${icon('camera', 14)}</button>
 </span>
 <select class="fm-fr-in fm-bd-camkind" aria-label="${t('Camera Direction')}">${cams}</select>
-<label class="fm-bd-swatch" title="${t('Color')}"><input type="color" value="#1b1b1f" aria-label="${t('Color')}"></label>
+<label class="fm-bd-swatch" title="${t('Color')}"><input data-swatch value="#1b1b1f" aria-label="${t('Color')}"></label>
 <label class="fm-bd-size" data-opt="size"><span>${t('Size')}</span><input data-f="size" type="range" min="1" max="10" step="1" value="3"></label>
 <label class="fm-bd-size" data-opt="smooth" title="${t('Smoothing')}"><span>${t('Smooth')}</span><input data-f="smooth" type="range" min="0" max="100" step="1" value="45"></label>
 <select class="fm-fr-in fm-bd-steady" data-opt="steady" data-f="steady" title="${t('Steadying: Smooth eases the line after the pen, Rope lets the pen move a rope length before the line follows')}" aria-label="${t('Smoothing')}"><option value="smooth">${t('Smooth')}</option><option value="rope">${t('Rope')}</option><option value="off">${t('Off')}</option></select>
@@ -225,7 +226,7 @@ ${SHAPE_TOOLS.map(([k, ic, label]) => `<button class="fm-fr-ic" type="button" da
     this.note = q<HTMLTextAreaElement>(this.root, '[data-f="note"]');
     this.dialogue = q<HTMLTextAreaElement>(this.root, '[data-f="dialogue"]');
     this.length = q<HTMLInputElement>(this.root, '[data-f="len"]');
-    this.color = q<HTMLInputElement>(this.root, '.fm-bd-swatch input');
+    this.color = swatchInPlace(q<HTMLInputElement>(this.root, '.fm-bd-swatch input[data-swatch]')).input;
     this.size = q<HTMLInputElement>(this.root, '[data-f="size"]');
     this.smoothIn = q<HTMLInputElement>(this.root, '[data-f="smooth"]');
     this.steadyIn = q<HTMLSelectElement>(this.root, '[data-f="steady"]');

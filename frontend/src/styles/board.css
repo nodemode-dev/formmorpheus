@@ -85,7 +85,7 @@
   cursor: crosshair;
 }
 .fm-bd-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.fm-bd-swatch input { width: var(--ctl-sm); height: var(--ctl-sm); padding: 0; border: 0; background: none; cursor: pointer; }
+.fm-bd-swatch .fm-cs { width: var(--ctl-sm); height: var(--ctl-sm); padding: 2px; cursor: pointer; }
 .fm-bd-size { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-11); color: var(--text-muted); }
 .fm-bd-size input { width: calc(var(--space-8) * 2); }
 .fm-bd-text { resize: vertical; min-height: calc(var(--ctl-sm) * 2); font: inherit; font-size: var(--fs-12); }
