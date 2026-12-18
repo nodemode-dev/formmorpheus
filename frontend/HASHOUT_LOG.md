@@ -7,6 +7,22 @@ Last updated: 2026-12-18 · Warp, Distort and Bones under Add Effect, Movie FX a
 
 ---
 
+## 0.90.1 · Dream shows the Stage again, the side panels leave it room, and Frames gets the panels button (Discord, Morpheus)
+
+- refers-to: styles/studio.css :: the Dream grid (columns, `.fm-stage-wrap` placement, dock-off, the narrow window), `.fm-ui-panels`; styles/frames.css :: `.is-frames.dock-off`; app/features/interfaces.ts :: `STAGE_MIN_W`, `DOCK_STORE`, `widthOf`, `room`, the two `attachSizer` calls, the layout `apply`, `studio-panels`
+- kind: fix (Bug 1, Discord: in Dream mode "Canvas is completely missing ... Build Panel and Layers & Properties Panel are fighting each other for space while resizing"; and the ask that the Layers & Properties button work in Frames too)
+- logged: 2026-12-18
+
+**Why the Stage was gone.** 0.88.0 put the tools column in Dream through frames.css: `.cv-main.fm-main.is-dream` with three columns (tools, Build, Stage) and the Stage at `grid-column: -2`. studio.css, which arrived with the Studio and is more specific (`.cv-app` first), sets Dream's columns as Build, Stage, right column and never learned about the tools column. Its columns won. The tools column landed in the Build column's width, the Build panel in the stretching column, and `grid-column: -2` put the Stage in the right column's slot, where the Layers panel covered it. Measured in Chromium at 1907 x 1015: the Stage at x 1651, 256 px wide, under the Layers panel.
+
+**Now.** studio.css holds Dream's whole grid: tools, Build (when open), Stage, right column, and places the Stage at `-3 / -2`; with the right column off, or a window under 1100 px, the Stage is at `-2 / -1` and the tools column is still first. Measured: tools at 8 (36 wide), Build at 52 (272), Stage at 324 (1327), right column at 1651 (248).
+
+**The fight while resizing.** Each edge handle allowed up to half the window on its own, so the Build panel and the right column together could take the whole width. Worse, with the grid wrong, the Build panel sat in the stretching column and its handle saved that width (about 950 px) when let go, which every start then read back. `room(other)` caps a panel at half the window and at the window less the other panel, the tools column and `STAGE_MIN_W` (320 px). The Build width is kept under a new key, `formmorpheus.build.width`, so the width saved by the broken layout (`formmorpheus.build.w`) is not read again; a double-click on the edge still resets it. Dragged both handles as far as they go, with and without 4x CPU and slow network throttling: the Stage stays at 304 px (320 less the grid gaps) and the canvas in it.
+
+**The panels button in Frames.** The title bar's button and the `studio-panels` command worked in Dream only. They now work in Frames too, each layout keeping its own choice (`DOCK_STORE`: `formmorpheus.studio.dock`, `formmorpheus.frames.dock`). frames.css lays Frames out without the right column (`.is-frames.dock-off`): the Stage, the frame grid and the Sequencer take its width, with or without the Build column. The fold arrows on Layers and Properties stay as they were. Checked: the button shows in Frames, hides and shows the column, the choice survives a switch to Dream and back, and Dream keeps its own.
+
+**DOM.** One class on the main grid and one CSS variable change, as before; no panel is rebuilt.
+
 ## 0.90.0 · The Warp and Distort box reads ink through engine/ink.ts
 
 - refers-to: engine/warp-box.ts :: orWhole, leaf, warpBoxOf; app/features/warp-box.ts :: installWarpBox; .docs/wiki/Engine.md :: the warp-box.ts and ink.ts rows
