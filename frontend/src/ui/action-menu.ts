@@ -4,6 +4,7 @@ import { baseValues, easeAt, easeCurve, evalLane, kindSpec, KEY_KINDS, laneFrame
 import { locate } from '../engine/model';
 import { fitBase, isScaleChannel } from '../engine/fit-base';
 import { setEasePreview, setLaneBase, setLaneShown } from './key-lanes';
+import { hiddenLanes, setLaneHidden } from './frames-grid';
 import { dropChannels } from '../engine/key-chan-ops';
 import * as keyOps from '../engine/key-ops';
 import type { KeyClip } from '../engine/key-ops';
@@ -42,9 +43,10 @@ export function newKeyState(): KeyState {
   return shared;
 }
 
-/** Add the lane for `kind` (collapsed, with a key at `at` and optionally at the start); an existing lane gets a key at `at`. */
+/** Add the lane for `kind` (collapsed, with a key at `at` and optionally at the start, its channel shown in the Timeline again if it was hidden); an existing lane gets a key at `at`. */
 export function ensureLane(c: Content, kind: KeyKind, at: number, keyAtStart: boolean, ease: Ease): Content {
   if (laneOf(c, kind)) return keyOps.addLane(c, kind, at, keyAtStart, ease);
+  if (hiddenLanes.has(kind)) setLaneHidden(kind, false);
   return keyOps.setExpanded(keyOps.addLane(c, kind, at, keyAtStart, ease), kind, false);
 }
 
