@@ -337,6 +337,17 @@ export class TimelineView {
       if (c && this.engine.mode !== 'perform' && c.keys.length === 1 && !laneFrames(c.keys[0]).includes(this.engine.frame - c.start) && !this.actionMenu.isOpen) this.actionMenu.openFor(this.keyPill, c.keys[0].kind);
       else this.actionMenu.open(this.keyPill);
     });
+    // Add Effect and the Build panel's Layer FX open an effect's card here, on the pill, as the Action menu's rows do
+    document.addEventListener('fm:effect-card', (e) => {
+      const d = (e as CustomEvent<{ kind: KeyKind; add: boolean }>).detail;
+      if (!d?.kind) return;
+      // the block's row and the Playhead come into view and the pill is placed now, so the card opens on it
+      this.revealSelected();
+      this.draw();
+      if (this.keyPill.hidden) { this.engine.notice('Show the Timeline with the Playhead on the block to set this effect.'); return; }
+      if (d.add) this.actionMenu.openFor(this.keyPill, d.kind);
+      else this.actionMenu.editKey(this.keyPill, d.kind);
+    });
     perform.onChange(() => this.schedule());
     // the pill sits on the key at the Playhead: a right-click on it opens that key's menu
     this.keyPill.addEventListener('contextmenu', (e) => {
