@@ -36,7 +36,7 @@ On macOS read Cmd where these pages say Ctrl.
 
 **Make a character talk.** Add a starter character from the Build panel's Characters tab, put a voice on the Timeline (Record sound..., Import, or AI Voice...), then choose **Lip-sync from Sound...** on the sound block's menu. See [[Manual-Characters-and-Scenes]].
 
-**Group the parts of a vector drawing.** Open the drawing, pick object layers, groups, strokes, fills or paths in the Objects panel (Ctrl or Shift adds), and press **Group Picked**. See [[Manual-Screen-and-Panels]].
+**Group the parts of a vector drawing.** Open the drawing, press **+ Layer** in the Objects panel, pick strokes, fills, paths or layers (Ctrl or Shift adds) and drag them onto the new layer, or right-click a layer row and choose **Group Object Layers**. See [[Manual-Screen-and-Panels]].
 
 **Get a movie out to someone.** Ctrl+E for a video or GIF, File, **HTML Page...** for a web page, or File, **Share Movie File** for an editable `.fmo`. See [[Manual-Files-and-Export]].
 
