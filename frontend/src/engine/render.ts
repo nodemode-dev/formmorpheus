@@ -5,7 +5,8 @@ import { animate, type Animated } from './keys';
 import { contentRect, drawTriangles, drawWarped, setStagePost } from './warp-draw';
 import { canvasOf, MAX_CANVAS_SIDE } from './canvas';
 import { memberMatrix, mul, ownMatrix, postMatrix, topMatrix, viewMat, type Mat } from './transform';
-import { boneQuads } from './bones';
+import { boneArea, boneQuads, boneRect } from './bones';
+import { inkIndex, type InkOf } from './ink';
 import { gaussianBlur, hsb, lensBlur, noise, sharpen } from '../paint/filters';
 import { boil } from '../paint/boil';
 import './fx';
@@ -117,6 +118,8 @@ export class Renderer {
   private gpuPin: { want: boolean | null; shared?: GpuCompositor } | null = null;
   /** What the last probe measured; null before the first probe. */
   gpuProbe: ProbeResult | null = null;
+  /** Ink bounds of the decoded pictures (a small share is asked for, so no sharper decode is started): the bones skin covers only them. */
+  readonly ink: InkOf = inkIndex((id) => this.bitmap(id, 0.01));
 
   constructor(private readonly blobOf: (id: string) => Blob | undefined, private readonly onReady: () => void) {
     if (memory.kind !== 'ipad') return;
@@ -196,6 +199,7 @@ export class Renderer {
   private gpuHost(): GpuHost {
     return this.gpuHostObj ?? (this.gpuHostObj = {
       bitmap: (id) => this.bitmap(id),
+      ink: this.ink,
       video: (c, local, movie) => {
         if (!this.video || !c.asset) return null;
         this.incomplete = true;
@@ -791,14 +795,15 @@ export class Renderer {
       try {
         this.flat = c;
         try { this.drawContent(fc, c, local, fview, movie, { ...t, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, flipH: false, flipV: false, px: 0, py: 0, warp: null, distort: null, bones: null }); } finally { this.flat = was; }
+        const brect = boneRect(c, movie), area = boneArea(c, movie, local, this.ink);
         if (t.warp || t.distort) {
           sk = take();
-          drawTriangles(sk, fc.canvas, boneQuads(c.rig, t.bones, rect, movie.width, movie.height, null), { scale: fs, ox: 0, oy: 0 });
+          drawTriangles(sk, fc.canvas, boneQuads(c.rig, t.bones, brect, movie.width, movie.height, null, area), { scale: fs, ox: 0, oy: 0 });
           setStagePost(this.postFor(movie, c, local));
           drawWarped(ctx, sk.canvas, t, dview, movie.width, movie.height, rect);
         } else {
           setStagePost(this.postFor(movie, c, local));
-          drawTriangles(ctx, fc.canvas, boneQuads(c.rig, t.bones, rect, movie.width, movie.height, t), dview);
+          drawTriangles(ctx, fc.canvas, boneQuads(c.rig, t.bones, brect, movie.width, movie.height, t, area), dview);
         }
       } finally {
         setStagePost(null);

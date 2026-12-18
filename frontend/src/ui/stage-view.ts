@@ -263,7 +263,7 @@ export class StageView {
       else if (id && c && c.kind === 'vector') { this.engine.select([id]); this.onEditVector?.(id); }
     };
     this.root.addEventListener('dblclick', dbl);
-    this.bones = new BonesOverlay(this.space, engine);
+    this.bones = new BonesOverlay(this.space, engine, renderer.ink);
     bonesMode.onChange(() => this.schedule());
     engine.on('mode', () => { this.cancelRecording(); this.ringAt = null; this.schedule(); });
     engine.on('time', () => this.sampleHold());

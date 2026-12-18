@@ -2,9 +2,11 @@
 // weights, forward kinematics from per-bone rotations, and linear blend skinning to deformed vertices.
 // The output triangles use warpQuads's layout (12 numbers each: 3 source corners, 3 destination corners) so
 // warp-draw's triangle drawer renders them. Bones run first, then Warp / Distort (render.ts). Pure, no DOM.
-import { grab, localToStage, type Rect } from './warp-draw';
+import { contentRect, grab, localToStage, type Rect } from './warp-draw';
 import type { Animated } from './keys';
-import type { Bone, Content, Rig } from './types';
+import type { Bone, Content, Movie, Rig } from './types';
+import { canvasOf } from './canvas';
+import { drawnInk, type InkOf, type R4 } from './ink';
 
 export const MESH_DEFAULT = 24;
 export const MESH_MIN = 8;
@@ -55,7 +57,21 @@ export interface Skin {
   bw: Float32Array;
 }
 
-const skinCache = new WeakMap<Rig, { key: string; skin: Skin }>();
+const skinCache = new WeakMap<Rig, Map<string, Skin>>();
+/** Skins kept per rig: a Flipbook's drawings each have their own ink, so scrubbing back and forth rebuilds none. */
+const SKINS_KEPT = 24;
+
+/** The rectangle the skin's grid is laid over: the picture's own (an image, a video, a text box), else the Drawing's canvas. */
+export function boneRect(c: Content, movie: Movie): Rect {
+  return c.kind === 'drawing' || c.kind === 'flipbook' || c.kind === 'vector' ? canvasOf(c, movie) : contentRect(c, movie);
+}
+
+/** The part of the grid that is skinned at the block's own frame `local`: what the Drawing, Flipbook or Vector block draws; null for the whole grid. */
+export function boneArea(c: Content, movie: Movie, local: number, ink: InkOf | null): R4 | null {
+  if (!ink && c.kind !== 'vector') return null;
+  const r = drawnInk(movie, c, local, ink ?? (() => undefined));
+  return r ?? null;
+}
 
 function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
   const dx = bx - ax, dy = by - ay;
@@ -64,21 +80,42 @@ function segDist(px: number, py: number, ax: number, ay: number, bx: number, by:
   return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
 }
 
-/** The skin mesh over `rect` for this rig (cached per rig object and rect). */
-export function skinOf(rig: Rig, rect: Rect): Skin {
-  const key = `${rect.x},${rect.y},${rect.w},${rect.h}`;
-  const have = skinCache.get(rig);
-  if (have && have.key === key) return have.skin;
-  const skin = buildSkin(rig, rect);
-  skinCache.set(rig, { key, skin });
-  return skin;
-}
-
-export function buildSkin(rig: Rig, rect: Rect): Skin {
+/** The grid over `rect` and the cells of it that cover `area` (with one cell to spare each side), as column and row ranges. */
+function gridSpan(rig: Rig, rect: Rect, area: R4 | null): { gc: number; gr: number; i0: number; i1: number; j0: number; j1: number } {
   let step = meshSize(rig);
   const cells = Math.ceil(rect.w / step) * Math.ceil(rect.h / step);
   if (cells > MAX_CELLS) step *= Math.sqrt(cells / MAX_CELLS);
-  const cols = Math.max(1, Math.ceil(rect.w / step)), rows = Math.max(1, Math.ceil(rect.h / step));
+  const gc = Math.max(1, Math.ceil(rect.w / step)), gr = Math.max(1, Math.ceil(rect.h / step));
+  if (!area) return { gc, gr, i0: 0, i1: gc, j0: 0, j1: gr };
+  const cw = rect.w / gc, chh = rect.h / gr;
+  const i0 = Math.min(gc - 1, Math.max(0, Math.floor((area[0] - rect.x) / cw) - 1));
+  const i1 = Math.max(i0 + 1, Math.min(gc, Math.ceil((area[2] - rect.x) / cw) + 1));
+  const j0 = Math.min(gr - 1, Math.max(0, Math.floor((area[1] - rect.y) / chh) - 1));
+  const j1 = Math.max(j0 + 1, Math.min(gr, Math.ceil((area[3] - rect.y) / chh) + 1));
+  return { gc, gr, i0, i1, j0, j1 };
+}
+
+/** The skin mesh over `rect`, only over the cells that cover `area` when given (cached per rig object, rect and cells). */
+export function skinOf(rig: Rig, rect: Rect, area: R4 | null = null): Skin {
+  const g = gridSpan(rig, rect, area);
+  const key = `${rect.x},${rect.y},${rect.w},${rect.h}|${g.i0},${g.i1},${g.j0},${g.j1}`;
+  let kept = skinCache.get(rig);
+  const have = kept?.get(key);
+  if (have) return have;
+  const skin = buildSkin(rig, rect, area);
+  if (!kept) { kept = new Map(); skinCache.set(rig, kept); }
+  if (kept.size >= SKINS_KEPT) kept.delete(kept.keys().next().value as string);
+  kept.set(key, skin);
+  return skin;
+}
+
+/**
+ * The grid is always laid over the whole `rect`, so a vertex sits at the same place and carries the same weights
+ * whatever part is skinned: a block's picture deforms exactly as it did when the whole canvas was skinned.
+ */
+export function buildSkin(rig: Rig, rect: Rect, area: R4 | null = null): Skin {
+  const { gc, gr, i0, i1, j0, j1 } = gridSpan(rig, rect, area);
+  const cols = i1 - i0, rows = j1 - j0;
   const nv = (cols + 1) * (rows + 1);
   const rx = new Float32Array(nv), ry = new Float32Array(nv);
   const bi = new Int16Array(nv * 2), bw = new Float32Array(nv * 2);
@@ -97,7 +134,7 @@ export function buildSkin(rig: Rig, rect: Rect): Skin {
   for (let j = 0; j <= rows; j++) {
     for (let i = 0; i <= cols; i++) {
       const v = j * (cols + 1) + i;
-      const px = rect.x + (i / cols) * rect.w, py = rect.y + (j / rows) * rect.h;
+      const px = rect.x + ((i0 + i) / gc) * rect.w, py = rect.y + ((j0 + j) / gr) * rect.h;
       rx[v] = px; ry[v] = py;
       let b0 = -1, b1 = -1, w0 = 0, w1 = 0, near = 0, nearD = Infinity;
       for (let k = 0; k < nb; k++) {
@@ -240,8 +277,8 @@ export function skinPoints(skin: Skin, mats: Float64Array, out?: Float32Array): 
  * in Stage space (movie pixels, the content's move / scale / rotation applied) when `stage` is given, else in
  * content space (so Warp / Distort can take the result as its picture).
  */
-export function boneQuads(rig: Rig, rot: Record<string, number> | null, rect: Rect, w: number, h: number, stage: Animated | null): Float32Array {
-  const skin = skinOf(rig, rect);
+export function boneQuads(rig: Rig, rot: Record<string, number> | null, rect: Rect, w: number, h: number, stage: Animated | null, area: R4 | null = null): Float32Array {
+  const skin = skinOf(rig, rect, area);
   const nv = skin.rx.length;
   const pts = skinPoints(skin, boneMatrices(rig, rot), grab('bone-pts', nv * 2));
   if (stage) {

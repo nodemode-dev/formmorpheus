@@ -34,7 +34,8 @@ import { isPixelBlend } from '../blend';
 import { ATOP, GpuTree } from './tree';
 import { MeshDrawer, flatScaleOf } from './mesh';
 import { contentRect, setStagePost, warpActive, warpQuads } from '../warp-draw';
-import { boneQuads } from '../bones';
+import { boneArea, boneQuads, boneRect } from '../bones';
+import type { InkOf } from '../ink';
 import { postMatrix } from '../transform';
 import { FS_ADJUST } from './shaders-shape';
 import { hasFilters } from '../shape-adjust';
@@ -51,6 +52,8 @@ export interface ViewLike {
 /** What the compositor asks of the renderer: pictures, video frames, the CPU rasteriser for text. */
 export interface GpuHost {
   bitmap(id: string | null): ImageBitmap | null;
+  /** Ink bounds of a decoded picture (engine/ink.ts): the bones skin covers only what is drawn. */
+  ink: InkOf;
   video(c: Content, local: number, movie: Movie): TexSource | null;
   direct(c: Content, a: Animated, tracks: Track[], i: number, frame: number): boolean;
   /** True for content only the CPU path draws (Warp and Distort, layer groups and masks): it is rasterised there and uploaded. */
@@ -704,14 +707,15 @@ export class GpuCompositor {
       layer = this.acquire(target.w, target.h, 'u8', true);
       const warped = warpActive(a);
       const skinned = !!a.bones && !!c.rig;
+      const brect = boneRect(c, movie), area = skinned ? boneArea(c, movie, local, host.ink) : null;
       let src = flat;
       if (skinned && warped) {
         sk = this.acquire(fw, fh, 'u8', true);
-        md.draw(sk, flat, boneQuads(c.rig as NonNullable<Content['rig']>, a.bones, rect, mw, mh, null), fs, flatM, undefined);
+        md.draw(sk, flat, boneQuads(c.rig as NonNullable<Content['rig']>, a.bones, brect, mw, mh, null, area), fs, flatM, undefined);
         src = sk;
       }
       setStagePost(postMatrix(movie, c, local + c.start, nested, local + c.start));
-      const tris = warped ? warpQuads(a, mw, mh, rect) : boneQuads(c.rig as NonNullable<Content['rig']>, a.bones, rect, mw, mh, a);
+      const tris = warped ? warpQuads(a, mw, mh, rect) : boneQuads(c.rig as NonNullable<Content['rig']>, a.bones, brect, mw, mh, a, area);
       md.draw(layer, src, tris, fs, P, warped ? a.resample : undefined);
       this.quad(target, layer.tex, IDENT, 0, 0, target.w, target.h, alpha, mode);
     } finally {
