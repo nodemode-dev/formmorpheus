@@ -7,6 +7,12 @@ Last updated: 2026-12-17 · Ripple keys missing from Channels and Properties (Di
 
 ---
 
+## 0.89.0 · The boardfold pack (issue #103 and Bug 2.2 words)
+
+- refers-to: ui/i18n.ts :: LATE_PACKS; ui/i18n/boardfold/*.ts
+- kind: i18n
+The new words of Duplicate Panel, the folder menu and the point key paste, in the 27 languages the other packs cover, written by hand: Duplicate Panel, Duplicate Panels and Delete Panels (the undo names of a pick), Folder Color, Fold Folder, Unfold Folder, and the toast when copied point keys meet a path with another number of points. Teal, Purple and Pink are in it too: the layer color menu has shown them in English since it was added, and the folder color menu shares them. Every other word the Board tools and the folder rows show (the shape tools' names, Smooth, Rope, Sides, Points, Size, Show its layers, Rename Folder, No Color) was already translated. The pack is last in `LATE_PACKS`, so an earlier pack wins where both have a word.
+
 ## 0.89.0 · Layer folders in Channels and the Sequencer (issue #103)
 
 - refers-to: ui/folder-fold.ts :: folderFold, folderInk; ui/frames-grid.ts :: Line 'folder', Where.fold, lines (visit), flatLayer, flatRows, blockOn, nameClick, rename, cellMenu, the names' contextmenu, patchNames, draw; ui/timeline.ts :: FOLDER_H, folderHeads, folderRows, folderAt, layout, drawFolders, drawTracks, tracksDown, contextMenu, keysUnder, the lasso and box picks; ui/timeline-heads.ts :: HeadsGeo.shown, HeadsGeo.folders, makeFolder, patch; ui/layers-tree.ts :: shutFolders, folderClick, rename, the drop, patch (data-fhl); app/features/folders.ts :: FOLDER_COLORS, folder-color-*, folder-color-none, folder-fold, the folder menu, folderFold.menu; styles/timeline-folders.css
