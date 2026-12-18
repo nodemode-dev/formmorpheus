@@ -1,6 +1,6 @@
 // Pure keyframe edits: every function returns a new Content (structural sharing) and never mutates.
 import type { Content, Ease, Key, KeyKind, KeyLane } from './types';
-import { animate, baseValues, boneSpec, easeAt, evalLane, laneRank, kindSpec, laneFrames, laneOf, warpRows, warpSize } from './keys';
+import { animate, baseValues, dynamicSpec, easeAt, evalLane, laneRank, kindSpec, laneFrames, laneOf, warpRows, warpSize } from './keys';
 import { WARP_MAX, WARP_MIN, meshOffset, warpId } from './warp-draw';
 import { mirrorSpan, withEase } from './graph-ops';
 import { srcFrame } from './retime';
@@ -76,7 +76,8 @@ export function setKeys(c: Content, kind: KeyKind, at: number, values: Record<st
   const lane = laneOf(c, kind) ?? newLane(kind);
   const channels: Record<string, Key[]> = { ...lane.channels };
   let changed = false;
-  for (const spec of kind === 'bones' ? Object.keys(values).map(boneSpec) : kindSpec(kind).channels) {
+  const dyn = dynamicSpec(kind);
+  for (const spec of dyn ? Object.keys(values).map(dyn) : kindSpec(kind).channels) {
     const v = values[spec.id];
     if (v === undefined || !Number.isFinite(v)) continue;
     const list = channels[spec.id] ?? [];

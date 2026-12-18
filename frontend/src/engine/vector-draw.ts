@@ -5,6 +5,8 @@ import { strokeRings } from './vector-brush';
 import { drawPaths } from './vector-paths';
 import { pathAt } from './vector-path-keys';
 import { hasObjLayers, paintTree, type PaintNode } from './vector-objects';
+import { styleMap, type Pal } from './vector-palette';
+import { drawStyledStroke, fillArea, fillBox, linked } from './vector-style-draw';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -33,11 +35,13 @@ function ringsPath(rings: Array<Array<[number, number]>>): Path2D {
 
 /**
  * `tint`, when given, paints every item in that colour (onion skins); `frame` is the frame of the drawing, for animated
- * paths; `doc`, the block's drawings, brings its object layers: hidden ones left out, clipping ones masked.
+ * paths; `doc`, the block's drawings, brings its object layers: hidden ones left out, clipping ones masked. `pal` is
+ * the palette as it is at this frame (keyed colors applied, engine/vector-palette.ts paletteAt); absent: the doc's own.
  */
-export function drawVectorFrame(ctx: Ctx, f: VecFrame, tint?: string, frame?: number, doc?: VectorDoc): void {
-  if (doc && hasObjLayers(doc)) { paintNodes(ctx, paintTree(doc, f), tint, frame); return; }
-  drawItems(ctx, f, tint, frame);
+export function drawVectorFrame(ctx: Ctx, f: VecFrame, tint?: string, frame?: number, doc?: VectorDoc, pal?: Pal): void {
+  const p = pal ?? styleMap(doc);
+  if (doc && hasObjLayers(doc)) { paintNodes(ctx, paintTree(doc, f), tint, frame, p); return; }
+  drawItems(ctx, f, tint, frame, p);
 }
 
 interface Surface { canvas: OffscreenCanvas | HTMLCanvasElement; ctx: Ctx }
@@ -57,29 +61,29 @@ function blit(ctx: Ctx, from: Surface): void {
   ctx.restore();
 }
 
-function paintNode(ctx: Ctx, n: PaintNode, tint?: string, frame?: number): void {
-  if (n.frame) drawItems(ctx, n.frame, tint, frame);
-  else paintNodes(ctx, n.children, tint, frame);
+function paintNode(ctx: Ctx, n: PaintNode, tint?: string, frame?: number, pal?: Pal): void {
+  if (n.frame) drawItems(ctx, n.frame, tint, frame, pal);
+  else paintNodes(ctx, n.children, tint, frame, pal);
 }
 
 /** Siblings bottom first; a clipping one shows only where the nearest one below without clip draws. */
-function paintNodes(ctx: Ctx, nodes: PaintNode[], tint?: string, frame?: number): void {
+function paintNodes(ctx: Ctx, nodes: PaintNode[], tint?: string, frame?: number, pal?: Pal): void {
   let base: Surface | null = null;
   for (let k = 0; k < nodes.length; k++) {
     const n = nodes[k];
     if (!n.clip || !base) {
       if (nodes[k + 1]?.clip) {
         base = surfaceFor(ctx);
-        paintNode(base.ctx, n, tint, frame);
+        paintNode(base.ctx, n, tint, frame, pal);
         blit(ctx, base);
       } else {
-        paintNode(ctx, n, tint, frame);
+        paintNode(ctx, n, tint, frame, pal);
         base = null;
       }
       continue;
     }
     const s = surfaceFor(ctx);
-    paintNode(s.ctx, n, tint, frame);
+    paintNode(s.ctx, n, tint, frame, pal);
     s.ctx.save();
     s.ctx.setTransform(1, 0, 0, 1, 0, 0);
     s.ctx.globalAlpha = 1;
@@ -90,20 +94,22 @@ function paintNodes(ctx: Ctx, nodes: PaintNode[], tint?: string, frame?: number)
   }
 }
 
-function drawItems(ctx: Ctx, f: VecFrame, tint?: string, frame?: number): void {
+function drawItems(ctx: Ctx, f: VecFrame, tint?: string, frame?: number, pal?: Pal): void {
   const base = ctx.globalAlpha;
   for (const x of f.fills) {
-    ctx.globalAlpha = base * (x.alpha ?? 1);
-    ctx.fillStyle = tint ?? x.color;
-    ctx.fill(pathOf(x), x.rule ?? 'evenodd');
+    const s = linked(pal, x.style);
+    if (s === 'none') continue;
+    ctx.globalAlpha = base * (x.alpha ?? 1) * (s?.alpha ?? 1);
+    fillArea(ctx, pathOf(x), x.rule ?? 'evenodd', s, x.color, () => fillBox(x), tint);
   }
   ctx.globalAlpha = base;
-  if (f.paths?.length) drawPaths(ctx, f.paths, tint, frame === undefined ? undefined : (p) => pathAt(p, frame));
-  for (const s of f.strokes) {
-    if (s.guide) continue;
-    ctx.globalAlpha = base * (s.alpha ?? 1);
-    ctx.fillStyle = tint ?? s.color;
-    ctx.fill(pathOf(s), 'nonzero');
+  if (f.paths?.length) drawPaths(ctx, f.paths, tint, frame === undefined ? undefined : (p) => pathAt(p, frame), pal);
+  for (const st of f.strokes) {
+    if (st.guide) continue;
+    const s = linked(pal, st.style);
+    if (s === 'none') continue;
+    ctx.globalAlpha = base * (st.alpha ?? 1) * (s?.alpha ?? 1);
+    drawStyledStroke(ctx, st, s, () => pathOf(st), tint);
   }
   ctx.globalAlpha = base;
 }

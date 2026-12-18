@@ -31,6 +31,7 @@ import { folderLook } from './folder-ops';
 import { drawSubtitles } from './subtitles';
 import { vecIndexAt, vecStarts } from './vector';
 import { drawVectorFrame } from './vector-draw';
+import { paletteAt } from './vector-palette';
 import { drawSceneFx } from './scene-fx';
 import { paintAdjustGlyph, paintShape } from './shape-draw';
 import { resolveShape } from './shape';
@@ -844,7 +845,7 @@ export class Renderer {
       case 'flipbook': this.drawFlipbook(ctx, c, srcFrame(c, local), movie); break;
       case 'vector': {
         const src = srcFrame(c, local), i = vecIndexAt(c.vec, src);
-        if (c.vec && i >= 0) drawVectorFrame(ctx, c.vec.frames[i], undefined, src - vecStarts(c.vec)[i], c.vec);
+        if (c.vec && i >= 0) drawVectorFrame(ctx, c.vec.frames[i], undefined, src - vecStarts(c.vec)[i], c.vec, paletteAt(c, local));
         break;
       }
       case 'text': this.drawText(ctx, c, movie, textPhase(c, local, t, movie)); break;

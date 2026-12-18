@@ -20,6 +20,8 @@ export interface VecStroke {
   guide?: true;
   /** The object layer it is on (VectorDoc.layers). Absent, or a layer that is gone: the base layer. */
   obj?: string;
+  /** The palette style it is painted with (VecStyle.n); `color` then stays as its last plain color. Absent: `color`. */
+  style?: number;
 }
 
 /** A filled area: an SVG path in movie pixels, drawn behind the strokes. */
@@ -31,6 +33,25 @@ export interface VecFill {
   /** Absent: even-odd. */
   rule?: 'evenodd' | 'nonzero';
   obj?: string;
+  /** The palette style it is painted with. Absent: `color`. */
+  style?: number;
+}
+
+/**
+ * One numbered style of a drawing's palette. `n` names it for good (0 is none: nothing is drawn); the palette's order
+ * is only how the panel lists it. `kind` is a style kind of engine/vector-style-kinds.ts (absent: a plain color), `p`
+ * its settings, `grad` a gradient kind's direction and stops in fractions of each item's box (0 to 1), and `art` a
+ * stamp copied from a drawing: SVG paths in a box of 1 around 0, 0.
+ */
+export interface VecStyle {
+  n: number;
+  name: string;
+  color: string;
+  alpha?: number;
+  kind?: string;
+  p?: Record<string, number | string>;
+  grad?: VecGradient;
+  art?: Array<{ d: string; color: string }>;
 }
 
 /** A point of an editable path: where it is and its two handles, all in movie pixels (a handle on the point: none). */
@@ -67,12 +88,17 @@ export interface VecPath {
   /** Point animation: the path's points keyed at frames of its block. Absent or empty: the points stay as `pts`. */
   keys?: PathKey[];
   obj?: string;
+  /** Palette styles of the line and the fill (VecStyle.n). Absent: `stroke`, and `fill` or `grad`. */
+  lineStyle?: number;
+  fillStyle?: number;
 }
 
 /** A gradient: linear from (x1, y1) to (x2, y2), or radial around (x1, y1) out to (x2, y2); movie pixels. */
 export interface VecGradient {
   type: 'linear' | 'radial';
   x1: number; y1: number; x2: number; y2: number;
+  /** Radial only: the focal point the colors spread from, inside the circle. Absent: the centre. */
+  fx?: number; fy?: number;
   /** At least two, `at` from 0 to 1 in order. */
   stops: Array<{ at: number; color: string }>;
 }
@@ -109,6 +135,8 @@ export interface VectorDoc {
   layers?: VecObjLayer[];
   /** The base layer's own switches (0.88.0). Absent: shown and unlocked. */
   base?: { hidden?: true; locked?: true };
+  /** The drawing's palette of numbered styles (0.89.0), shared by every drawing of the block. Absent: plain colors only. */
+  palette?: VecStyle[];
 }
 
 /** A picked stroke or fill of the open drawing. */
