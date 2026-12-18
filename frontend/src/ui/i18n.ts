@@ -66,8 +66,9 @@ const GRAPH: Partial<Record<Exclude<Lang, 'en'>, () => Promise<Table>>> = Object
 // in Properties, key buttons and value drags (fxprops, 0.84.0), the Objects panel's grouping, dragging and folds, the
 // panel folds and edges, and the drag bars (panels, 0.88.0), the Board's drawing layout, pictures, sounds, camera
 // directions, timeline, animatic and scene links (board, 0.85.0), skew in the Vector studio's box (skew, 0.86.0),
-// Duplicate Panel, layer folders in the timelines and point keys picked together (boardfold, 0.89.0)
-const LATE_PACKS = ['transform', 'keys', 'suite', 'snap', 'objects', 'fxprops', 'board', 'skew', 'panels', 'boardfold'] as const;
+// Duplicate Panel, layer folders in the timelines and point keys picked together (boardfold, 0.89.0), the shared
+// colour picker from FormVis (colour, 0.89.0)
+const LATE_PACKS = ['transform', 'keys', 'suite', 'snap', 'objects', 'fxprops', 'board', 'skew', 'panels', 'boardfold', 'colour'] as const;
 const latePack = (dir: string, code: string): Promise<Table> => import(`./i18n/${dir}/${code}.ts`).then((m: { table: Table }) => m.table).catch(() => ({}));
 const tables = new Map<Lang, Table>([['en', {}]]);
 
