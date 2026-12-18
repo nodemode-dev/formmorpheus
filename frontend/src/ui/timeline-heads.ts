@@ -57,6 +57,9 @@ interface Row {
   key: string;
 }
 
+/** A button's glyph written only when its state changes (the browser's serialized SVG never equals the source string). */
+const setGlyph = (b: HTMLElement, state: string, svg: string): void => { if (b.dataset.glyph !== state) { b.dataset.glyph = state; b.innerHTML = svg; } };
+
 const hasSound = (m: Movie, t: Track): boolean => t.content.some((c) => c.kind === 'audio' || (c.kind === 'video' && !!c.asset && !!m.assets[c.asset]?.hasAudio));
 
 export class TrackHeads {
@@ -254,10 +257,10 @@ export class TrackHeads {
       setClass(row.el, 'is-locked', !!t.locked);
       setClass(row.el, 'is-selected', sel);
       setClass(row.eye, 'is-on', t.hidden);
-      row.eye.innerHTML === (t.hidden ? EYE_OFF : EYE) || (row.eye.innerHTML = t.hidden ? EYE_OFF : EYE);
+      setGlyph(row.eye, t.hidden ? 'off' : 'on', t.hidden ? EYE_OFF : EYE);
       setTitle(row.eye, t.hidden ? 'Show track' : 'Hide track');
       setClass(row.lock, 'is-on', !!t.locked);
-      row.lock.innerHTML === (t.locked ? LOCK : UNLOCK) || (row.lock.innerHTML = t.locked ? LOCK : UNLOCK);
+      setGlyph(row.lock, t.locked ? 'on' : 'off', t.locked ? LOCK : UNLOCK);
       setTitle(row.lock, t.locked ? 'Unlock track' : 'Lock track');
       // a track with a mute or solo set always shows it, so the state is never invisible
       setHidden(row.mute, !sound && !t.mute);
@@ -266,7 +269,7 @@ export class TrackHeads {
       setClass(row.el, 'is-solo', !!t.solo);
       setClass(row.el, 'is-quiet', anySolo && !t.solo && sound);
       setClass(row.mute, 'is-on', !!t.mute);
-      row.mute.innerHTML === (t.mute ? SPEAKER_OFF : SPEAKER) || (row.mute.innerHTML = t.mute ? SPEAKER_OFF : SPEAKER);
+      setGlyph(row.mute, t.mute ? 'on' : 'off', t.mute ? SPEAKER_OFF : SPEAKER);
       setTitle(row.mute, t.mute ? 'Unmute track' : 'Mute track');
       setClass(row.solo, 'is-on', !!t.solo);
       setTitle(row.solo, t.solo ? 'Unsolo track' : 'Solo track');
@@ -292,10 +295,10 @@ export class TrackHeads {
       setClass(row.el, 'is-locked', !!tr.locked);
       setClass(row.el, 'is-selected', sel);
       setClass(row.eye, 'is-on', !!tr.hidden);
-      row.eye.innerHTML === (tr.hidden ? EYE_OFF : EYE) || (row.eye.innerHTML = tr.hidden ? EYE_OFF : EYE);
+      setGlyph(row.eye, tr.hidden ? 'off' : 'on', tr.hidden ? EYE_OFF : EYE);
       setTitle(row.eye, tr.hidden ? 'Show layer' : 'Hide layer');
       setClass(row.lock, 'is-on', !!tr.locked);
-      row.lock.innerHTML === (tr.locked ? LOCK : UNLOCK) || (row.lock.innerHTML = tr.locked ? LOCK : UNLOCK);
+      setGlyph(row.lock, tr.locked ? 'on' : 'off', tr.locked ? LOCK : UNLOCK);
       setTitle(row.lock, tr.locked ? 'Unlock layer' : 'Lock layer');
     }
     // each layer folder's band: its fold, glyph and name, in its color
