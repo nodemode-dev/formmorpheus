@@ -5,6 +5,7 @@ import '../styles/fx-params.css';
 import { cleanPoints, curveAt, curveLut, MAX_NODES } from '../paint/curves';
 import { CURVE_IDS, curvePointId, parseCurve } from '../engine/fx/colorcorrect';
 import { el, q, setClass, setHidden, setText } from './dom';
+import { colourPickerOpen, colourSwatch } from './colour';
 import { t } from './i18n';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -22,17 +23,20 @@ export interface Swatch { root: HTMLElement; set(rgb: [number, number, number]):
 
 /** A labelled color input; `change` gets the picked color as 0..1 channels while it is dragged. */
 export function buildSwatch(label: string, begin: () => void, change: (rgb: [number, number, number]) => void, end: () => void): Swatch {
-  const root = el('<div class="fm-kc-row fm-kc-swatch"><span class="fm-kc-label"></span><input class="fm-kc-color" type="color"></div>');
+  const root = el('<div class="fm-kc-row fm-kc-swatch"><span class="fm-kc-label"></span></div>');
   setText(q(root, '.fm-kc-label'), t(label));
-  const input = q<HTMLInputElement>(root, '.fm-kc-color');
-  input.setAttribute('aria-label', t(label));
-  input.addEventListener('pointerdown', begin);
-  input.addEventListener('input', () => {
-    const v = input.value;
-    change([parseInt(v.slice(1, 3), 16) / 255, parseInt(v.slice(3, 5), 16) / 255, parseInt(v.slice(5, 7), 16) / 255]);
+  let open = false;
+  const sw = colourSwatch({
+    label: t(label),
+    className: 'fm-kc-color',
+    onInput: (v) => {
+      if (!open) { open = true; begin(); }
+      change([parseInt(v.slice(1, 3), 16) / 255, parseInt(v.slice(3, 5), 16) / 255, parseInt(v.slice(5, 7), 16) / 255]);
+    },
+    onChange: () => { if (open) { open = false; end(); } },
   });
-  input.addEventListener('change', end);
-  return { root, set(rgb) { const h = `#${hex2(rgb[0])}${hex2(rgb[1])}${hex2(rgb[2])}`; if (input.value !== h) input.value = h; } };
+  root.append(sw.el);
+  return { root, set(rgb) { const h = `#${hex2(rgb[0])}${hex2(rgb[1])}${hex2(rgb[2])}`; if (sw.value !== h && !colourPickerOpen(sw.el)) sw.value = h; } };
 }
 
 export interface CurvesApi {

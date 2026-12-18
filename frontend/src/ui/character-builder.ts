@@ -17,6 +17,7 @@ import { charactersApi } from '../io/characters-api';
 import { reducedMotion } from './a11y';
 import { placeCharacter, unpackCharacter, type CharacterSource, type CharactersPanel } from './characters-panel';
 import { Dialog } from './dialogs';
+import { colourPickerOpen, colourSwatch, type ColourSwatch } from './colour';
 import { el, q, setClass, setDisabled, setHidden, setText, setTitle, setValue } from './dom';
 import { onLanguage, t } from './i18n';
 import { tf } from './i18n-fill';
@@ -124,7 +125,7 @@ function drawThumb(cv: HTMLCanvasElement, spec: CastSpec, mode: 'head' | 'full')
   paint(ctx, compile(rig), [k, 0, 0, k, ox, oy]);
 }
 
-interface Swatches { root: HTMLElement; buttons: HTMLButtonElement[]; custom: HTMLInputElement }
+interface Swatches { root: HTMLElement; buttons: HTMLButtonElement[]; custom: ColourSwatch }
 interface Tile { btn: HTMLButtonElement; cv: HTMLCanvasElement; label: HTMLElement }
 
 export class CharacterBuilder {
@@ -178,7 +179,7 @@ export class CharacterBuilder {
   private readonly hairTiles: Tile[] = [];
   private readonly outfitTiles: Tile[] = [];
   private readonly colHead: HTMLElement;
-  private readonly cols: Array<{ input: HTMLInputElement; label: HTMLElement }> = [];
+  private readonly cols: Array<{ sw: ColourSwatch; label: HTMLElement }> = [];
   private readonly resetBtn: HTMLButtonElement;
   private readonly addBtn: HTMLButtonElement;
   private readonly saveBtn: HTMLButtonElement;
@@ -326,7 +327,7 @@ export class CharacterBuilder {
     look.appendChild(beards);
     look.appendChild(this.sub('Lip color'));
     this.lip = this.swatches(LIPS, 'Lip color', (c) => { this.spec.face.lip = c; });
-    for (const n of [...this.lip.buttons, this.lip.custom]) this.faceOnly.push([n, HUMAN]);
+    for (const n of [...this.lip.buttons, this.lip.custom.el]) this.faceOnly.push([n, HUMAN]);
     look.appendChild(this.lip.root);
     const row = el<HTMLElement>('<div class="fm-cb-row"><button type="button" class="cv-btn" data-act="random"></button><button type="button" class="cv-btn fm-cb-ghost" data-act="reset"></button></div>');
     const rnd = q<HTMLButtonElement>(row, '[data-act="random"]');
@@ -373,17 +374,21 @@ export class CharacterBuilder {
     outfit.appendChild(this.colHead);
     const cols = el<HTMLElement>('<div class="fm-cb-cols"></div>');
     for (let i = 0; i < 3; i++) {
-      const lab = el<HTMLElement>('<label class="fm-cb-col" data-no-i18n><input type="color"><span></span></label>');
-      const input = q<HTMLInputElement>(lab, 'input'), at = i;
-      input.addEventListener('input', () => {
-        const of = OUTFITS[this.spec.outfit];
-        const now = (this.spec.colors[this.spec.outfit] ?? of.def).slice();
-        now[at] = input.value;
-        this.spec.colors[this.spec.outfit] = now;
-        this.changed();
+      const lab = el<HTMLElement>('<label class="fm-cb-col" data-no-i18n><span></span></label>');
+      const at = i;
+      const sw = colourSwatch({
+        label: '',
+        onInput: (v) => {
+          const of = OUTFITS[this.spec.outfit];
+          const now = (this.spec.colors[this.spec.outfit] ?? of.def).slice();
+          now[at] = v;
+          this.spec.colors[this.spec.outfit] = now;
+          this.changed();
+        },
       });
+      lab.prepend(sw.el);
       cols.appendChild(lab);
-      this.cols.push({ input, label: q(lab, 'span') });
+      this.cols.push({ sw, label: q(lab, 'span') });
     }
     const colReset = el<HTMLButtonElement>('<button type="button" class="cv-btn fm-cb-ghost fm-cb-sm"></button>');
     this.lab(colReset, 'Reset colors');
@@ -549,10 +554,9 @@ export class CharacterBuilder {
       root.appendChild(b);
       return b;
     });
-    const custom = el<HTMLInputElement>('<input type="color" class="fm-cb-custom">');
-    this.lab(custom, 'Custom color', 'aria-label');
-    custom.addEventListener('input', () => { set(custom.value); this.changed(); });
-    root.appendChild(custom);
+    const custom = colourSwatch({ label: 'Custom color', className: 'fm-cb-custom', onInput: (v) => { set(v); this.changed(); } });
+    this.lab(custom.el, 'Custom color', 'aria-label');
+    root.appendChild(custom.el);
     return { root, buttons, custom };
   }
 
@@ -727,7 +731,7 @@ export class CharacterBuilder {
     this.syncMine();
     const of = OUTFITS[c.outfit], col = c.colors[c.outfit] ?? of.def;
     setText(this.colHead, tf('{outfit} colors', { outfit: t(of.name) }));
-    this.cols.forEach((x, i) => { setValue(x.input, col[i]); const s = tw(of.labels[i]); setText(x.label, s); if (x.input.getAttribute('aria-label') !== s) x.input.setAttribute('aria-label', s); });
+    this.cols.forEach((x, i) => { if (!colourPickerOpen(x.sw.el)) x.sw.value = col[i]; const s = tw(of.labels[i]); setText(x.label, s); if (x.sw.el.getAttribute('aria-label') !== s) x.sw.el.setAttribute('aria-label', s); });
   }
 
   private press(b: HTMLButtonElement, on: boolean): void {
@@ -744,7 +748,7 @@ export class CharacterBuilder {
 
   private swatch(s: Swatches, val: string): void {
     for (const b of s.buttons) this.press(b, same(b.dataset.col ?? '', val));
-    if (/^#[0-9a-f]{6}$/i.test(val)) setValue(s.custom, val.toLowerCase());
+    if (/^#[0-9a-f]{6}$/i.test(val) && !colourPickerOpen(s.custom.el)) s.custom.value = val.toLowerCase();
   }
 
   /** The canvas's pixels follow its box: resized in the same task, so it is never shown blank. */

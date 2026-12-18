@@ -1,5 +1,6 @@
 import { el, q, setChecked, setText, setValue } from '../dom';
 import { enhanceSelect } from '../dropdown';
+import { colourPickerOpen, colourSwatch } from '../colour';
 
 export interface Row<T> { el: HTMLElement; set(v: T): void }
 
@@ -96,11 +97,11 @@ export function toggleOf(box: HTMLInputElement): HTMLLabelElement {
 }
 
 export function colorRow(label: string, onChange: (hex: string) => void): Row<string> {
-  const root = el('<label class="cv-field"><span></span><input class="cv-input cv-color" type="color"></label>');
+  const root = el('<label class="cv-field"><span></span></label>');
   setText(q(root, 'span'), label);
-  const inp = q(root, 'input') as HTMLInputElement;
-  inp.addEventListener('input', () => onChange(inp.value));
-  return { el: root, set(v) { setValue(inp, v); } };
+  const sw = colourSwatch({ label, className: 'cv-color', onInput: onChange });
+  root.append(sw.el);
+  return { el: root, set(v) { if (!colourPickerOpen(sw.el)) sw.set(v, true); } };
 }
 
 export function numberRow(label: string, min: number, max: number, step: number, onChange: (v: number) => void): Row<number> & { input: HTMLInputElement } {

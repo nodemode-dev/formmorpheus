@@ -4,7 +4,7 @@ import { t } from './i18n';
 /** What a dialog needs of its fields beyond what its owner builds, once for every dialog: undo and redo of settled
  *  values (Mod+Z), Tab and Shift+Tab through the text and number fields only, and Alt turning Cancel into Reset. */
 
-export const REMEMBERED = 'input[type="range"], input[type="number"], input[data-numtext], input[type="checkbox"], input[type="color"], select';
+export const REMEMBERED = 'input[type="range"], input[type="number"], input[data-numtext], input[type="checkbox"], input[data-colour], select';
 const CONTROLS = `${REMEMBERED}, input[type="text"], input:not([type])`;
 const FIELD_TYPES = ['text', 'number', 'search', 'email', 'url', 'tel', 'password'];
 

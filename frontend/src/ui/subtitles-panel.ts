@@ -11,6 +11,7 @@ import { soundForSpeech } from '../media/speech-pcm';
 import { chooseOrCancel } from './dialogs';
 import { el, patchList, q, setChecked, setClass, setDisabled, setHidden, setStyleVar, setText, setValue } from './dom';
 import { enhanceSelect } from './dropdown';
+import { colourPickerOpen, colourSwatch, type ColourSwatch } from './colour';
 import { t } from './i18n';
 import { platform } from '../platform';
 import '../styles/subtitles.css';
@@ -81,7 +82,7 @@ export class SubtitlesPanel {
   private readonly size: HTMLInputElement;
   private readonly sizeVal: HTMLElement;
   private readonly posBtns: Record<Position, HTMLButtonElement>;
-  private readonly color: HTMLInputElement;
+  private readonly color: ColourSwatch;
   private readonly band: HTMLInputElement;
   private readonly list: HTMLElement;
   private readonly empty: HTMLElement;
@@ -174,7 +175,7 @@ export class SubtitlesPanel {
       this.look({ position: order[next] });
       this.posBtns[order[next]].focus();
     });
-    this.color = named<HTMLInputElement>('<input class="fm-sub-color" type="color">', 'Text color');
+    this.color = colourSwatch({ label: 'Text color', className: 'fm-sub-color' });
     const banded = check('Dark band behind the words');
     this.band = banded.box;
 
@@ -223,7 +224,7 @@ export class SubtitlesPanel {
     this.status = el<HTMLElement>('<div class="fm-sub-status" aria-live="polite"></div>');
     q(this.root, '.fm-sub-body').append(
       shown.wrap,
-      head('Look'), row('Font', this.font), row('Size', sizeRow), row('Position', posGroup), row('Text color', this.color), banded.wrap,
+      head('Look'), row('Font', this.font), row('Size', sizeRow), row('Position', posGroup), row('Text color', this.color.el), banded.wrap,
       head('Lines'), this.list, this.empty, lineActs,
       listenActs, this.runtimeNote, this.setupBox, this.readyBox,
       head('Files'), fileActs,
@@ -243,8 +244,8 @@ export class SubtitlesPanel {
       if (Number.isFinite(v)) this.look({ size: v }, 'subtitle-size');
       this.patchSize(v);
     });
-    this.color.addEventListener('input', () => this.look({ color: this.color.value }, 'subtitle-color'));
-    for (const n of [this.size, this.color]) n.addEventListener('change', () => this.engine.endGesture());
+    this.color.input.addEventListener('input', () => this.look({ color: this.color.value }, 'subtitle-color'));
+    for (const n of [this.size, this.color.input]) n.addEventListener('change', () => this.engine.endGesture());
     this.band.addEventListener('change', () => this.look({ band: this.band.checked }));
     this.addBtn.addEventListener('click', () => this.addLine());
     this.voicesBtn.addEventListener('click', () => this.fromVoices());
@@ -643,8 +644,8 @@ export class SubtitlesPanel {
       setClass(b, 'is-on', on);
       setDisabled(b, off);
     }
-    if (style) setValue(this.color, style.color);
-    setDisabled(this.color, off);
+    if (style && !colourPickerOpen(this.color.el)) this.color.value = style.color;
+    this.color.disabled = off;
     setChecked(this.band, !!style?.band);
     setDisabled(this.band, off);
 

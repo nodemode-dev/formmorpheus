@@ -20,6 +20,7 @@ import {
   ABOUT_LABELS, SECTIONS, allParams, brushDiff, cloneBrush,
   type BoolParam, type NumParam, type Param, type SelectParam,
 } from './brush-studio-params';
+import { colourSwatch, type ColourSwatch } from './colour';
 
 export interface StudioOptions {
   /** Edit this brush, or (mode `new`) start from it. */
@@ -90,6 +91,8 @@ class BrushStudio {
   private strokes: PadStroke[] = demoStrokes();
   private raster: Raster = { width: 1, height: 1, data: new Uint8ClampedArray(4) };
   private paint: PadPaint = { color: { r: 59, g: 91, b: 219 }, color2: { r: 247, g: 103, b: 7 }, size: 0.5, opacity: 1 };
+  private readonly c1: ColourSwatch = colourSwatch({ label: 'Color', onInput: (v) => { this.paint.color = rgbOf(v); this.padChanged(); } });
+  private readonly c2: ColourSwatch = colourSwatch({ label: 'Secondary color', onInput: (v) => { this.paint.color2 = rgbOf(v); this.padChanged(); } });
   private simulate = true;
   /** Pad testing settings: a floor and a gain on pressure, a fixed tilt direction (-1 follows the stroke), wet mix on or off. */
   private pmin = 0;
@@ -149,8 +152,8 @@ class BrushStudio {
           <div class="fm-bs-padbar">
             <label class="fm-bs-pf"><span>Size</span><input type="range" min="0" max="1" step="0.01" data-p="size"><output data-o="size"></output></label>
             <label class="fm-bs-pf"><span>Opacity</span><input type="range" min="0" max="1" step="0.01" data-p="opacity"><output data-o="opacity"></output></label>
-            <label class="fm-bs-pf is-swatch"><span>Color</span><input type="color" data-p="c1" aria-label="Color"></label>
-            <label class="fm-bs-pf is-swatch"><span>Secondary color</span><input type="color" data-p="c2" aria-label="Secondary color"></label>
+            <label class="fm-bs-pf is-swatch"><span>Color</span><i data-p="c1"></i></label>
+            <label class="fm-bs-pf is-swatch"><span>Secondary color</span><i data-p="c2"></i></label>
             <label class="fm-bs-pf is-select"><span>Tool</span><select data-p="tool"><option value="paint">Paint</option><option value="smudge">Smudge</option></select></label>
             <label class="fm-bs-pf is-select"><span>Paper</span><select data-p="paper"><option value="paper">Light</option><option value="dark">Dark</option></select></label>
             <label class="fm-bs-pf is-check"><input type="checkbox" data-p="sim"><span>Simulate pen pressure</span></label>
@@ -362,8 +365,8 @@ class BrushStudio {
     const inp = (k: string): HTMLInputElement => q(bar, `[data-p="${k}"]`);
     inp('size').addEventListener('input', () => { this.paint.size = inp('size').valueAsNumber; this.padChanged(); });
     inp('opacity').addEventListener('input', () => { this.paint.opacity = Math.max(0.05, inp('opacity').valueAsNumber); this.padChanged(); });
-    inp('c1').addEventListener('input', () => { this.paint.color = rgbOf(inp('c1').value); this.padChanged(); });
-    inp('c2').addEventListener('input', () => { this.paint.color2 = rgbOf(inp('c2').value); this.padChanged(); });
+    q(bar, '[data-p="c1"]').replaceWith(this.c1.el);
+    q(bar, '[data-p="c2"]').replaceWith(this.c2.el);
     inp('sim').addEventListener('change', () => { this.simulate = inp('sim').checked; this.savePrefs(); });
     const more = q(this.root, '.fm-bs-padmore');
     const mi = (k: string): HTMLInputElement => q(more, `[data-p="${k}"]`);
@@ -629,7 +632,7 @@ class BrushStudio {
     const bar = q(this.root, '.fm-bs-padbar');
     const set = (k: string, v: string): void => { const n = q<HTMLInputElement>(bar, `[data-p="${k}"]`); if (n.value !== v) n.value = v; };
     set('size', String(this.paint.size)); set('opacity', String(this.paint.opacity));
-    set('c1', hexOf(this.paint.color)); set('c2', hexOf(this.paint.color2));
+    this.c1.set(hexOf(this.paint.color), true); this.c2.set(hexOf(this.paint.color2), true);
     set('paper', this.wrapPaper);
     q<HTMLInputElement>(bar, '[data-p="sim"]').checked = this.simulate;
     setText(q(bar, '[data-o="size"]'), `${Math.round(this.paint.size * 100)}%`);
