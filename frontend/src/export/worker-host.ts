@@ -6,7 +6,7 @@
 // GPU-composed page whose worker cannot get WebGL2, and a worker that fails to start.
 import type { Content, Movie, Track } from '../engine/types';
 import { memory } from '../platform/ipad-memory';
-import { loadTextFonts, subtitleFace } from '../media/fonts';
+import { loadTextFonts, subtitleFace, vectorTextFaces } from '../media/fonts';
 import { scriptFamilies } from '../media/font-bundle';
 import { normalise, startExport, type Deps } from './run';
 import { drawDelivery, loadWatermark, type ReadyWatermark } from './reframe';
@@ -68,6 +68,12 @@ async function prepare(deps: Deps): Promise<Pick<StartMsg, 'movie' | 'blobs' | '
   const wanted = new Set<string>(['Inter']);
   const loads: FontLoad[] = [];
   eachContent(movie.tracks, (c) => {
+    // text inside Vector drawings: the worker loads each face it is set in, as it does for Text blocks
+    for (const f of vectorTextFaces(c)) {
+      wanted.add(f.font);
+      loads.push({ spec: `${f.italic ? 'italic ' : ''}${f.weight} 32px "${f.font}"`, text: f.text || 'Aa' });
+      for (const s of scriptFamilies(f.text)) { wanted.add(s); loads.push({ spec: `${f.weight} 32px "${s}"`, text: f.text }); }
+    }
     const s = c.kind === 'text' ? c.text : null;
     if (!s) return;
     const text = s.text || 'Aa';
