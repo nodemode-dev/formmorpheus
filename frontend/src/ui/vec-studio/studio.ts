@@ -9,7 +9,7 @@ import { onLanguage, t } from '../i18n';
 import { tf } from '../i18n-fill';
 import { toast } from '../toast';
 import { VecDock } from '../vector-dock';
-import { comboOfTool, toolForCombo, vicon as icon } from './lib';
+import { comboOfTool, loadFaces, toolForCombo, vicon as icon } from './lib';
 import { fitOf } from './coherence';
 import { OptionsBar } from './options';
 import { Rail } from './rail';
@@ -123,7 +123,6 @@ export class VecStudio {
     this.wrap.appendChild(this.root);
     this.anim = q(this.root, '.fm-vs-anim');
     this.lib.setView({ rulers: false, guides: false, artboards: false, grid: false });
-    this.lib.newDocument(1920, 1080, { title: 'Drawing', units: 'px' });
     this.stage = new Stage(this.stageEl, this.lib, this.stageHost());
     new Rail(q(this.root, '.fm-vs-rail'), this.lib);
     this.options = new OptionsBar(q(this.root, '.cv-options'), this.lib);
@@ -157,6 +156,8 @@ export class VecStudio {
     window.addEventListener('blur', () => { this.stage.setSpace(false); this.stopFlip(); });
     for (const ev of ['movie', 'time', 'selection', 'projects'] as const) fm.on(ev, () => this.sync());
     for (const k of ['tool', 'selection', 'doc'] as const) this.lib.on(k, () => this.changed());
+    this.lib.on('doc', () => loadFaces(this.lib.doc));
+    window.addEventListener('fm:fonts', () => { if (this.isOpen) this.lib.reflowAll(); });
     this.lib.on('notice', (n) => toast(t(n.text), n.kind === 'error' ? 'error' : 'info', { ms: 2400 }));
     onLanguage(() => { this.sync(); this.lib.emit('options', null); });
   }

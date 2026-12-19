@@ -1,6 +1,9 @@
 import { VECTOR_ICONS, registerExtras, setDirectFalloff, setFontSource, toolList, type Tool } from '@formai/vector';
 import { ICONS } from '../icons';
-import { fontCatalog, familyFaces } from '../../media/fonts';
+import type { Doc } from '@formai/vector/engine';
+import { allNodes } from '@formai/vector/engine/doc';
+import { fontsChanged } from '@formai/vector/engine/text';
+import { ensureTextFont, fontCatalog, familyFaces } from '../../media/fonts';
 
 const LIB_ICONS: Record<string, string> = {
   ...VECTOR_ICONS,
@@ -19,6 +22,27 @@ setFontSource({
   },
   aliasesOf: () => '',
 });
+
+// A face that finishes loading changes the letters' widths: the library measures its text again.
+if (typeof window !== 'undefined') window.addEventListener('fm:fonts', () => fontsChanged());
+
+const asked = new Set<string>();
+/** Starts loading FormMorpheus's face for every font and style the drawing's text uses (each once); the movie's
+ *  `fm:fonts` event then tells the library to measure again. */
+export function loadFaces(doc: Doc | null): void {
+  if (!doc) return;
+  for (const n of allNodes(doc)) {
+    if (n.kind !== 'text') continue;
+    for (const s of n.spans) {
+      const key = `${s.style.font}|${s.style.style}`;
+      if (asked.has(key)) continue;
+      asked.add(key);
+      const name = s.style.style.replace(/\s*Italic$/i, '').trim() || 'Regular';
+      const weight = Number(Object.keys(WEIGHT_NAMES).find((w) => WEIGHT_NAMES[Number(w)] === name) ?? (Number.parseInt(name, 10) || 400));
+      void ensureTextFont({ font: s.style.font, weight, italic: /Italic$/i.test(s.style.style), size: 32, text: s.text });
+    }
+  }
+}
 
 export function vicon(name: string, size = 16): string {
   const svg = LIB_ICONS[name] ?? ICONS[name] ?? ICONS.info;
