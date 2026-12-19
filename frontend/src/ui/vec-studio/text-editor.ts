@@ -24,6 +24,7 @@ export class TextEditor {
   private pre = '';
   redraw: () => void = () => undefined;
   style: () => Partial<CharStyle> = () => ({});
+  view: () => { zoom: number; toScreen(x: number, y: number): Pt } | null = () => null;
 
   constructor(host: HTMLElement, private readonly engine: Engine) {
     this.ta = el<HTMLTextAreaElement>('<textarea class="cv-text-editor" aria-label="Type" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" tabindex="-1"></textarea>');
@@ -238,7 +239,7 @@ export class TextEditor {
   }
 
   private place(): void {
-    const n = this.node(), v = this.engine.current?.viewport;
+    const n = this.node(), v = this.engine.current ? (this.view() ?? this.engine.current.viewport) : null;
     if (!v) return;
     let at: Pt, h: number;
     if (n) { const c = caretAt(n, this.caret); at = v.toScreen(c.x, c.y); h = c.h * v.zoom; }

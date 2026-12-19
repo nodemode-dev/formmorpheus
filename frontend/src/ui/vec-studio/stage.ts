@@ -19,8 +19,12 @@ import { el, isMac, q, setClass, setHidden, setStyleVar } from '../dom';
 import { vicon as icon } from './lib';
 import { paint, type StagePaint } from './palette';
 import { SampleChip, sampleAt, sampleLayer } from './color-sampler';
+import { docAwareOverlay } from './overlay-space';
 
 const RULER = 18;
+
+/** The document as the Stage shows it: zoom, the doc-to-Stage matrix and both directions of it. */
+export interface ScreenView { zoom: number; m: Mat; toScreen(x: number | Pt, y?: number): Pt; toDoc(x: number | Pt, y?: number): Pt }
 
 export interface TypeRequest { id?: string; x?: number; y?: number; box?: { w: number; h: number }; path?: string; caret?: number; vertical?: boolean }
 interface GuideDraft { vertical: boolean; pos: number; id: string | null }
@@ -112,6 +116,7 @@ export class Stage {
     if (!s || !o) throw new Error('2D canvas is unavailable');
     this.sctx = s;
     this.octx = o;
+    docAwareOverlay(o, () => this.sv, () => this.dpr);
     for (const c of [this.scene, this.overlay, this.rulerH, this.rulerV]) c.addEventListener('contextrestored', () => this.queue(true, true));
     this.ctx = {
       engine,
@@ -124,9 +129,8 @@ export class Stage {
       redraw: () => this.queue(false, true),
       typeAt: (detail) => this.typeHandler?.(detail),
       sample: (s) => {
-        const r = this.host.getBoundingClientRect(), x = s.x + this.boxX, y = s.y + this.boxY, k = this.inv, det = k[0] * k[3] - k[1] * k[2] || 1;
-        const hx = (k[3] * (x - k[4]) - k[2] * (y - k[5])) / det, hy = (k[0] * (y - k[5]) - k[1] * (x - k[4])) / det;
-        return sampleAt(r.left + hx, r.top + hy);
+        const r = this.host.getBoundingClientRect();
+        return sampleAt(r.left + s.x, r.top + s.y);
       },
     };
     new ResizeObserver(() => this.resize()).observe(host);
@@ -179,7 +183,8 @@ export class Stage {
     const bx = Math.floor(Math.min(...xs)), by = Math.floor(Math.min(...ys));
     const bw = Math.max(1, Math.min(cap, Math.ceil(Math.max(...xs)) - bx)), bh = Math.max(1, Math.min(cap, Math.ceil(Math.max(...ys)) - by));
     this.inv = inv; this.boxX = bx; this.boxY = by;
-    const css = `matrix(${a}, ${b}, ${c}, ${d}, ${a * bx + c * by + R[4]}, ${b * bx + d * by + R[5]})`;
+    this.A = [a, b, c, d, a * bx + c * by + R[4], b * bx + d * by + R[5]];
+    const css = `matrix(${a}, ${b}, ${c}, ${d}, ${this.A[4]}, ${this.A[5]})`;
     const sized = this.sizeCanvases(bw, bh);
     const next = { zoom: z, panX: m[4] - bx, panY: m[5] - by, rotation: 0 };
     const was = this.setVp;
@@ -196,6 +201,7 @@ export class Stage {
   private hostW = 0;
   private hostH = 0;
   private inv: Mat = [1, 0, 0, 1, 0, 0];
+  private A: Mat = [1, 0, 0, 1, 0, 0];
   private boxX = 0;
   private boxY = 0;
   private cssXf = '';
@@ -207,10 +213,9 @@ export class Stage {
     if (w === this.cssW && h === this.cssH && this.scene.width === Math.round(w * dpr)) return false;
     this.cssW = w;
     this.cssH = h;
-    for (const cv of [this.scene, this.overlay]) {
-      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-      cv.style.width = `${w}px`; cv.style.height = `${h}px`;
-    }
+    const cv = this.scene;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    cv.style.width = `${w}px`; cv.style.height = `${h}px`;
     this.setVp = null;
     this.engine.setViewSize(w, h);
     return true;
@@ -229,13 +234,47 @@ export class Stage {
   }
 
   private viewInfo(): ViewInfo {
-    const v = this.engine.current?.viewport;
-    const zoom = v?.zoom ?? 1, px = v?.panX ?? 0, py = v?.panY ?? 0;
+    const s = this.sv;
+    return { zoom: s.zoom, dpr: this.dpr, width: this.hostW, height: this.hostH, toScreen: (p) => s.toScreen(p), toDoc: (p) => s.toDoc(p) };
+  }
+
+  /** Document to Stage pixels: the library viewport's zoom and pan, then the block's matrix A (identity with no block). */
+  get sv(): ScreenView {
+    const v = this.engine.current?.viewport, A = this.A, z = v?.zoom ?? 1, px = v?.panX ?? 0, py = v?.panY ?? 0;
+    const m: Mat = [A[0] * z, A[1] * z, A[2] * z, A[3] * z, A[0] * px + A[2] * py + A[4], A[1] * px + A[3] * py + A[5]];
+    const det = m[0] * m[3] - m[1] * m[2] || 1;
+    const at = (x: number | Pt, y?: number): Pt => (typeof x === 'number' ? { x, y: y ?? 0 } : x);
     return {
-      zoom, dpr: this.dpr, width: this.cssW, height: this.cssH,
-      toScreen: (p) => ({ x: p.x * zoom + px, y: p.y * zoom + py }),
-      toDoc: (p) => ({ x: (p.x - px) / zoom, y: (p.y - py) / zoom }),
+      zoom: z, m,
+      toScreen: (x, y) => { const p = at(x, y); return { x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] }; },
+      toDoc: (x, y) => { const p = at(x, y), dx = p.x - m[4], dy = p.y - m[5]; return { x: (m[3] * dx - m[2] * dy) / det, y: (m[0] * dy - m[1] * dx) / det }; },
     };
+  }
+
+  /** The document rectangle the Stage shows, for lines that run across it. */
+  private docExtent(): { x0: number; y0: number; x1: number; y1: number } {
+    const s = this.sv, c = [s.toDoc(0, 0), s.toDoc(this.hostW, 0), s.toDoc(0, this.hostH), s.toDoc(this.hostW, this.hostH)];
+    return { x0: Math.min(...c.map((q) => q.x)), y0: Math.min(...c.map((q) => q.y)), x1: Math.max(...c.map((q) => q.x)), y1: Math.max(...c.map((q) => q.y)) };
+  }
+
+  /** Window pixels to and from Stage pixels (the Stage space can be turned), the Stage's visible box, and the turn that keeps a widget upright. */
+  private clientMap(): { toLocal(x: number, y: number): Pt; toClient(x: number, y: number): Pt; view: DOMRect; angle: number } {
+    const L = (x: number, y: number): Pt => { const [a, b] = this.fm.local({ clientX: x, clientY: y }); return { x: a, y: b }; };
+    const o = L(0, 0), ex = L(100, 0), ey = L(0, 100);
+    const m = [(ex.x - o.x) / 100, (ex.y - o.y) / 100, (ey.x - o.x) / 100, (ey.y - o.y) / 100], det = m[0] * m[3] - m[1] * m[2] || 1;
+    const view = (this.host.parentElement?.parentElement ?? this.host).getBoundingClientRect();
+    return {
+      toLocal: (x, y) => ({ x: m[0] * x + m[2] * y + o.x, y: m[1] * x + m[3] * y + o.y }),
+      toClient: (x, y) => { const dx = x - o.x, dy = y - o.y; return { x: (m[3] * dx - m[2] * dy) / det, y: (m[0] * dy - m[1] * dx) / det }; },
+      view, angle: Math.atan2(m[1], m[0]),
+    };
+  }
+
+  /** Puts a widget's centre on Stage point `at`, turned back by the Stage's turn so it reads upright. */
+  private placeUpright(w: HTMLElement, kx: string, ky: string, at: Pt, W: number, H: number, angle: number): void {
+    setStyleVar(w, kx, `${Math.round(at.x - W / 2)}px`);
+    setStyleVar(w, ky, `${Math.round(at.y - H / 2)}px`);
+    setStyleVar(w, '--vs-up', `${Math.round(angle * 1e4) / 1e4}rad`);
   }
 
   private snap(p: Pt, exclude: Set<string> = new Set(), opts: { from?: Pt } = {}): SnapAt {
@@ -298,6 +337,8 @@ export class Stage {
     this.dpr = dpr;
     this.rulerH.width = Math.round(w * dpr); this.rulerH.height = Math.round(RULER * dpr);
     this.rulerV.width = Math.round(RULER * dpr); this.rulerV.height = Math.round(h * dpr);
+    this.overlay.width = Math.round(w * dpr); this.overlay.height = Math.round(h * dpr);
+    this.overlay.style.width = `${w}px`; this.overlay.style.height = `${h}px`;
     if (this.fm.matrix()) this.syncView(true);
     else this.sizeCanvases(w, h);
     this.renderScene();
@@ -457,7 +498,7 @@ export class Stage {
 
   private turn(): void {
     const t = this.cssXf;
-    for (const c of [this.scene, this.overlay]) if (c.style.transform !== t) c.style.transform = t;
+    if (this.scene.style.transform !== t) this.scene.style.transform = t;
   }
 
   static rulerStep(zoom: number): number {
@@ -540,16 +581,16 @@ export class Stage {
   private syncPerspWidget(p: Project): void {
     const v = p.persp;
     if (!v.show) { setHidden(this.perspWidget, true); return; }
-    const inset = this.engine.view.rulers ? RULER + 8 : 8;
-    setStyleVar(this.perspWidget, '--pw-x', `${inset}px`);
-    setStyleVar(this.perspWidget, '--pw-y', `${inset}px`);
+    const inset = this.engine.view.rulers ? RULER + 8 : 8, c = this.clientMap(), r = c.view, W = 72, H = 86;
+    const at = c.toLocal(r.left + inset + W / 2, r.top + inset + H / 2);
+    this.placeUpright(this.perspWidget, '--pw-x', '--pw-y', at, W, H, c.angle);
     for (const [id, b] of this.perspFaces) { const on = id === v.plane; setClass(b, 'is-active', on); if (b.getAttribute('aria-checked') !== String(on)) b.setAttribute('aria-checked', String(on)); }
     setHidden(this.perspWidget, false);
   }
 
   private drawPerspective(g: CanvasRenderingContext2D, p: Project, pal: StagePaint): void {
     if (!p.persp.show) return;
-    const grid = gridOf(p.doc), v = p.viewport, active = p.persp.plane, sc = (q: Pt): Pt => v.toScreen(q.x, q.y);
+    const grid = gridOf(p.doc), v = this.sv, active = p.persp.plane, sc = (q: Pt): Pt => v.toScreen(q.x, q.y);
     g.save();
     g.lineWidth = 1;
     for (const plane of ['floor', 'left', 'right'] as const) {
@@ -563,11 +604,12 @@ export class Stage {
       for (const [s0, s1] of geo.lines) { const a0 = sc(s0), a1 = sc(s1); g.moveTo(a0.x, a0.y); g.lineTo(a1.x, a1.y); }
       g.stroke();
     }
-    const vp = vanishing(grid), hy = v.toScreen(0, vp.hy).y, gy = v.toScreen(0, grid.ground.y).y;
+    const vp = vanishing(grid), ex = this.docExtent();
+    const across = (y: number): void => { const a = sc({ x: ex.x0, y }), b = sc({ x: ex.x1, y }); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); };
     g.strokeStyle = pal.rulerText; g.globalAlpha = 0.85;
-    g.beginPath(); g.moveTo(0, Math.round(hy) + 0.5); g.lineTo(this.cssW, Math.round(hy) + 0.5); g.stroke();
+    across(vp.hy);
     g.globalAlpha = 0.45; g.setLineDash([6, 4]);
-    g.beginPath(); g.moveTo(0, Math.round(gy) + 0.5); g.lineTo(this.cssW, Math.round(gy) + 0.5); g.stroke();
+    across(grid.ground.y);
     g.setLineDash([]); g.globalAlpha = 1;
     g.fillStyle = pal.rulerText;
     for (const q of [vp.left, vp.right, vp.center, vp.third]) { if (!q) continue; const s = sc(q); g.beginPath(); g.arc(s.x, s.y, 3, 0, Math.PI * 2); g.fill(); }
@@ -577,11 +619,11 @@ export class Stage {
   private syncFtWidget(p: Project | null): void {
     const f = p && this.engine.tool === 'freeTransform' && p.selection.size ? this.engine.selectionFrame() : null;
     if (!f) { setHidden(this.ftWidget, true); return; }
-    const v = this.viewInfo(), pts = f.corners.map((c) => v.toScreen(c)), W = 34, H = 126, inset = this.engine.view.rulers ? RULER + 8 : 8;
+    const v = this.sv, c = this.clientMap(), r = c.view, W = 34, H = 126, inset = this.engine.view.rulers ? RULER + 8 : 8;
+    const pts = f.corners.map((q) => { const s = v.toScreen(q); return c.toClient(s.x, s.y); });
     const minX = Math.min(...pts.map((s) => s.x)), minY = Math.min(...pts.map((s) => s.y));
-    const x = Math.max(inset, Math.min(this.cssW - W - 8, minX - W - 14)), y = Math.max(inset, Math.min(this.cssH - H - 8, minY));
-    setStyleVar(this.ftWidget, '--ft-x', `${Math.round(x)}px`);
-    setStyleVar(this.ftWidget, '--ft-y', `${Math.round(y)}px`);
+    const x = Math.max(r.left + inset, Math.min(r.right - W - 8, minX - W - 14)), y = Math.max(r.top + inset, Math.min(r.bottom - H - 8, minY));
+    this.placeUpright(this.ftWidget, '--ft-x', '--ft-y', c.toLocal(x + W / 2, y + H / 2), W, H, c.angle);
     const mode = this.engine.options.ftMode ?? 'transform';
     for (const { id, b } of this.ftButtons) { const on = id === 'constrain' ? !!this.engine.options.ftConstrain : id === mode; setClass(b, 'is-active', on); if (b.getAttribute('aria-pressed') !== String(on)) b.setAttribute('aria-pressed', String(on)); }
     setHidden(this.ftWidget, false);
@@ -589,7 +631,7 @@ export class Stage {
 
   private drawArtboardNames(g: CanvasRenderingContext2D, p: Project, pal: StagePaint): void {
     if (!this.engine.view.artboards || p.doc.artboards.length < 2 && this.engine.tool !== 'artboard') return;
-    const v = p.viewport;
+    const v = this.sv;
     g.save();
     g.font = '11px Inter, system-ui, sans-serif';
     g.textBaseline = 'bottom';
@@ -602,7 +644,7 @@ export class Stage {
   }
 
   private drawGuides(g: CanvasRenderingContext2D, p: Project, pal: StagePaint): void {
-    const vw = this.engine.view, v = p.viewport, draft = this.draft;
+    const vw = this.engine.view, v = this.sv, draft = this.draft, ex = this.docExtent();
     if (!vw.guides && !draft) return;
     g.save();
     g.lineWidth = 1;
@@ -610,15 +652,15 @@ export class Stage {
     g.beginPath();
     const list = vw.guides ? p.doc.guides.filter((x) => !draft || x.id !== draft.id) : [];
     for (const x of [...list, ...(draft ? [draft] : [])]) {
-      if (x.vertical) { const sx = Math.round(v.panX + x.pos * v.zoom) + 0.5; g.moveTo(sx, 0); g.lineTo(sx, this.cssH); }
-      else { const sy = Math.round(v.panY + x.pos * v.zoom) + 0.5; g.moveTo(0, sy); g.lineTo(this.cssW, sy); }
+      const a = v.toScreen(x.vertical ? { x: x.pos, y: ex.y0 } : { x: ex.x0, y: x.pos }), b = v.toScreen(x.vertical ? { x: x.pos, y: ex.y1 } : { x: ex.x1, y: x.pos });
+      g.moveTo(a.x, a.y); g.lineTo(b.x, b.y);
     }
     g.stroke();
     g.restore();
   }
 
   private drawSmart(g: CanvasRenderingContext2D, p: Project, pal: StagePaint): void {
-    const o = this.engine.overlay, v = p.viewport;
+    const o = this.engine.overlay, v = this.sv;
     if (!o.lines.length && !o.label && !o.tags.length) return;
     g.save();
     g.strokeStyle = pal.smart;
@@ -659,7 +701,7 @@ export class Stage {
 
   private drawPathBrackets(g: CanvasRenderingContext2D, p: Project, pal: StagePaint): void {
     if (!p.selection.size || !this.engine.view.edges) return;
-    const doc = p.doc, v = p.viewport;
+    const doc = p.doc, v = this.sv;
     for (const id of topObjects(doc, p.selection)) {
       const n = findNode(doc, id);
       if (n?.kind !== 'text' || n.mode !== 'path') continue;
@@ -668,15 +710,16 @@ export class Stage {
       const color = layerOf(doc, n.id)?.color || pal.layer, over = !n.next && layoutText(n).overflow >= 0;
       g.save();
       g.lineWidth = 1.5; g.strokeStyle = color; g.lineCap = 'round';
-      const seg = (b: { p: Pt; t: Pt }, a0: number, a1: number, foot: number): void => {
-        const s = v.toScreen(b.p.x, b.p.y), nx = -b.t.y, ny = b.t.x;
+      const dir = (b: { p: Pt; t: Pt }): Pt => { const s = v.toScreen(b.p), u = v.toScreen(b.p.x + b.t.x, b.p.y + b.t.y), l = Math.hypot(u.x - s.x, u.y - s.y) || 1; return { x: (u.x - s.x) / l, y: (u.y - s.y) / l }; };
+      const seg = (b0: { p: Pt; t: Pt }, a0: number, a1: number, foot: number): void => {
+        const b = { p: b0.p, t: dir(b0) }, s = v.toScreen(b.p.x, b.p.y), nx = -b.t.y, ny = b.t.x;
         g.beginPath(); g.moveTo(s.x - nx * a0, s.y - ny * a0); g.lineTo(s.x - nx * a1, s.y - ny * a1);
         if (foot) g.lineTo(s.x - nx * a1 + b.t.x * foot, s.y - ny * a1 + b.t.y * foot);
         g.stroke();
       };
       seg(br.start, 0, 16, 5); seg(br.end, 0, 16, -5); seg(br.centre, -10, 10, 0);
       if (over) {
-        const s = v.toScreen(br.end.p.x, br.end.p.y), nx = -br.end.t.y, ny = br.end.t.x, c = { x: Math.round(s.x - nx * 24 + br.end.t.x * 8) + 0.5, y: Math.round(s.y - ny * 24 + br.end.t.y * 8) + 0.5 };
+        const et = dir(br.end), s = v.toScreen(br.end.p.x, br.end.p.y), nx = -et.y, ny = et.x, c = { x: Math.round(s.x - nx * 24 + et.x * 8) + 0.5, y: Math.round(s.y - ny * 24 + et.y * 8) + 0.5 };
         g.lineWidth = 1; g.fillStyle = pal.handle; g.strokeStyle = pal.danger;
         g.fillRect(c.x - 4, c.y - 4, 8, 8); g.strokeRect(c.x - 4, c.y - 4, 8, 8);
         g.beginPath(); g.moveTo(c.x - 2.5, c.y); g.lineTo(c.x + 2.5, c.y); g.moveTo(c.x, c.y - 2.5); g.lineTo(c.x, c.y + 2.5); g.stroke();
@@ -687,7 +730,7 @@ export class Stage {
 
   private drawTextPorts(g: CanvasRenderingContext2D, p: Project, pal: StagePaint): void {
     if (!p.selection.size || !this.engine.view.edges) return;
-    const doc = p.doc, v = p.viewport;
+    const doc = p.doc, v = this.sv;
     const sel = topObjects(doc, p.selection).map((id) => findNode(doc, id)).filter((n): n is TextNode => n?.kind === 'text' && n.mode === 'area' && !!n.frame);
     if (!sel.length) return;
     const chains = threadChains(doc), shown = new Map<string, TextNode>();
@@ -721,7 +764,7 @@ export class Stage {
 
   private drawSelection(g: CanvasRenderingContext2D, p: Project, pal: StagePaint): void {
     if (!p.selection.size) return;
-    const doc = p.doc, v = p.viewport, vw = this.engine.view;
+    const doc = p.doc, v = this.sv, vw = this.engine.view;
     const ids = topObjects(doc, p.selection);
     if (vw.edges) {
       let anchorBudget = 6000;
@@ -730,7 +773,7 @@ export class Stage {
         if (!n) continue;
         const color = layerOf(doc, id)?.color || pal.layer;
         g.save();
-        g.setTransform(v.zoom * this.dpr, 0, 0, v.zoom * this.dpr, v.panX * this.dpr, v.panY * this.dpr);
+        g.setTransform(v.zoom * this.dpr, 0, 0, v.zoom * this.dpr, v.m[4] * this.dpr, v.m[5] * this.dpr);
         g.lineWidth = 1 / v.zoom;
         g.strokeStyle = color;
         this.traceEdges(g, n);
@@ -743,7 +786,7 @@ export class Stage {
       const f = this.engine.selectionFrame();
       if (f) {
         const color = layerOf(doc, ids[ids.length - 1])?.color || pal.layer;
-        if (!f.angle) drawBox(g, v.toScreen(f.local.x, f.local.y), v.toScreen(f.local.x + f.local.w, f.local.y + f.local.h), color, pal.handle);
+        if (!f.angle && !this.A[1] && !this.A[2]) drawBox(g, v.toScreen(f.local.x, f.local.y), v.toScreen(f.local.x + f.local.w, f.local.y + f.local.h), color, pal.handle);
         else drawFrame(g, f.corners.map((c) => v.toScreen(c.x, c.y)), color, pal.handle);
       }
     }
@@ -793,7 +836,7 @@ export class Stage {
       else if (x.kind === 'text' && x.mode === 'path' && x.path) paths.push({ id: x.id, d: x.path });
     };
     collect(n);
-    const v = p.viewport;
+    const v = this.sv;
     g.save();
     g.lineWidth = 1;
     for (const { id, d } of paths) {
@@ -830,18 +873,17 @@ export class Stage {
   }
 
   private pointer(e: MouseEvent, clicks = 0): ToolPointer {
-    const v = this.engine.current?.viewport, [lx, ly] = this.fm.local(e), k = this.inv;
-    const screen = { x: k[0] * lx + k[2] * ly + k[4] - this.boxX, y: k[1] * lx + k[3] * ly + k[5] - this.boxY };
+    const [lx, ly] = this.fm.local(e), screen = { x: lx, y: ly };
     const pen = 'pointerType' in e && (e as PointerEvent).pointerType === 'pen';
-    const doc = v ? v.toDoc(screen.x, screen.y) : screen;
+    const doc = this.engine.current ? this.sv.toDoc(screen) : screen;
     return { doc, raw: doc, screen, button: e.button, shift: e.shiftKey, alt: e.altKey, mod: isMac ? e.metaKey : e.ctrlKey, clicks, pressure: pen ? Math.min(1, Math.max(0, (e as PointerEvent).pressure)) : 1 };
   }
 
   private bindRuler(r: HTMLCanvasElement, vertical: boolean): void {
     let id: number | null = null;
     const at = (e: PointerEvent): { doc: Pt; inside: boolean } => {
-      const b = this.rect ?? this.host.getBoundingClientRect(), sx = e.clientX - b.left, sy = e.clientY - b.top, v = this.engine.current?.viewport;
-      const doc = v ? v.toDoc(sx, sy) : { x: sx, y: sy };
+      const b = this.rect ?? this.host.getBoundingClientRect(), sx = e.clientX - b.left, sy = e.clientY - b.top;
+      const doc = this.engine.current ? this.sv.toDoc(sx, sy) : { x: sx, y: sy };
       return { doc, inside: sx >= 0 && sy >= 0 && sx <= b.width && sy <= b.height && (vertical ? sx > RULER : sy > RULER) };
     };
     r.addEventListener('pointerdown', (e) => {
@@ -880,11 +922,10 @@ export class Stage {
   private guideAt(screen: Pt): string | null {
     const p = this.engine.current;
     if (!p || !this.engine.view.guides || this.engine.view.guidesLocked) return null;
-    const v = p.viewport;
+    const v = this.sv, q = v.toDoc(screen);
     for (let i = p.doc.guides.length - 1; i >= 0; i--) {
       const x = p.doc.guides[i];
-      const s = x.vertical ? x.pos * v.zoom + v.panX : x.pos * v.zoom + v.panY;
-      if (Math.abs((x.vertical ? screen.x : screen.y) - s) <= 3) return x.id;
+      if (Math.abs((x.vertical ? q.x : q.y) - x.pos) * v.zoom <= 3) return x.id;
     }
     return null;
   }
@@ -893,8 +934,7 @@ export class Stage {
     const r = this.rect ?? this.host.getBoundingClientRect();
     const v = this.engine.current?.viewport;
     if (!v || clientX < r.left || clientY < r.top || clientX > r.right || clientY > r.bottom) return null;
-    const s = Stage.unturn(clientX - r.left, clientY - r.top, r.width, r.height, v.rotation);
-    return v.toDoc(s.x, s.y);
+    return this.sv.toDoc(clientX - r.left, clientY - r.top);
   }
 
   private setCursor(c: string): void {
@@ -1055,7 +1095,7 @@ export class Stage {
       if (gd && gd.id) {
         this.draft = null;
         this.engine.clearOverlay();
-        const off = p.screen.x < 0 || p.screen.y < 0 || p.screen.x > this.cssW || p.screen.y > this.cssH;
+        const off = p.screen.x < 0 || p.screen.y < 0 || p.screen.x > this.hostW || p.screen.y > this.hostH;
         const onRuler = this.engine.view.rulers && (gd.vertical ? p.screen.x < RULER : p.screen.y < RULER);
         if (cancel) this.queue(false, true);
         else if (off || onRuler) this.engine.removeGuide(gd.id);
