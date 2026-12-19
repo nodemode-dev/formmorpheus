@@ -123,7 +123,11 @@ export class Stage {
       invalidateTargets: () => { this.targets = null; },
       redraw: () => this.queue(false, true),
       typeAt: (detail) => this.typeHandler?.(detail),
-      sample: (s) => { const r = this.host.getBoundingClientRect(); return sampleAt(r.left + s.x, r.top + s.y); },
+      sample: (s) => {
+        const r = this.host.getBoundingClientRect(), x = s.x + this.boxX, y = s.y + this.boxY, k = this.inv, det = k[0] * k[3] - k[1] * k[2] || 1;
+        const hx = (k[3] * (x - k[4]) - k[2] * (y - k[5])) / det, hy = (k[0] * (y - k[5]) - k[1] * (x - k[4])) / det;
+        return sampleAt(r.left + hx, r.top + hy);
+      },
     };
     new ResizeObserver(() => this.resize()).observe(host);
     window.addEventListener('resize', () => this.resize());
@@ -154,19 +158,62 @@ export class Stage {
     this.engine.clearOverlay();
   }
 
-  /** The library's view follows the open block on the FormMorpheus Stage: its scale, turn and place, every frame. */
-  syncView(): void {
+  /**
+   * The library's view follows the open block on the FormMorpheus Stage, every frame, with its whole affine matrix M:
+   * the library viewport takes M's scale and place (zoom = sqrt|det|), and the two canvases carry the rest (turn,
+   * stretch, skew) as one CSS matrix R, sized to cover the Stage in the space before R. So the document, the selection,
+   * the handles and every tool overlay land exactly where the Stage draws the block.
+   */
+  syncView(force = false): void {
     const p = this.engine.current, m = this.fm.matrix();
     if (!p || !m) return;
-    const v = p.viewport, zoom = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1, rad = Math.atan2(m[1], m[0]);
-    const cx = this.cssW / 2, cy = this.cssH / 2, dx = m[4] - cx, dy = m[5] - cy, c = Math.cos(-rad), s = Math.sin(-rad);
-    const next = { zoom, panX: dx * c - dy * s + cx, panY: dx * s + dy * c + cy, rotation: (rad * 180) / Math.PI };
+    const z = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
+    const a = m[0] / z, b = m[1] / z, c = m[2] / z, d = m[3] / z;
+    const R: Mat = [a, b, c, d, m[4] - (a * m[4] + c * m[5]), m[5] - (b * m[4] + d * m[5])];
+    const det = a * d - b * c;
+    if (!Number.isFinite(det) || Math.abs(det) < 1e-9) return;
+    const inv: Mat = [d / det, -b / det, -c / det, a / det, (c * R[5] - d * R[4]) / det, (b * R[4] - a * R[5]) / det];
+    const W = this.hostW, H = this.hostH, cap = 3 * Math.max(W, H, 1);
+    const xs: number[] = [], ys: number[] = [];
+    for (const [x, y] of [[0, 0], [W, 0], [0, H], [W, H]]) { xs.push(inv[0] * x + inv[2] * y + inv[4]); ys.push(inv[1] * x + inv[3] * y + inv[5]); }
+    const bx = Math.floor(Math.min(...xs)), by = Math.floor(Math.min(...ys));
+    const bw = Math.max(1, Math.min(cap, Math.ceil(Math.max(...xs)) - bx)), bh = Math.max(1, Math.min(cap, Math.ceil(Math.max(...ys)) - by));
+    this.inv = inv; this.boxX = bx; this.boxY = by;
+    const css = `matrix(${a}, ${b}, ${c}, ${d}, ${a * bx + c * by + R[4]}, ${b * bx + d * by + R[5]})`;
+    const sized = this.sizeCanvases(bw, bh);
+    const next = { zoom: z, panX: m[4] - bx, panY: m[5] - by, rotation: 0 };
     const was = this.setVp;
-    if (was && Math.abs(was.zoom - next.zoom) < 1e-9 && Math.abs(was.panX - next.panX) < 1e-6 && Math.abs(was.panY - next.panY) < 1e-6 && Math.abs(was.rotation - next.rotation) < 1e-6) return;
-    v.zoom = next.zoom; v.panX = next.panX; v.panY = next.panY; v.rotation = next.rotation; v.fitted = false;
+    const v = p.viewport;
+    if (!force && !sized && css === this.cssXf && v === this.vpOf && was && Math.abs(was.zoom - next.zoom) < 1e-9 && Math.abs(was.panX - next.panX) < 1e-6 && Math.abs(was.panY - next.panY) < 1e-6) return;
+    this.vpOf = v;
+    v.zoom = next.zoom; v.panX = next.panX; v.panY = next.panY; v.rotation = 0; v.fitted = false;
     this.setVp = next;
+    this.cssXf = css;
     this.turn();
     this.queue(true, true);
+  }
+
+  private hostW = 0;
+  private hostH = 0;
+  private inv: Mat = [1, 0, 0, 1, 0, 0];
+  private boxX = 0;
+  private boxY = 0;
+  private cssXf = '';
+  private vpOf: object | null = null;
+
+  /** The canvases' size in the space before the block's CSS matrix; true when it changed. */
+  private sizeCanvases(w: number, h: number): boolean {
+    const dpr = this.dpr;
+    if (w === this.cssW && h === this.cssH && this.scene.width === Math.round(w * dpr)) return false;
+    this.cssW = w;
+    this.cssH = h;
+    for (const cv of [this.scene, this.overlay]) {
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      cv.style.width = `${w}px`; cv.style.height = `${h}px`;
+    }
+    this.setVp = null;
+    this.engine.setViewSize(w, h);
+    return true;
   }
 
   /** A library tool or gesture moved the view (Hand, Zoom, Rotate View, a pinch): the Stage moves by as much. */
@@ -244,17 +291,15 @@ export class Stage {
     this.rect = r;
     const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
     const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
-    if (w === this.cssW && h === this.cssH && dpr === this.dpr) return;
-    this.cssW = w;
-    this.cssH = h;
+    if (w === this.hostW && h === this.hostH && dpr === this.dpr) return;
+    this.hostW = w;
+    this.hostH = h;
     if (dpr !== this.dpr) this.checker = null;
     this.dpr = dpr;
-    for (const c of [this.scene, this.overlay]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
     this.rulerH.width = Math.round(w * dpr); this.rulerH.height = Math.round(RULER * dpr);
     this.rulerV.width = Math.round(RULER * dpr); this.rulerV.height = Math.round(h * dpr);
-    this.setVp = null;
-    this.engine.setViewSize(w, h);
-    this.syncView();
+    if (this.fm.matrix()) this.syncView(true);
+    else this.sizeCanvases(w, h);
     this.renderScene();
     this.renderOverlay();
   }
@@ -411,9 +456,8 @@ export class Stage {
   }
 
   private turn(): void {
-    const deg = this.engine.current?.viewport.rotation ?? 0, t = deg ? `rotate(${deg}deg)` : '';
+    const t = this.cssXf;
     for (const c of [this.scene, this.overlay]) if (c.style.transform !== t) c.style.transform = t;
-    this.host.classList.toggle('is-turned', !!deg);
   }
 
   static rulerStep(zoom: number): number {
@@ -786,8 +830,8 @@ export class Stage {
   }
 
   private pointer(e: MouseEvent, clicks = 0): ToolPointer {
-    const v = this.engine.current?.viewport, [lx, ly] = this.fm.local(e);
-    const screen = Stage.unturn(lx, ly, this.cssW, this.cssH, v?.rotation ?? 0);
+    const v = this.engine.current?.viewport, [lx, ly] = this.fm.local(e), k = this.inv;
+    const screen = { x: k[0] * lx + k[2] * ly + k[4] - this.boxX, y: k[1] * lx + k[3] * ly + k[5] - this.boxY };
     const pen = 'pointerType' in e && (e as PointerEvent).pointerType === 'pen';
     const doc = v ? v.toDoc(screen.x, screen.y) : screen;
     return { doc, raw: doc, screen, button: e.button, shift: e.shiftKey, alt: e.altKey, mod: isMac ? e.metaKey : e.ctrlKey, clicks, pressure: pen ? Math.min(1, Math.max(0, (e as PointerEvent).pressure)) : 1 };
