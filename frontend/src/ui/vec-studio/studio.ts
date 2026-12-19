@@ -295,7 +295,7 @@ export class VecStudio {
     if (!e.hasSelection) { toast(t('Pick two or more shapes first.'), 'info', { ms: 2200 }); return; }
     const run: Record<ShapeOp, () => unknown> = {
       union: () => e.shapeMode('add'), subtract: () => e.shapeMode('subtract'), intersect: () => e.shapeMode('intersect'), exclude: () => e.shapeMode('exclude'),
-      clip: () => e.makeClip(), blend: () => e.makeBlend(), merge: () => e.pathfinder('merge'), weld: () => extras.weldSelected(e), split: () => extras.splitSelected(e),
+      clip: () => e.makeClip(), blend: () => e.makeBlend(), merge: () => extras.mergeSelected(e), weld: () => extras.weldSelected(e), split: () => extras.splitSelected(e),
       raise: () => e.arrange('bring_forward'), lower: () => e.arrange('send_backward'),
     };
     run[op]();

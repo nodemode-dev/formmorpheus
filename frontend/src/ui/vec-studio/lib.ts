@@ -1,4 +1,4 @@
-import { VECTOR_ICONS, registerExtras, setFontSource, toolList, type Tool } from '@formai/vector';
+import { VECTOR_ICONS, registerExtras, setDirectFalloff, setFontSource, toolList, type Tool } from '@formai/vector';
 import { ICONS } from '../icons';
 import { fontCatalog, familyFaces } from '../../media/fonts';
 
@@ -6,7 +6,8 @@ const LIB_ICONS: Record<string, string> = {
   ...VECTOR_ICONS,
   swatchAdd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><path d="M17 13.5v7M13.5 17h7"/></svg>',
 };
-registerExtras(LIB_ICONS);
+registerExtras(LIB_ICONS, { set: 'all' });
+setDirectFalloff(true);
 
 const WEIGHT_NAMES: Record<number, string> = { 100: 'Thin', 200: 'Extra Light', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semibold', 700: 'Bold', 800: 'Extra Bold', 900: 'Black' };
 setFontSource({
