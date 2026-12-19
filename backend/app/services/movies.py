@@ -11,7 +11,7 @@ from pathlib import Path
 
 from app import __version__
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
 JSON_LIMIT = 64 * 1024 * 1024
 PICTURE_LIMIT = 16 * 1024 * 1024
 MAX_SIDE = 3840

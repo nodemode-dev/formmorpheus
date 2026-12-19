@@ -30,9 +30,7 @@ import { mixTransition } from './transition-draw';
 import { visibleMovie } from './hide-ops';
 import { folderLook } from './folder-ops';
 import { drawSubtitles } from './subtitles';
-import { vecIndexAt, vecStarts } from './vector';
-import { drawVectorFrame } from './vector-draw';
-import { paletteAt } from './vector-palette';
+import { vectorHooks } from './vector-hooks';
 import { drawSceneFx } from './scene-fx';
 import { paintAdjustGlyph, paintShape } from './shape-draw';
 import { resolveShape } from './shape';
@@ -118,6 +116,8 @@ export class Renderer {
   private gpuPin: { want: boolean | null; shared?: GpuCompositor } | null = null;
   /** What the last probe measured; null before the first probe. */
   gpuProbe: ProbeResult | null = null;
+  /** A block left out of every frame this renderer draws: the Vector studio draws the drawing it has open itself. */
+  skipContent: string | null = null;
   /** Ink bounds of the decoded pictures (a small share is asked for, so no sharper decode is started): the bones skin covers only them. */
   readonly ink: InkOf = inkIndex((id) => this.bitmap(id, 0.01));
 
@@ -772,6 +772,7 @@ export class Renderer {
   }
 
   drawContent(ctx: OffscreenCanvasRenderingContext2D, c: Content, local: number, view: View, movie: Movie, anim?: Animated): void {
+    if (c.id === this.skipContent) return;
     const t = anim ?? animate(c, local);
     if (!this.mbBusy && this.motionDraw(ctx, c, local, view, movie, t)) return;
     if (t.bones && c.rig) {
@@ -848,11 +849,7 @@ export class Renderer {
       case 'video': this.drawVideoContent(ctx, c, local, movie); break;
       case 'drawing': this.drawLayers(ctx, c.layers, movie, canvasOf(c, movie)); break;
       case 'flipbook': this.drawFlipbook(ctx, c, srcFrame(c, local), movie); break;
-      case 'vector': {
-        const src = srcFrame(c, local), i = vecIndexAt(c.vec, src);
-        if (c.vec && i >= 0) drawVectorFrame(ctx, c.vec.frames[i], undefined, src - vecStarts(c.vec)[i], c.vec, paletteAt(c, local));
-        break;
-      }
+      case 'vector': vectorHooks.draw?.(ctx, c, local, movie); break;
       case 'text': this.drawText(ctx, c, movie, textPhase(c, local, t, movie)); break;
       case 'group': this.drawGroup(ctx, c, srcFrame(c, local), movie); break;
       case 'shape': case 'solid': if (c.shape) paintShape(ctx, c.shape, resolveShape(c.shape, t.shape), movie, false, c.kind === 'solid'); break;

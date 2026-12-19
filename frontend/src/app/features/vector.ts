@@ -1,23 +1,24 @@
 // Vector drawings (#44 part 2): Create > Vector Drawing, drawing on the Stage with the Vector editor, a new blank or
 // copied drawing at the Playhead (F7 and F6 while it is open, or the commands), and SVG in and out.
 import type { FeatureKit } from '../feature-kit';
-import { editFrame, frameSvg, insertDrawing, vecIndexAt, vecStarts, withDoc } from '../../engine/vector';
+import { docSvg } from '@formai/vector';
+import type { LayerNode } from '@formai/vector/engine/types';
+import { docForFrame, drawingIndexAt } from '../../engine/formvector-adapter';
+import { BASE_LAYER, drawingItems, editDrawing, insertDrawing, newVectorDoc, withDoc, type VectorDoc } from '../../engine/vector-doc';
+import { addLayer as addVecLayer, assignItems, holdsLayers, layerList, nestLayers, nextLayerName, patchLayer, removeLayer, shiftLayer } from '../../engine/vector-layers';
 import { srcFrame } from '../../engine/retime';
-import { paletteAt } from '../../engine/vector-palette';
 import type { Content } from '../../engine/types';
-import type { VecObjLayer, VectorDoc } from '../../engine/vector-types';
-import { addObjLayer, assignItems, groupPick, nestObj, nextObjName, objLayers, patchBase, patchObj, removeObj, shiftObj, ungroupObj } from '../../engine/vector-objects';
 import { findContent } from '../../engine/transform';
+import { studioHost } from './vector-host';
 import { vecObjects } from '../../ui/vector-objects-state';
 import { promptName } from '../../ui/dialogs';
 import { tf } from '../../ui/i18n-fill';
 import { svgToVectorFrame } from '../../io/vector-svg';
-import { VectorEditor } from '../../ui/vector-editor';
+import { VecStudio as VectorEditor } from '../../ui/vec-studio/studio';
 import { el } from '../../ui/dom';
 import { t } from '../../ui/i18n';
 import { toast } from '../../ui/toast';
 import { platform } from '../../platform';
-import '../../styles/vector.css';
 import '../../styles/vector-dock.css';
 
 export interface VectorKit {
@@ -44,6 +45,7 @@ export function installVector(kit: FeatureKit): VectorKit {
     if (!res) { toast(t('A drawing already starts here. Move the Playhead to where the new one should begin.'), 'info', { ms: 2400 }); return; }
     engine.run(copy ? 'Copy Drawing' : 'New Drawing', (m) => withDoc(m, c.id, () => res.doc));
   };
+  editor.host = studioHost(engine, stage, drawing);
 
   const picker = el<HTMLInputElement>('<input type="file" hidden accept=".svg,image/svg+xml">');
   document.body.appendChild(picker);
@@ -56,7 +58,7 @@ export function installVector(kit: FeatureKit): VectorKit {
       try {
         const { frame, skipped } = svgToVectorFrame(text, m);
         const name = file.name.replace(/\.svg$/i, '') || t('Vector Drawing');
-        const id = engine.insert('vector', { name, vec: { frames: [frame] } });
+        const id = engine.insert('vector', { name, vec: { ...newVectorDoc(), frames: [frame] } });
         if (id && skipped) toast(t('Pictures and text in the SVG were left out: a vector drawing holds shapes only.'), 'info', { ms: 3000 });
       } catch (e) {
         toast(e instanceof Error ? t(e.message) : t('This SVG file could not be read.'), 'error');
@@ -95,9 +97,9 @@ export function installVector(kit: FeatureKit): VectorKit {
       run: () => {
         const c = target(), m = engine.movie;
         if (!c || !c.vec || !m) return;
-        const src = srcFrame(c, engine.frame - c.start), i = vecIndexAt(c.vec, src);
-        if (i < 0) return;
-        const blob = new Blob([frameSvg(c.vec.frames[i], m, src - vecStarts(c.vec)[i], c.vec, paletteAt(c, engine.frame - c.start))], { type: 'image/svg+xml' });
+        const i = drawingIndexAt(m, c.id, engine.frame), doc = docForFrame(m, c.id, engine.frame);
+        if (i < 0 || !doc) return;
+        const blob = new Blob([docSvg(doc, { width: m.width, height: m.height })], { type: 'image/svg+xml' });
         const name = `${c.name || 'Drawing'} ${i + 1}.svg`;
         platform.files.download(blob, name);
         toast(t('{file} saved.').replace('{file}', name), 'info', { ms: 2000 });
@@ -112,29 +114,37 @@ export function installVector(kit: FeatureKit): VectorKit {
     const c = id && m ? findContent(m, id) : null;
     return c?.kind === 'vector' && c.vec ? c : null;
   };
-  const objId = (c: Content): string => vecObjects.target?.content === c.id ? vecObjects.target.obj : vecObjects.active(c.id);
-  const objLayer = (): { c: Content; l: VecObjLayer } | null => {
+  // the Objects panel names the base layer '' (0.91.0); in the drawing it is the layer BASE_LAYER
+  const layerIdOf = (obj: string): string => obj || BASE_LAYER;
+  const objId = (c: Content): string => layerIdOf(vecObjects.target?.content === c.id ? vecObjects.target.obj : vecObjects.active(c.id));
+  const objLayer = (): { c: Content; l: LayerNode; parent: string | null } | null => {
     const c = objContent();
-    const l = c?.vec ? objLayers(c.vec).find((x) => x.id === objId(c)) : undefined;
-    return c && l ? { c, l } : null;
+    const hit = c?.vec ? layerList(c.vec.frames[0]).find((x) => x.layer.id === objId(c)) : undefined;
+    return c && hit ? { c, l: hit.layer, parent: hit.parent } : null;
   };
   const docRun = (label: string, c: Content, fn: (d: VectorDoc) => VectorDoc): boolean => engine.run(label, (m) => withDoc(m, c.id, fn));
+  const isOn = (l: LayerNode, k: 'hidden' | 'locked' | 'clip'): boolean => (k === 'clip' ? !!l.clipBelow : !!l[k]);
   const flag = (k: 'hidden' | 'locked' | 'clip', label: string, id: string, desc: string) => ({
     id, label, mutates: true, group: 'Edit', description: desc,
-    enabled: () => !!objLayer(), checked: () => !!objLayer()?.l[k],
-    run: () => { const o = objLayer(); if (o) docRun(label, o.c, (d) => patchObj(d, o.l.id, { [k]: !o.l[k] })); },
+    enabled: () => !!objLayer(), checked: () => { const o = objLayer(); return !!o && isOn(o.l, k); },
+    run: () => { const o = objLayer(); if (o) docRun(label, o.c, (d) => patchLayer(d, o.l.id, k === 'clip' ? { clipBelow: !isOn(o.l, k) } : { [k]: !isOn(o.l, k) })); },
   });
-  const frameOf = (c: Content): number => (c.vec ? vecIndexAt(c.vec, srcFrame(c, engine.frame - c.start)) : -1);
+  const frameOf = (c: Content): number => (engine.movie ? drawingIndexAt(engine.movie, c.id, engine.frame) : -1);
   const hasPick = (c: Content): boolean => vecObjects.chosen(c.id).length > 0 || vecObjects.picked(c.id).length > 0;
+  const layerWord = (n: number): string => tf('Object Layer {n}', { n: String(n) });
+  const groupWord = (n: number): string => tf('Group {n}', { n: String(n) });
   const groupPicked = (c: Content): void => {
     if (!c.vec) return;
-    const chosen = vecObjects.chosen(c.id), doc = c.vec;
-    const word = (n: number): string => tf('Object Layer {n}', { n: String(n) });
-    const first = nextObjName(doc, word);
-    const second = word(Number(first.replace(/\D+/g, '')) + 1 || 2);
+    const layers = vecObjects.chosen(c.id).map(layerIdOf), refs = vecObjects.picked(c.id).map((r) => r.id), i = frameOf(c);
     let made = '';
-    const pick = { layers: chosen.filter((id) => id !== ''), base: chosen.includes(''), refs: vecObjects.picked(c.id), frame: frameOf(c) };
-    if (docRun('Group Object Layers', c, (d) => { const r = groupPick(d, pick, { group: nextGroupName(d), base: first, items: pick.base ? second : first }); made = r.id; return r.doc; }) && made) {
+    const ok = docRun('Group Object Layers', c, (d) => {
+      const g = addVecLayer(d, nextLayerName(d, groupWord), layers[layers.length - 1]);
+      made = g.id;
+      let out = g.doc;
+      if (refs.length && i >= 0) { const l = addVecLayer(out, nextLayerName(out, layerWord)); out = assignItems(l.doc, i, refs, l.id); out = nestLayers(out, [l.id], g.id); }
+      return layers.length ? nestLayers(out, layers.filter((x) => x !== BASE_LAYER), g.id) : out;
+    });
+    if (ok && made) {
       vecObjects.setPicked(null, []);
       vecObjects.setChosen(c.id, [made]);
       vecObjects.setFolded(c.id, made, false);
@@ -144,20 +154,15 @@ export function installVector(kit: FeatureKit): VectorKit {
     const c = objContent();
     if (!c?.vec) return;
     if (group && hasPick(c)) { groupPicked(c); return; }
-    const at = objLayers(c.vec).find((x) => x.id === objId(c));
+    const at = objLayer()?.l.id;
     let made = '';
-    const name = group ? nextGroupName(c.vec) : nextObjName(c.vec, (n) => tf('Object Layer {n}', { n: String(n) }));
-    if (docRun(group ? 'New Object Group' : 'New Object Layer', c, (d) => { const r = addObjLayer(d, name, { group, ...(at ? { above: at.id } : {}) }); made = r.id; return r.doc; }) && made) {
+    const name = nextLayerName(c.vec, group ? groupWord : layerWord);
+    if (docRun(group ? 'New Object Group' : 'New Object Layer', c, (d) => { const r = addVecLayer(d, name, at); made = r.id; return r.doc; }) && made) {
       if (!group) vecObjects.setActive(c.id, made);
       vecObjects.setChosen(c.id, [made]);
     }
   };
-  const nextGroupName = (d: VectorDoc): string => {
-    const names = new Set(objLayers(d).map((l) => l.name));
-    let n = objLayers(d).filter((l) => l.group).length + 1;
-    while (names.has(tf('Group {n}', { n: String(n) }))) n++;
-    return tf('Group {n}', { n: String(n) });
-  };
+  const baseOf = (c: Content | null): LayerNode | undefined => c?.vec ? layerList(c.vec.frames[0]).find((x) => x.layer.id === BASE_LAYER)?.layer : undefined;
   commands.add(
     { id: 'vobj-new-layer', label: 'New Object Layer', mutates: true, group: 'Edit', enabled: () => !!objContent(), description: 'Adds an empty object layer to the Vector drawing, above the chosen one; what you draw next goes on it.', run: () => addLayer(false) },
     { id: 'vobj-new-group', label: 'New Object Group', mutates: true, group: 'Edit', enabled: () => !!objContent(), description: 'Adds an empty object group to the Vector drawing, to hold object layers.', run: () => addLayer(true) },
@@ -174,9 +179,9 @@ export function installVector(kit: FeatureKit): VectorKit {
       run: () => {
         const c = objContent();
         if (!c?.vec) return;
-        const ids = vecObjects.chosen(c.id).filter((id) => id !== '');
+        const ids = vecObjects.chosen(c.id).filter((id) => id !== '' && id !== BASE_LAYER);
         if (ids.length) {
-          if (docRun('Delete Object Layer', c, (d) => ids.reduce((x, id) => (objLayers(x).some((l) => l.id === id) ? removeObj(x, id) : x), d))) {
+          if (docRun('Delete Object Layer', c, (d) => ids.reduce((x, id) => removeLayer(x, id), d))) {
             vecObjects.setChosen(c.id, []);
             if (ids.includes(vecObjects.active(c.id))) vecObjects.setActive(c.id, '');
           }
@@ -184,47 +189,47 @@ export function installVector(kit: FeatureKit): VectorKit {
         }
         const refs = new Set(vecObjects.picked(c.id).map((r) => r.id)), i = frameOf(c);
         if (i < 0 || !refs.size) return;
-        const keep = <T extends { id: string }>(xs: T[]): T[] => xs.filter((x) => !refs.has(x.id));
-        if (engine.run('Delete', (m) => editFrame(m, c.id, i, (fr) => ({ ...fr, strokes: keep(fr.strokes), fills: keep(fr.fills), ...(fr.paths ? { paths: keep(fr.paths) } : {}) })))) vecObjects.setPicked(null, []);
+        const drop = (list: LayerNode['children']): LayerNode['children'] => list.filter((n) => !refs.has(n.id)).map((n) => (n.kind === 'layer' ? { ...n, children: drop(n.children) } : n));
+        if (engine.run('Delete', (m) => editDrawing(m, c.id, i, (fr) => (drawingItems(fr).some((n) => refs.has(n.id)) ? { ...fr, layers: drop(fr.layers) as LayerNode[] } : fr)))) vecObjects.setPicked(null, []);
       },
     },
     {
-      id: 'vobj-base-hide', label: 'Hide Base Layer', mutates: true, group: 'Edit', enabled: () => !!objContent(), checked: () => !!objContent()?.vec?.base?.hidden,
-      run: () => { const c = objContent(); if (c?.vec) docRun(c.vec.base?.hidden ? 'Show Base Layer' : 'Hide Base Layer', c, (d) => patchBase(d, { hidden: !d.base?.hidden })); },
+      id: 'vobj-base-hide', label: 'Hide Base Layer', mutates: true, group: 'Edit', enabled: () => !!baseOf(objContent()), checked: () => !!baseOf(objContent())?.hidden,
+      run: () => { const c = objContent(), b = baseOf(c); if (c && b) docRun(b.hidden ? 'Show Base Layer' : 'Hide Base Layer', c, (d) => patchLayer(d, BASE_LAYER, { hidden: !b.hidden })); },
     },
     {
-      id: 'vobj-base-lock', label: 'Lock Base Layer', mutates: true, group: 'Edit', enabled: () => !!objContent(), checked: () => !!objContent()?.vec?.base?.locked,
-      run: () => { const c = objContent(); if (c?.vec) docRun(c.vec.base?.locked ? 'Unlock Base Layer' : 'Lock Base Layer', c, (d) => patchBase(d, { locked: !d.base?.locked })); },
+      id: 'vobj-base-lock', label: 'Lock Base Layer', mutates: true, group: 'Edit', enabled: () => !!baseOf(objContent()), checked: () => !!baseOf(objContent())?.locked,
+      run: () => { const c = objContent(), b = baseOf(c); if (c && b) docRun(b.locked ? 'Unlock Base Layer' : 'Lock Base Layer', c, (d) => patchLayer(d, BASE_LAYER, { locked: !b.locked })); },
     },
-    { id: 'vobj-ungroup', label: 'Ungroup Objects', mutates: true, group: 'Edit', enabled: () => !!objLayer()?.l.group, run: () => { const o = objLayer(); if (o) docRun('Ungroup Objects', o.c, (d) => ungroupObj(d, o.l.id)); } },
+    { id: 'vobj-ungroup', label: 'Ungroup Objects', mutates: true, group: 'Edit', enabled: () => { const o = objLayer(); return !!o && holdsLayers(o.l); }, run: () => { const o = objLayer(); if (o) docRun('Ungroup Objects', o.c, (d) => removeLayer(d, o.l.id)); } },
     {
       id: 'vobj-rename', label: 'Rename Object Layer...', group: 'Edit', enabled: () => !!objLayer(),
-      run: () => { const o = objLayer(); if (o) void promptName('Rename', o.l.name, 'Rename').then((v) => { if (v) docRun('Rename Object Layer', o.c, (d) => patchObj(d, o.l.id, { name: v })); }); },
+      run: () => { const o = objLayer(); if (o) void promptName('Rename', o.l.name ?? '', 'Rename').then((v) => { if (v) docRun('Rename Object Layer', o.c, (d) => patchLayer(d, o.l.id, { name: v })); }); },
     },
     {
-      id: 'vobj-delete', label: 'Delete Object Layer', mutates: true, group: 'Edit', enabled: () => !!objLayer(),
+      id: 'vobj-delete', label: 'Delete Object Layer', mutates: true, group: 'Edit', enabled: () => { const o = objLayer(); return !!o && o.l.id !== BASE_LAYER; },
       description: 'Removes the object layer; what was on it goes to the base layer. A group\'s layers move up in its place.',
-      run: () => { const o = objLayer(); if (o && docRun('Delete Object Layer', o.c, (d) => removeObj(d, o.l.id)) && vecObjects.active(o.c.id) === o.l.id) vecObjects.setActive(o.c.id, ''); },
+      run: () => { const o = objLayer(); if (o && docRun('Delete Object Layer', o.c, (d) => removeLayer(d, o.l.id)) && layerIdOf(vecObjects.active(o.c.id)) === o.l.id) vecObjects.setActive(o.c.id, ''); },
     },
     flag('clip', 'Clipping Mask', 'vobj-clip', 'Shows the layer or group only where the one directly below it draws. Nothing in the drawing is cut; turn it off and all of it is back.'),
     flag('locked', 'Lock Object Layer', 'vobj-lock', 'A locked layer cannot be picked, moved or erased in the editor.'),
     flag('hidden', 'Hide Object Layer', 'vobj-hide', 'A hidden layer is not drawn on the Stage or in exports.'),
-    { id: 'vobj-up', label: 'Move Object Layer Up', mutates: true, group: 'Edit', enabled: () => !!objLayer(), run: () => { const o = objLayer(); if (o) docRun('Move Object Layer Up', o.c, (d) => shiftObj(d, o.l.id, 1)); } },
-    { id: 'vobj-down', label: 'Move Object Layer Down', mutates: true, group: 'Edit', enabled: () => !!objLayer(), run: () => { const o = objLayer(); if (o) docRun('Move Object Layer Down', o.c, (d) => shiftObj(d, o.l.id, -1)); } },
+    { id: 'vobj-up', label: 'Move Object Layer Up', mutates: true, group: 'Edit', enabled: () => !!objLayer(), run: () => { const o = objLayer(); if (o) docRun('Move Object Layer Up', o.c, (d) => shiftLayer(d, o.l.id, 1)); } },
+    { id: 'vobj-down', label: 'Move Object Layer Down', mutates: true, group: 'Edit', enabled: () => !!objLayer(), run: () => { const o = objLayer(); if (o) docRun('Move Object Layer Down', o.c, (d) => shiftLayer(d, o.l.id, -1)); } },
     {
-      id: 'vobj-out', label: 'Move Out of Group', mutates: true, group: 'Edit', enabled: () => !!objLayer()?.l.parent,
-      run: () => { const o = objLayer(); if (o?.c.vec) { const g = objLayers(o.c.vec).find((x) => x.id === o.l.parent); docRun('Move Out of Group', o.c, (d) => nestObj(d, o.l.id, g?.parent ?? null)); } },
+      id: 'vobj-out', label: 'Move Out of Group', mutates: true, group: 'Edit', enabled: () => !!objLayer()?.parent,
+      run: () => { const o = objLayer(); if (o?.c.vec && o.parent) { const up = layerList(o.c.vec.frames[0]).find((x) => x.layer.id === o.parent)?.parent ?? null; docRun('Move Out of Group', o.c, (d) => nestLayers(d, [o.l.id], up)); } },
     },
     {
       id: 'vobj-move-here', label: 'Move Picked Objects Here', mutates: true, group: 'Edit',
       description: 'Puts the strokes, fills and paths picked in the editor on this object layer.',
-      enabled: () => { const c = objContent(); return !!c && vecObjects.picked(c.id).length > 0 && !(objLayer()?.l.group); },
+      enabled: () => { const c = objContent(); return !!c && vecObjects.picked(c.id).length > 0 && !!objLayer(); },
       run: () => {
         const c = objContent();
         if (!c?.vec) return;
-        const refs = vecObjects.picked(c.id), to = objId(c), i = vecIndexAt(c.vec, srcFrame(c, engine.frame - c.start));
+        const refs = vecObjects.picked(c.id).map((r) => r.id), to = objId(c), i = frameOf(c);
         if (i < 0) return;
-        engine.run('Move Picked Objects Here', (m) => editFrame(m, c.id, i, (fr) => assignItems(c.vec as VectorDoc, fr, refs, to)));
+        docRun('Move Picked Objects Here', c, (d) => assignItems(d, i, refs, to));
       },
     },
   );

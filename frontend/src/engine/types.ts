@@ -1,4 +1,4 @@
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 
 export type BlendMode =
   | 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten'
@@ -296,8 +296,8 @@ export interface Content {
   shape?: import('./shape-types').ShapeDef;
   /** Group only: this group is a character (engine/character-ops.ts). Absent: a plain group. */
   character?: CharacterInfo;
-  /** Vector only: its drawings of strokes and fills (engine/vector.ts). */
-  vec?: import('./vector-types').VectorDoc;
+  /** Vector only: its drawings as formvector nodes (engine/vector-doc.ts), project format 2. */
+  vec?: import('./vector-doc').VectorDoc;
   /** Group only: this group is an instance of a symbol of the movie (engine/symbols.ts). Absent: a plain group. */
   symbol?: SymbolRef;
   /** A Button instance: what a click does in the HTML export. Absent: play or pause. */
@@ -310,7 +310,7 @@ export type ButtonAction = { kind: 'play' } | { kind: 'goto'; marker: string } |
 /** One story panel: a sketch in movie pixels, what happens, what is said, and how long it lasts in frames. */
 export interface BoardPanel {
   id: string;
-  sketch: import('./vector-types').VecFrame;
+  sketch: import('./vector-doc').VecDrawing;
   note: string;
   dialogue: string;
   frames: number;

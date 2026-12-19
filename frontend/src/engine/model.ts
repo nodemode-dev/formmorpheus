@@ -3,6 +3,7 @@ import {
   type Content, type ContentKind, type DrawingLayer, type FlipTrack, type FlipbookFrame, type Movie, type OnionSettings, type TextStyle, type Track, type Transform, type UiLayout,
 } from './types';
 import { clampFps, framesFor } from './time';
+import { newVectorDoc } from './vector-doc';
 
 let counter = 0;
 export function uid(prefix: string): string {
@@ -111,7 +112,7 @@ export function content(kind: ContentKind, start: number, duration: number, extr
     text: kind === 'text' ? defaultText() : null,
     tracks: [],
     volume: 1,
-    ...(kind === 'vector' ? { vec: { frames: [{ id: uid('vf'), hold: 1, fills: [], strokes: [] }] } } : {}),
+    ...(kind === 'vector' ? { vec: newVectorDoc() } : {}),
   };
   return { ...base, ...extra };
 }

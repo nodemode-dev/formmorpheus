@@ -1,4 +1,5 @@
-import type { VecRef } from '../engine/vector-types';
+/** A picked item of a drawing: its node id; `kind` says what it looks like (a brush stroke, a fill or a path). */
+export interface VecRef { kind: string; id: string }
 
 type Fn = () => void;
 

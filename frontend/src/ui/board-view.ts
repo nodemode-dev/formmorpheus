@@ -2,14 +2,16 @@
 // dialogue and length. Cards are kept by panel id and only what changed is written; a thumbnail is redrawn only when
 // its panel changed. The pad draws with a steadied pen, an eraser, the shape tools and camera directions.
 import type { Engine } from '../engine/engine';
-import { BOARD_CAMS, addCam, addSketchPath, addSketchStroke, boardOf, eraseSketch, panelStarts, patchPanel, placePanel, setBoardRef, setPanelCut, setPanelFrames, setPanelSound } from '../engine/board';
+import { BOARD_CAMS, addCam, addSketchItem, boardOf, eraseSketch, panelStarts, patchPanel, placePanel, setBoardRef, setPanelCut, setPanelFrames, setPanelSound, sketchShape, type SketchShape as ShapeKind } from '../engine/board';
 import { uid } from '../engine/model';
 import type { BoardCam, BoardCamKind, BoardCut, BoardPanel, Movie } from '../engine/types';
-import type { VecStroke } from '../engine/vector-types';
-import { drawVectorFrame } from '../engine/vector-draw';
-import { finishStroke } from '../engine/vector-brush';
-import { newPath, tracePath } from '../engine/vector-paths';
-import { shapeFromDrag, type ShapeKind } from '../engine/vector-shapes';
+import { cachedPath } from '@formai/vector/engine/render';
+import { fill as fillItem, parseColor, stroke as strokeItem } from '@formai/vector/engine/paint';
+import type { PathData, PathNode } from '@formai/vector/engine/types';
+import { finishStroke } from '@formai/vector/extras/vbrush/outline';
+import { makeVStroke } from '@formai/vector/extras/vbrush/node';
+import { drawLayers } from '../engine/vector-render';
+import { newVectorDoc } from '../engine/vector-doc';
 import { isSteadyMode, steadyStep, type SteadyMode } from '../engine/steady';
 import { boardImage, boardImageSettled, onBoardImage } from './board-images';
 import { el, isMac, q, setHidden, setText } from './dom';
@@ -69,9 +71,14 @@ export function drawPanel(ctx: Ctx2, p: BoardPanel, m: Movie, x: number, y: numb
   }
   ctx.translate(x, y);
   ctx.scale(w / m.width, w / m.width);
-  drawVectorFrame(ctx as CanvasRenderingContext2D, p.sketch);
+  drawLayers(ctx, SKETCH_DOC, p.sketch.layers, { movie: m });
   ctx.restore();
 }
+
+/** The block-level parts a sketch is drawn with (no palette of its own). */
+const SKETCH_DOC = newVectorDoc();
+
+const paintOf = (hex: string) => ({ type: 'color' as const, color: parseColor(hex) ?? { kind: 'rgb' as const, r: 0, g: 0, b: 0 } });
 
 const CAM_INK = '#e8590c';
 export const CAM_LABEL: Record<BoardCamKind, string> = { pan: 'Pan', zoomIn: 'Zoom In', zoomOut: 'Zoom Out', truck: 'Truck', shake: 'Shake', frame: 'Frame' };
@@ -517,10 +524,10 @@ ${SHAPE_TOOLS.map(([k, ic, label]) => `<button class="fm-fr-ic" type="button" da
     if (sh) {
       this.shape = null;
       if (!cid || !mv || Math.hypot(sh.to[0] - sh.from[0], sh.to[1] - sh.from[1]) < 3 * this.padPx()) { this.paintPad(); return; }
-      const s = shapeFromDrag(sh.kind, sh.from, sh.to, sh.shift, sh.alt, this.shapeOpts());
-      const path = newPath(s.pts.map((a) => ({ x: r2(a.x), y: r2(a.y), ix: r2(a.ix), iy: r2(a.iy), ox: r2(a.ox), oy: r2(a.oy), ...(a.smooth ? { smooth: true } : {}) })), s.closed, { stroke: this.color.value, width: Math.round(this.lineWidth(mv) * 100) / 100 });
+      const d: PathData = sketchShape(sh.kind, sh.from, sh.to, sh.shift, sh.alt, this.shapeOpts()).map((sp) => ({ closed: sp.closed, pts: sp.pts.map((a) => ({ x: r2(a.x), y: r2(a.y), ix: r2(a.ix), iy: r2(a.iy), ox: r2(a.ox), oy: r2(a.oy), ...(a.smooth ? { smooth: true } : {}) })) }));
+      const path: PathNode = { id: uid('vn'), kind: 'path', d, rule: 'nonzero', opacity: 1, blend: 'normal', ap: { items: [strokeItem(paintOf(this.color.value), Math.round(this.lineWidth(mv) * 100) / 100, { cap: 'round', join: 'round' })], effects: [] } };
       const label = SHAPE_TOOLS.find(([k]) => k === sh.kind)?.[2].split(':')[0] ?? 'Shape';
-      this.engine.run(label, (mm) => addSketchPath(mm, cid, path));
+      this.engine.run(label, (mm) => addSketchItem(mm, cid, path));
       return;
     }
     const pts = this.live, id = this.current, m = this.engine.movie;
@@ -529,8 +536,8 @@ ${SHAPE_TOOLS.map(([k, ic, label]) => `<button class="fm-fr-ic" type="button" da
     const size = this.lineWidth(m), px = this.padPx();
     // fewer samples where the line runs straight and steady, as the Vector Brush keeps when the pen lifts
     const done = finishStroke(pts, size, Math.max(0.35 * px, size * 0.04), false);
-    const stroke: VecStroke = { id: uid('vs'), pts: done.pts.map((v) => Math.round(v * 100) / 100), color: this.color.value, size };
-    this.engine.run('Sketch', (mm) => addSketchStroke(mm, id, stroke));
+    const stroke = makeVStroke({ pts: done.pts.map((v) => Math.round(v * 100) / 100), size }, { id: uid('vn'), opacity: 1, blend: 'normal', ap: { items: [fillItem(paintOf(this.color.value))], effects: [] } }, null);
+    this.engine.run('Sketch', (mm) => addSketchItem(mm, id, stroke));
   }
 
   /** The shape tools' options: the polygon's sides and the star's points. */
@@ -565,16 +572,14 @@ ${SHAPE_TOOLS.map(([k, ic, label]) => `<button class="fm-fr-ic" type="button" da
     const sh = this.shape;
     if (sh) {
       // the shape as it will be drawn, in the pen's color and width
-      const shp = shapeFromDrag(sh.kind, sh.from, sh.to, sh.shift, sh.alt, this.shapeOpts());
+      const shp = sketchShape(sh.kind, sh.from, sh.to, sh.shift, sh.alt, this.shapeOpts());
       const s = w / m.width;
       ctx.save();
       ctx.scale(s, s);
-      ctx.beginPath();
-      tracePath(ctx, shp.pts, shp.closed);
       ctx.strokeStyle = this.color.value;
       ctx.lineWidth = Math.max(1 / s, this.lineWidth(m));
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.stroke();
+      ctx.stroke(cachedPath(shp));
       ctx.restore();
     }
   }

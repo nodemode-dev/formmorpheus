@@ -20,10 +20,12 @@ import { exposures, LIB_DRAG, libDrag } from './frames-grid';
 import { blockOfLayer } from '../engine/span';
 import { followPick } from './follow-pick';
 import { vecObjects } from './vector-objects-state';
-import { BASE_OBJ, addObjLayer, assignItems, itemsOn, itemsUnder, nextObjName, objLayers, objRows, objState, patchBase, patchObj, placeObj } from '../engine/vector-objects';
-import { vecIndexAt, withDoc } from '../engine/vector';
+import { addObjLayer, assignRefs, itemRefsOn as itemsOn, itemRefsUnder, layerList, nextLayerName as nextObjName, objLayers, objRows, objState, patchObj, placeObj, refOf } from '../engine/vector-layers';
+import { BASE_LAYER, drawingItems, vecIndexAt, withDoc } from '../engine/vector-doc';
 import { srcFrame } from '../engine/retime';
-import type { VecRef } from '../engine/vector-types';
+import type { VecRef } from './vector-objects-state';
+
+const BASE_OBJ = '';
 import { t } from './i18n';
 import { icon } from './icons';
 
@@ -708,9 +710,8 @@ export class FramesDock {
       const fr = i >= 0 ? doc.frames[i] : null;
       const num = new Map<string, number>();
       if (fr) {
-        fr.strokes.filter((s) => !s.guide).forEach((s, k) => num.set(s.id, k + 1));
-        fr.fills.forEach((s, k) => num.set(s.id, k + 1));
-        (fr.paths ?? []).forEach((s, k) => num.set(s.id, k + 1));
+        const seen = { stroke: 0, fill: 0, path: 0 };
+        for (const n of drawingItems(fr)) { if ((n as { guide?: boolean }).guide) continue; const r = refOf(n); seen[r.kind] += 1; num.set(n.id, seen[r.kind]); }
       }
       const WORD = { stroke: 'Stroke {n}', fill: 'Fill {n}', path: 'Path {n}' } as const;
       const ICON = { stroke: 'brush', fill: 'fill', path: 'penTool' } as const;
@@ -719,7 +720,7 @@ export class FramesDock {
         if (depth > hide) continue;
         hide = Infinity;
         const oid = layer?.id ?? BASE_OBJ;
-        const items = fr && !layer?.group ? itemsOn(doc, fr, oid) : [];
+        const items = fr && !layer?.group ? itemsOn(fr, oid) : [];
         const folded = vecObjects.folded(c.id, oid);
         const kids = layer?.group ? objLayers(doc).some((x) => x.parent === oid) : items.length > 0;
         rows.push({ id: c.id, depth: 1 + depth + lift, name: layer ? layer.name : t('Base layer'), detail: layer?.group ? t('Group') : items.length === 1 ? t('1 object') : tf('{n} objects', { n: String(items.length) }), icon: layer?.group ? 'folder' : 'layers', obj: oid, grp: !!layer?.group, fold: kids, open: !folded });
@@ -843,7 +844,8 @@ export class FramesDock {
     setClass(row, 'is-chosen', vecObjects.chosen(cid).includes(oid));
     setClass(row, 'is-hidden', st.hidden);
     setClass(row, 'is-locked', st.locked);
-    const flags = l ?? { hidden: doc.base?.hidden, locked: doc.base?.locked, clip: undefined };
+    const baseNode = layerList(doc.frames[0]).find((x) => x.layer.id === BASE_LAYER)?.layer;
+    const flags = l ?? { hidden: baseNode?.hidden, locked: baseNode?.locked, clip: undefined };
     if (!l && oid) return;
     const set =(act: string, on: boolean, ic: string, offIc: string, onLabel: string, offLabel: string): void => {
       const b = row.querySelector<HTMLButtonElement>(`[data-act="${act}"]`);
@@ -886,7 +888,7 @@ export class FramesDock {
     const c = findContent(m, r.dataset.row ?? '');
     const i = c ? this.objFrame(m, c) : -1;
     if (!c?.vec || i < 0) return;
-    const refs = itemsUnder(c.vec, c.vec.frames[i], r.dataset.obj);
+    const refs = itemRefsUnder(c.vec.frames[i], r.dataset.obj);
     vecObjects.setChosen(c.id, []);
     vecObjects.open?.(c.id, refs);
   }
@@ -966,7 +968,7 @@ export class FramesDock {
           layer = r.id;
         }
         const nd = doc;
-        return { ...nd, frames: nd.frames.map((f, k) => (k === i ? assignItems(nd, f, refs, layer) : f)) };
+        return { ...nd, frames: nd.frames.map((f, k) => (k === i ? assignRefs(nd, f, refs, layer) : f)) };
       }));
       return;
     }
@@ -998,9 +1000,9 @@ export class FramesDock {
     const l = oid ? objLayers(doc).find((x) => x.id === oid) : undefined;
     const flag = act === 'oeye' ? 'hidden' : act === 'olock' ? 'locked' : act === 'oclip' ? 'clip' : null;
     if (flag && !l && !oid && flag !== 'clip') {
-      const on = !!doc.base?.[flag];
+      const on = !!layerList(doc.frames[0]).find((x) => x.layer.id === BASE_LAYER)?.layer[flag];
       const label = flag === 'locked' ? (on ? 'Unlock Base Layer' : 'Lock Base Layer') : (on ? 'Show Base Layer' : 'Hide Base Layer');
-      this.engine.run(label, (mv) => withDoc(mv, cid, (d) => patchBase(d, { [flag]: !on })));
+      this.engine.run(label, (mv) => withDoc(mv, cid, (d) => patchObj(d, '', { [flag]: !on })));
       return true;
     }
     if (flag && l) {

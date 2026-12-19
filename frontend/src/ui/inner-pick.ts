@@ -11,8 +11,10 @@ import { outline, resolveShape, trimmed, trimOutline, type ShapeVals, type Sub }
 import { stageBox } from '../engine/shape-ops';
 import { invert, levelFrameOf, mul, viewMat, worldMatrix, type Mat } from '../engine/transform';
 import type { Content, Movie } from '../engine/types';
-import { vectorBox } from '../engine/vector-bounds';
-import { vectorPaints } from './vector-hit';
+import { vectorHooks, type Box4 } from '../engine/vector-hooks';
+
+const vectorBox = (c: Content, local: number): Box4 | null => vectorHooks.box?.(c, local) ?? null;
+const vectorPaints = (c: Content, local: number, x: number, y: number, slop: number): boolean => vectorHooks.paints?.(c, local, x, y, slop) ?? true;
 
 export interface Picked {
   group: Content;

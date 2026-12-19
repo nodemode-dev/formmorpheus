@@ -13,7 +13,6 @@ FormMorpheus is licensed under the Apache License 2.0 (`LICENSE`). It includes o
 | fflate | `.fmo` movie files (zip), exported frame archives | MIT |
 | mediabunny 1.61.5 (Vanilagy), used unmodified from npm; source: https://github.com/Vanilagy/mediabunny | reading video and sound files, writing MP4, WebM and MOV exports | MPL-2.0 (file-level copyleft: its files are shipped unedited) |
 | xterm.js: `@xterm/xterm` 6.0.0 and `@xterm/addon-fit` 0.11.0, used unmodified from npm | the terminal panel's screen and its fit to the panel | MIT |
-| polygon-clipping 0.15.7 (Mike Fogel), with splaytree 3.2.4 and robust-predicates 3.0.3, used unmodified from npm | Add, Subtract, Intersect and Exclude on Vector drawings | MIT (polygon-clipping, splaytree); Unlicense (robust-predicates) |
 | formvector 0.1.0 (nodemode-ai, from formai-binaries) | the vector engine, tools, tool icons, option bars and tool strings of the Vector studio, shared with FormPath and the other form apps; `setup/formvector.py` fetches the release archive, checks its sha256 against `frontend/formvector.json` and unpacks it into `frontend/vendor/formvector`, which is built into the window. The works it carries are in its own `THIRD-PARTY-NOTICES` | Apache-2.0, same owner |
 | paper.js 0.12.18 (Jürg Lehni, Jonathan Puckey), used unmodified from npm | the curve kernel formvector uses for Pathfinder, offset and simplify | MIT |
 | Inter and JetBrains Mono (`@fontsource` 5.3.0) | interface fonts | SIL Open Font License 1.1 |

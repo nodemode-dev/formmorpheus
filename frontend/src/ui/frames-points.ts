@@ -2,10 +2,9 @@
 // point keys. A key's frame is counted from the start of its drawing; on the grid it sits at the block frame where
 // that drawing frame plays (a retimed block shows the keys at their unretimed places).
 import type { Content, Movie } from '../engine/types';
-import type { PathEase, VecAnchor, VecPath } from '../engine/vector-types';
-import { editFrame, vecStarts } from '../engine/vector';
-import { pathsOf, updatePath } from '../engine/vector-paths';
-import { remapKeys, removeKey, setKey, setKeyEase, sortedKeys } from '../engine/vector-path-keys';
+import type { PathData, PathNode, VNode } from '@formai/vector/engine/types';
+import { drawingItems, editDrawing, updateItem, vecStarts } from '../engine/vector-doc';
+import { isAnimated, remapKeys, removeKey, setKey, setKeyEase, sortedKeys, type PathEase } from '../engine/vector-keys';
 import { keyZero } from '../engine/key-select-ops';
 import { findContent } from '../engine/transform';
 
@@ -21,8 +20,8 @@ export function pointRows(c: Content): PointRow[] {
   const starts = vecStarts(c.vec);
   const out: PointRow[] = [];
   c.vec.frames.forEach((f, i) => {
-    pathsOf(f).forEach((p: VecPath, n) => {
-      if (!p.keys?.length) return;
+    drawingItems(f).filter((n): n is PathNode => n.kind === 'path').forEach((p, n) => {
+      if (!isAnimated(p)) return;
       const keys = sortedKeys(p).map((k) => ({ frame: k.frame, at: starts[i] + k.frame - c.offset, ease: k.ease ?? 'linear' }));
       out.push({ path: p.id, drawing: i, label: `${n + 1}`, keys });
     });
@@ -30,8 +29,8 @@ export function pointRows(c: Content): PointRow[] {
   return out;
 }
 
-function editPath(m: Movie, ref: PointKeyRef, fn: (p: VecPath) => VecPath): Movie {
-  return editFrame(m, ref.block, ref.drawing, (f) => updatePath(f, ref.path, fn));
+function editPath(m: Movie, ref: PointKeyRef, fn: (p: PathNode) => PathNode): Movie {
+  return editDrawing(m, ref.block, ref.drawing, (f) => updateItem(f, ref.path, (n: VNode) => (n.kind === 'path' ? fn(n) : n)));
 }
 
 // ---- several picked point keys at once (Bug 2.2): moved, stretched, eased and taken out together, as lane keys are ----
@@ -45,10 +44,11 @@ function byPath(refs: readonly PointKeyRef[]): Map<string, PointKeyRef[]> {
   return out;
 }
 
-function pathOf(m: Movie, ref: PointKeyRef): VecPath | null {
+function pathOf(m: Movie, ref: PointKeyRef): PathNode | null {
   const c = findContent(m, ref.block);
   const f = c?.vec?.frames[ref.drawing];
-  return f ? pathsOf(f).find((p) => p.id === ref.path) ?? null : null;
+  const n = f ? drawingItems(f).find((p) => p.id === ref.path) : undefined;
+  return n?.kind === 'path' ? n : null;
 }
 
 /** The movie frame drawing frame 0 of a point key's drawing plays at. */
@@ -109,7 +109,7 @@ export function easePointKeys(m: Movie, refs: readonly PointKeyRef[], kind: Path
 }
 
 /** Point keys kept to paste: each key's points and easing, its frame counted from the first one copied. */
-export interface PointClip { at: number; pts: VecAnchor[]; ease: PathEase }
+export interface PointClip { at: number; d: PathData; ease: PathEase }
 
 /** The picked keys of the first picked path, to paste on any path with as many points. */
 export function copyPointKeys(m: Movie, refs: readonly PointKeyRef[]): PointClip[] {
@@ -119,20 +119,23 @@ export function copyPointKeys(m: Movie, refs: readonly PointKeyRef[]): PointClip
   const mine = refs.filter((r) => r.block === first.block && r.drawing === first.drawing && r.path === first.path).map((r) => r.frame);
   const keys = sortedKeys(p).filter((k) => mine.includes(k.frame));
   const lo = keys[0]?.frame ?? 0;
-  return keys.map((k) => ({ at: k.frame - lo, pts: k.pts, ease: k.ease ?? 'linear' }));
+  return keys.map((k) => ({ at: k.frame - lo, d: k.d, ease: k.ease ?? 'linear' }));
 }
+
+const sameShape = (a: PathData, b: PathData): boolean => a.length === b.length && a.every((sp, i) => sp.pts.length === b[i].pts.length);
 
 /** Copied point keys put on path `ref` (its frame the first key's drawing frame); null when the path has a different number of points. */
 export function pastePointKeys(m: Movie, ref: PointKeyRef, clips: readonly PointClip[]): Movie | null {
   const p = pathOf(m, ref);
-  if (!p || !clips.length || clips.some((c) => c.pts.length !== p.pts.length)) return null;
-  return editPath(m, ref, (q) => clips.reduce((acc, c) => setKey(acc, Math.max(0, ref.frame + c.at), c.pts, c.ease), q));
+  if (!p || !clips.length || clips.some((c) => !sameShape(c.d, p.d))) return null;
+  return editPath(m, ref, (q) => clips.reduce((acc, c) => setKey(acc, Math.max(0, ref.frame + c.at), c.d, c.ease), q));
 }
 
 /** The easing of the picked point key, or null. */
 export function pointEase(c: Content | null, ref: PointKeyRef | null): PathEase | null {
   if (!c || !ref || !c.vec) return null;
-  const p = pathsOf(c.vec.frames[ref.drawing] ?? { id: '', hold: 1, fills: [], strokes: [] }).find((x) => x.id === ref.path);
-  const k = p?.keys?.find((x) => x.frame === ref.frame);
+  const f = c.vec.frames[ref.drawing];
+  const p = f ? drawingItems(f).find((x) => x.id === ref.path) : undefined;
+  const k = p ? sortedKeys(p).find((x) => x.frame === ref.frame) : undefined;
   return k ? k.ease ?? 'linear' : null;
 }

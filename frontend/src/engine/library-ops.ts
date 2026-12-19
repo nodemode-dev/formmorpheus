@@ -7,7 +7,7 @@ import { cloneContent, OpError, placeContent, updateContent } from './ops';
 import { locate, uid } from './model';
 import { pasteKeys } from './key-ops';
 import { animate, laneFrames } from './keys';
-import { freshIds } from './vector';
+import { freshIds } from './vector-doc';
 import { placeRipple } from './frame-ops';
 
 export const DRAWING_KINDS = new Set(['vector', 'drawing', 'flipbook']);

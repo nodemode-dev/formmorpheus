@@ -2,6 +2,7 @@
 // 'file' mode runs the ordinary exporter (run.ts) here; 'frames' mode sends one PNG per frame for the engine jobs.
 // Sound is mixed on the page and arrives as PCM. Video is decoded here too (worker-video.ts).
 import { Renderer } from '../engine/render';
+import '../engine/vector-render';
 import { memory } from '../platform/ipad-memory';
 import { WorkerVideo } from './worker-video';
 import { Run, type PcmMix } from './run';
