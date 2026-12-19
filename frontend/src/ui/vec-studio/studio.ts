@@ -5,7 +5,7 @@ import type { Engine } from '../../engine/engine';
 import type { View } from '../../engine/render';
 import { anyDialogOpen } from '../dialogs';
 import { el, q, setClass, setHidden, setText, setValue } from '../dom';
-import { t } from '../i18n';
+import { onLanguage, t } from '../i18n';
 import { tf } from '../i18n-fill';
 import { toast } from '../toast';
 import { VecDock } from '../vector-dock';
@@ -158,6 +158,7 @@ export class VecStudio {
     for (const ev of ['movie', 'time', 'selection', 'projects'] as const) fm.on(ev, () => this.sync());
     for (const k of ['tool', 'selection', 'doc'] as const) this.lib.on(k, () => this.changed());
     this.lib.on('notice', (n) => toast(t(n.text), n.kind === 'error' ? 'error' : 'info', { ms: 2400 }));
+    onLanguage(() => { this.sync(); this.lib.emit('options', null); });
   }
 
   private stageHost(): StageHost {
