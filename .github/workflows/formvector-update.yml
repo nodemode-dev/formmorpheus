@@ -2,12 +2,14 @@ name: formvector update
 
 # Once a day (and on demand) this looks for a formvector release newer than the one frontend/formvector.json pins.
 # When there is one, it verifies the archive against the release's record and SHA256SUMS, typechecks, builds and tests
-# FormMorpheus with it, and opens a pull request that moves the pin, with the results in its body. Nothing reaches
-# users until that pull request is merged and FormMorpheus is released: the window never downloads the library, so
-# installed copies keep the one they were built with, and a release that breaks FormMorpheus's checks never becomes
-# its pin. FormPath follows formvector on its own pin the same way, so the two apps move independently. The commit is
-# made through the GitHub API, so GitHub signs it. GitHub does not start other workflows for a pull request this token
-# opens, so the checks run here.
+# FormMorpheus with it, and pushes a branch that moves the pin. It opens a pull request when the organization lets
+# Actions do that; otherwise (nodemode-dev does not) it opens an issue with the results and a link that opens the pull
+# request in one click, so the pull request is the owner's and CI runs on it as usual. Nothing reaches users until that
+# pull request is merged and FormMorpheus is released: the window never downloads the library, so installed copies
+# keep the one they were built with, and a release that breaks FormMorpheus's checks never becomes its pin. FormPath
+# follows formvector on its own pin the same way, so the two apps move independently. The commit is made through the
+# GitHub API, so GitHub signs it. GitHub starts no workflow for a branch or pull request this token makes, so the
+# checks run here.
 
 on:
   schedule:
@@ -17,6 +19,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  issues: write
 
 concurrency:
   group: formvector-update
@@ -44,7 +47,7 @@ jobs:
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
           if gh api "repos/$GITHUB_REPOSITORY/branches/$branch" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Already proposed::$branch exists; its pull request carries formvector ${{ steps.find.outputs.version }}"
+            echo "::notice title=Already proposed::$branch exists; its pull request (or the issue that links it) carries formvector ${{ steps.find.outputs.version }}"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
@@ -93,6 +96,23 @@ jobs:
             echo
             echo "Typecheck, build, unit tests and the notices check with it on this runner: **${{ steps.test.outputs.result }}**."
             echo
-            echo "Before merging: run CI on this pull request (GitHub does not start it for a pull request a workflow opens; close and reopen it, or push to the branch), read the release notes in formai-binaries, open a Vector drawing in the window, play it and export it, then release FormMorpheus as usual. A formvector release can change how a drawing is stored; if it does, the release notes say so and FormMorpheus needs a code change before this pin moves. If the result above is failed, the pin on main stays where it is until FormMorpheus is fixed for this version."
+            echo "Before merging: let CI run on the pull request, read the release notes in formai-binaries, open a Vector drawing in the window, play it and export it, then release FormMorpheus as usual. A formvector release can change how a drawing is stored; if it does, the release notes say so and FormMorpheus needs a code change before this pin moves. If the result above is failed, the pin on main stays where it is until FormMorpheus is fixed for this version."
           } > "$RUNNER_TEMP/body.md"
-          gh pr create --base main --head "$branch" --title "build(formvector): pin formvector $version" --body-file "$RUNNER_TEMP/body.md"
+          title="build(formvector): pin formvector $version"
+          if url=$(gh pr create --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md" 2>"$RUNNER_TEMP/pr.err"); then
+            echo "::notice title=Pull request::$url (close and reopen it to start CI, which GitHub does not start for a pull request this token opens)"
+            exit 0
+          fi
+          cat "$RUNNER_TEMP/pr.err"
+          compare="https://github.com/$GITHUB_REPOSITORY/compare/main...$branch?expand=1&title=$(printf '%s' "$title" | jq -sRr @uri)"
+          {
+            echo "**Open the pull request:** $compare"
+            echo
+            echo "The organization does not let GitHub Actions open pull requests, so this issue carries it instead. The branch \`$branch\` is pushed and its commit is signed by GitHub. The link opens the pull request with its title filled in; paste the text below as its body. CI runs on it as on any pull request you open. Close this issue once the pull request is merged or closed."
+            echo
+            echo "---"
+            echo
+            cat "$RUNNER_TEMP/body.md"
+          } > "$RUNNER_TEMP/issue.md"
+          issue=$(gh issue create --title "formvector $version is published: open its pull request" --body-file "$RUNNER_TEMP/issue.md")
+          echo "::notice title=Issue::$issue"
