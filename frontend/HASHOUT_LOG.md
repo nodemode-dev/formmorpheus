@@ -7,6 +7,14 @@ Last updated: 2026-12-19 · v0.91.0: the Magnet tool in the Vector studio, and D
 
 ---
 
+## 0.92.0 · The pin moves to formvector 0.2.0
+
+- refers-to: frontend/formvector.json; NOTICE.md (formvector row); THIRD-PARTY-NOTICES.txt (library: formvector)
+- kind: build
+- logged: 2026-12-19
+
+0.2.0 is what this release is built on: the stroke node kind, `replaceDocument`, `commitHook` and the `commit` event, `LayerNode.clipBelow` (drawn and in `docSvg`), `docSvg`, `renderNodes` and the zh-CN and zh-TW language names. The pin is the 0.2.0 record copied by hand, field for field (sha256 628b6585..., 175 files, source commit ccfca21), and `setup/formvector.py` installed the archive from `FORMVECTOR_ARCHIVE` and `--check` agreed. CI fetches it from the release, so CI on this branch fails at the formvector step until the tag `formvector-0.2.0` is published with exactly that archive (the merge order puts formai-binaries 0.2.0 and its tag first).
+
 ## 0.92.0 · Vector drawings are formvector nodes: project format 2, the migration, the adapter
 
 - refers-to: engine/vector-doc.ts; engine/vector-migrate.ts :: `migrateVector`, `migrateSketch`, `styleSwatchId`; engine/normalize.ts :: `vectorDef`, `vectorDoc2`, the board's sketch; engine/types.ts :: `FORMAT_VERSION`; backend/app/services/movies.py :: `FORMAT_VERSION`; engine/formvector-adapter.ts; engine/vector-render.ts; engine/vector-keys.ts; engine/vector-colors.ts; engine/vector-inbetween.ts; engine/vector-layers.ts; engine/render.ts :: `Renderer.skipContent`; ui/stage-view.ts :: `skipContent`; app/features/vector-host.ts :: `studioHost`; app/features/vector.ts (object-layer commands); ui/frames-dock.ts (Objects tab), ui/frames-points.ts, ui/frames-grid.ts, ui/board-view.ts, ui/inner-pick.ts; io/vector-svg.ts
