@@ -1,11 +1,14 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 const FRONTEND_PORT = 5194;
 const BACKEND_PORT = Number(process.env.FORMMORPHEUS_BACKEND_PORT) || 9494;
+const FORMVECTOR = fileURLToPath(new URL('./vendor/formvector', import.meta.url));
 
 export default defineConfig({
   root: '.',
   publicDir: 'public',
+  resolve: { alias: [{ find: /^@formai\/vector(?=\/|$)/, replacement: FORMVECTOR }] },
   server: {
     port: FRONTEND_PORT,
     host: false,

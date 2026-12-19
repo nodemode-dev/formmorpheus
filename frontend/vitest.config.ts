@@ -3,7 +3,10 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   resolve: {
-    alias: { '@src': fileURLToPath(new URL('./src', import.meta.url)) },
+    alias: [
+      { find: '@src', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+      { find: /^@formai\/vector(?=\/|$)/, replacement: fileURLToPath(new URL('./vendor/formvector', import.meta.url)) },
+    ],
   },
   test: {
     include: ['tests/unit/**/*.test.ts'],

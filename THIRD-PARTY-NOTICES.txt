@@ -3,7 +3,8 @@ FormMorpheus third-party notices
 FormMorpheus is Apache-2.0 (see LICENSE). This file holds the licence texts of
 the third-party software that ships with it: the Python packages, interpreter
 and native libraries frozen into the engine, the JavaScript packages built into
-the window, the Rust crates compiled into the desktop shell, the system
+the window, the family libraries fetched from formai-binaries by hash and built
+into the window, the Rust crates compiled into the desktop shell, the system
 libraries the Linux AppImage carries, and what the app downloads when the
 person asks for it. NOTICE.md is the human list with the reason each component
 is there.
@@ -5655,6 +5656,36 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 [[ end file LICENSE ]]
 
 ==============================================================================
+npm: paper 0.12.18
+Licence: MIT
+Source: https://registry.npmjs.org/paper/-/paper-0.12.18.tgz
+[[ begin file LICENSE.txt ]]
+Copyright (c) 2011 - 2020, Jürg Lehni & Jonathan Puckey
+http://juerglehni.com/ & https://puckey.studio/
+All rights reserved.
+
+The MIT License (MIT)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+[[ end file LICENSE.txt ]]
+
+==============================================================================
 npm: polygon-clipping 0.15.7
 Licence: MIT
 Source: https://registry.npmjs.org/polygon-clipping/-/polygon-clipping-0.15.7.tgz
@@ -5730,6 +5761,12 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 [[ end file Readme.md (License section) ]]
+
+==============================================================================
+library: formvector 0.1.0
+Licence: Apache-2.0
+Source: https://github.com/nodemode-dev/formai-binaries/releases/tag/formvector-0.1.0
+Note: Fetched by setup/formvector.py, checked against the sha256 in frontend/formvector.json, unpacked into frontend/vendor/formvector and built into the window. Apache-2.0 by the same owner, the same licence text as FormMorpheus's own LICENSE; the archive's own THIRD-PARTY-NOTICES lists the works it carries.
 
 ==============================================================================
 crate: adler2 2.0.1

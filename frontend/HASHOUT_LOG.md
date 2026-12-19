@@ -7,6 +7,20 @@ Last updated: 2026-12-19 · v0.91.0: the Magnet tool in the Vector studio, and D
 
 ---
 
+## 0.92.0 · formvector, fetched by hash from formai-binaries and resolved as @formai/vector
+
+- refers-to: setup/formvector.py :: `pin`, `installed`, `archive_bytes`, `unpack`; frontend/formvector.json; package.json :: `formvector`, `predev`, `prebuild`, `pretypecheck`, `pretest`; vite.config.ts, vitest.config.ts :: `@formai/vector` alias; tsconfig.json :: `paths`; setup/notices.py :: `LIBRARIES`, `library_sections`; setup/lint_text :: `SKIP_DIRS`
+- kind: build (the owner: FormMorpheus and FormPath share one vector library, kept in formai-binaries)
+- logged: 2026-12-19
+
+**Why a fetched archive.** The owner put the shared vector engine and tools in formai-binaries as formvector, released per version as `formvector-<version>.tar` with a record holding its sha256. FormMorpheus carries a copy of that record as `frontend/formvector.json` and `setup/formvector.py` installs exactly that archive into `frontend/vendor/formvector/` (gitignored), the way FormPath 0.74.0 does: from the release URL, or from the file `FORMVECTOR_ARCHIVE` names before a tag exists, and only when its sha256 matches. A copy already unpacked from the pinned sha256 (the `.formvector-sha256` stamp) is left alone, so the npm pre-hooks cost nothing after the first run.
+
+**Why `.tar`, not `.tar.gz`.** The first 0.1.0 pack was gzipped, and the gzip bytes from this box's zlib-ng differed from CI's stock zlib for the same files, so the record's hash failed formai-binaries' release check. The release is an uncompressed tar since then; the script accepts only `formvector-<version>.tar` and opens it with `tarfile` mode `r:`, as FormPath's script does.
+
+**Where it runs.** npm's `predev`, `prebuild`, `pretypecheck` and `pretest` call it through a one-line node launcher (`py -3` on Windows), so `./formmorpheus`, `setup/build_frontend(.bat)`, `setup/build_android`, `setup/ios` and the Tauri build get it without a change of their own. CI runs it as a named step before `npm ci` in the frontend, window and tests jobs; the frontend job's `npx tsc --noEmit` does not trigger a pre-hook, which is why the step is explicit there.
+
+**Resolution.** `@formai/vector` and `@formai/vector/<path>` resolve to the vendor folder in Vite, Vitest and TypeScript (`paths`). The library's one dependency, paper.js 0.12.18 (MIT), is installed by npm (`--save-exact`), listed in NOTICE.md and THIRD-PARTY-NOTICES.txt. `setup/notices.py` gains a `library` kind read from the pin, and `--check` fails when the notices do not name the pinned version. The text lint skips `vendor` when it walks the tree instead of asking git, since the folder is not tracked.
+
 ## 0.91.0 · Direct Selection grabs the lines between the points (feature request)
 
 - refers-to: engine/vector-segment.ts :: `segEnds`, `segStraight`, `bendSegment`; ui/vector-path-tools.ts :: `PathTools.down` (direct), `move` (`segment`), `hoverDirect`, `leave`, `draw`, `anchorHit`, `lineHit`, `SEG_CURSOR`, `PathHost.blocked`; ui/vector-editor.ts :: `hoverCursor`, the Direct Selection tooltip

@@ -9,10 +9,15 @@
     "node": ">=20.19"
   },
   "scripts": {
+    "formvector": "node -e \"const w=process.platform==='win32';const r=require('node:child_process').spawnSync(w?'py':'python3',[...(w?['-3']:[]),'../setup/formvector.py'],{stdio:'inherit'});process.exit(r.status===null?1:r.status)\"",
+    "predev": "npm run formvector --silent",
     "dev": "vite",
+    "prebuild": "npm run formvector --silent",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "pretypecheck": "npm run formvector --silent",
     "typecheck": "tsc --noEmit",
+    "pretest": "npm run formvector --silent",
     "test": "vitest run",
     "tauri": "tauri"
   },
@@ -43,6 +48,7 @@
     "@xterm/xterm": "6.0.0",
     "fflate": "0.8.3",
     "mediabunny": "1.61.5",
+    "paper": "0.12.18",
     "polygon-clipping": "0.15.7"
   },
   "devDependencies": {

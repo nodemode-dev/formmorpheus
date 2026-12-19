@@ -34,13 +34,14 @@ LOCK = os.path.join(REPO, "frontend", "package-lock.json")
 TAURI = os.path.join(REPO, "src-tauri")
 SERVICES = os.path.join(REPO, "backend", "app", "services")
 RULE = "=" * 78
-HEADER_LINE = re.compile(r"^(python|npm|crate|runtime|binary): (\S+) (\S+)$")
+HEADER_LINE = re.compile(r"^(python|npm|crate|runtime|binary|library): (\S+) (\S+)$")
 INTRO = """FormMorpheus third-party notices
 
 FormMorpheus is Apache-2.0 (see LICENSE). This file holds the licence texts of
 the third-party software that ships with it: the Python packages, interpreter
 and native libraries frozen into the engine, the JavaScript packages built into
-the window, the Rust crates compiled into the desktop shell, the system
+the window, the family libraries fetched from formai-binaries by hash and built
+into the window, the Rust crates compiled into the desktop shell, the system
 libraries the Linux AppImage carries, and what the app downloads when the
 person asks for it. NOTICE.md is the human list with the reason each component
 is there.
@@ -148,6 +149,28 @@ def npm_sections() -> List[Section]:
     return sections
 
 
+# Family libraries that setup/formvector.py fetches from formai-binaries, checks against their pin and builds into the
+# window: (name, the pin record).
+LIBRARIES = (("formvector", os.path.join(REPO, "frontend", "formvector.json")),)
+
+
+def library_pins() -> List[Tuple[str, dict]]:
+    pins = []
+    for name, record in LIBRARIES:
+        with open(record, encoding="utf-8") as handle:
+            pins.append((name, json.load(handle)))
+    return pins
+
+
+def library_sections() -> List[Section]:
+    url = "https://github.com/nodemode-dev/formai-binaries/releases/tag/{name}-{version}"
+    return [Section("library", name, pin["version"], pin.get("licence", "Apache-2.0"), url.format(name=name, version=pin["version"]), [],
+                    (f"Fetched by setup/{name}.py, checked against the sha256 in frontend/{name}.json, unpacked into "
+                     f"frontend/vendor/{name} and built into the window. Apache-2.0 by the same owner, the same licence "
+                     "text as FormMorpheus's own LICENSE; the archive's own THIRD-PARTY-NOTICES lists the works it carries."))
+            for name, pin in library_pins()]
+
+
 def crate_sections(cargo: bool, offline: bool) -> List[Section]:
     metadata = notices_crates.cargo_metadata(TAURI, offline) if cargo else {}
     sections = []
@@ -186,7 +209,7 @@ def binary_sections() -> List[Section]:
     ]
 
 
-KIND_ORDER = {"runtime": 0, "python": 1, "npm": 2, "crate": 3, "binary": 4}
+KIND_ORDER = {"runtime": 0, "python": 1, "npm": 2, "library": 3, "crate": 4, "binary": 5}
 BEGIN = re.compile(r"^\[\[ begin file (.+) \]\]$")
 SHARED_REF = re.compile(r"^\[\[ file (.+): shared text (T\d+) \]\]$")
 SHARED_BEGIN = re.compile(r"^\[\[ begin shared text (T\d+) \]\]$")
@@ -278,7 +301,7 @@ def generate(wheels_dir: Optional[str], cargo: bool, offline: bool) -> List[Sect
     kept = [s for s in _previous() if s.kind == "python" and s.name not in names]
     for section in kept:
         print(f"kept from the previous file: {section.name} {section.version}", file=sys.stderr)
-    return [*runtime_sections(), *python, *kept, *npm_sections(), *crate_sections(cargo, offline), *binary_sections()]
+    return [*runtime_sections(), *python, *kept, *npm_sections(), *library_sections(), *crate_sections(cargo, offline), *binary_sections()]
 
 
 def check(path: str = OUT) -> List[str]:
@@ -296,6 +319,7 @@ def check(path: str = OUT) -> List[str]:
         if key not in python:
             problems.append(f"python {key} {dist.version} ships but has no notice")
     problems += _compare("npm", {(n, m["version"]) for n, m in npm_production()}, listed)
+    problems += _compare("library", {(name, pin["version"]) for name, pin in library_pins()}, listed)
     problems += _compare("crate", set(notices_crates.locked_crates(TAURI)), listed)
     problems += _compare("binary", {(s.name, s.version) for s in binary_sections()}, listed)
     runtime = {n for k, n, _v in listed if k == "runtime"}
