@@ -5,14 +5,14 @@
 // on the FormMorpheus side (a frame step, undo, redo, another panel's edit) loads the drawing into the library again.
 // No DOM.
 import type { Engine as VEngine } from '@formai/vector/engine/index';
-import type { Doc, LayerNode, PathNode, VNode } from '@formai/vector/engine/types';
+import type { Doc, LayerNode, VNode } from '@formai/vector/engine/types';
 import type { Engine } from './engine';
 import { srcFrame } from './retime';
 import { findContent, mul, topMatrix, viewMat, worldMatrix, type Mat } from './transform';
 import { animate } from './keys';
 import type { Content, Movie, Track } from './types';
 import { putDrawing, sharedFrom, vecIndexAt, withDoc, type VectorDoc } from './vector-doc';
-import { isAnimated, writePoints } from './vector-keys';
+import { geomOf, isAnimated, isKeyable, withGeom, writePoints, type Geom } from './vector-keys';
 import { docFor, drawingAt, type DrawingAt } from './vector-render';
 
 /** The block's own frame at movie frame `frame`: groups it sits in are unwound (a symbol edited in place). */
@@ -82,17 +82,21 @@ export function layerState(movie: Movie | null, contentId: string, layerId: stri
 }
 
 /**
- * A node as the library left it, put back in its stored form: an animated path's points go into its key at drawing
- * frame `t` (or start its keys when `animate` is on), an untouched path keeps its stored points, and paint the keyed
+ * A node as the library left it, put back in its stored form: an animated path's or brush stroke's points go into its
+ * key at drawing frame `t` (or start its keys when `animate` is on), an untouched one keeps its stored points, and paint the keyed
  * colors changed for showing keeps its stored paint.
  */
+/** The same points: a path's own anchor list, or a stroke's own sample list (ids the library gave them aside). */
+const samePoints = (a: Geom, b: Geom): boolean => (Array.isArray(a) || Array.isArray(b) ? a === b : a.pts === b.pts);
+
 function unpose(after: VNode, shown: VNode | undefined, stored: VNode | undefined, t: number, animatePts: boolean): VNode {
   if (!shown || !stored || shown.kind !== after.kind) return after;
   let out = after;
   if (after.ap === shown.ap && stored.ap !== shown.ap) out = { ...out, ap: stored.ap } as VNode;
-  if (after.kind === 'path' && stored.kind === 'path' && shown.kind === 'path') {
-    if (after.d === shown.d) { if (stored.d !== shown.d) out = { ...out, d: stored.d } as PathNode; }
-    else if (isAnimated(stored) || animatePts) out = writePoints({ ...(out as PathNode), d: stored.d }, after.d, t, animatePts, shown.d);
+  if (isKeyable(out) && isKeyable(stored) && isKeyable(shown) && stored.kind === out.kind) {
+    const a = geomOf(out), sh = geomOf(shown), st = geomOf(stored);
+    if (samePoints(a, sh)) { if (!samePoints(st, sh)) out = withGeom(out, st); }
+    else if (isAnimated(stored) || animatePts) out = writePoints(withGeom(out, st), a, t, animatePts, sh);
   }
   return out;
 }
@@ -133,6 +137,8 @@ export function bindDrawing(lib: VEngine, fm: Engine, contentId: string, opts: {
   let shown: { vec: VectorDoc; index: number; t: number; layers: LayerNode[]; doc: Doc } | null = null;
   let writing = false;
   const merge = `vec-lib-${contentId}`;
+  // every anchor and stroke sample keeps an id across edits, so a stroke's keyed samples pair up by id
+  lib.pointIds = true;
   const binding: DrawingBinding = {
     unbind: () => { offs.forEach((f) => f()); lib.commitHook = null; },
     animatePoints: !!opts.animatePoints,
@@ -146,9 +152,11 @@ export function bindDrawing(lib: VEngine, fm: Engine, contentId: string, opts: {
     const { at } = v;
     if (shown && shown.vec === at.vec && shown.index === at.index && shown.t === at.t) return;
     const doc = docFor(at.vec, at.layers, m);
-    shown = { vec: at.vec, index: at.index, t: at.t, layers: at.layers, doc };
     if (!lib.current) lib.addProject(doc, opts.name ?? v.c.name ?? 'Drawing');
     else lib.replaceDocument(doc, { selection: [...lib.current.selection], keepAnchors: true });
+    // the layers as the library holds them (point ids given, text reflowed), so a commit's untouched nodes match them
+    const held = lib.current?.doc ?? doc;
+    shown = { vec: at.vec, index: at.index, t: at.t, layers: held.layers, doc: held };
   };
 
   const commit = (e: { name: string; doc: Doc; merge: boolean }): void => {

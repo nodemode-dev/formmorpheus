@@ -1,7 +1,7 @@
 // Vector drawings (#44 part 2): Create > Vector Drawing, drawing on the Stage with the Vector editor, a new blank or
 // copied drawing at the Playhead (F7 and F6 while it is open, or the commands), and SVG in and out.
 import type { FeatureKit } from '../feature-kit';
-import { docSvg } from '@formai/vector';
+import { docSvg, lowerDoc } from '@formai/vector';
 import type { LayerNode } from '@formai/vector/engine/types';
 import { docForFrame, drawingIndexAt } from '../../engine/formvector-adapter';
 import { BASE_LAYER, drawingItems, editDrawing, insertDrawing, newVectorDoc, withDoc, type VectorDoc } from '../../engine/vector-doc';
@@ -99,7 +99,8 @@ export function installVector(kit: FeatureKit): VectorKit {
         if (!c || !c.vec || !m) return;
         const i = drawingIndexAt(m, c.id, engine.frame), doc = docForFrame(m, c.id, engine.frame);
         if (i < 0 || !doc) return;
-        const blob = new Blob([docSvg(doc, { width: m.width, height: m.height })], { type: 'image/svg+xml' });
+        // brush strokes and styled lines lowered to plain paths and groups first, so the file holds every one of them
+        const blob = new Blob([docSvg(lowerDoc(doc), { width: m.width, height: m.height })], { type: 'image/svg+xml' });
         const name = `${c.name || 'Drawing'} ${i + 1}.svg`;
         platform.files.download(blob, name);
         toast(t('{file} saved.').replace('{file}', name), 'info', { ms: 2000 });

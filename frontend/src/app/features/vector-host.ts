@@ -63,7 +63,7 @@ export function studioHost(engine: Engine, stage: StageView, drawing: (copy: boo
     unkey: (id, nodeIds) => {
       const a = at(id);
       if (!a || !nodeIds.length) return;
-      engine.run('Remove Point Key', (m) => editDrawing(m, id, a.d.index, (f) => nodeIds.reduce((acc, nid) => updateItem(acc, nid, (n) => (n.kind === 'path' && isAnimated(n) ? removeKey(n, a.d.t) : n)), f)));
+      engine.run('Remove Point Key', (m) => editDrawing(m, id, a.d.index, (f) => nodeIds.reduce((acc, nid) => updateItem(acc, nid, (n) => (isAnimated(n) ? removeKey(n, a.d.t) : n)), f)));
     },
     zoomAt: (factor, sx, sy) => stage.nav.zoomAt(factor, sx, sy),
     panBy: (dx, dy) => stage.nav.panBy(dx, dy),
