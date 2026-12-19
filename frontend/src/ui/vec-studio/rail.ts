@@ -6,6 +6,7 @@ import { Dialog } from '../dialogs';
 import { t } from '../i18n';
 import { vicon as icon } from './lib';
 import { fitOf } from './coherence';
+import { patternThumb } from './pattern-thumb';
 import { rememberTool, slotTool, toolGroups, type ToolGroup } from './tool-groups';
 
 export function paintCss(p: Paint, engine?: Engine): string {
@@ -22,6 +23,7 @@ export function paintCss(p: Paint, engine?: Engine): string {
     const stops = [...pp.gradient.stops].sort((a, b) => a.offset - b.offset).map((s) => `${cssColor(s.color, s.opacity)} ${Math.round(s.offset * 100)}%`).join(', ');
     return pp.gradient.kind === 'radial' ? `radial-gradient(circle, ${stops})` : `linear-gradient(${90 - pp.gradient.angle}deg, ${stops})`;
   }
+  if (pp.type === 'pattern' && engine?.doc) { const thumb = patternThumb(engine.doc, pp.pattern); if (thumb) return thumb; }
   return 'repeating-conic-gradient(#999 0% 25%, #ddd 0% 50%) 50% / 8px 8px';
 }
 
