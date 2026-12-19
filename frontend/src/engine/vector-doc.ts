@@ -6,7 +6,12 @@ import { newDoc } from '@formai/vector/engine/doc';
 import type { Doc, LayerNode, PatternDef, Swatch, VNode } from '@formai/vector/engine/types';
 import type { BrushStyle } from '@formai/vector/extras/styles/kinds';
 import { STYLES_KEY } from '@formai/vector/extras/styles/list';
+import { setStrokeKind } from '@formai/vector/extras/vbrush/node';
 import { uid } from './model';
+
+// FormMorpheus keeps brush strokes as the library's stroke nodes (formvector 0.2.0 makes them only when asked), in
+// every module graph that reads a drawing: the window, the export worker and the tests.
+setStrokeKind(true);
 import { updateAny } from './group-inner-ops';
 import type { Content, Movie } from './types';
 

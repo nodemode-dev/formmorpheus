@@ -6,7 +6,7 @@ import type { BezNode } from '../engine/shape-types';
 import type { Movie } from '../engine/types';
 import { fill as fillItem, parseColor } from '@formai/vector/engine/paint';
 import type { Paint, PathNode, SubPath, VNode } from '@formai/vector/engine/types';
-import { makeVStroke } from '@formai/vector/extras/vbrush/node';
+import { makeStroke } from '@formai/vector/extras/vbrush/node';
 import { baseLayer, type VecDrawing } from '../engine/vector-doc';
 import { parseSvgParts, type SvgShape } from './svg-import';
 
@@ -74,7 +74,7 @@ export function svgToVectorFrame(text: string, movie: Movie): { frame: VecDrawin
         }
       }
       const st = shape.stroke;
-      if (st && st.width > 0) strokes.push(makeVStroke({ pts: samples(shape, map), size: Math.max(0.5, st.width * s), thin: 0 }, { id: uid('vn'), opacity, blend: 'normal', ap: { items: [fillItem(paintOf(st.color))], effects: [] } }, null));
+      if (st && st.width > 0) strokes.push(makeStroke({ pts: samples(shape, map), size: Math.max(0.5, st.width * s), thin: 0 }, { id: uid('vn'), opacity, blend: 'normal', ap: { items: [fillItem(paintOf(st.color))], effects: [] } }));
     }
   }
   if (!fills.length && !strokes.length) throw new Error(t('This SVG file has no shapes that a vector drawing can hold.'));

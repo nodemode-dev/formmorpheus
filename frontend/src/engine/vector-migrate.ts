@@ -7,7 +7,8 @@ import { fill as fillItem, NONE, rgb, stroke as strokeItem } from '@formai/vecto
 import type { Anchor, Appearance, Color, Doc, FillItem, Gradient, GradientStop, LayerNode, Paint, PathData, PathNode, Rect, StrokeItem, Swatch, VNode } from '@formai/vector/engine/types';
 import { addStyle, applyStyle } from '@formai/vector/extras/styles/store';
 import { styleKind, type BrushStyle } from '@formai/vector/extras/styles/kinds';
-import { makeVStroke } from '@formai/vector/extras/vbrush/node';
+import { LINE_STYLE } from '@formai/vector/extras/styles/line';
+import { makeStroke } from '@formai/vector/extras/vbrush/node';
 import { BASE_LAYER, baseLayer, GROUP_LAYER, libraryDoc, POINT_KEYS, sharedFrom, type VecDrawing, type VectorDoc } from './vector-doc';
 
 type Obj = Record<string, unknown>;
@@ -110,7 +111,7 @@ function pathNode(p: OldPath, pal: Palette): PathNode {
   const brush = p.lineStyle !== undefined ? pal.brush.get(p.lineStyle) : undefined;
   return {
     id: p.id, kind: 'path', d, rule: 'nonzero', opacity: p.alpha ?? 1, blend: 'normal', ap: appearance(items),
-    ...(keys || brush ? { ext: { ...(keys ? { [POINT_KEYS]: keys } : {}), ...(brush ? { 'formmorpheus.lineBrush': brush } : {}) } } : {}),
+    ...(keys || brush ? { ext: { ...(keys ? { [POINT_KEYS]: keys } : {}), ...(brush ? { [LINE_STYLE]: brush } : {}) } } : {}),
   };
 }
 
@@ -118,7 +119,7 @@ function strokeNode(s: OldStroke, pal: Palette, doc: Doc): VNode {
   const { paint, alpha } = linkedPaint(pal, s.style, s.color, null);
   const bstyle = s.style !== undefined ? pal.brush.get(s.style) : undefined;
   const base = { id: s.id, opacity: s.alpha ?? 1, blend: 'normal' as const, ap: appearance([fillItem(paint, alpha)]), ...(s.guide ? { guide: true } : {}) };
-  return makeVStroke({ pts: s.pts.slice(), size: s.size, ...(s.thin !== undefined ? { thin: s.thin } : {}), ...(s.taper ? { taper: s.taper } : {}), ...(s.closed ? { closed: true } : {}), ...(bstyle ? { bstyle } : {}) }, base, doc);
+  return makeStroke({ pts: s.pts.slice(), size: s.size, ...(s.thin !== undefined ? { thin: s.thin } : {}), ...(s.taper ? { taper: s.taper } : {}), ...(s.closed ? { closed: true } : {}), ...(bstyle ? { bstyle } : {}) }, base);
 }
 
 /** The layer tree of the block, bottom first: the base layer, then the object layers, groups as sublayers. */
@@ -152,7 +153,7 @@ function paletteOf(doc: OldDoc, lib: Doc): { lib: Doc; pal: Palette } {
     swatches.push({ id: styleSwatchId(s.n), name, paint, global: true, spot: false, group: 'Palette' });
     const k = s.kind && !isGradKind(s.kind) ? styleKind(s.kind) : undefined;
     if (!k) continue;
-    const from: Partial<BrushStyle> = { ...(s.p ? { p: { ...s.p, ...(k.tile ? { color: s.p.color ?? s.color } : {}) } } : k.tile ? { p: { color: s.color } } : {}), ...(s.kind === 'stamp-art' && s.art?.length ? { art: s.art.map((a) => a.d).join(' ') } : {}) };
+    const from: Partial<BrushStyle> = { ...(s.p ? { p: { ...s.p, ...(k.tile ? { color: s.p.color ?? s.color } : {}) } } : k.tile ? { p: { color: s.color } } : {}), ...(s.kind === 'stamp-art' && s.art?.length ? { art: s.art.map((a) => a.d).join(' '), parts: s.art.map((a) => ({ d: a.d, color: a.color })) } : {}) };
     const made = addStyle(out, s.kind as string, name, from);
     out = made.doc;
     (k.tile ? pal.tile : pal.brush).set(s.n, made.id);

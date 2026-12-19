@@ -9,7 +9,7 @@ import { cachedPath } from '@formai/vector/engine/render';
 import { fill as fillItem, parseColor, stroke as strokeItem } from '@formai/vector/engine/paint';
 import type { PathData, PathNode } from '@formai/vector/engine/types';
 import { finishStroke } from '@formai/vector/extras/vbrush/outline';
-import { makeVStroke } from '@formai/vector/extras/vbrush/node';
+import { makeStroke } from '@formai/vector/extras/vbrush/node';
 import { drawLayers } from '../engine/vector-render';
 import { newVectorDoc } from '../engine/vector-doc';
 import { isSteadyMode, steadyStep, type SteadyMode } from '../engine/steady';
@@ -536,7 +536,7 @@ ${SHAPE_TOOLS.map(([k, ic, label]) => `<button class="fm-fr-ic" type="button" da
     const size = this.lineWidth(m), px = this.padPx();
     // fewer samples where the line runs straight and steady, as the Vector Brush keeps when the pen lifts
     const done = finishStroke(pts, size, Math.max(0.35 * px, size * 0.04), false);
-    const stroke = makeVStroke({ pts: done.pts.map((v) => Math.round(v * 100) / 100), size }, { id: uid('vn'), opacity: 1, blend: 'normal', ap: { items: [fillItem(paintOf(this.color.value))], effects: [] } }, null);
+    const stroke = makeStroke({ pts: done.pts.map((v) => Math.round(v * 100) / 100), size }, { id: uid('vn'), opacity: 1, blend: 'normal', ap: { items: [fillItem(paintOf(this.color.value))], effects: [] } });
     this.engine.run('Sketch', (mm) => addSketchItem(mm, id, stroke));
   }
 

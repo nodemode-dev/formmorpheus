@@ -5,7 +5,7 @@
 // resampled rings. Anything without a partner fades out or in. Colors, widths and opacity blend too. Pure; no DOM.
 import { rgb, toRgb } from '@formai/vector/engine/paint';
 import type { Anchor, Appearance, Color, LayerNode, Paint, PathData, PathNode, StrokeNode, VNode } from '@formai/vector/engine/types';
-import { makeVStroke, vstrokeOf, type VStroke } from '@formai/vector/extras/vbrush/node';
+import { makeStroke, vstrokeOf, type VStroke } from '@formai/vector/extras/vbrush/node';
 import { uid } from './model';
 import { POINT_KEYS, type VecDrawing, type VectorDoc } from './vector-doc';
 import { mixPath } from './vector-keys';
@@ -120,7 +120,9 @@ function tweenStroke(a: StrokeNode, ga: VStroke, b: StrokeNode, gb: VStroke, t: 
   const taper: [number, number] = [lerp(ta[0], tb[0], t), lerp(ta[1], tb[1], t)];
   const g: VStroke = { pts, size: lerp(ga.size, gb.size, t), thin: lerp(ga.thin ?? 0.85, gb.thin ?? 0.85, t), ...(taper[0] > 0 || taper[1] > 0 ? { taper } : {}), ...(closed ? { closed: true } : {}), ...(ga.bstyle ? { bstyle: ga.bstyle } : {}) };
   const { kind: _k, pts: _p, size: _s, thin: _t, taper: _tp, closed: _c, bstyle: _b, ids: _i, ...base } = a;
-  return makeVStroke(g, { ...base, id: uid('vn'), opacity: lerp(a.opacity, b.opacity, t), ap: mixAppearance(a.ap, b.ap, t), guide: a.guide && b.guide ? true : undefined });
+  // the in-between's samples are new, so the point keys of `a` (which pair with a's samples) do not come along
+  const { [POINT_KEYS]: _keys, ...ext } = a.ext ?? {};
+  return makeStroke(g, { ...base, ext: Object.keys(ext).length ? ext : undefined, id: uid('vn'), opacity: lerp(a.opacity, b.opacity, t), ap: mixAppearance(a.ap, b.ap, t), guide: a.guide && b.guide ? true : undefined });
 }
 
 type Ring = Array<[number, number]>;
