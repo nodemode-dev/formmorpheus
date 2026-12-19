@@ -69,8 +69,8 @@ const GRAPH: Partial<Record<Exclude<Lang, 'en'>, () => Promise<Table>>> = Object
 // Duplicate Panel, layer folders in the timelines and point keys picked together (boardfold, 0.89.0), the shared
 // colour picker from FormVis (colour, 0.89.0), palette styles, vector fills and strokes and the docked Vector studio
 // (palette, 0.89.0), Layer FX and Movie FX in the Build panel's Effects tab (layerfx, 0.90.0), the Palette lane's
-// channel names and Refresh From Drawing (paltidy)
-const LATE_PACKS = ['transform', 'keys', 'suite', 'snap', 'objects', 'fxprops', 'board', 'skew', 'panels', 'boardfold', 'colour', 'palette', 'layerfx', 'paltidy'] as const;
+// channel names and Refresh From Drawing (paltidy), the Vector studio's Magnet tool and Direct Selection's segments (magnet, 0.91.0)
+const LATE_PACKS = ['transform', 'keys', 'suite', 'snap', 'objects', 'fxprops', 'board', 'skew', 'panels', 'boardfold', 'colour', 'palette', 'layerfx', 'paltidy', 'magnet'] as const;
 const latePack = (dir: string, code: string): Promise<Table> => import(`./i18n/${dir}/${code}.ts`).then((m: { table: Table }) => m.table).catch(() => ({}));
 const tables = new Map<Lang, Table>([['en', {}]]);
 

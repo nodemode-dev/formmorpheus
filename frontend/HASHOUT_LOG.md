@@ -7,6 +7,28 @@ Last updated: 2026-12-18 · v0.90.1: Dream shows the Stage again and the side pa
 
 ---
 
+## 0.91.0 · The Magnet tool in the Vector studio (feature request)
+
+- refers-to: engine/vector-magnet.ts :: `magnetWeight`, `MAGNET_HALF`, `magnetGrab`, `magnetFrame`; ui/vector-magnet.ts :: `MagnetTool`; ui/vector-editor.ts :: `TOOLS` (magnet, T), the Radius field (`data-g="magnet"`), `down`, `moveEv`, `up`, `draw`, `key`; ui/icons.ts :: `vMagnet`; ui/i18n/magnet/
+- kind: feature (a user asked for a magnet with a variable radius that drags the vector points near the cursor, strongest at the centre and nothing at the edge, with the falloff left to us)
+- logged: 2026-12-18
+
+**Falloff.** w = (1 - (d/r)^2)^2 for a point d from the press inside radius r, 0 outside. It is 1 at the centre and 0 at the edge, and its slope is 0 at both ends (dw/dd = -4d/r^2 (1 - d^2/r^2)), so the pulled bump has no kink in the middle and no crease where the moved points meet the still ones. A linear falloff creases at both places; a Gaussian never reaches 0, so it needs a cutoff that leaves a step at the edge. It is also cheap: no square root beyond the distance, no table. Half strength falls at d/r = sqrt(1 - 1/sqrt(2)), about 0.54 (`MAGNET_HALF`), which is where the faint dashed inner ring of the cursor is drawn. The curve is fixed, as asked; only the radius changes.
+
+**Weights at the press.** `magnetGrab` runs once, on pointerdown: per path the shown points at the Playhead and per brush line its samples, with the index and weight of each one inside the circle, in typed arrays. Every move writes base + delta x weight from those, so no point joins or leaves the pull as the circle travels, and the result depends only on the total delta (no drift from summing moves).
+
+**Handles.** A path point's two handles move by its own weight, so the curve near each point keeps its local shape.
+
+**What it reaches.** Every path (shapes are paths) and every brush line of the open drawing whose object layer, and every group above it, is shown and unlocked (`blocked`, the same test the pick and the eraser use). The pick is not a filter: a shape just drawn is picked on its own, so a pick-only rule pulled only that shape and left the line under the cursor still, which read as broken in testing. Locking or hiding an object layer is the way to keep items out. Fills made by Fill are areas stored as SVG outlines, not points, and are not moved (as with Edit Points).
+
+**Undo and keys.** Each move is one `engine.run('Magnet', ..., 'vec-magnet-<block>')`, merged, and `endGesture` on release, so a drag is one undo step and a click without a drag writes nothing. Paths go through `writePoints` with the Playhead's drawing frame and Animate Points, as `writePath` does for Direct Selection: a path with keys gets a key at the Playhead, one without keys starts keys when Animate Points is on. Brush lines have no keys, so their samples change in the drawing, as Edit Points does.
+
+**Drawing.** Only the held paths and lines are new objects in each write; the rest keep their identity, so the Stage's caches keep them. The circle is drawn on the editor's overlay canvas by `MagnetTool.draw`; hovering asks for an overlay frame, not a Stage render. Profiled under 4x CPU throttling on a 4K movie with six curly brush lines and a long Pencil path: the magnet's own work does not show among the top costs, which are the Stage's compositing and the outlines of the changed lines; a Select Strokes move drag on the same drawing measured the same frame times. No DOM node is added, removed or rebuilt during hover, drag or a radius change.
+
+**Radius.** The Radius field in the tool's options (`fm-vec-num`, like Corners), 2 to 4000 movie pixels, default 80. On the Stage the app's size convention from Draw & Paint: [ and ] change it by 5 percent (at least 1 pixel), held keys repeat; an Alt-drag resizes it, one movie pixel per screen pixel at 100 percent zoom, with the circle held where the drag began. Kept in localStorage under `formmorpheus.vector.magnet`, as the brush settings are.
+
+**Key.** T was free in the Vector studio and in the app's command table.
+
 ## 0.90.1 · A new movie no longer freezes the window while the engine is not up
 
 - refers-to: app/app.ts :: `adopt`
