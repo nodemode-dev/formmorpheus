@@ -9,6 +9,10 @@ import {
 import { crossings, cutPath, eraseNear, fitFreehand, joinEnds, smoothPath } from '../engine/vector-path-ops';
 import { uid } from '../engine/model';
 import { softMoveAnchors } from '../engine/vector-tween';
+import { bendSegment, segEnds, segStraight } from '../engine/vector-segment';
+
+/** Direct Selection over a path's line: the arrow with a short curve beside it. */
+const SEG_CURSOR = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M3 2v15l4-4 3 6 2-1-3-6h5z" fill="#fff" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/><path d="M13 21c2-5 5-6 9-6" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><path d="M13 21c2-5 5-6 9-6" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"/></svg>')}") 3 2, pointer`;
 
 /** A frame with path `id` replaced by `pieces` (the first keeps the id; keys go, as the points no longer match). */
 function replaceWithPieces(f: VecFrame, id: string, pieces: Array<{ pts: VecAnchor[]; closed: boolean }>): VecFrame {
@@ -41,12 +45,16 @@ export interface PathHost {
   shown(c: Content, p: VecPath): VecAnchor[];
   /** Writes the new points of path `id` at the Playhead: its base points, or a key there when it is animated. */
   write(label: string, c: Content, i: number, id: string, pts: VecAnchor[] | ((now: VecAnchor[]) => VecAnchor[]), merge: string | null): boolean;
+  /** The item's object layer, or a group above it, is hidden or locked: its points and lines cannot be grabbed. */
+  blocked(item: { obj?: string }): boolean;
 }
 
 type Drag =
   | { kind: 'pull'; id: string; index: number; from: [number, number]; pointer: number; on: boolean; convert?: boolean }
   | { kind: 'anchors'; id: string; from: [number, number]; moved: [number, number]; pointer: number; on: boolean; base: VecAnchor[] }
   | { kind: 'handle'; id: string; index: number; which: 'in' | 'out'; pointer: number }
+  /** A segment grabbed at `t`: a straight one moves with its two points, a curved one bends through the pointer. */
+  | { kind: 'segment'; id: string; seg: number; t: number; closed: boolean; straight: boolean; from: [number, number]; pointer: number; on: boolean; base: VecAnchor[] }
   | { kind: 'curve'; id: string; index: number; from: [number, number]; pointer: number; on: boolean; base: VecAnchor[] }
   | { kind: 'marquee'; id: string | null; from: [number, number]; to: [number, number]; pointer: number; add: boolean }
   | { kind: 'trail'; tool: string; pts: P[]; pointer: number; c: string; i: number };
@@ -68,6 +76,8 @@ export class PathTools {
   falloff = 0;
   private drag: Drag | null = null;
   private hover: [number, number] | null = null;
+  /** The segment under the pointer with Direct Selection and no drag, lit on the overlay. */
+  private hoverSeg: { id: string; seg: number } | null = null;
 
   constructor(private readonly engine: Engine, private readonly host: PathHost) {
     window.addEventListener('pointermove', (e) => {
@@ -79,6 +89,23 @@ export class PathTools {
   }
 
   handles(tool: string): boolean { return PATH_TOOLS.has(tool); }
+
+  /** Direct Selection with no drag: lights the segment under the pointer (points and handles win) and gives its cursor. */
+  hoverDirect(c: Content, at: [number, number] | null): string {
+    let seg: { id: string; seg: number } | null = null;
+    const i = this.host.index(c);
+    const f = i >= 0 && c.vec ? c.vec.frames[i] : null;
+    if (f && at && !this.drag) {
+      const slop = 8 * this.host.pixel(c);
+      if (!this.anchorHit(c, f, at, slop)) { const l = this.lineHit(c, f, at, slop); if (l) seg = { id: l.id, seg: l.seg }; }
+    }
+    const was = this.hoverSeg;
+    if (was?.id !== seg?.id || was?.seg !== seg?.seg) { this.hoverSeg = seg; this.host.schedule(); }
+    return seg ? SEG_CURSOR : '';
+  }
+
+  /** The pointer left the Stage: no segment stays lit. */
+  leave(): void { if (this.hoverSeg) { this.hoverSeg = null; this.host.schedule(); } }
 
   /** Ends a path being drawn (open), and forgets the picked points. */
   finish(): void {
@@ -97,7 +124,7 @@ export class PathTools {
   private anchorHit(c: Content, f: VecFrame, at: [number, number], slop: number, only: string | null = null): { id: string; index: number; part: 'anchor' | 'in' | 'out' } | null {
     let best: { id: string; index: number; part: 'anchor' | 'in' | 'out' } | null = null, bestD = slop;
     for (const p of pathsOf(f)) {
-      if (only && p.id !== only) continue;
+      if ((only && p.id !== only) || this.host.blocked(p)) continue;
       const pts = this.host.shown(c, p);
       pts.forEach((a, index) => {
         const d = Math.hypot(a.x - at[0], a.y - at[1]);
@@ -117,6 +144,7 @@ export class PathTools {
     const list = pathsOf(f);
     for (let k = list.length - 1; k >= 0; k--) {
       const p = list[k];
+      if (this.host.blocked(p)) continue;
       const r = nearestOnPath(this.host.shown(c, p), p.closed, { x: at[0], y: at[1] });
       if (r && r.d <= Math.max(slop, (p.width ?? 4) / 2 + slop / 2)) return { id: p.id, seg: r.seg, t: r.t };
     }
@@ -213,16 +241,19 @@ export class PathTools {
           this.drag = { kind: 'anchors', id: h.id, from: at, moved: [0, 0], pointer: e.pointerId, on: false, base: this.host.shown(c, p) };
           return;
         }
-        const l = this.lineHit(c, f, at, 6 * px);
-        if (l) {
-          // a line of a path: the whole path is picked and moves with the drag
-          const p = this.path(f, l.id);
-          if (!p) return;
-          this.active = l.id;
-          this.sel.clear();
-          this.host.shown(c, p).forEach((_, k) => this.sel.add(k));
+        const l = this.lineHit(c, f, at, slop);
+        const lp = l ? this.path(f, l.id) : null;
+        const base = lp ? this.host.shown(c, lp) : [];
+        const ends = l && lp ? segEnds(base.length, lp.closed, l.seg) : null;
+        if (l && lp && ends) {
+          // a segment: its two points are picked (Shift adds or takes them out); a drag moves it or bends it
+          if (l.id !== this.active) { this.active = l.id; this.sel.clear(); }
+          const has = this.sel.has(ends[0]) && this.sel.has(ends[1]);
+          if (e.shiftKey) { for (const k of ends) { if (has) this.sel.delete(k); else this.sel.add(k); } }
+          else if (!has) { this.sel.clear(); this.sel.add(ends[0]); this.sel.add(ends[1]); }
           this.host.setPicked([{ kind: 'path', id: l.id }]);
-          this.drag = { kind: 'anchors', id: l.id, from: at, moved: [0, 0], pointer: e.pointerId, on: false, base: this.host.shown(c, p) };
+          this.hoverSeg = null;
+          this.drag = { kind: 'segment', id: l.id, seg: l.seg, t: l.t, closed: lp.closed, straight: segStraight(base, l.seg, lp.closed), from: at, pointer: e.pointerId, on: false, base };
           return;
         }
         if (!e.shiftKey) this.sel.clear();
@@ -377,6 +408,15 @@ export class PathTools {
       this.host.write('Move Points', c, i, d.id, softMoveAnchors(d.base, pick, dx, dy, this.falloff), `path-move-${d.id}`);
       return true;
     }
+    if (d.kind === 'segment') {
+      if (!d.on && Math.hypot(at[0] - d.from[0], at[1] - d.from[1]) < 1.5 * px) return true;
+      d.on = true;
+      const dx = at[0] - d.from[0], dy = at[1] - d.from[1];
+      const ends = segEnds(d.base.length, d.closed, d.seg);
+      const pts = d.straight ? softMoveAnchors(d.base, new Set(ends ?? []), dx, dy, this.falloff) : bendSegment(d.base, d.seg, d.closed, d.t, dx, dy);
+      this.host.write(d.straight ? 'Move Segment' : 'Bend Segment', c, i, d.id, pts, `path-seg-${d.id}`);
+      return true;
+    }
     if (d.kind === 'curve') {
       if (!d.on && Math.hypot(at[0] - d.from[0], at[1] - d.from[1]) < 1.5 * px) return true;
       d.on = true;
@@ -465,6 +505,20 @@ export class PathTools {
       ctx.stroke(path);
     }
     ctx.globalAlpha = 1;
+    const dg = this.drag;
+    const lit = tool !== 'direct' ? null : dg?.kind === 'segment' ? { id: dg.id, seg: dg.seg } : dg ? null : this.hoverSeg;
+    const lp = lit ? this.path(f, lit.id) : null;
+    if (lit && lp) {
+      // the segment under the pointer, or the one being dragged, drawn bold
+      const pts = this.host.shown(c, lp), e = segEnds(pts.length, lp.closed, lit.seg);
+      if (e) {
+        const a = pts[e[0]], b = pts[e[1]];
+        ctx.lineWidth = 2.5 * px;
+        ctx.strokeStyle = accent;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.bezierCurveTo(a.ox, a.oy, b.ix, b.iy, b.x, b.y); ctx.stroke();
+        ctx.lineWidth = 1 * px;
+      }
+    }
     const p = this.path(f, this.active);
     if (p) {
       const pts = this.host.shown(c, p);

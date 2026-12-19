@@ -87,7 +87,7 @@ const TOOLS: Array<[VecTool, string, string, string]> = [
   ['gap', 'vGap', 'Close Gap: an invisible line across an opening, so Fill can close it', 'G'],
   ['pen', 'tPen', 'Pen', 'P'],
   ['curve', 'tCurvaturePen', 'Curvature', 'U'],
-  ['direct', 'directSelectTool', 'Direct Selection: points and handles', 'D'],
+  ['direct', 'directSelectTool', 'Direct Selection: points, handles and the lines between them', 'D'],
   ['addpt', 'add', 'Add Point', '='],
   ['delpt', 'remove', 'Delete Point', '-'],
   ['convert', 'tConvertPoint', 'Convert Point', 'X'],
@@ -380,6 +380,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       setPicked: (refs) => { this.picked = refs; },
       shown: (c, p) => this.pathPoints(c, p),
       write: (label, c, i, id, pts, merge) => this.writePath(label, c, i, id, pts, merge),
+      blocked: (item) => this.blocked(item),
     });
     const magnetIn = q<HTMLInputElement>(this.bar, '[data-v="magnet"]');
     this.magnet = new MagnetTool(engine, {
@@ -396,7 +397,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     });
     magnetIn.value = String(this.magnet.radius);
     magnetIn.addEventListener('change', () => { const r = Number(magnetIn.value); if (Number.isFinite(r) && r > 0) this.magnet.setRadius(r); if (magnetIn.value !== String(this.magnet.radius)) magnetIn.value = String(this.magnet.radius); });
-    this.overlay.addEventListener('pointerleave', () => this.magnet.leave());
+    this.overlay.addEventListener('pointerleave', () => { this.magnet.leave(); this.paths.leave(); });
   }
 
   /** The points of a path as the Stage shows them at the Playhead. */
@@ -1601,7 +1602,9 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       else if (k === 1 || k === 3) cur = 'nesw-resize';
       else if (k === 4 || k === 6) cur = skew ? 'ew-resize' : 'ns-resize';
       else if (k === 5 || k === 7) cur = skew ? 'ns-resize' : 'ew-resize';
-    }    if (this.overlay.style.cursor !== cur) this.overlay.style.cursor = cur;
+    }
+    // Direct Selection over a segment: it lights up and the cursor says a drag moves or bends it
+    if (this.tool === 'direct' && this.id && e.target === this.overlay) { const dc = this.content(); if (dc) cur = this.paths.hoverDirect(dc, this.local(dc, e)); }    if (this.overlay.style.cursor !== cur) this.overlay.style.cursor = cur;
   }
 
   private moveEv(e: PointerEvent): void {

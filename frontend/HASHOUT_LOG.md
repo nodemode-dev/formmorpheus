@@ -7,6 +7,24 @@ Last updated: 2026-12-18 · v0.90.1: Dream shows the Stage again and the side pa
 
 ---
 
+## 0.91.0 · Direct Selection grabs the lines between the points (feature request)
+
+- refers-to: engine/vector-segment.ts :: `segEnds`, `segStraight`, `bendSegment`; ui/vector-path-tools.ts :: `PathTools.down` (direct), `move` (`segment`), `hoverDirect`, `leave`, `draw`, `anchorHit`, `lineHit`, `SEG_CURSOR`, `PathHost.blocked`; ui/vector-editor.ts :: `hoverCursor`, the Direct Selection tooltip
+- kind: feature (a user: "The Direct Selection tool in Form Morpheus should allow us to grab the lines between the points too, like the Direct Selection tool in the FormPath app")
+- logged: 2026-12-18
+
+**Following FormPath.** FormPath's Direct Selection (frontend/src/tools/select.ts, the `segment` mode) is the reference and this does what it does: a press on a path's line, with no point or handle under it, grabs that segment at its parameter t; a straight segment (no handle out of its start, none into its end) moves with its two points; a curved one gets its two inner handles moved so the curve passes through the pointer at t, with the anchors left where they are and both made corners (`smooth: false`), since their outer handles no longer line up. The handle offsets are the drag delta times b1 / (b1^2 + b2^2) and b2 / (b1^2 + b2^2), with b1 = 3(1-t)^2 t and b2 = 3(1-t) t^2 the cubic basis weights of the two inner control points: the least change to the two handles that moves the curve's point at t by exactly the delta (the same solve as Illustrator and Paper.js). t is clamped to [0.001, 0.999] so a grab at an end does not blow up. FormPath has no Alt-drag that turns a straight segment into a curve, so neither does this; Alt-drag is the same as a drag. A straight segment's move goes through `softMoveAnchors` with the two ends picked, so Falloff in the bar pulls the neighbours as it does for a point drag (0, the default, moves only the two ends).
+
+**What a click picks.** The segment, that is its two end points, as in FormPath and the request; Shift adds both or, when both are already picked, takes both out. A marquee on empty Stage is unchanged. Before this a click on a line picked every point of the path and the drag moved the whole path; that is what the request replaces. A whole path still moves with Select Strokes, or by boxing all its points.
+
+**Hit test.** `lineHit` with the slop the points use (8 screen pixels, or half the line width plus half the slop on wide lines). Points and handles are tested first and win where both are under the pointer. `anchorHit` and `lineHit` now skip paths on hidden or locked object layers (`PathHost.blocked`, the editor's `blocked`), so Direct Selection and the tools that use `lineHit` (Add Point, Scissors) leave them alone, as the Select tool and the eraser already did.
+
+**Storage.** The editor keeps only cubic Bezier points (`VecAnchor`: a point and its two handles; a straight segment is one whose handles sit on its points). Shapes, Pencil paths, imported SVG and To Path all end up in that form, so there are no quadratic segments or arcs to convert here.
+
+**Hover.** With Direct Selection and no drag, `hoverDirect` finds the segment under the pointer, lights it on the overlay (2.5 px in the accent colour) and gives the overlay a cursor: an arrow with a small curve, an inline SVG data URL with a `pointer` fallback. It asks for an overlay frame only when the lit segment changes. The dragged segment stays lit while it moves.
+
+**Undo and keys.** Each move writes through `PathHost.write` (`writePath`: `writePoints` at the Playhead, with Animate Points) merged as `path-seg-<id>`, and `up` ends the gesture, so a drag is one undo step labelled Move Segment or Bend Segment, and an animated path gets a key at the Playhead exactly as a point drag does. Checked under 4x CPU throttling: no DOM node is added, removed or rebuilt while hovering or dragging.
+
 ## 0.91.0 · The Magnet tool in the Vector studio (feature request)
 
 - refers-to: engine/vector-magnet.ts :: `magnetWeight`, `MAGNET_HALF`, `magnetGrab`, `magnetFrame`; ui/vector-magnet.ts :: `MagnetTool`; ui/vector-editor.ts :: `TOOLS` (magnet, T), the Radius field (`data-g="magnet"`), `down`, `moveEv`, `up`, `draw`, `key`; ui/icons.ts :: `vMagnet`; ui/i18n/magnet/
