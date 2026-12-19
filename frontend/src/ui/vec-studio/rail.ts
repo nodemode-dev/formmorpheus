@@ -120,21 +120,10 @@ export class Rail {
     this.reflow();
   }
 
-  /** One column when the slots and More tools fit the rail's height, else two, laid out in pairs row by row as
-   *  FormPath's double toolbar (each family starts a row; its separator spans both columns). What still does not fit
-   *  scrolls. Run only when the rail's height or the shown groups change; the attribute is set in place. */
+  /** The tools box changed size or its shown slots (a resize, Edit Toolbar, a column change, floating or docking): the
+   *  more-below hint follows. The column count is the person's choice (rail-dock.ts), never this. */
   private reflow(): void {
-    const H = this.box.clientHeight;
-    if (H <= 0) return;
-    let one = 0;
-    for (const c of Array.from(this.box.children) as HTMLElement[]) {
-      if (c.hidden) continue;
-      const s = getComputedStyle(c);
-      one += c.offsetHeight + (Number.parseFloat(s.marginTop) || 0) + (Number.parseFloat(s.marginBottom) || 0);
-    }
-    const want = one > H ? '2' : '1';
-    if (this.rail.dataset.cols !== want) this.rail.dataset.cols = want;
-    this.showMore(true);
+    if (this.box.clientHeight > 0) this.showMore(true);
   }
 
   /** The menus' "more below" fade and pill (styles/panels.css): shown while slots remain below, gone at the end. */

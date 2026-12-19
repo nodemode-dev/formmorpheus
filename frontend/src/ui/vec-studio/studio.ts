@@ -13,6 +13,7 @@ import { comboOfTool, loadFaces, toolForCombo, vicon as icon } from './lib';
 import { fitOf } from './coherence';
 import { OptionsBar } from './options';
 import { Rail } from './rail';
+import { RailDock } from './rail-dock';
 import { Stage, type StageHost } from './stage';
 import { TextEditor, typing } from './text-editor';
 import { ColorPanel, GradientPanel, SwatchesPanel } from './panels/color';
@@ -79,6 +80,7 @@ export class VecStudio {
   private readonly root: HTMLElement;
   private readonly stageEl: HTMLElement;
   private readonly stage: Stage;
+  private readonly railDock: RailDock;
   private readonly options: OptionsBar;
   private readonly dock: VecDock;
   private readonly anim: HTMLElement;
@@ -121,13 +123,14 @@ export class VecStudio {
 <button class="fm-vs-btn fm-vs-docktg" type="button" data-act="dock" aria-pressed="true" title="${t('Show or hide the drawing panels')}" aria-label="${t('Drawing panels')}">${icon('panelProps', 16)}</button>
 <button class="fm-vs-done" type="button" data-act="done">${t('Done')}</button>
 </div></div>
-<aside class="cv-rail fm-vs-rail" aria-label="${t('Vector tools')}"><div class="fm-vs-rail-scroll"><div class="cv-rail-tools cv-menu-list"></div><div class="cv-menu-more" aria-hidden="true"><svg viewBox="0 0 12 8"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div><div class="cv-colors"></div><div class="cv-rail-modes"><button class="cv-tool cv-mode-btn" type="button" data-cmd="draw-mode" aria-label="${t('Drawing mode')}"></button></div></aside>
+<aside class="cv-rail fm-vs-rail" aria-label="${t('Vector tools')}"><div class="fm-vs-rail-head"><span class="fm-vs-rail-grip" title="${t('Float Tools')}" aria-hidden="true">${icon('grip', 14)}</span><button class="cv-rail-toggle" type="button" data-cmd="tool-columns" title="${t('One or two columns of tools')}" aria-label="${t('One or two columns of tools')}">${icon('chevronRight', 14)}</button><span class="fm-vs-rail-title">${t('Tools')}</span><button class="cv-float-dock fm-vs-rail-dock" type="button" title="${t('Dock Tools')}" aria-label="${t('Dock Tools')}" hidden>${icon('pin', 14)}</button></div><div class="fm-vs-rail-scroll"><div class="cv-rail-tools cv-menu-list"></div><div class="cv-menu-more" aria-hidden="true"><svg viewBox="0 0 12 8"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div><div class="cv-colors"></div><div class="cv-rail-modes"><button class="cv-tool cv-mode-btn" type="button" data-cmd="draw-mode" aria-label="${t('Drawing mode')}"></button></div></aside>
 </div>`);
     this.wrap.appendChild(this.root);
     this.anim = q(this.root, '.fm-vs-anim');
     this.lib.setView({ rulers: false, guides: false, artboards: false, grid: false });
     this.stage = new Stage(this.stageEl, this.lib, this.stageHost());
     new Rail(q(this.root, '.fm-vs-rail'), this.lib);
+    this.railDock = new RailDock(q(this.root, '.fm-vs-rail'), this.wrap);
     this.options = new OptionsBar(q(this.root, '.cv-options'), this.lib);
     const editor = new TextEditor(this.stageEl, this.lib);
     typing.editor = editor;
@@ -232,6 +235,10 @@ export class VecStudio {
   }
 
   get isOpen(): boolean { return this.id !== null; }
+
+  /** The tool rail floating in its own panel, or docked at the Stage's left edge (Window > Float Tools, Dock Tools). */
+  get toolsFloating(): boolean { return this.railDock.floating; }
+  floatTools(on: boolean): void { this.railDock.setFloating(on); }
   get editing(): string | null { return this.id; }
 
   /** Runs `fn` whenever the Studio opens, closes, or its selection or tool change. */
@@ -251,6 +258,7 @@ export class VecStudio {
     setHidden(this.stageEl, false);
     setClass(this.wrap, 'is-vs-open', true);
     setClass(this.wrap, 'is-vec-docked', true);
+    this.railDock.setShown(true);
     this.startLoop();
     this.sync();
     this.changed();
@@ -270,6 +278,7 @@ export class VecStudio {
     setHidden(this.stageEl, true);
     setClass(this.wrap, 'is-vs-open', false);
     setClass(this.wrap, 'is-vec-docked', false);
+    this.railDock.setShown(false);
     cancelAnimationFrame(this.loop);
     this.loop = 0;
     this.changed();

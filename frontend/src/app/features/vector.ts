@@ -46,6 +46,7 @@ export function installVector(kit: FeatureKit): VectorKit {
     engine.run(copy ? 'Copy Drawing' : 'New Drawing', (m) => withDoc(m, c.id, () => res.doc));
   };
   editor.host = studioHost(engine, stage, drawing);
+  commands.add({ id: 'vs-tools-float', label: () => (editor.toolsFloating ? 'Dock Tools' : 'Float Tools'), group: 'Window', enabled: () => editor.isOpen, description: 'Floats the Vector Studio\'s tool rail in its own panel, or docks it back at the Stage\'s left edge.', run: () => editor.floatTools(!editor.toolsFloating) });
 
   const picker = el<HTMLInputElement>('<input type="file" hidden accept=".svg,image/svg+xml">');
   document.body.appendChild(picker);
