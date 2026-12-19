@@ -18,6 +18,9 @@ import { TextEditor, typing } from './text-editor';
 import { ColorPanel, GradientPanel, SwatchesPanel } from './panels/color';
 import { ColorPicker } from './panels/color-picker';
 import { LayersPanel } from './panels/layers';
+import { swatchInfo, SwatchLibraryMenu, SwatchLibraryPanel } from './panels/libraries';
+import { PatternOptionsPanel } from './panels/pattern-options';
+import { hostToolCommands } from './tool-dialogs';
 import '../../styles/vec-studio.css';
 
 export type ShapeOp = 'union' | 'subtract' | 'intersect' | 'exclude' | 'clip' | 'merge' | 'blend' | 'weld' | 'split' | 'raise' | 'lower';
@@ -129,6 +132,7 @@ export class VecStudio {
     const editor = new TextEditor(this.stageEl, this.lib);
     typing.editor = editor;
     editor.redraw = () => this.stage.ctx.redraw();
+    editor.view = () => this.stage.sv;
     this.stage.onType((r) => { if (!/^(type|areaType|typePath|typeVertical|areaTypeVertical|typePathVertical)$/.test(this.lib.tool)) this.lib.setTool('type'); editor.begin(r); });
     this.dock = new VecDock(this.wrap);
     this.root.appendChild(this.dock.root);
@@ -191,7 +195,21 @@ export class VecStudio {
       return body;
     };
     panel('vs-color', 'Color', 'paintColor').appendChild(new ColorPanel(this.lib).body);
-    panel('vs-swatches', 'Swatches', 'swatchGrid').appendChild(new SwatchesPanel(this.lib, pick).body);
+    let libP: SwatchLibraryPanel | null = null;
+    const libMenu = new SwatchLibraryMenu(this.lib, (l) => { libP?.show(l); this.dock.fold('vs-swatch-lib', false); });
+    const swP: SwatchesPanel = new SwatchesPanel(this.lib, pick, (a) => libMenu.openAt(a), () => swatchInfo(this.lib, swP.pickedIds()));
+    panel('vs-swatches', 'Swatches', 'swatchGrid').appendChild(swP.body);
+    libP = new SwatchLibraryPanel(this.lib, (a) => libMenu.openAt(a));
+    panel('vs-swatch-lib', 'Swatch Libraries', 'library').appendChild(libP.body);
+    const showPattern = (): void => this.dock.fold('vs-pattern', false);
+    const patternRun: Record<string, () => void> = {
+      'make-pattern': () => { if (!this.lib.current?.selection.size) { this.lib.notice('Select the artwork to make a pattern from.'); return; } if (this.lib.enterPatternEdit(null)) showPattern(); },
+      'pattern-done': () => { if (this.lib.exitPatternEdit(true)) toast(t('The pattern is in the Swatches panel.')); },
+      'pattern-copy': () => { if (this.lib.exitPatternEdit(true, true)) toast(t('The copy is in the Swatches panel.')); },
+      'pattern-cancel': () => { this.lib.exitPatternEdit(false); },
+    };
+    panel('vs-pattern', 'Pattern Options', 'swatchGrid').appendChild(new PatternOptionsPanel(this.lib, (c) => patternRun[c]?.()).body);
+    hostToolCommands(this.lib, { 'panel-pattern-options': showPattern });
     panel('vs-gradient', 'Gradient', 'paintGradient').appendChild(new GradientPanel(this.lib, pick).body);
     for (const p of panelList()) {
       const g = this.options.build(p.options(this.lib), null);

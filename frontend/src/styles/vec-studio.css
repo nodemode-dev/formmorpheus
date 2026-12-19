@@ -180,10 +180,15 @@
 .fm-vs .cv-swatchp-grid.is-list .cv-sw-tile:hover { outline: none; background: var(--surface-raised); color: var(--text-primary); }
 .fm-vs .cv-swatchp-grid.is-list .cv-sw-tile.is-picked { outline: none; background: var(--accent-soft); color: var(--text-primary); }
 .fm-vs .cv-swatchp-grid.is-list .cv-sw-name { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fm-vs .cv-libp-head .cv-props-field { flex: 1 1 auto; }
+.fm-vs .cv-libp-grid { max-height: 260px; }
+.fm-vs .cv-libp-note { min-height: 2.8em; margin: var(--space-1) 0 0; }
 .fm-vs .cv-sw-group { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-1); height: 20px; padding: 0 var(--space-1); border-radius: var(--radius-xs); font-size: var(--fs-11); color: var(--text-secondary); cursor: pointer; user-select: none; }
 .fm-vs .cv-sw-group-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .fm-vs .cv-sw-group:hover { background: var(--bg-hover); }
 .fm-vs .cv-sw-group.is-picked { background: var(--accent-tint); color: var(--text-primary); }
+.fm-vs .cv-patp-status { margin: var(--space-2) 0; color: var(--text-secondary); font-size: 11px; line-height: 1.4; white-space: normal; }
+.fm-vs .cv-patp-form[hidden], .fm-vs .cv-patp-idle[hidden] { display: none; }
 
 /* Gradient */
 .fm-vs .cv-gradp.is-inactive .cv-gradp-bar, .fm-vs .cv-gradp.is-inactive .cv-gradp-stoprow { opacity: 0.5; }
@@ -258,8 +263,8 @@
 /* on the Stage: the Type tools' hidden text field, Free Transform's and the perspective grid's widgets, the eyedropper's chip */
 .fm-vs-stage .cv-text-editor { position: absolute; left: 0; top: 0; z-index: var(--z-base); width: 2px; height: 1em; line-height: 1; margin: 0; padding: 0; border: 0; outline: 0; resize: none; overflow: hidden; opacity: 0; color: transparent; background: transparent; caret-color: transparent; white-space: pre; pointer-events: none; font-size: 16px; }
 .fm-vs-stage .cv-ft-widget, .fm-vs-stage .cv-persp-widget { position: absolute; left: 0; top: 0; z-index: var(--z-raised); display: flex; flex-direction: column; align-items: center; gap: 2px; box-sizing: border-box; padding: 3px; border: 1px solid var(--glass-border); border-radius: 8px; background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: var(--shadow-md); }
-.fm-vs-stage .cv-ft-widget { width: 34px; transform: translate(var(--ft-x, 0px), var(--ft-y, 0px)); }
-.fm-vs-stage .cv-persp-widget { width: 72px; height: 86px; padding: 4px; transform: translate(var(--pw-x, 0px), var(--pw-y, 0px)); }
+.fm-vs-stage .cv-ft-widget { width: 34px; transform: translate(var(--ft-x, 0px), var(--ft-y, 0px)) rotate(var(--vs-up, 0rad)); }
+.fm-vs-stage .cv-persp-widget { width: 72px; height: 86px; padding: 4px; transform: translate(var(--pw-x, 0px), var(--pw-y, 0px)) rotate(var(--vs-up, 0rad)); }
 .fm-vs-stage .cv-ft-widget[hidden], .fm-vs-stage .cv-persp-widget[hidden] { display: none; }
 .fm-vs-stage .cv-ft-btn { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--text-secondary); cursor: pointer; }
 .fm-vs-stage .cv-ft-btn:hover { background: var(--surface-2); color: var(--text-primary); }
@@ -278,3 +283,19 @@
 .cv-sample-chip { position: fixed; left: 0; top: 0; transform: translate(var(--chip-x, 0), var(--chip-y, 0)); z-index: var(--z-overlay); pointer-events: none; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px 0 4px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius); box-shadow: var(--shadow-sm); font: 11px/1 var(--font-mono, monospace); white-space: nowrap; }
 .cv-sample-chip[hidden] { display: none; }
 .cv-sample-sw { width: 16px; height: 16px; border-radius: var(--radius-xs); background: var(--chip-color, transparent); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.5); }
+
+/* the Graph Data window, FormPath's floating window */
+.cv-floatwin { position: fixed; top: 96px; left: calc(50vw - 300px); z-index: var(--z-companion); width: min(600px, calc(100vw - 16px)); display: grid; grid-template-rows: 40px auto minmax(0, 1fr) 28px; height: 380px; background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: var(--radius-lg); box-shadow: var(--shadow-window); }
+.cv-floatwin[hidden] { display: none; }
+.cv-floatwin-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-2); padding: 0 var(--space-2) 0 var(--space-3); border-bottom: 1px solid var(--border-color); cursor: move; user-select: none; touch-action: none; }
+.cv-floatwin-title { color: var(--text-primary); font-size: var(--fs-13, 13px); font-weight: 600; }
+.cv-gdw-dirty { color: var(--text-muted); font-size: 11px; justify-self: end; min-width: 10ch; text-align: right; }
+.cv-gdw-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: center; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border-color); }
+.cv-gdw-tools { display: inline-flex; gap: 2px; }
+.cv-gdw-grid { overflow: auto; padding: 0; background: var(--surface-0, var(--bg-primary)); }
+.cv-gdw-row { display: flex; width: max-content; }
+.cv-gdw-cell { flex: none; width: 84px; height: 24px; padding: 0 6px; border: 0; border-right: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); border-radius: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; outline: none; }
+.cv-gdw-cell.is-head { background: var(--bg-tertiary); color: var(--text-secondary); text-align: left; }
+.cv-gdw-cell:focus, .cv-gdw-cell.is-at { box-shadow: inset 0 0 0 1.5px var(--accent-color); }
+.cv-gdw-foot { display: flex; align-items: center; padding: 0 var(--space-3); border-top: 1px solid var(--border-color); color: var(--text-muted); font-size: 11px; }
+.cv-gdw-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
