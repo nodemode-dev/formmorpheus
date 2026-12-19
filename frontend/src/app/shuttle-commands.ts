@@ -53,7 +53,7 @@ export function shuttleCommands(engine: Engine): Command[] {
     if (key !== 'j' && key !== 'k' && key !== 'l') return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
-    if (document.querySelector('.fm-paint:not([hidden])') || document.querySelector('.fm-vec-bar:not([hidden])')) return;
+    if (document.querySelector('.fm-paint:not([hidden])') || document.querySelector('.fm-vs:not([hidden])')) return;
     if (key === 'k') { if (!rate) return; halt(); }
     else go(key === 'l' ? 1 : -1);
     e.preventDefault();
