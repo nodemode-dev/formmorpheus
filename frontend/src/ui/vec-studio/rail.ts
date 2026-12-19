@@ -38,9 +38,14 @@ export class Rail {
   private hidden = new Set<string>((() => { try { const v = JSON.parse(localStorage.getItem('formmorpheus.vecStudio.railHidden') ?? '[]'); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { return []; } })());
   private editor: EditToolbar | null = null;
 
-  constructor(root: HTMLElement, private readonly engine: Engine) {
+  private readonly scroll: HTMLElement;
+
+  constructor(private readonly rail: HTMLElement, private readonly engine: Engine) {
+    const root = rail;
     const box = q(root, '.cv-rail-tools');
     this.box = box;
+    this.scroll = q(root, '.fm-vs-rail-scroll');
+    box.addEventListener('scroll', () => this.showMore(), { passive: true });
     this.flyout = el('<div class="cv-flyout fm-vs-fly" role="menu" hidden></div>');
     document.getElementById('overlay-root')?.appendChild(this.flyout);
     const family = (order: number): number => (order < 20 ? 0 : order < 40 ? 1 : order < 50 ? 2 : order < 70 ? 3 : order < 85 ? 4 : 5);
@@ -115,24 +120,40 @@ export class Rail {
     this.reflow();
   }
 
-  /** The rail's column count: one, or as many more as the slots and More tools need to fit its height (filled top to
-   *  bottom, then the next column; at most six), as Illustrator's double-column toolbar. Run only when the rail's height or the
-   *  shown groups change; the attribute is set in place, and the Stage takes up the rest of the width. */
+  /** One column when the slots and More tools fit the rail's height, else two, laid out in pairs row by row as
+   *  FormPath's double toolbar (each family starts a row; its separator spans both columns). What still does not fit
+   *  scrolls. Run only when the rail's height or the shown groups change; the attribute is set in place. */
   private reflow(): void {
     const H = this.box.clientHeight;
     if (H <= 0) return;
-    const sizes = (Array.from(this.box.children) as HTMLElement[]).filter((c) => !c.hidden).map((c) => {
+    let one = 0;
+    for (const c of Array.from(this.box.children) as HTMLElement[]) {
+      if (c.hidden) continue;
       const s = getComputedStyle(c);
-      return c.offsetHeight + (Number.parseFloat(s.marginTop) || 0) + (Number.parseFloat(s.marginBottom) || 0);
-    });
-    let cols = 1;
-    for (; cols < 6; cols++) {
-      let used = 0, n = 1;
-      for (const h of sizes) { if (used + h > H && used > 0) { n++; used = 0; } used += h; }
-      if (n <= cols) break;
+      one += c.offsetHeight + (Number.parseFloat(s.marginTop) || 0) + (Number.parseFloat(s.marginBottom) || 0);
     }
-    const want = String(cols);
-    if (this.box.parentElement && this.box.parentElement.dataset.cols !== want) this.box.parentElement.dataset.cols = want;
+    const want = one > H ? '2' : '1';
+    if (this.rail.dataset.cols !== want) this.rail.dataset.cols = want;
+    this.showMore(true);
+  }
+
+  /** The menus' "more below" fade and pill (styles/panels.css): shown while slots remain below, gone at the end. */
+  private showMore(instant = false): void {
+    const l = this.box, wrap = this.scroll;
+    const more = l.scrollHeight - l.clientHeight - l.scrollTop > 1;
+    if (more === wrap.classList.contains('has-more')) return;
+    if (instant) setClass(wrap, 'no-fade', true);
+    setClass(wrap, 'has-more', more);
+    if (instant) { void getComputedStyle(wrap.lastElementChild ?? wrap).opacity; setClass(wrap, 'no-fade', false); }
+  }
+
+  /** Scrolls the active tool's slot into the rail's view (a tool picked by its key), within the rail only. */
+  private reveal(node: HTMLElement): void {
+    const l = this.box;
+    if (l.scrollHeight <= l.clientHeight || node.hidden) return;
+    const top = node.offsetTop, bottom = top + node.offsetHeight, pad = 24;
+    if (top < l.scrollTop) l.scrollTop = Math.max(0, top - 4);
+    else if (bottom > l.scrollTop + l.clientHeight - pad) l.scrollTop = bottom - l.clientHeight + pad;
   }
 
   setHiddenGroups(keys: Iterable<string>): void {
@@ -191,7 +212,9 @@ export class Rail {
       const own = x.shortcut ? ` (${x.shortcut})` : '';
       const base = group.tools.length > 1 ? `${t(x.label)}${own} · ${t('hold or right-click for more tools')}` : `${t(x.label)}${own}`;
       setTitle(node, fit.ok ? base : `${base}\n${fit.hint}`);
-      setClass(node, 'is-active', group.tools.some((y) => y.id === this.engine.tool));
+      const on = group.tools.some((y) => y.id === this.engine.tool);
+      if (on && !node.classList.contains('is-active')) this.reveal(node);
+      setClass(node, 'is-active', on);
       setClass(node, 'is-dim', !fit.ok);
       const dis = String(!fit.ok);
       if (node.getAttribute('aria-disabled') !== dis) node.setAttribute('aria-disabled', dis);

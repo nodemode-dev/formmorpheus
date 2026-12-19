@@ -121,7 +121,7 @@ export class VecStudio {
 <button class="fm-vs-btn fm-vs-docktg" type="button" data-act="dock" aria-pressed="true" title="${t('Show or hide the drawing panels')}" aria-label="${t('Drawing panels')}">${icon('panelProps', 16)}</button>
 <button class="fm-vs-done" type="button" data-act="done">${t('Done')}</button>
 </div></div>
-<aside class="cv-rail fm-vs-rail" aria-label="${t('Vector tools')}"><div class="cv-rail-tools"></div><div class="cv-colors"></div><div class="cv-rail-modes"><button class="cv-tool cv-mode-btn" type="button" data-cmd="draw-mode" aria-label="${t('Drawing mode')}"></button></div></aside>
+<aside class="cv-rail fm-vs-rail" aria-label="${t('Vector tools')}"><div class="fm-vs-rail-scroll"><div class="cv-rail-tools cv-menu-list"></div><div class="cv-menu-more" aria-hidden="true"><svg viewBox="0 0 12 8"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div><div class="cv-colors"></div><div class="cv-rail-modes"><button class="cv-tool cv-mode-btn" type="button" data-cmd="draw-mode" aria-label="${t('Drawing mode')}"></button></div></aside>
 </div>`);
     this.wrap.appendChild(this.root);
     this.anim = q(this.root, '.fm-vs-anim');

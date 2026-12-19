@@ -42,14 +42,18 @@
 
 /* the rail, its tools and the fly-out, as FormPath draws them */
 .fm-vs .cv-rail-tools { gap: 0; align-items: center; }
-.fm-vs .fm-vs-rail .cv-rail-tools { flex-direction: column; flex-wrap: wrap; align-content: center; column-gap: 4px; overflow: hidden; }
+/* one column, or FormPath's double toolbar (pairs row by row, each family from a new row, its separator across both
+   columns); what still does not fit scrolls under the menus' "more below" fade and pill (panels.css .cv-menu-list,
+   .cv-menu-more, .has-more), with the scrollbar hidden */
+.fm-vs .fm-vs-rail-scroll { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; align-self: stretch; min-height: 0; }
+.fm-vs .fm-vs-rail .cv-rail-tools { flex-direction: column; flex-wrap: nowrap; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+.fm-vs .fm-vs-rail .cv-rail-tools::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .fm-vs .fm-vs-rail .cv-rail-tools > * { flex: none; }
-.fm-vs .fm-vs-rail .cv-rail-tools > .cv-tool.is-active { margin: 0; }
-.fm-stage-wrap:has(.fm-vs-rail[data-cols="2"]) { --fm-vs-rail-w: 82px; }
-.fm-stage-wrap:has(.fm-vs-rail[data-cols="3"]) { --fm-vs-rail-w: 120px; }
-.fm-stage-wrap:has(.fm-vs-rail[data-cols="4"]) { --fm-vs-rail-w: 158px; }
-.fm-stage-wrap:has(.fm-vs-rail[data-cols="5"]) { --fm-vs-rail-w: 196px; }
-.fm-stage-wrap:has(.fm-vs-rail[data-cols="6"]) { --fm-vs-rail-w: 234px; }
+.fm-vs .fm-vs-rail .cv-menu-more { width: 32px; margin-left: -16px; }
+.fm-vs .fm-vs-rail[data-cols="2"] .cv-rail-tools { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-content: start; }
+.fm-vs .fm-vs-rail[data-cols="2"] .cv-rail-sep, .fm-vs .fm-vs-rail[data-cols="2"] .cv-rail-more { grid-column: 1 / -1; }
+.fm-vs .fm-vs-rail[data-cols="2"] .cv-menu-more { width: 56px; margin-left: -28px; }
+.fm-stage-wrap:has(.fm-vs-rail[data-cols="2"]) { --fm-vs-rail-w: 84px; }
 .fm-vs .cv-tool { width: 34px; height: 28px; border-radius: 7px; color: var(--text-secondary); }
 .fm-vs .cv-tool .icon { width: 20px !important; height: 20px !important; }
 .fm-vs .cv-tool svg { stroke-width: 1.75; }
