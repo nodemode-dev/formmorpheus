@@ -1,9 +1,9 @@
 import type { Engine } from '../engine/engine';
 import type { Content } from '../engine/types';
-import type { VecAnchor, VecPath, VecStroke } from '../engine/vector-types';
+import type { VecAnchor, VecFrame, VecPath, VecStroke } from '../engine/vector-types';
 import { editFrame } from '../engine/vector';
 import { writePoints } from '../engine/vector-path-keys';
-import { MAGNET_HALF, magnetFrame, magnetGrab, type MagnetGrab } from '../engine/vector-magnet';
+import { MAGNET_HALF, magnetDensify, magnetFrame, magnetGrab, type MagnetGrab } from '../engine/vector-magnet';
 
 const KEY = 'formmorpheus.vector.magnet';
 export const MAGNET_MIN = 2;
@@ -29,7 +29,8 @@ export interface MagnetHost {
 }
 
 type Drag =
-  | { kind: 'pull'; c: string; i: number; from: [number, number]; to: [number, number]; grab: MagnetGrab; pointer: number; on: boolean }
+  /** `dense`: the drawing at the press with points added inside the circle; every move writes from it, so an undo gives back the drawing as it was. */
+  | { kind: 'pull'; c: string; i: number; from: [number, number]; to: [number, number]; dense: VecFrame; grab: MagnetGrab; pointer: number; on: boolean }
   | { kind: 'size'; from: [number, number]; x0: number; r0: number; pointer: number };
 
 /**
@@ -77,8 +78,11 @@ export class MagnetTool {
     const f = c.vec?.frames[i];
     if (!f) return;
     const allow = (item: VecPath | VecStroke): boolean => !this.host.blocked(item);
-    const grab = magnetGrab(f, at, this.radius, (p) => this.host.shown(c, p), allow);
-    this.drag = { kind: 'pull', c: c.id, i, from: at, to: at, grab, pointer: e.pointerId, on: false };
+    // points no more than a twelfth of the radius apart inside the circle (and not under a screen pixel), so the pull bends smoothly
+    const gap = Math.max(this.radius / 12, this.host.pixel(c));
+    const dense = magnetDensify(f, at, this.radius, gap, (p) => this.host.shown(c, p), allow);
+    const grab = magnetGrab(dense, at, this.radius, (p) => this.host.shown(c, p), allow);
+    this.drag = { kind: 'pull', c: c.id, i, from: at, to: at, dense, grab, pointer: e.pointerId, on: false };
     this.host.schedule();
   }
 
@@ -100,8 +104,8 @@ export class MagnetTool {
     if (!d.on && Math.hypot(dx, dy) < 1.5 * this.host.pixel(c)) { this.host.schedule(); return true; }
     d.on = true;
     if (d.grab.count) {
-      const frame = this.host.frameAt(c, d.i), anim = this.host.animate(), grab = d.grab;
-      this.engine.run('Magnet', (mv) => editFrame(mv, c.id, d.i, (fr) => magnetFrame(fr, grab, dx, dy, (p, pts) => writePoints(p, pts, frame, anim))), `vec-magnet-${c.id}`);
+      const frame = this.host.frameAt(c, d.i), anim = this.host.animate(), grab = d.grab, dense = d.dense;
+      this.engine.run('Magnet', (mv) => editFrame(mv, c.id, d.i, () => magnetFrame(dense, grab, dx, dy, (p, pts) => writePoints(p, pts, frame, anim))), `vec-magnet-${c.id}`);
     }
     this.host.schedule();
     return true;
