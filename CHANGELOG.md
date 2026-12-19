@@ -2,6 +2,22 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.91.0 · 2026-12-19
+
+Two requests from users for the Vector studio.
+
+### Added
+
+- **Magnet** (T) in the Vector studio's tools. A circle follows the pointer; press and drag, and every path point (with its handles) and brush-line point inside it comes along, fully at the centre, less towards the edge and not at all at the circle. A faint inner ring marks half strength. The points and how much each one moves are set when you press, so nothing joins or drops out mid-drag. It reaches every path, shape and brush line of the drawing on object layers that are shown and unlocked.
+- A Magnet pull bends lines smoothly even where they have few points: points are added on the line inside the circle when you press, without changing how it looks, and an undo takes them away again.
+- The Magnet's **Radius** is in the bar, in movie pixels. On the Stage, **[** and **]** shrink and grow it and an **Alt**-drag left or right resizes it. It is kept for next time.
+- One Magnet drag is one undo step. With Animate Points on, it keys the paths it moves at the Playhead, as Direct Selection does.
+
+### Changed
+
+- **Direct Selection** (D) grabs the lines between the points, as in FormPath. Over a segment it lights up and the cursor shows a curve. A click picks the segment's two points (Shift adds or removes them). Dragging a straight segment moves it; dragging a curved one bends it so it passes through the pointer, with its two points staying put. Points and handles still win where they overlap a line. Before, a click on a line picked the whole path and the drag moved all of it: use Select Strokes, or box all the points, for that now.
+- Direct Selection, Add Point and Scissors leave paths on hidden or locked object layers alone, as Select Strokes and the eraser do.
+
 ## 0.90.1 · 2026-12-18
 
 From the tester's notes passed on by Morpheus on the FormAI Discord.

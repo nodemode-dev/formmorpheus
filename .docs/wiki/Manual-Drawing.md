@@ -14,11 +14,12 @@ Add one with Content, **Vector Drawing**, or the Brush in the Frames tools colum
 | Select Strokes | V | Pick strokes, fills and paths (box or lasso), transform box with scale, turn and Ctrl-drag skew, Flip H, Flip V, Smooth Lines, Thicker, Thinner |
 | Line Width | W | Widen or narrow a brush line where you drag |
 | Edit Points | A | Bend a stroke by its points |
+| Magnet | T | Drag every path and brush-line point inside the circle, fully at the centre and not at all at the edge; Radius in the bar, [ and ] or Alt-drag to resize |
 | Fill | K | Fill the closed area under the click; Shift-lasso fills every area it reaches; Fill gaps closes small openings |
 | Rectangle, Ellipse | S, O | Shapes as editable paths; Polygon, Star and Line (\\) too |
 | Eyedropper | I | Take a line's, fill's or path's colors |
 | Pen, Curvature | P, U | Draw paths point by point |
-| Direct Selection | D | Move path points and handles; Falloff pulls the neighbours |
+| Direct Selection | D | Move path points and handles, move a straight segment or bend a curved one through the pointer; Falloff pulls the neighbours |
 | Add Point, Delete Point, Convert Point | =, -, X | Edit a path's points |
 | Pencil, Smooth, Join | N, M, J | Freehand paths, refit them, join two ends |
 | Scissors, Knife, Path Eraser | C, Y, R | Cut paths |

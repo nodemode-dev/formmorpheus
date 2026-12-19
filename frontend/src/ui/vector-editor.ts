@@ -29,6 +29,7 @@ import { affineAbout, bendWidth, copyItems, lassoPick, pasteItems, scaleWidth, s
 /** What Copy or Cut last kept from a drawing; Paste lays it into whichever drawing is open. */
 let vecClip: VecClip | null = null;
 import { PATH_TOOLS, PathTools, type PathTool } from './vector-path-tools';
+import { MAGNET_MAX, MAGNET_MIN, MagnetTool } from './vector-magnet';
 import { addPath, drawPaths, newPath, pathBox, pathsOf, tracePath, updatePath } from '../engine/vector-paths';
 import { fillToPaths, reversePts, strokeToPath } from '../engine/vector-path-ops';
 import { alignMoves, offsetPts, type AlignHow } from '../engine/vector-arrange';
@@ -62,7 +63,7 @@ import { ObjectsPanel } from './vector-objects-panel';
 import { GradStops } from './vector-grad-editor';
 import { swatchInPlace } from './colour';
 
-export type VecTool = 'brush' | 'eraser' | 'select' | 'points' | 'width' | 'fill' | 'gap' | 'eyedropper' | ShapeKind | PathTool;
+export type VecTool = 'brush' | 'eraser' | 'select' | 'points' | 'magnet' | 'width' | 'fill' | 'gap' | 'eyedropper' | ShapeKind | PathTool;
 const SHAPE_TOOLS = new Set<string>(['rect', 'ellipse', 'polygon', 'star', 'line']);
 
 /** Nothing drawn in any of the block's drawings. */
@@ -80,12 +81,13 @@ const TOOLS: Array<[VecTool, string, string, string]> = [
   ['eraser', 'tEraser', 'Eraser', 'E'],
   ['select', 'selectStrokes', 'Select Strokes', 'V'],
   ['points', 'tDirectSelect', 'Edit Points', 'A'],
+  ['magnet', 'vMagnet', 'Magnet: drag to pull every point inside the circle, most at the centre and none at the edge', 'T'],
   ['width', 'vWidth', 'Line Width: drag along a line up to widen it there, down to narrow it', 'W'],
   ['fill', 'tBucket', 'Fill: click an area, Shift-drag a lasso to fill every closed area in it', 'K'],
   ['gap', 'vGap', 'Close Gap: an invisible line across an opening, so Fill can close it', 'G'],
   ['pen', 'tPen', 'Pen', 'P'],
   ['curve', 'tCurvaturePen', 'Curvature', 'U'],
-  ['direct', 'directSelectTool', 'Direct Selection: points and handles', 'D'],
+  ['direct', 'directSelectTool', 'Direct Selection: points, handles and the lines between them', 'D'],
   ['addpt', 'add', 'Add Point', '='],
   ['delpt', 'remove', 'Delete Point', '-'],
   ['convert', 'tConvertPoint', 'Convert Point', 'X'],
@@ -190,6 +192,7 @@ export class VectorEditor {
   private sizeSet = false;
   /** Pen, Curvature, Direct Selection and the point tools: they work on the drawing's editable paths. */
   readonly paths: PathTools;
+  private readonly magnet: MagnetTool;
   /** The palette styles new lines and new fills link to; null paints the plain Stroke and Fill colors. */
   private lineN: number | null = null;
   private fillN: number | null = null;
@@ -245,6 +248,7 @@ export class VectorEditor {
 <label class="fm-vec-num" data-sh="inner" title="${t('How deep a star dips between its points')}"><span>${t('Inner')}</span><input type="range" min="10" max="95" value="50" data-v="inner"></label>
 </div>
 <div class="fm-vec-group fm-vec-brush" data-g="gap"><select class="fm-vec-gap" title="${t('Fill gaps')}"></select></div>
+<label class="fm-vec-num" data-g="magnet" title="${t('Magnet radius in movie pixels: [ and ] or an Alt-drag on the Stage change it')}"><span>${t('Radius')}</span><input class="fm-vec-numin" type="number" min="${MAGNET_MIN}" max="${MAGNET_MAX}" step="1" value="80" data-v="magnet"></label>
 <label class="fm-vec-num" data-g="falloff" title="${t('Falloff: when you move points with Direct Select, the points around them follow, less the further away they are')}"><span>${t('Falloff')}</span><input type="range" min="0" max="1500" step="10" value="0" data-v="falloff"></label>
 <div class="fm-vec-group fm-vec-brush" data-g="keys"><button class="fm-vec-txt" type="button" data-act="animpts" aria-pressed="false" title="${t('Edits of paths make point keys at the Playhead (Shift+K)')}">${t('Animate Points')}</button>
 <button class="fm-vec-btn" type="button" data-act="unkey" title="${t('Removes the point keys of the picked paths at the Playhead')}">${icon('remove', 16)}</button></div>
@@ -376,7 +380,24 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       setPicked: (refs) => { this.picked = refs; },
       shown: (c, p) => this.pathPoints(c, p),
       write: (label, c, i, id, pts, merge) => this.writePath(label, c, i, id, pts, merge),
+      blocked: (item) => this.blocked(item),
     });
+    const magnetIn = q<HTMLInputElement>(this.bar, '[data-v="magnet"]');
+    this.magnet = new MagnetTool(engine, {
+      content: () => this.content(),
+      index: (c) => this.index(c),
+      local: (c, e) => this.local(c, e),
+      pixel: (c) => this.pixel(c),
+      shown: (c, p) => this.pathPoints(c, p),
+      frameAt: (c, i) => this.drawLocal(c, i),
+      animate: () => this.animPts,
+      blocked: (item) => this.blocked(item),
+      radiusChanged: (r) => setValue(magnetIn, String(r)),
+      schedule: () => this.schedule(),
+    });
+    magnetIn.value = String(this.magnet.radius);
+    magnetIn.addEventListener('change', () => { const r = Number(magnetIn.value); if (Number.isFinite(r) && r > 0) this.magnet.setRadius(r); if (magnetIn.value !== String(this.magnet.radius)) magnetIn.value = String(this.magnet.radius); });
+    this.overlay.addEventListener('pointerleave', () => { this.magnet.leave(); this.paths.leave(); });
   }
 
   /** The points of a path as the Stage shows them at the Playhead. */
@@ -1152,6 +1173,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     // the menu is a group: the app dresses a select in a dropdown of its own beside it, which hides with the group
     setHidden(q(this.bar, '[data-g="erase"]'), this.tool !== 'eraser');
     setHidden(q(this.bar, '[data-g="falloff"]'), this.tool !== 'direct');
+    setHidden(q(this.bar, '[data-g="magnet"]'), this.tool !== 'magnet');
     setHidden(q(this.bar, '[data-g="select"]'), this.tool !== 'select');
     setHidden(q(this.bar, '[data-g="gap"]'), this.tool !== 'fill' && this.tool !== 'gap');
     setHidden(q(this.bar, '[data-g="shape"]'), !SHAPE_TOOLS.has(this.tool));
@@ -1160,7 +1182,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       const k = lab.dataset.sh;
       setHidden(lab, !((k === 'radius' && this.tool === 'rect') || (k === 'sides' && this.tool === 'polygon') || ((k === 'points' || k === 'inner') && this.tool === 'star')));
     }
-    setHidden(q(this.bar, '[data-g="keys"]'), !PATH_TOOLS.has(this.tool) && this.tool !== 'select' && this.tool !== 'points');
+    setHidden(q(this.bar, '[data-g="keys"]'), !PATH_TOOLS.has(this.tool) && this.tool !== 'select' && this.tool !== 'points' && this.tool !== 'magnet');
     const lines = this.picked.some((r) => r.kind === 'stroke' || r.kind === 'path');
     for (const b of Array.from(this.bar.querySelectorAll<HTMLButtonElement>('[data-xact]'))) {
       const x = b.dataset.xact ?? '';
@@ -1373,6 +1395,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       }
     }
     this.paths.draw(ctx, c, f, px, accent, cs.getPropertyValue('--bg-secondary').trim() || '#fff', this.tool);
+    if (this.tool === 'magnet') this.magnet.draw(ctx, px, accent);
   }
 
   /** A new stroke, fill or path goes on the object layer chosen in the Objects panel (none chosen: the base layer). */
@@ -1446,6 +1469,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     }
     if (this.gradDown(c, f, at, px, e.pointerId)) { this.schedule(); return; }
     if (this.paths.handles(this.tool)) { this.paths.down(this.tool, e, c, i, f, at); this.patchBar(); this.schedule(); return; }
+    if (this.tool === 'magnet') { this.magnet.down(e, c, i, at); return; }
     switch (this.tool) {
       case 'brush': {
         const mouse = e.pointerType === 'mouse' || (e.pointerType === 'pen' && !e.pressure);
@@ -1579,11 +1603,14 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
       else if (k === 4 || k === 6) cur = skew ? 'ew-resize' : 'ns-resize';
       else if (k === 5 || k === 7) cur = skew ? 'ns-resize' : 'ew-resize';
     }
-    if (this.overlay.style.cursor !== cur) this.overlay.style.cursor = cur;
+    // Direct Selection over a segment: it lights up and the cursor says a drag moves or bends it
+    if (this.tool === 'direct' && this.id && e.target === this.overlay) { const dc = this.content(); if (dc) cur = this.paths.hoverDirect(dc, this.local(dc, e)); }    if (this.overlay.style.cursor !== cur) this.overlay.style.cursor = cur;
   }
 
   private moveEv(e: PointerEvent): void {
     if (this.paths.move(e)) { this.schedule(); return; }
+    if (this.magnet.move(e)) return;
+    if (this.tool === 'magnet' && this.id && e.target === this.overlay) this.magnet.hoverAt(e);
     const d = this.drag;
     if (!d) this.hoverCursor(e);
     if (!d || e.pointerId !== d.pointer) return;
@@ -1680,6 +1707,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
 
   private up(e: PointerEvent): void {
     if (this.paths.up(e)) { this.patchBar(); this.schedule(); return; }
+    if (this.magnet.up(e)) return;
     const d = this.drag;
     if (!d || e.pointerId !== d.pointer) return;
     this.drag = null;
@@ -2062,6 +2090,7 @@ ${ARRANGE.map(([act, label, glyph]) => `<button class="fm-vec-btn" type="button"
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (this.paths.key(e, this.tool)) { e.preventDefault(); e.stopPropagation(); return; }
+    if (this.tool === 'magnet' && this.magnet.key(e)) { e.preventDefault(); e.stopPropagation(); return; }
     if (e.shiftKey && e.key.toLowerCase() === 'k') { this.toggleAnimPoints(); e.preventDefault(); e.stopPropagation(); return; }
     if (e.shiftKey && e.key.toLowerCase() === 'x') { this.swapColors(); e.preventDefault(); e.stopPropagation(); return; }
     if (e.key === ';' && !e.ctrlKey && !e.metaKey) { this.toggleSnap(); e.preventDefault(); e.stopPropagation(); return; }
