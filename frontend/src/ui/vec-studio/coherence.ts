@@ -1,4 +1,4 @@
-import { actsOf, kindsOf, extras, type ActKind, type Engine, type Tool, type VNode } from '@formai/vector';
+import { actsOf, canConvertToPath, kindsOf, extras, type ActKind, type Engine, type Tool, type VNode } from '@formai/vector';
 import { t } from '../i18n';
 import { tf } from '../i18n-fill';
 
@@ -12,8 +12,6 @@ const WORDS: Partial<Record<ActKind | 'stroke', string>> = {
   path: 'paths', compound: 'compound paths', shape: 'live shapes', text: 'text', image: 'pictures', symbol: 'symbols',
   group: 'groups', blend: 'blends', envelope: 'envelopes', mesh: 'gradient meshes', repeat: 'repeats', stroke: 'brush strokes',
 };
-
-const kindsHere = (n: VNode): string[] => (extras.isVStroke(n) ? ['stroke', ...kindsOf(n)] : kindsOf(n));
 
 function leaves(nodes: readonly VNode[]): VNode[] {
   const out: VNode[] = [];
@@ -47,13 +45,20 @@ export function fitOf(engine: Engine, tool: Tool): Fit {
   if (!pool.length) return { ok: false, hint: tf('Nothing to work on yet: {tool} acts on {kinds}. Draw something first.', { tool: t(tool.label), kinds: named(acts) }), convert: null };
   const fits = (n: VNode): boolean => kindsOf(n).some((k) => acts.includes(k));
   if (pool.some(fits)) return ok;
-  const strokes = pool.filter((n) => kindsHere(n).includes('stroke'));
   const where = picked.length ? t('the selection') : t('this drawing');
   const hint = tf('{tool} acts on {kinds}; {where} has none.', { tool: t(tool.label), kinds: named(acts), where });
-  if (strokes.length && acts.includes('path')) {
+  const toPath = pool.filter((n) => canConvertToPath(n) || extras.isVStroke(n));
+  if (toPath.length && acts.includes('path')) {
     return {
       ok: false, hint,
-      convert: { label: t('Convert to Path'), icon: 'xToPath', run: () => { if (!picked.length) engine.select(strokes.map((n) => n.id)); extras.convertSelected(engine); } },
+      convert: { label: t('Convert to Path'), icon: 'xToPath', run: () => { if (!picked.length) engine.select(toPath.map((n) => n.id)); extras.convertSelected(engine); } },
+    };
+  }
+  const toStroke = pool.filter((n) => n.kind === 'path' && !n.live);
+  if (toStroke.length && (acts as readonly string[]).includes('stroke')) {
+    return {
+      ok: false, hint,
+      convert: { label: t('Convert to Stroke'), icon: 'xToStroke', run: () => { if (!picked.length) engine.select(toStroke.map((n) => n.id)); extras.convertToStrokes(engine); } },
     };
   }
   return { ok: false, hint, convert: null };

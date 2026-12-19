@@ -102,5 +102,4 @@ export const table: Record<string, string> = {
   "Earlier settings": "Pengaturan sebelumnya",
   "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "Meja cahaya: semua yang lain di panggung memudar saat Anda menggambar. Tahan Shift+Q untuk membolak-balik gambar sebelum yang ini.",
   "Edits of paths make point keys at the Playhead": "Suntingan jalur membuat kunci titik di playhead",
-  "Merge, Weld and Split are not in the shared vector tools yet.": "Gabungkan, Las, dan Pisahkan belum ada di alat vektor bersama.",
 };

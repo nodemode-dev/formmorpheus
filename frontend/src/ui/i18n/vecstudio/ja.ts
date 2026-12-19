@@ -102,5 +102,4 @@ export const table: Record<string, string> = {
   "Earlier settings": "前の設定",
   "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "ライトテーブル：描いている間、ステージのほかのものは薄く表示されます。Shift+Q を押し続けると、これより前の描画をめくれます。",
   "Edits of paths make point keys at the Playhead": "パスの編集で再生ヘッドにポイントキーを作成",
-  "Merge, Weld and Split are not in the shared vector tools yet.": "結合、溶接、分割は共有ベクターツールにまだありません。",
 };

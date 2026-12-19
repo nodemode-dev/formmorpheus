@@ -102,5 +102,4 @@ export const table: Record<string, string> = {
   "Earlier settings": "Ranija podešavanja",
   "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "Svetleći sto: sve ostalo na sceni bledi dok crtate. Držite Shift+Q da prelistate crteže pre ovog.",
   "Edits of paths make point keys at the Playhead": "Izmene putanja prave ključeve tačaka kod glave za reprodukciju",
-  "Merge, Weld and Split are not in the shared vector tools yet.": "Spajanje, zavarivanje i deljenje još nisu u zajedničkim vektorskim alatima.",
 };

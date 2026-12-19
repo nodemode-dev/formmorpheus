@@ -293,9 +293,12 @@ export class VecStudio {
   shapeOp(op: ShapeOp): void {
     const e = this.lib;
     if (!e.hasSelection) { toast(t('Pick two or more shapes first.'), 'info', { ms: 2200 }); return; }
-    const done = op === 'union' ? e.shapeMode('add') : op === 'subtract' || op === 'intersect' || op === 'exclude' ? e.shapeMode(op)
-      : op === 'clip' ? e.makeClip() : op === 'blend' ? e.makeBlend() : op === 'raise' ? e.arrange('bring_forward') : op === 'lower' ? e.arrange('send_backward') : null;
-    if (done === null) toast(t('Merge, Weld and Split are not in the shared vector tools yet.'), 'info', { ms: 2600 });
+    const run: Record<ShapeOp, () => unknown> = {
+      union: () => e.shapeMode('add'), subtract: () => e.shapeMode('subtract'), intersect: () => e.shapeMode('intersect'), exclude: () => e.shapeMode('exclude'),
+      clip: () => e.makeClip(), blend: () => e.makeBlend(), merge: () => e.pathfinder('merge'), weld: () => extras.weldSelected(e), split: () => extras.splitSelected(e),
+      raise: () => e.arrange('bring_forward'), lower: () => e.arrange('send_backward'),
+    };
+    run[op]();
     this.changed();
   }
 
@@ -386,8 +389,10 @@ export class VecStudio {
     if (!id || this.flip) return;
     const d = this.host.drawings(id);
     if (!d || d.index === 0) return;
-    const home = d.index;
-    this.flip = { home, timer: window.setInterval(() => { const now = this.host.drawings(id); if (!now || now.index === 0) { this.stopFlip(); return; } this.host.step(id, -1); }, 160) };
+    const home = d.index, back = Math.min(2, home);
+    let at = 0;
+    const go = (to: number): void => { while (at < to) { this.host.step(id, 1); at++; } while (at > to) { this.host.step(id, -1); at--; } };
+    this.flip = { home, timer: window.setInterval(() => go(at === 0 ? -back : at + 1), 160) };
   }
 
   private stopFlip(): void {

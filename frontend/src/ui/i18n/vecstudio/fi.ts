@@ -102,5 +102,4 @@ export const table: Record<string, string> = {
   "Earlier settings": "Aiemmat asetukset",
   "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "Valopöytä: kaikki muu näyttämöllä haalistuu piirtäessäsi. Pidä Vaihto+Q painettuna selataksesi tätä edeltäviä piirroksia.",
   "Edits of paths make point keys at the Playhead": "Polkujen muokkaukset tekevät pisteavaimia toistopäähän",
-  "Merge, Weld and Split are not in the shared vector tools yet.": "Yhdistä, Hitsaa ja Jaa eivät ole vielä yhteisissä vektorityökaluissa.",
 };

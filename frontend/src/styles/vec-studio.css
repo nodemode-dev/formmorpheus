@@ -19,6 +19,7 @@
 .fm-vs-anim { display: flex; align-items: center; gap: var(--space-1); height: var(--fm-vec-row-h); padding: 0 var(--space-2); overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
 .fm-vs-anim::-webkit-scrollbar { display: none; }
 .fm-vs-anim [hidden] { display: none; }
+.fm-vs-anim > * { flex: none; }
 .fm-vs-btn, .fm-vs-txt { display: inline-grid; place-items: center; flex: none; height: 26px; padding: 0 var(--space-2); border: 0; border-radius: 7px; background: transparent; color: var(--text-secondary); font: inherit; font-size: var(--fs-12); cursor: pointer; }
 .fm-vs-btn { width: 28px; padding: 0; }
 .fm-vs-btn:hover, .fm-vs-txt:hover { background: var(--surface-raised); color: var(--text-primary); }

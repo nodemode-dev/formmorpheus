@@ -305,7 +305,7 @@ function wordEnd(t: string, i: number): number { let k = i; while (k < t.length 
 const GRAPHEMES = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 const WORDS = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'word' }) : null;
 const WORD_CHAR = /[\p{L}\p{N}\p{M}_]/u;
-const JOINED = /\p{Extended_Pictographic}|\p{Regional_Indicator}|[‍️]/u;
+const JOINED = /\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u200D\uFE0F]/u;
 function pointBack(t: string, i: number): number { return i >= 2 && /[\uDC00-\uDFFF]/.test(t[i - 1]) && /[\uD800-\uDBFF]/.test(t[i - 2]) ? i - 2 : i - 1; }
 function prevPoint(t: string, i: number): number { const s = i > 0 ? GRAPHEMES?.segment(t).containing(i - 1) : undefined; return s ? s.index : pointBack(t, i); }
 function nextPoint(t: string, i: number): number { const s = GRAPHEMES?.segment(t).containing(i); return s ? s.index + s.segment.length : i + 2 <= t.length && /[\uD800-\uDBFF]/.test(t[i]) && /[\uDC00-\uDFFF]/.test(t[i + 1]) ? i + 2 : i + 1; }

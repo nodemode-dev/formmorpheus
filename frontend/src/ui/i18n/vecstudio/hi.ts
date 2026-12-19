@@ -102,5 +102,4 @@ export const table: Record<string, string> = {
   "Earlier settings": "पिछली सेटिंग्स",
   "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "लाइट टेबल: आपके बनाते समय स्टेज पर बाकी सब फीका हो जाता है। इससे पहले की ड्रॉइंग पलटने के लिए Shift+Q दबाए रखें।",
   "Edits of paths make point keys at the Playhead": "पथों के संपादन प्लेहेड पर बिंदु कुंजियाँ बनाते हैं",
-  "Merge, Weld and Split are not in the shared vector tools yet.": "मर्ज, वेल्ड और स्प्लिट अभी साझा वेक्टर टूल में नहीं हैं।",
 };

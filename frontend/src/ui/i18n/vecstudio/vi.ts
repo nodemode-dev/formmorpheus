@@ -102,5 +102,4 @@ export const table: Record<string, string> = {
   "Earlier settings": "Cài đặt trước đó",
   "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "Bàn sáng: mọi thứ khác trên sân khấu mờ đi khi bạn vẽ. Giữ Shift+Q để lật qua các bản vẽ trước bản này.",
   "Edits of paths make point keys at the Playhead": "Sửa đường dẫn sẽ tạo khóa điểm tại đầu phát",
-  "Merge, Weld and Split are not in the shared vector tools yet.": "Hợp nhất, Hàn và Tách chưa có trong công cụ vector dùng chung.",
 };

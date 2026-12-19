@@ -101,5 +101,4 @@ export const table: Record<string, string> = {
   "Earlier settings": "การตั้งค่าก่อนหน้า",
   "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "โต๊ะไฟ: ทุกอย่างบนเวทีจะจางลงขณะที่คุณวาด กด Shift+Q ค้างไว้เพื่อพลิกดูภาพวาดก่อนหน้านี้",
   "Edits of paths make point keys at the Playhead": "การแก้ไขพาธจะสร้างคีย์จุดที่หัวเล่น",
-  "Merge, Weld and Split are not in the shared vector tools yet.": "รวม เชื่อม และแยก ยังไม่มีในเครื่องมือเวกเตอร์ที่ใช้ร่วมกัน",
 };

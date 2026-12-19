@@ -102,5 +102,4 @@ export const table: Record<string, string> = {
   "Earlier settings": "前面的設定",
   "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "透寫台：繪製時舞台上的其他內容都會變淡。按住 Shift+Q 可翻看此前的繪圖。",
   "Edits of paths make point keys at the Playhead": "編輯路徑會在播放頭處產生點關鍵影格",
-  "Merge, Weld and Split are not in the shared vector tools yet.": "共用向量工具中還沒有合併、焊接和分割。",
 };

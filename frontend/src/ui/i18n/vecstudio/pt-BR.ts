@@ -102,5 +102,4 @@ export const table: Record<string, string> = {
   "Earlier settings": "Ajustes anteriores",
   "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "Mesa de luz: todo o resto do palco fica esmaecido enquanto você desenha. Segure Shift+Q para folhear os desenhos anteriores.",
   "Edits of paths make point keys at the Playhead": "Edições de demarcadores criam chaves de pontos na agulha",
-  "Merge, Weld and Split are not in the shared vector tools yet.": "Mesclar, Soldar e Dividir ainda não estão nas ferramentas vetoriais compartilhadas.",
 };

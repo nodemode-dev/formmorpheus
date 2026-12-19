@@ -102,5 +102,4 @@ export const table: Record<string, string> = {
   "Earlier settings": "Tidigare inställningar",
   "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "Ljusbord: allt annat på scenen bleks medan du ritar. Håll ned Skift+Q för att bläddra igenom teckningarna före den här.",
   "Edits of paths make point keys at the Playhead": "Ändringar av banor skapar punktnycklar vid spelhuvudet",
-  "Merge, Weld and Split are not in the shared vector tools yet.": "Sammanfoga, Svetsa och Dela finns ännu inte i de delade vektorverktygen.",
 };

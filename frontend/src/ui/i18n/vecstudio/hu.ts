@@ -102,5 +102,4 @@ export const table: Record<string, string> = {
   "Earlier settings": "Korábbi beállítások",
   "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "Világítóasztal: rajzolás közben minden más elhalványul a színpadon. Tartsa lenyomva a Shift+Q billentyűt az előző rajzok lapozásához.",
   "Edits of paths make point keys at the Playhead": "Az útvonalak szerkesztése pontkulcsokat hoz létre a lejátszófejnél",
-  "Merge, Weld and Split are not in the shared vector tools yet.": "Az Egyesítés, a Hegesztés és a Szétválasztás még nincs a közös vektoros eszközökben.",
 };
