@@ -65,6 +65,7 @@ export class Rail {
     more.addEventListener('click', () => this.openMore(more));
     box.appendChild(more);
     this.applyHidden();
+    new ResizeObserver(() => this.reflow()).observe(box);
     document.addEventListener('pointerdown', (e) => { if (!this.flyout.hidden && !this.flyout.contains(e.target as Node)) this.closeFlyout(); }, true);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing && e.keyCode !== 229 && !this.flyout.hidden) { e.preventDefault(); this.closeFlyout(); } }, true);
 
@@ -111,6 +112,27 @@ export class Rail {
       if (pending) { setHidden(pending, false); pending = null; }
       prevTool = true;
     }
+    this.reflow();
+  }
+
+  /** The rail's column count: one, or as many more as the slots and More tools need to fit its height (filled top to
+   *  bottom, then the next column; at most six), as Illustrator's double-column toolbar. Run only when the rail's height or the
+   *  shown groups change; the attribute is set in place, and the Stage takes up the rest of the width. */
+  private reflow(): void {
+    const H = this.box.clientHeight;
+    if (H <= 0) return;
+    const sizes = (Array.from(this.box.children) as HTMLElement[]).filter((c) => !c.hidden).map((c) => {
+      const s = getComputedStyle(c);
+      return c.offsetHeight + (Number.parseFloat(s.marginTop) || 0) + (Number.parseFloat(s.marginBottom) || 0);
+    });
+    let cols = 1;
+    for (; cols < 6; cols++) {
+      let used = 0, n = 1;
+      for (const h of sizes) { if (used + h > H && used > 0) { n++; used = 0; } used += h; }
+      if (n <= cols) break;
+    }
+    const want = String(cols);
+    if (this.box.parentElement && this.box.parentElement.dataset.cols !== want) this.box.parentElement.dataset.cols = want;
   }
 
   setHiddenGroups(keys: Iterable<string>): void {
@@ -132,11 +154,11 @@ export class Rail {
   }
 
   private place(anchor: HTMLElement): void {
-    const r = anchor.getBoundingClientRect();
+    const r = anchor.getBoundingClientRect(), rail = this.box.getBoundingClientRect();
     this.flyout.style.visibility = 'hidden';
     this.flyout.hidden = false;
     const h = this.flyout.offsetHeight;
-    this.flyout.style.left = `${Math.round(r.right + 4)}px`;
+    this.flyout.style.left = `${Math.round(Math.max(r.right, rail.right) + 4)}px`;
     this.flyout.style.top = `${Math.round(Math.max(4, Math.min(r.top, window.innerHeight - h - 4)))}px`;
     this.flyout.style.visibility = '';
   }

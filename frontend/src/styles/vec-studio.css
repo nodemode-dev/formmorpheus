@@ -42,6 +42,14 @@
 
 /* the rail, its tools and the fly-out, as FormPath draws them */
 .fm-vs .cv-rail-tools { gap: 0; align-items: center; }
+.fm-vs .fm-vs-rail .cv-rail-tools { flex-direction: column; flex-wrap: wrap; align-content: center; column-gap: 4px; overflow: hidden; }
+.fm-vs .fm-vs-rail .cv-rail-tools > * { flex: none; }
+.fm-vs .fm-vs-rail .cv-rail-tools > .cv-tool.is-active { margin: 0; }
+.fm-stage-wrap:has(.fm-vs-rail[data-cols="2"]) { --fm-vs-rail-w: 82px; }
+.fm-stage-wrap:has(.fm-vs-rail[data-cols="3"]) { --fm-vs-rail-w: 120px; }
+.fm-stage-wrap:has(.fm-vs-rail[data-cols="4"]) { --fm-vs-rail-w: 158px; }
+.fm-stage-wrap:has(.fm-vs-rail[data-cols="5"]) { --fm-vs-rail-w: 196px; }
+.fm-stage-wrap:has(.fm-vs-rail[data-cols="6"]) { --fm-vs-rail-w: 234px; }
 .fm-vs .cv-tool { width: 34px; height: 28px; border-radius: 7px; color: var(--text-secondary); }
 .fm-vs .cv-tool .icon { width: 20px !important; height: 20px !important; }
 .fm-vs .cv-tool svg { stroke-width: 1.75; }
