@@ -7,7 +7,8 @@
 .fm-stage-wrap.is-vs-open:not(.vec-dock-off) { padding-inline-end: calc(var(--fm-vec-dock-w) + var(--space-1)); }
 .fm-stage-wrap.is-vs-open .fm-stage-box, .fm-stage-wrap.is-vs-open .fm-shtool { display: none; }
 .fm-stage-wrap.is-vs-open .fm-tc-bar { z-index: var(--z-selected); }
-.cv-main.fm-main.is-frames:has(.fm-stage-wrap.is-vs-open) > .fm-fr-tools { display: none; }
+.cv-main.fm-main:has(> .fm-stage-wrap.is-vs-open) { --fm-fr-tools-w: 0px; }
+.cv-main.fm-main:has(> .fm-stage-wrap.is-vs-open) > .fm-fr-tools { display: none; }
 
 .fm-vs { position: absolute; inset: 0; z-index: var(--z-selected); pointer-events: none; }
 .fm-vs[hidden], .fm-vs-stage[hidden] { display: none; }
