@@ -80,7 +80,7 @@ export class FormDialog extends Dialog {
     const fields = sup ? withValues(given, sup.values) : given;
     if (sup && !sup.modal) return Promise.resolve({ ...defaults(fields) });
     this.asked = title;
-    setText(q(this.scrim, '.cv-dialog-title'), t(title));
+    this.setTitle(title);
     this.opts = opts;
     this.settled = false;
     this.readers = [];
