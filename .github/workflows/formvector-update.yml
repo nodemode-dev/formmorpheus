@@ -1,0 +1,98 @@
+name: formvector update
+
+# Once a day (and on demand) this looks for a formvector release newer than the one frontend/formvector.json pins.
+# When there is one, it verifies the archive against the release's record and SHA256SUMS, typechecks, builds and tests
+# FormMorpheus with it, and opens a pull request that moves the pin, with the results in its body. Nothing reaches
+# users until that pull request is merged and FormMorpheus is released: the window never downloads the library, so
+# installed copies keep the one they were built with, and a release that breaks FormMorpheus's checks never becomes
+# its pin. FormPath follows formvector on its own pin the same way, so the two apps move independently. The commit is
+# made through the GitHub API, so GitHub signs it. GitHub does not start other workflows for a pull request this token
+# opens, so the checks run here.
+
+on:
+  schedule:
+    - cron: "41 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: formvector-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: A newer formvector release
+        id: find
+        run: python setup/formvector_update.py
+      - name: A pull request for it already
+        id: open
+        if: steps.find.outputs.newer == 'true'
+        run: |
+          branch="formvector/update-${{ steps.find.outputs.version }}"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          if gh api "repos/$GITHUB_REPOSITORY/branches/$branch" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Already proposed::$branch exists; its pull request carries formvector ${{ steps.find.outputs.version }}"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verify the release and move the pin
+        if: steps.find.outputs.newer == 'true' && steps.open.outputs.exists == 'false'
+        run: python setup/formvector_update.py --apply
+      - uses: actions/setup-node@v4
+        if: steps.find.outputs.newer == 'true' && steps.open.outputs.exists == 'false'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Typecheck, build and test FormMorpheus with it
+        id: test
+        if: steps.find.outputs.newer == 'true' && steps.open.outputs.exists == 'false'
+        working-directory: frontend
+        run: |
+          result=passed
+          npm ci || result=failed
+          if [ "$result" = passed ]; then npx tsc --noEmit || result=failed; fi
+          if [ "$result" = passed ]; then npm run build || result=failed; fi
+          if [ "$result" = passed ]; then npm test || result=failed; fi
+          if [ "$result" = passed ]; then python3 ../setup/notices.py --check || result=failed; fi
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+      - name: Open the pull request
+        if: steps.find.outputs.newer == 'true' && steps.open.outputs.exists == 'false'
+        run: |
+          version="${{ steps.find.outputs.version }}"
+          branch="${{ steps.open.outputs.branch }}"
+          base=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$base" != "$(git rev-parse HEAD)" ]; then
+            echo "::error title=main moved::main moved while this ran; the next run proposes formvector $version"; exit 1
+          fi
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$base" --jq .tree.sha)
+          entries=""
+          for path in frontend/formvector.json NOTICE.md THIRD-PARTY-NOTICES.txt; do
+            blob=$(gh api "repos/$GITHUB_REPOSITORY/git/blobs" -f encoding=base64 -f content="$(base64 -w0 "$path")" --jq .sha)
+            entries="$entries{\"path\":\"$path\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"$blob\"},"
+          done
+          newtree=$(printf '{"base_tree":"%s","tree":[%s]}' "$tree" "${entries%,}" | gh api "repos/$GITHUB_REPOSITORY/git/trees" --input - --jq .sha)
+          commit=$(printf '{"message":"build(formvector): pin formvector %s","tree":"%s","parents":["%s"]}' "$version" "$newtree" "$base" \
+            | gh api "repos/$GITHUB_REPOSITORY/git/commits" --input - --jq .sha)
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$branch" -f sha="$commit" >/dev/null
+          {
+            echo "formvector $version is published in formai-binaries. Its archive matched the release's record and SHA256SUMS, and this moves \`frontend/formvector.json\` to it, with the version in \`NOTICE.md\` and \`THIRD-PARTY-NOTICES.txt\`."
+            echo
+            echo "Typecheck, build, unit tests and the notices check with it on this runner: **${{ steps.test.outputs.result }}**."
+            echo
+            echo "Before merging: run CI on this pull request (GitHub does not start it for a pull request a workflow opens; close and reopen it, or push to the branch), read the release notes in formai-binaries, open a Vector drawing in the window, play it and export it, then release FormMorpheus as usual. A formvector release can change how a drawing is stored; if it does, the release notes say so and FormMorpheus needs a code change before this pin moves. If the result above is failed, the pin on main stays where it is until FormMorpheus is fixed for this version."
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create --base main --head "$branch" --title "build(formvector): pin formvector $version" --body-file "$RUNNER_TEMP/body.md"

@@ -7,6 +7,18 @@ Last updated: 2026-12-19 · v0.91.0: the Magnet tool in the Vector studio, and D
 
 ---
 
+## 0.92.0 · New formvector releases come as pull requests; the window never downloads the library
+
+- refers-to: setup/formvector_update.py :: `newest`, `asset`, `main`; .github/workflows/formvector-update.yml; frontend/formvector.json :: `source.commit`
+- kind: build (the owner: each app has formvector from its first launch, compiled into every build, and follows new releases without both apps being tied to the same one)
+- logged: 2026-12-19
+
+**From the first launch.** The library is fetched at build time and compiled into the window by Vite, so every installed copy has it before it ever runs and nothing is downloaded at launch; an app offline works the same.
+
+**Following releases.** A daily workflow lists formai-binaries' releases, takes the newest `formvector-x.y.z` above the pin, and goes on only when the archive's own SHA-256, its record's `sha256` and its `SHA256SUMS` line agree. It writes the record as the pin and moves the version in NOTICE.md (`| formvector x.y.z (`) and THIRD-PARTY-NOTICES.txt (`library: formvector x.y.z` and the release URL); each of those three lines must appear exactly once, else nothing is written, so the notices never disagree with the pin. Then it typechecks, builds, runs the unit tests and the notices check, and opens a pull request through the Git data API (blobs, tree, commit, ref), which GitHub signs, with the result in its body. Merging it and releasing FormMorpheus is what reaches users, so a formvector that breaks the checks never becomes the pin. FormPath runs the same workflow on its own pin, so the two apps are never forced onto one release together. The script is FormPath's (commit 81b127e there) with FormMorpheus's names, its notices check added to the run and the drawing check named in the pull request body, since a formvector release can change how a drawing is stored.
+
+**Checked here.** In a scratch copy with the pin set to a fake 0.0.9 and the notices lines to match, a saved releases listing whose asset URLs are the published formvector-0.1.0 files: it moved the pin and both notices files to exactly what this branch commits and installed the archive (a43303d3). With the NOTICE.md line missing it exited 1 and left all three files byte for byte. That run showed the published record's `source.commit` is db177ec (the commit as signed on merge), where the local pack had written 5407e7c; the pin now carries the published record, field for field.
+
 ## 0.92.0 · formvector, fetched by hash from formai-binaries and resolved as @formai/vector
 
 - refers-to: setup/formvector.py :: `pin`, `installed`, `archive_bytes`, `unpack`; frontend/formvector.json; package.json :: `formvector`, `predev`, `prebuild`, `pretypecheck`, `pretest`; vite.config.ts, vitest.config.ts :: `@formai/vector` alias; tsconfig.json :: `paths`; setup/notices.py :: `LIBRARIES`, `library_sections`; setup/lint_text :: `SKIP_DIRS`
