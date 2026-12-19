@@ -4,56 +4,47 @@ FormMorpheus draws in three ways: **Vector drawings** (strokes, fills and paths 
 
 ## Vector drawings
 
-Add one with Content, **Vector Drawing**, or the Brush in the Frames tools column. Double-click it, or Content, **Draw on Vector Drawing**, to open it: a tools column at the far left and a control bar across the top. **Done** (or Escape) closes it. Since v0.87.1, Done with nothing drawn removes the empty drawing and the layer made for it.
+Add one with Content, **Vector Drawing**, or the Brush in the Frames tools column. Double-click it, or Content, **Draw on Vector Drawing**, to open it in the **Vector Studio**. **Done**, Enter or Escape closes it. Since v0.87.1, Done with nothing drawn removes the empty drawing and the layer made for it.
 
-| Tool | Key | What it does |
-|---|---|---|
-| Vector Brush | B | A pressure stroke; Preset (Ink, Brush, Pencil, Marker), Taper, Steadying (Smooth, Rope, Off), Behind, Auto Close, Auto Fill |
-| Eraser | E | Cut Everything, Cut Lines, Cut Fills, Cut Picked or Whole Lines |
-| Close Gap | G | An invisible line that lets Fill close an opening |
-| Select Strokes | V | Pick strokes, fills and paths (box or lasso), transform box with scale, turn and Ctrl-drag skew, Flip H, Flip V, Smooth Lines, Thicker, Thinner |
-| Line Width | W | Widen or narrow a brush line where you drag |
-| Edit Points | A | Bend a stroke by its points |
-| Magnet | T | Drag every path and brush-line point inside the circle, fully at the centre and not at all at the edge; Radius in the bar, [ and ] or Alt-drag to resize |
-| Fill | K | Fill the closed area under the click; Shift-lasso fills every area it reaches; Fill gaps closes small openings |
-| Rectangle, Ellipse | S, O | Shapes as editable paths; Polygon, Star and Line (\\) too |
-| Eyedropper | I | Take a line's, fill's or path's colors |
-| Pen, Curvature | P, U | Draw paths point by point |
-| Direct Selection | D | Move path points and handles, move a straight segment or bend a curved one through the pointer; Falloff pulls the neighbours |
-| Add Point, Delete Point, Convert Point | =, -, X | Edit a path's points |
-| Pencil, Smooth, Join | N, M, J | Freehand paths, refit them, join two ends |
-| Scissors, Knife, Path Eraser | C, Y, R | Cut paths |
+**The Vector Studio (v0.92.0)** uses the tools of formvector, the vector library FormMorpheus shares with FormPath (see [[Formvector]]): the same tools, icons, names, shortcuts and settings as FormPath, grouped the same way, in a tool rail down the left with an option bar along the top. A held press or a right-click on a slot lists its other tools; the ••• slot holds hidden tools and **Edit Toolbar...**.
 
-The **Fill** and **Stroke** swatches sit under the tools (Shift+X swaps them). The bar across the top holds the tool's own controls and Done; when they do not fit it scrolls sideways, with nothing in a More menu (v0.89.0). **Snap** (the magnet, or ;) pulls to points, line ends and the frame. The tools column can be dragged off by its grip and docked again.
+| Group | Tools (keys) |
+|---|---|
+| Select | Selection (V), Direct Selection (A, points, handles and the lines between them), Group Selection, Magic Wand (Y), Lasso (Q) |
+| Draw | Pen (P), Add and Delete Anchor Point (= and -), Anchor Point (Shift+C), Curvature (Shift+~), Line Segment (\\), Arc, Spiral, grids, Rectangle (M), Rounded Rectangle, Ellipse (L), Polygon, Star, Flare |
+| Freehand | Pencil (N), Smooth, Shaper (Shift+N), Path Eraser, Join, Paintbrush (B), Blob Brush (Shift+B), Vector Brush (Shift+F), Eraser (Shift+E), Stroke Eraser (Shift+Z), Scissors (C), Knife |
+| Transform | Rotate (R), Reflect (O), Scale (S), Shear, Reshape, Free Transform (E), Pin Warp (J), Width (Shift+W) |
+| Warp | Warp (Shift+R), Twirl, Pucker, Bloat, Scallop, Magnet (Shift+K, pulls points by radius and adds none), Crystallize, Wrinkle |
+| Paint | Eyedropper (I), Measure, Dimension (Shift+I), Gradient (G), Mesh (U), Shape Crafter (Shift+M), Fill Regions Bucket (K) and Selection (Shift+L), Fill (Shift+Y), Close Gap (Shift+U), Interlace (Shift+J), Blend (W) |
+| More | Perspective Grid (Shift+P) and Selection (Shift+V), Symbol Sprayer (Shift+S) and the symbol tools, the graphs (Shift+G), Type (T) and its variants, Glyph Touch (Shift+T), Artboard (Shift+O), Hand (H), Rotate View (Shift+H), Zoom (Z) |
 
-**The drawing panels (v0.89.0)** dock on the right of the Stage, each folding on its head: **Palette**, **Style**, **Stroke** (ends, corners, dashes, line position, plain or gradient fill), **Shapes** (Add, Subtract, Intersect, Exclude, To Path), **Arrange** (align, distribute, turn, Round Corners, Grow, Shrink, Reverse Path), **Drawings**, **Onion Skin and In-betweens** and **Objects** (layers and groups with eye and lock). Drag the column's left edge to size it; the panels button beside Done shows or hides it.
+**Which tool works on what.** A tool that cannot act on the selection (or, with nothing selected, on the drawing) is dimmed, with the reason in its tooltip and in the option bar; a press on the Stage shows the reason instead of doing nothing, and where one click helps the option bar offers it (**Convert to Path** for brush strokes). Tools that draw new things dim only while the object layer is hidden or locked.
 
-**Palette styles (v0.89.0).** Each Vector block has numbered styles. Click a swatch to paint new lines and fills with it; the picked items take it too. Change the style's color, opacity or kind in the Style panel and everything that uses it repaints, in every drawing of the block, in one step. Style 0 (None) draws nothing. The swatch menu: Paint Lines With This, Paint Fills With This, Rename Style..., Duplicate Style, Select All Using This Style, Key Color at Playhead and Delete Style... (keep the color, become None, or move to another style). **Plain Lines** and **Plain Fills** go back to the plain colors. A keyed style color animates on the block's **Palette** lane.
+**Keys.** With the Studio open and the Stage focused, the tool keys are FormPath's; the same letters keep their FormMorpheus meaning everywhere else. Inside the Studio: Shift+Q flips (Q is the Lasso), Animate Points has no key (Shift+K is the Magnet), Alt+, and Alt+. step drawings, F7 and F6 make a new or copied drawing, Shift+X swaps Fill and Stroke, D sets the default, , . / make the active one a color, a gradient or none, Shift+D cycles Draw Normal, Behind and Inside.
 
-**Style kinds (v0.89.0)** are tiles in the Style panel:
+**The panels** dock on the right: **Color**, **Swatches**, **Gradient** (FormPath's, so color fills and gradient fills work as in FormPath, with FormPath's Color Picker), **Linked Palette** (linked palettes and custom styles), **Brush Strokes** (Smooth Lines, Thicker, Thinner, Weld, Split, Convert to Path, Convert to Stroke) and **Objects** (the object layers, as FormPath's Layers panel).
+
+**Where the 0.91.0 tools went.** Select Strokes is Selection, Edit Points is Direct Selection, Line Width is Width, Draw Behind is the drawing mode, Round, Grow, Shrink and Reverse are the shared corners, Offset Path and Reverse Path Direction, Add, Subtract, Intersect, Exclude and Merge are Pathfinder, and Direct Selection keeps its Falloff. Moved into the shared tools: **Fill** (Shift+Y, with Fill gaps) and **Close Gap** (Shift+U) in the Shape Crafter group, the **Stroke Eraser** (Shift+Z, with the Erase menu: Cut Everything, Cut Lines, Cut Fills, Cut Picked, Whole Lines), the Vector Brush's **Snap reach**, and the stroke actions in the Brush Strokes panel.
+
+**Style kinds** of the Linked Palette's custom styles:
 
 | Group | Kinds |
 |---|---|
-| Color | a plain color |
 | Generated fills | Linear gradient, Radial gradient, Checker, Stripes, Dots, Noise |
 | Vector brushes | Tapered, Rough, Dashed, Zigzag, Wavy, Calligraphic |
-| Custom styles | Dots along, Stars, Sparkles, Hearts, Leaves, Diamonds, Flowers, Drops, Drawing stamp |
+| Custom styles | Dots along, Stars, Sparkles, Hearts, Leaves, Diamonds, Flowers, Drops, Selection stamp |
 
-A **Drawing stamp** copies the shapes of a Vector drawing (**Take Shapes From a Drawing...**). The copy does not follow that drawing; **Refresh From Drawing** copies it again as it is now, in one Undo step. Styles look the same on the Stage, in PNG and video and in SVG.
-
-**Gradient points (v0.89.0).** A stop bar in the Style panel (and in the Stroke panel for a path's own gradient): click to add a stop, drag to move, drag off or Delete to remove (two stay). On the Stage, with Select Strokes or Fill, a linear gradient shows its two ends and a radial one its centre, radius and focus. Where an end meets a transform box handle it shows a little inside the box, with a dot at its true place, so both can be picked.
-
-**The color picker (v0.89.0).** Every color swatch opens the app's own picker: **Wheel**, **Field** (a square and a strip along H, S, B, R, G, B, L, a or b) and **Sliders** (HSB, RGB, Lab, Gray), alpha, Hex, an eyedropper, **Recent colors** and **Saved colors**. Escape puts back the color it opened with. On Linux it replaces the desktop's color dialog.
+**The color picker (v0.89.0).** Every color swatch outside the Vector Studio opens the app's own picker: **Wheel**, **Field** and **Sliders**, alpha, Hex, an eyedropper, **Recent colors** and **Saved colors**. On Linux it replaces the desktop's color dialog.
 
 Fixed in v0.87.1: a Fill (K) inside shapes drawn with the Line tool now reaches every corner (issue #99), and with Large gaps a thin area between two lines fills.
 
-**Drawings in time.** A vector block holds a sequence of drawings: **New Blank Drawing** (F7) and **Copy Drawing to Playhead** (F6). Hold, Reverse, Onion skin (up to 5 before and after), **Light Table**, Flip (hold Q) and **In-between** (1 to 5 drawings, Even or eased) are in the bar.
+**Drawings in time.** A vector block holds a sequence of drawings: **New Blank Drawing** (F7) and **Copy Drawing to Playhead** (F6). Hold, Reverse, Onion skin (up to 5 before and after), **Light Table**, Flip (hold Shift+Q) and **In-between** (1 to 5 drawings, Even or eased) are in the animation bar.
 
-**Point animation.** Turn on **Animate Points** (Shift+K) and change a path at another frame: the path gets point keys and moves point by point. The keys show on a Points row in the Timeline. Since v0.89.0 point keys pick together with a lasso, Shift-click or Ctrl-click, move and Alt-stretch as one, take the easing of the whole pick, and copy and paste.
+**Point animation.** Turn on **Animate Points** in the animation bar and change a path at another frame: the path gets point keys and moves point by point. The keys show on a Points row in the Timeline. Since v0.89.0 point keys pick together with a lasso, Shift-click or Ctrl-click, move and Alt-stretch as one, take the easing of the whole pick, and copy and paste.
 
 **Object layers.** The Objects panel groups, drags, folds and hides a drawing's strokes, fills and paths. See [[Manual-Screen-and-Panels]].
 
-**The shape bar on the Stage.** With one Vector drawing picked (no need to open it, since v0.87.1), Add, Subtract, Clip, Merge, Blend and Weld act on all its shapes at the Playhead, and Split opens Edit Points. Several separate drawings picked together leave these grey: they would have to be merged into one drawing first.
+**The shape bar on the Stage.** With one Vector drawing picked (no need to open it, since v0.87.1), Add, Subtract, Clip, Merge, Blend, Weld and Split act on all its shapes at the Playhead through the shared operations (Pathfinder, the clipping mask, Blend and the Brush Strokes actions). Several separate drawings picked together leave these grey: they would have to be merged into one drawing first.
 
 **SVG.** File, **SVG as Vector Drawing...** brings an SVG in as strokes and fills; File, **Drawing as SVG...** saves the drawing at the Playhead.
 
