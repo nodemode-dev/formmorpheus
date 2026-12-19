@@ -69,8 +69,9 @@ const GRAPH: Partial<Record<Exclude<Lang, 'en'>, () => Promise<Table>>> = Object
 // Duplicate Panel, layer folders in the timelines and point keys picked together (boardfold, 0.89.0), the shared
 // colour picker from FormVis (colour, 0.89.0), palette styles, vector fills and strokes and the docked Vector studio
 // (palette, 0.89.0), Layer FX and Movie FX in the Build panel's Effects tab (layerfx, 0.90.0), the Palette lane's
-// channel names and Refresh From Drawing (paltidy), the Vector studio's Magnet tool and Direct Selection's segments (magnet, 0.91.0)
-const LATE_PACKS = ['transform', 'keys', 'suite', 'snap', 'objects', 'fxprops', 'board', 'skew', 'panels', 'boardfold', 'colour', 'palette', 'layerfx', 'paltidy', 'magnet'] as const;
+// channel names and Refresh From Drawing (paltidy), the Vector studio's Magnet tool and Direct Selection's segments (magnet, 0.91.0),
+// the Vector Studio on the shared vector library: its bars, panels and hints (vecstudio, 0.92.0)
+const LATE_PACKS = ['transform', 'keys', 'suite', 'snap', 'objects', 'fxprops', 'board', 'skew', 'panels', 'boardfold', 'colour', 'palette', 'layerfx', 'paltidy', 'magnet', 'vecstudio'] as const;
 const latePack = (dir: string, code: string): Promise<Table> => import(`./i18n/${dir}/${code}.ts`).then((m: { table: Table }) => m.table).catch(() => ({}));
 const tables = new Map<Lang, Table>([['en', {}]]);
 
@@ -94,7 +95,9 @@ async function load(l: Lang): Promise<void> {
     const base = LOADERS[code], more = MORE[code], extra = EXTRA[code], layers = LAYERS[code], timeline = TIMELINE[code], vector = VECTOR[code], ws = WORKSPACE[code], graph = GRAPH[code];
     const [a, b, c, d, e, g, h, k] = await Promise.all([base ? base() : Promise.resolve({}), more ? more() : Promise.resolve({}), extra ? extra() : Promise.resolve({}), layers ? layers() : Promise.resolve({}), timeline ? timeline() : Promise.resolve({}), vector ? vector() : Promise.resolve({}), ws ? ws() : Promise.resolve({}), graph ? graph() : Promise.resolve({})]);
     const late = await Promise.all(LATE_PACKS.map((dir) => latePack(dir, code)));
-    tables.set(code, { ...Object.assign({}, ...late.reverse()), ...k, ...h, ...g, ...e, ...d, ...c, ...b, ...a });   // the first part wins where parts share a key
+    // the shared vector library's strings (the Vector Studio's tools, options and hints) lose to every table of the app's own
+    const shared = await import('./vec-studio/strings').then((m) => m.sharedVectorStrings(code)).catch(() => ({}));
+    tables.set(code, { ...shared, ...Object.assign({}, ...late.reverse()), ...k, ...h, ...g, ...e, ...d, ...c, ...b, ...a });   // the first part wins where parts share a key
   }
 }
 
