@@ -100,6 +100,6 @@ export const table: Record<string, string> = {
   "Draw Inside": "Rajzolás belülre",
   "Shift+D cycles": "Shift+D váltogat",
   "Earlier settings": "Korábbi beállítások",
-  "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "Világítóasztal: rajzolás közben minden más elhalványul a színpadon. Tartsa lenyomva a Shift+Q billentyűt az előző rajzok lapozásához.",
+  "Light Table: everything else on the Stage washed out while you draw. Hold {key} to flip through the drawings before this one.": "Világítóasztal: rajzolás közben minden más elhalványul a színpadon. Tartsa lenyomva a {key} billentyűt az előző rajzok lapozásához.",
   "Edits of paths make point keys at the Playhead": "Az útvonalak szerkesztése pontkulcsokat hoz létre a lejátszófejnél",
 };

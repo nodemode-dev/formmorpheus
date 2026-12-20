@@ -99,6 +99,6 @@ export const table: Record<string, string> = {
   "Draw Inside": "วาดด้านใน",
   "Shift+D cycles": "Shift+D สลับวน",
   "Earlier settings": "การตั้งค่าก่อนหน้า",
-  "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "โต๊ะไฟ: ทุกอย่างบนเวทีจะจางลงขณะที่คุณวาด กด Shift+Q ค้างไว้เพื่อพลิกดูภาพวาดก่อนหน้านี้",
+  "Light Table: everything else on the Stage washed out while you draw. Hold {key} to flip through the drawings before this one.": "โต๊ะไฟ: ทุกอย่างบนเวทีจะจางลงขณะที่คุณวาด กด {key} ค้างไว้เพื่อพลิกดูภาพวาดก่อนหน้านี้",
   "Edits of paths make point keys at the Playhead": "การแก้ไขพาธจะสร้างคีย์จุดที่หัวเล่น",
 };

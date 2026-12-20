@@ -1,3 +1,4 @@
+import { keysAgain, modifierAgain } from './commands';
 import { loadPrefs } from './prefs';
 import { LANG_NAMES, LANG_PARENT, RTL_LANGS, isLang as isLangCode, type Lang } from './i18n/langs';
 
@@ -153,34 +154,56 @@ let kitText: ((english: string) => string) | null = null;
  *  "Release" is not the audio compressor's (German Ausklingzeit, Danish kept as Release). */
 export function setKitText(fn: ((english: string) => string) | null): void { kitText = fn; }
 
+const elementOf = (at: Node | null): Element | null => (at instanceof Element ? at : at?.parentElement ?? null);
+/** A modifier on a keycap of its own (Home's, the shortcuts list's): Strg, Ctrl or the Command glyph, as the language has it. */
+const capAgain = (text: string, at: Node | null): string | undefined => (elementOf(at)?.closest('kbd') ? modifierAgain(text) : undefined);
+
 /** `tp` for text in node `at`: in the kit's UI, the kit's row first, then FormMorpheus's. */
 function tpAt(text: string, at: Node | null): string {
+  const cap = capAgain(text, at);
+  if (cap !== undefined) return cap;
   if (kitText && current !== 'en') {
-    const e = at instanceof Element ? at : at?.parentElement ?? null;
-    if (e?.closest('.cv-kit')) { const kit = kitText(text); if (kit !== text) return kit; }
+    if (elementOf(at)?.closest('.cv-kit')) { const kit = kitText(text); if (kit !== text) return kit; }
   }
   return tp(text);
 }
 /** Whether `text` has an entry in the current language where it stands (the page translator only touches text that does). */
-const knownAt = (text: string, at: Node | null): boolean => current !== 'en' && tpAt(text, at) !== text;
+const knownAt = (text: string, at: Node | null): boolean => current !== 'en' && (tpAt(text, at) !== text || holdsKeys(text) || capAgain(text, at) !== undefined);
+
+/** Whether `text` is, or ends in a group holding, a shortcut `formatKeys` wrote: kept by the translator even while it
+ *  reads the same, so the next language writes it again. */
+function holdsKeys(text: string): boolean {
+  if (keysAgain(text) !== undefined) return true;
+  const m = /^(.*\S) \(([^()]+)\)$/.exec(text);
+  return !!m && m[2]!.split(', ').some((part) => keysAgain(part) !== undefined);
+}
 
 /** Walks the page again, for a table that arrived after the language did (the kit's). */
 export function refreshPageText(): void { if (observer && current !== 'en') translatePage(); }
 
 /** `t` for translator text: a trailing " (group)" (a shortcut, a hint) is split off, its label and its group each looked
- *  up, and the group kept as it is when it has no entry ("Undo (Ctrl+Z)", "Theme (right-click to add to favorites)"). */
+ *  up, and the group kept as it is when it has no entry ("Undo (Ctrl+Z)", "Theme (right-click to add to favorites)").
+ *  A group of comma-separated parts is looked up part by part, and a shortcut `formatKeys` wrote is written again for
+ *  the current language ("Undo (Strg+Z, two-finger tap)"), English included. */
 function tp(text: string): string {
   const whole = t(text);
-  if (whole !== text || current === 'en') return whole;
+  if (whole !== text) return whole;
+  const keys = keysAgain(text);
+  if (keys !== undefined) return keys;
   const m = /^(.*\S) \(([^()]+)\)$/.exec(text);
+  if (current === 'en') { const g = m ? groupText(m[2]!) : ''; return m && g !== m[2] ? `${m[1]} (${g})` : text; }
   if (!m) {
     // "<label> value": the name of a number box beside a slider, composed from its translated parts.
     const v = /^(.*\S) value$/.exec(text);
     if (v) { const head = tp(v[1]!), tail = t('value'); if (tail !== 'value') return `${head} ${tail}`; }
     return text;
   }
-  const head = t(m[1]!), group = t(m[2]!);
+  const head = t(m[1]!), own = t(m[2]!), group = own !== m[2] ? own : groupText(m[2]!);
   return head === m[1] && group === m[2] ? text : `${head} (${group})`;
+}
+
+function groupText(group: string): string {
+  return group.split(', ').map((part) => keysAgain(part) ?? t(part)).join(', ');
 }
 
 /** Switches language once its table has loaded, then tells every listener, which re-label their text in place. A later

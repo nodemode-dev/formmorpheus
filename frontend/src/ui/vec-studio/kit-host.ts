@@ -1,8 +1,9 @@
 import { onVectorText, useVectorLanguage, vf, vt } from '@formai/vector';
-import { installKit, type KitMenuCommand, type KitMenuItem } from '@formai/vector/ui/kit';
+import { installKit, keyLabel, type KitMenuCommand, type KitMenuItem } from '@formai/vector/ui/kit';
 import { downloadBlob } from '../../io/api';
-import { Commands } from '../commands';
+import { Commands, setKeyLabel } from '../commands';
 import { anyDialogOpen, Dialog } from '../dialogs';
+import { isMac } from '../dom';
 import { enhanceSelect } from '../dropdown';
 import { language, onLanguage, refreshPageText, setKitText, t } from '../i18n';
 import { tf } from '../i18n-fill';
@@ -71,7 +72,10 @@ function installStudioKit(): void {
 }
 
 installStudioKit();
-let spoken = '';
+let spoken = '', loaded = 'en';
+let speaking: Promise<void> = Promise.resolve();
+// in English while the library still holds another language's table (a switch back), FormMorpheus's own English form
+setKeyLabel((combo) => (isMac || language() !== 'en' || loaded === 'en' ? keyLabel(combo) : null));
 /** The library's own run-time strings (default names, notices, readouts, history step names for vtx) in the app's
  *  language: loaded when the language changes and checked again whenever the Studio opens, since the saved language is
  *  made current at start without a change event. */
@@ -79,7 +83,14 @@ export function followLanguage(): void {
   const l = language();
   if (l === spoken) return;
   spoken = l;
-  void useVectorLanguage(l);
+  speaking = useVectorLanguage(l).then(() => { if (spoken === l) loaded = l; });
+}
+
+/** The library's table for the language now current, loaded; the app waits for it once before it builds the interface,
+ *  so the first shortcuts it writes (Strg+Z, Umschalt) and the library's words are in that language. */
+export function vectorLanguageReady(): Promise<void> {
+  followLanguage();
+  return speaking.catch(() => undefined);
 }
 followLanguage();
 onLanguage(followLanguage);

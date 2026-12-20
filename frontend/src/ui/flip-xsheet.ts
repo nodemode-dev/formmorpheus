@@ -8,8 +8,10 @@ import { flipIndexAt, flipLength, flipStartOf } from '../engine/model';
 import { srcFrame } from '../engine/retime';
 import { soundBlocks } from '../media/audio-edit';
 import type { Content, FlipTrack } from '../engine/types';
+import { modifierLabel } from './commands';
 import { el, patchList, q, setClass, setHidden, setStyleVar, setText, setValue } from './dom';
 import type { FlipSelect } from './flip-select';
+import { tf } from './i18n-fill';
 import { flipServices } from './flip-services';
 import type { StripHost } from './flip-strip';
 
@@ -46,7 +48,7 @@ export class FlipXSheet {
           `<div class="fm-xs-cols"><div class="fm-xs-hno">No.</div><div class="fm-xs-hdial"><span class="fm-xs-dial-name">Dialogue</span></div><div class="fm-xs-hrows"></div><div class="fm-xs-hnote">Notes</div></div>` +
           `<div class="fm-xs-grid"><div class="fm-xs-guide" hidden></div></div>` +
         `</div></div>` +
-        `<div class="fm-xs-foot">Up and Down: drawing · Left and Right: track · 1 to 9: hold · + and -: longer or shorter · Alt+Up or Down: move · I: insert · Delete</div></div>`);
+        `<div class="fm-xs-foot">${tf('Up and Down: drawing · Left and Right: track · 1 to 9: hold · + and -: longer or shorter · {alt}+Up or Down: move · I: insert · Delete', { alt: modifierLabel('Alt') })}</div></div>`);
     this.scroll = q(this.root, '.fm-xs-scroll');
     this.sheet = q(this.root, '.fm-xs-sheet');
     this.cols = q(this.root, '.fm-xs-cols');

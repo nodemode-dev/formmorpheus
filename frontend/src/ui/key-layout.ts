@@ -1,3 +1,5 @@
+import { modifierLabel } from './commands';
+
 /** The keyboard layout the Keyboard Shortcuts page names keys by (FV-241). A binding is a physical key ("KeyQ" is the
  *  key where a US keyboard has Q), so the commands never move; only the label drawn on the keycap follows the layout.
  *  Auto asks the browser for the real layout when it can (navigator.keyboard), else shows the US letters. */
@@ -13,8 +15,6 @@ const MAPS: Record<Exclude<KeyLayout, 'auto' | 'qwerty'>, Record<string, string>
 };
 
 const KEY = 'formmorpheus.keyLayout';
-const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
-const GLYPHS: Record<string, string> = { Mod: isMac ? '⌘' : 'Ctrl', Alt: isMac ? '⌥' : 'Alt', Shift: isMac ? '⇧' : 'Shift', Ctrl: isMac ? '⌃' : 'Ctrl' };
 
 let layout: KeyLayout = (() => { try { const v = localStorage.getItem(KEY); return KEY_LAYOUTS.some(([k]) => k === v) ? (v as KeyLayout) : 'auto'; } catch { return 'auto'; } })();
 /** What the browser reports for each physical letter, once it has answered. */
@@ -50,6 +50,6 @@ export function capsOf(combo: string): string[] {
   const parts = combo.endsWith('++') ? [...combo.slice(0, -2).split('+'), '+'] : combo.split('+');
   // the command key first, then Alt (Option), then Shift: the order people read a shortcut in
   const rank = (p: string): number => (p === 'Mod' || p === 'Ctrl' ? 0 : p === 'Alt' ? 1 : p === 'Shift' ? 2 : 3);
-  const mods = parts.slice(0, -1).sort((a, b) => rank(a) - rank(b)).map((p) => GLYPHS[p] ?? p);
+  const mods = parts.slice(0, -1).sort((a, b) => rank(a) - rank(b)).map((p) => (p === 'Mod' || p === 'Ctrl' || p === 'Alt' || p === 'Shift' ? modifierLabel(p) : p));
   return [...mods, letter(parts[parts.length - 1])];
 }

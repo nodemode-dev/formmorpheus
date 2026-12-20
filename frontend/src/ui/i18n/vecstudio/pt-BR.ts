@@ -100,6 +100,6 @@ export const table: Record<string, string> = {
   "Draw Inside": "Desenhar dentro",
   "Shift+D cycles": "Shift+D alterna",
   "Earlier settings": "Ajustes anteriores",
-  "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "Mesa de luz: todo o resto do palco fica esmaecido enquanto você desenha. Segure Shift+Q para folhear os desenhos anteriores.",
+  "Light Table: everything else on the Stage washed out while you draw. Hold {key} to flip through the drawings before this one.": "Mesa de luz: todo o resto do palco fica esmaecido enquanto você desenha. Segure {key} para folhear os desenhos anteriores.",
   "Edits of paths make point keys at the Playhead": "Edições de demarcadores criam chaves de pontos na agulha",
 };

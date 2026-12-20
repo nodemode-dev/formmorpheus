@@ -1,4 +1,5 @@
 import type { ShellModel } from './shell-model';
+import { modifierLabel } from './commands';
 import { el, setClass, setHidden, setText } from './dom';
 import { HomeFiles } from './home-files';
 import { HomeTrash } from './home-trash';
@@ -39,7 +40,7 @@ export class HomeScreen {
    *  its foot) beside a main area. Start has a greeting with Open and New document, a drop zone listing what opens, a
    *  short Recent grid with See all, and new document sizes. Every page is built once; switching pages toggles them. */
   constructor(host: HTMLElement, private readonly d: HomeDeps) {
-    const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+    const mod = modifierLabel('Mod');
     const navItem = (v: Page, ic: string, label: string): string => `<button class="cv-home-nav-item" type="button" data-v="${v}">${icon(ic, 16)}<span>${label}</span>${v === 'start' ? '' : '<span class="cv-home-count">0</span>'}</button>`;
     const cmdItem = (cmd: string, ic: string, label: string): string => `<button class="cv-home-nav-item" type="button" data-cmd="${cmd}">${icon(ic, 16)}<span>${label}</span></button>`;
     const key = (k: string): string => `<span class="cv-keys" dir="ltr"><kbd class="cv-key">${mod}</kbd><kbd class="cv-key">${k}</kbd></span>`;

@@ -100,6 +100,6 @@ export const table: Record<string, string> = {
   "Draw Inside": "內部繪圖",
   "Shift+D cycles": "Shift+D 循環切換",
   "Earlier settings": "前面的設定",
-  "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "透寫台：繪製時舞台上的其他內容都會變淡。按住 Shift+Q 可翻看此前的繪圖。",
+  "Light Table: everything else on the Stage washed out while you draw. Hold {key} to flip through the drawings before this one.": "透寫台：繪製時舞台上的其他內容都會變淡。按住 {key} 可翻看此前的繪圖。",
   "Edits of paths make point keys at the Playhead": "編輯路徑會在播放頭處產生點關鍵影格",
 };

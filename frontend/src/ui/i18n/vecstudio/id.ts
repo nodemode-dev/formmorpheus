@@ -100,6 +100,6 @@ export const table: Record<string, string> = {
   "Draw Inside": "Gambar di dalam",
   "Shift+D cycles": "Shift+D bergiliran",
   "Earlier settings": "Pengaturan sebelumnya",
-  "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "Meja cahaya: semua yang lain di panggung memudar saat Anda menggambar. Tahan Shift+Q untuk membolak-balik gambar sebelum yang ini.",
+  "Light Table: everything else on the Stage washed out while you draw. Hold {key} to flip through the drawings before this one.": "Meja cahaya: semua yang lain di panggung memudar saat Anda menggambar. Tahan {key} untuk membolak-balik gambar sebelum yang ini.",
   "Edits of paths make point keys at the Playhead": "Suntingan jalur membuat kunci titik di playhead",
 };

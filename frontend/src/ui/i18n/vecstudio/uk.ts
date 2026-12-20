@@ -100,6 +100,6 @@ export const table: Record<string, string> = {
   "Draw Inside": "Малювати всередині",
   "Shift+D cycles": "Shift+D перемикає",
   "Earlier settings": "Попередні налаштування",
-  "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "Світловий стіл: усе інше на сцені блякне, поки ви малюєте. Утримуйте Shift+Q, щоб погортати попередні малюнки.",
+  "Light Table: everything else on the Stage washed out while you draw. Hold {key} to flip through the drawings before this one.": "Світловий стіл: усе інше на сцені блякне, поки ви малюєте. Утримуйте {key}, щоб погортати попередні малюнки.",
   "Edits of paths make point keys at the Playhead": "Редагування контурів створює ключі точок на вказівнику відтворення",
 };

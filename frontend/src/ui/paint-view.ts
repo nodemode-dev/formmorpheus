@@ -66,7 +66,7 @@ import { ROLL_NAME, brushScale } from '../paint/feel';
 import type { BarrelAction } from '../paint/pen-arbiter';
 import { hoverPreviewOff, pencilRoll } from '../platform/ipad-pencil';
 import { setPressureGamma } from '../paint/dynamics';
-import type { Command, Commands } from './commands';
+import { formatKeys, type Command, type Commands } from './commands';
 import { decodeTiff } from '../media/tiff-decode';
 import { decodeTga } from '../media/tga-decode';
 import { memory } from '../platform/ipad-memory';
@@ -125,8 +125,8 @@ const TEMPLATE = `<div class="fm-paint" hidden>
   <div class="fm-paint-slider" data-s="size" title="Brush size ([ and ])"><div class="fm-paint-slider-fill"></div><div class="fm-paint-slider-thumb"></div></div>
   <div class="fm-paint-slider" data-s="opacity" title="Brush opacity"><div class="fm-paint-slider-fill"></div><div class="fm-paint-slider-thumb"></div></div>
   <div class="fm-paint-slider fm-paint-slider-short" data-s="strength" title="Smudge strength" hidden><div class="fm-paint-slider-fill"></div><div class="fm-paint-slider-thumb"></div></div>
-  <button class="fm-paint-side-btn" type="button" data-a="undo" title="Undo (Ctrl or Cmd+Z, two-finger tap)">${icon('undo', 18)}</button>
-  <button class="fm-paint-side-btn" type="button" data-a="redo" title="Redo (Shift+Ctrl or Cmd+Z, three-finger tap)">${icon('redo', 18)}</button>
+  <button class="fm-paint-side-btn" type="button" data-a="undo" title="Undo (${formatKeys('Mod+Z')}, two-finger tap)">${icon('undo', 18)}</button>
+  <button class="fm-paint-side-btn" type="button" data-a="redo" title="Redo (${formatKeys('Shift+Mod+Z')}, three-finger tap)">${icon('redo', 18)}</button>
 </div>
 <div class="fm-paint-hud" hidden title="Tap + to store this value, tap a marker to recall it, hold a marker to store here. Drag sideways, or hold Alt, for fine control."><div class="fm-paint-hud-title"></div><canvas class="fm-paint-hud-dot" width="320" height="112"></canvas>
   <div class="fm-paint-hud-mem"><button type="button" class="fm-paint-hud-btn" data-h="minus" title="Reset the marker at this value" aria-label="Reset marker"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7h8"/></svg></button><span class="fm-paint-hud-hint">Markers</span><button type="button" class="fm-paint-hud-btn" data-h="plus" title="Store this value in the next marker" aria-label="Store in a marker"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7h8M7 3v8"/></svg></button></div>

@@ -100,6 +100,6 @@ export const table: Record<string, string> = {
   "Draw Inside": "Σχεδίαση μέσα",
   "Shift+D cycles": "Το Shift+D εναλλάσσει",
   "Earlier settings": "Προηγούμενες ρυθμίσεις",
-  "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "Φωτεινό τραπέζι: όλα τα άλλα στη Σκηνή ξεθωριάζουν όσο σχεδιάζετε. Κρατήστε πατημένο το Shift+Q για να ξεφυλλίσετε τα προηγούμενα σχέδια.",
+  "Light Table: everything else on the Stage washed out while you draw. Hold {key} to flip through the drawings before this one.": "Φωτεινό τραπέζι: όλα τα άλλα στη Σκηνή ξεθωριάζουν όσο σχεδιάζετε. Κρατήστε πατημένο το {key} για να ξεφυλλίσετε τα προηγούμενα σχέδια.",
   "Edits of paths make point keys at the Playhead": "Οι αλλαγές σε διαδρομές δημιουργούν κλειδιά σημείων στην κεφαλή αναπαραγωγής",
 };

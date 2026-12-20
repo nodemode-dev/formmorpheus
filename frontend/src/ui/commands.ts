@@ -56,16 +56,44 @@ export function canonCombo(combo: string): string {
 
 /** Glyphs for the Apple menu style. */
 const GLYPHS: Record<string, string> = {
-  Mod: '⌘', Shift: '⇧', Alt: '⌥', Backspace: '⌫', Delete: '⌦', Enter: '↩',
+  Mod: '⌘', Ctrl: '⌃', Shift: '⇧', Alt: '⌥', Backspace: '⌫', Delete: '⌦', Enter: '↩',
   Up: '↑', Down: '↓', Left: '←', Right: '→', Escape: 'Esc',
 };
 
+let keyLabel: ((combo: string) => string | null) | null = null;
+const shownAs = new Map<string, () => string>(), modsShown = new Map<string, () => string>();
+
+/** The library's shortcut formatter (`keyLabel`), handed over by the Vector Studio's kit host once the kit is installed;
+ *  null from it means FormMorpheus's own English form. */
+export function setKeyLabel(fn: ((combo: string) => string | null) | null): void { keyLabel = fn; }
+
+function written(combo: string): string {
+  const parts = combo.endsWith('++') ? [...combo.slice(0, -2).split('+'), '+'] : combo.split('+');
+  const key = parts[parts.length - 1];
+  return keyLabel?.([...parts.slice(0, -1), isMac ? GLYPHS[key] ?? key : key].join('+'))
+    ?? (isMac ? parts.map((p) => GLYPHS[p] ?? p).join('') : parts.map((p) => (p === 'Mod' ? 'Ctrl' : p)).join('+'));
+}
+
 /** Renders a combo for display; a combo ending in '++' means the plus key itself. */
 export function formatKeys(combo: string): string {
-  const parts = combo.endsWith('++') ? [...combo.slice(0, -2).split('+'), '+'] : combo.split('+');
-  if (isMac) return parts.map((p) => GLYPHS[p] ?? p).join('');
-  return parts.map((p) => (p === 'Mod' ? 'Ctrl' : p)).join('+');
+  const text = written(combo);
+  if (combo.length > 1 && combo.includes('+') && !shownAs.has(text)) shownAs.set(text, () => formatKeys(combo));
+  return text;
 }
+
+/** One modifier as `formatKeys` writes it: Ctrl, Strg or the Command glyph. */
+export function modifierLabel(mod: 'Mod' | 'Ctrl' | 'Alt' | 'Shift'): string {
+  const s = written(`${mod}+X`), text = s.slice(0, s.endsWith('+X') ? -2 : -1);
+  if (!modsShown.has(text)) modsShown.set(text, () => modifierLabel(mod));
+  return text;
+}
+
+/** A modifier text `modifierLabel` wrote (in any language), written again for now; only for a keycap, since a word such
+ *  as Shift is also an ordinary label. */
+export const modifierAgain = (text: string): string | undefined => modsShown.get(text)?.();
+
+/** A shortcut text `formatKeys` wrote (in any language), written again for now. */
+export const keysAgain = (text: string): string | undefined => shownAs.get(text)?.();
 
 export class Commands {
   /** Called after each command runs, for Actions to record it, with its label as it read before running. */

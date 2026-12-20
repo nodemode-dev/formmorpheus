@@ -56,7 +56,7 @@ export const table: Record<string, string> = {
   "OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google and OpenRouter need a key of your own. Ollama and LM Studio run on your computer or your network; give the address where one answers. Your own provider is any server that speaks the OpenAI chat completions protocol.": "OpenCode、OpenCode Go、Anthropic、OpenAI、xAI、Google 和 OpenRouter 需要你自己的金鑰。Ollama 和 LM Studio 在你的電腦或網路上執行；請填入其中一個回應的位址。自己的供應商可以是任何支援 OpenAI chat completions 協定的伺服器。",
   "Stopped after the most steps one question may take; ask again to go on.": "已達單一問題允許的最多步驟而停止；請再問一次以繼續。",
   "{n} models: pick one in Model.": "{n} 個模型：請在模型中選取一個。",
-  "The menu bar could not be built; every command is still in Search Commands (Cmd+K).": "無法建立選單列；所有命令仍可在搜尋命令（Cmd+K）中找到。",
+  "The menu bar could not be built; every command is still in Search Commands ({key}).": "無法建立選單列；所有命令仍可在搜尋命令（{key}）中找到。",
   "Allow this app to run commands in Termux (Android settings, Apps, this app, Permissions, Additional permissions, Run commands in Termux environment).": "允許此 App 在 Termux 中執行命令（Android 設定，應用程式，此 App，權限，其他權限，Run commands in Termux environment）。",
   "In Termux, add the line allow-external-apps=true to ~/.termux/termux.properties, then run termux-reload-settings.": "在 Termux 中，將 allow-external-apps=true 這一行加入 ~/.termux/termux.properties，然後執行 termux-reload-settings。",
   "Termux is not installed.": "未安裝 Termux。",

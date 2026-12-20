@@ -1,5 +1,6 @@
 // Perform mode UI: shared settings, the Stage banner and the Modifications popover.
 import type { Engine } from '../engine/engine';
+import { formatKeys } from './commands';
 import { el, q, setClass, setHidden, setStyleVar, setText } from './dom';
 import { Popover } from './popover';
 import { t } from './i18n';
@@ -147,7 +148,7 @@ class ModsPopover {
     const punch = el<HTMLButtonElement>('<button class="fm-kc-toggle fm-pf-punch" type="button" role="switch" aria-checked="false"><span class="fm-kc-tlabel">Punch in and out: record only inside the loop range</span><span class="fm-kc-switch"></span></button>');
     punch.addEventListener('click', () => perform.set({ punch: !perform.punch }));
     const retake = el<HTMLButtonElement>('<button class="fm-pf-retake" type="button"></button>');
-    setText(retake, 'Retake (Shift+R): undo the last take');
+    setText(retake, tf('Retake ({key}): undo the last take', { key: formatKeys('Shift+R') }));
     retake.addEventListener('click', () => { if (this.engine) perform.retake(this.engine); this.sync(); });
     this.punch = punch;
     this.retake = retake;

@@ -1,4 +1,5 @@
 import '../styles/tutorials.css';
+import { formatKeys } from './commands';
 import { Dialog } from './dialogs';
 import { el, q, setClass, setHidden, setText } from './dom';
 import { HelpView } from './help-view';
@@ -24,9 +25,6 @@ const GETTING_STARTED: ReadonlyArray<readonly [string, string]> = [
 const KEYS: ReadonlyArray<readonly [string, string]> = [
   ['Mod+N', 'New Movie'], ['Mod+E', 'Export'], ['Mod+W', 'Close Movie'], ['Mod+Z', 'Undo'], ['Shift+Mod+T', 'New Track'], ['F1', 'The manual'],
 ];
-
-const mod = (): string => (/Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd' : 'Ctrl');
-const keyText = (k: string): string => k.replace('Mod', mod());
 
 interface Saved { name: string; path: string; modified: number; size: number; text: string }
 
@@ -243,7 +241,7 @@ export class HelpCenter extends Dialog {
     p.appendChild(this.head('Keyboard shortcuts'));
     const dl = el('<dl class="fm-hc-keys"></dl>');
     for (const [k, what] of KEYS) {
-      const dt = el('<dt></dt>'); dt.textContent = keyText(k);
+      const dt = el('<dt></dt>'); dt.textContent = formatKeys(k);
       const dd = el('<dd></dd>'); setText(dd, what);
       dl.append(dt, dd);
     }

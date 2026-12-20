@@ -7,6 +7,30 @@ Last updated: 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the v
 
 ---
 
+## 0.93.0 · Every shortcut FormMorpheus writes comes from the library's keyLabel: Strg in German, the symbols on a Mac
+
+- refers-to: ui/commands.ts :: `setKeyLabel`, `formatKeys`, `modifierLabel`, `keysAgain`, `modifierAgain`; ui/vec-studio/kit-host.ts :: `setKeyLabel(keyLabel)`, `vectorLanguageReady`; app/app.ts :: `appLanguageReady`; main.ts; ui/i18n.ts :: `tp`, `groupText`, `holdsKeys`, `capAgain`, `knownAt`; ui/key-layout.ts :: `capsOf`; ui/paint-view.ts (Undo, Redo); dock-adapter.ts :: `chordLabel`; ui/help-center.ts (Keyboard shortcuts); ui/home.ts (keycaps); ui/timeline.ts (loop toast); ui/perform-ui.ts (Retake); ui/flip-xsheet.ts (footer); app/app.ts (menu bar notice); i18n tables: the Undo, Redo, loop, Light Table, Retake, menu bar and exposure sheet rows
+- kind: fix (the coordinator, from the 0.3.1 findings: "(Ctrl+Z)" in the paint view is FormMorpheus's own)
+- logged: 2026-12-19
+
+**What it was.** FormMorpheus wrote shortcuts three ways: `formatKeys` (English Ctrl, Apple glyphs on a Mac), hand-written English in titles and sentences ("Undo (Ctrl or Cmd+Z, two-finger tap)", "Alt+I and Alt+O", "Cmd+K" also on Windows, "Hold Shift+Q"), and per-language rows that spelled the keys again, half of them in English ("Shift+R" in Czech, "Umschalt+R" in German). The library's `keyLabel` (0.3.1) is the one formatter for the kit's tooltips: Strg, Umschalt, Maj, Maiusc by language, ⌃⌥⇧⌘ in Apple's order on a Mac.
+
+**Now.** `formatKeys` hands every combo to `keyLabel` once the kit host has installed the kit (glyphs for the arrow and edit keys stay FormMorpheus's on a Mac); before that, and in English while the library still holds another language's table during a switch, FormMorpheus's own English form is used. `keyLabel` needs the library's table for the saved language, which loaded only when the Studio opened, so the app now waits for it once before it builds the interface (`appLanguageReady`). `modifierLabel` writes one modifier the same way, for Home's and the shortcuts list's keycaps. Every hand-written shortcut goes through them: sentences that hold keys are templates (`{key}`, `{in}`, `{out}`, `{alt}`), their rows converted in place in all 27 languages, and the Undo and Redo titles are "Undo ({keys}, two-finger tap)" with the gesture as its own row.
+
+**A language change.** Titles and text are built in the language of the moment and the page translator keeps them in step: `formatKeys` remembers which combo each text it wrote came from, and the translator writes a remembered shortcut again for the new language, whole or as one part of a trailing "(...)" group split at commas, English included, and keeps such text recorded even while it reads the same. A bare modifier (Shift, Alt) is rewritten only on a keycap (`kbd`), since Hue shift's short label is also "Shift". When the library's table arrives after the language does, the kit host's `onVectorText` asks for the same pass again.
+
+**Kept.** Hints that name a modifier for a mouse or pen action ("Shift: keep proportions", "Hold Ctrl and turn the wheel", "Alt+click a layer") stay whole translated sentences: they say which key to hold, not a shortcut, and each language's row already names its own key.
+
+## 0.93.0 · The pin moves to formvector 0.3.1; FormMorpheus's stand-ins for what it lacked are gone
+
+- refers-to: frontend/formvector.json; NOTICE.md; THIRD-PARTY-NOTICES.txt; ui/i18n/vecstudio4/*.ts; engine/formvector-adapter.ts :: `carryKeys`
+- kind: build, removal
+- logged: 2026-12-19
+
+**The pin.** formvector 0.3.1 (sha256 cc48d3a1..., 230 files, source d558a82) carries the seven findings from this release: flyouts, the hidden-tools menu and the floating rail's dock target on the rail's side in right to left; the canvas readouts as templates; rows for the swatch kinds and default swatch names; the Layers panel's rows, search and rename through `t`; the point map fixed for Smooth Lines on erased, split and welded strokes; `keyLabel`; segment tabs on one line.
+
+**Removed.** The `vecstudio4` rows for process, global process, spot, [None] and [Registration]: the library has the same words in every language now (compared row by row, all 27 equal), so only the paste message is left in the pack. The nearest-segment fallback in `carryKeys`, which put an added point on the closest old segment when the library's sources missed: 0.3.1's sources are right, so an added point is the weighted sum of its sources again. Replayed: a path through Add and Delete Anchor Point, and a brush stroke through the Stroke Eraser and Smooth Lines, at frames 0, 6 and 12, the keys playing with no jump toward the stroke's far end.
+
 ## 0.93.0 · A new drawing and a new movie are named in the window's language
 
 - refers-to: engine/model.ts :: `setDefaultNames`, `defaultName`; engine/engine.ts :: `insert`; app/app.ts :: `startApp`, the library's adoption (`freeLibraryName`); app/features/my-scenes.ts :: `unnamed`
