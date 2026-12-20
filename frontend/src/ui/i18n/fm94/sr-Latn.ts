@@ -41,4 +41,9 @@ export const table: Record<string, string> = {
   "Edit Objects in the Vector Studio": "Uredi objekte u Vector Studiju",
   "Opens the drawing in the Vector Studio at its Objects panel": "Otvara crtež u Vector Studiju na panelu Objekti",
   "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "Otvara izabrani vektorski crtež u Vector Studiju na panelu Objekti: slojevi, grupe, maske, zaključavanja i redosled.",
+  "Workspace": "Radni prostor",
+  "Canvas Only": "Samo scena",
+  "Save Workspace": "Sačuvaj radni prostor",
+  "Delete Workspace": "Izbriši radni prostor",
+  "Workspace {name} saved.": "Radni prostor {name} je sačuvan.",
 };

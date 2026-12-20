@@ -41,4 +41,9 @@ export const table: Record<string, string> = {
   "Edit Objects in the Vector Studio": "Vector Studio에서 오브젝트 편집",
   "Opens the drawing in the Vector Studio at its Objects panel": "Vector Studio에서 그림을 열고 오브젝트 패널을 표시합니다",
   "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "선택한 벡터 그림을 Vector Studio에서 열고 오브젝트 패널을 표시합니다: 레이어, 그룹, 마스크, 잠금, 순서.",
+  "Workspace": "작업 영역",
+  "Canvas Only": "스테이지만",
+  "Save Workspace": "작업 영역 저장",
+  "Delete Workspace": "작업 영역 삭제",
+  "Workspace {name} saved.": "작업 영역 {name}을(를) 저장했습니다.",
 };

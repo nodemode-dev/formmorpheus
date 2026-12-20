@@ -41,4 +41,9 @@ export const table: Record<string, string> = {
   "Edit Objects in the Vector Studio": "Objektumok szerkesztése a Vector Studióban",
   "Opens the drawing in the Vector Studio at its Objects panel": "Megnyitja a rajzot a Vector Studióban az Objektumok panelnél",
   "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "Megnyitja a kiválasztott vektoros rajzot a Vector Studióban az Objektumok panelnél: rétegek, csoportok, maszkok, zárolások és sorrend.",
+  "Workspace": "Munkaterület",
+  "Canvas Only": "Csak a színpad",
+  "Save Workspace": "Munkaterület mentése",
+  "Delete Workspace": "Munkaterület törlése",
+  "Workspace {name} saved.": "A(z) {name} munkaterület mentve.",
 };

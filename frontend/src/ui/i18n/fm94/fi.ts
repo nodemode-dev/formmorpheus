@@ -42,4 +42,9 @@ export const table: Record<string, string> = {
   "Edit Objects in the Vector Studio": "Muokkaa objekteja Vector Studiossa",
   "Opens the drawing in the Vector Studio at its Objects panel": "Avaa piirroksen Vector Studiossa Objektit-paneelin kohdalta",
   "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "Avaa valitun vektoripiirroksen Vector Studiossa Objektit-paneelin kohdalta: tasot, ryhmät, maskit, lukitukset ja järjestys.",
+  "Workspace": "Työtila",
+  "Canvas Only": "Vain näyttämö",
+  "Save Workspace": "Tallenna työtila",
+  "Delete Workspace": "Poista työtila",
+  "Workspace {name} saved.": "Työtila {name} tallennettu.",
 };

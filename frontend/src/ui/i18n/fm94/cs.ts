@@ -41,4 +41,9 @@ export const table: Record<string, string> = {
   "Edit Objects in the Vector Studio": "Upravit objekty ve Vector Studiu",
   "Opens the drawing in the Vector Studio at its Objects panel": "Otevře kresbu ve Vector Studiu na panelu Objekty",
   "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "Otevře vybranou vektorovou kresbu ve Vector Studiu na panelu Objekty: vrstvy, skupiny, masky, zámky a pořadí.",
+  "Workspace": "Pracovní plocha",
+  "Canvas Only": "Jen scéna",
+  "Save Workspace": "Uložit pracovní plochu",
+  "Delete Workspace": "Smazat pracovní plochu",
+  "Workspace {name} saved.": "Pracovní plocha {name} je uložena.",
 };

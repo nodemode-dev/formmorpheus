@@ -41,4 +41,9 @@ export const table: Record<string, string> = {
   "Edit Objects in the Vector Studio": "تحرير الكائنات في Vector Studio",
   "Opens the drawing in the Vector Studio at its Objects panel": "يفتح الرسم في Vector Studio على لوحة الكائنات",
   "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "يفتح الرسم المتجهي المختار في Vector Studio على لوحة الكائنات: الطبقات والمجموعات والأقنعة والأقفال والترتيب.",
+  "Workspace": "مساحة العمل",
+  "Canvas Only": "المسرح فقط",
+  "Save Workspace": "حفظ مساحة العمل",
+  "Delete Workspace": "حذف مساحة العمل",
+  "Workspace {name} saved.": "تم حفظ مساحة العمل {name}.",
 };

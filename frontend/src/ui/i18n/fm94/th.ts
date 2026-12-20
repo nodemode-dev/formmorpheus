@@ -41,4 +41,9 @@ export const table: Record<string, string> = {
   "Edit Objects in the Vector Studio": "แก้ไขวัตถุใน Vector Studio",
   "Opens the drawing in the Vector Studio at its Objects panel": "เปิดภาพวาดใน Vector Studio ที่แผงวัตถุ",
   "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "เปิดภาพวาดเวกเตอร์ที่เลือกใน Vector Studio ที่แผงวัตถุ: เลเยอร์ กลุ่ม มาสก์ การล็อก และลำดับ",
+  "Workspace": "พื้นที่ทำงาน",
+  "Canvas Only": "เฉพาะเวที",
+  "Save Workspace": "บันทึกพื้นที่ทำงาน",
+  "Delete Workspace": "ลบพื้นที่ทำงาน",
+  "Workspace {name} saved.": "บันทึกพื้นที่ทำงาน {name} แล้ว",
 };

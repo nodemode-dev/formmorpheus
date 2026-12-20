@@ -41,4 +41,9 @@ export const table: Record<string, string> = {
   "Edit Objects in the Vector Studio": "Vector Studio でオブジェクトを編集",
   "Opens the drawing in the Vector Studio at its Objects panel": "描画を Vector Studio で開き、オブジェクトパネルを表示します",
   "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "選択したベクター描画を Vector Studio で開き、オブジェクトパネルを表示します: レイヤー、グループ、マスク、ロック、順序。",
+  "Workspace": "ワークスペース",
+  "Canvas Only": "ステージのみ",
+  "Save Workspace": "ワークスペースを保存",
+  "Delete Workspace": "ワークスペースを削除",
+  "Workspace {name} saved.": "ワークスペース「{name}」を保存しました。",
 };

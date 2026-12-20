@@ -41,4 +41,9 @@ export const table: Record<string, string> = {
   "Edit Objects in the Vector Studio": "在 Vector Studio 中编辑对象",
   "Opens the drawing in the Vector Studio at its Objects panel": "在 Vector Studio 中打开绘图并显示其“对象”面板",
   "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "在 Vector Studio 中打开所选矢量绘图并显示其“对象”面板：图层、编组、蒙版、锁定和顺序。",
+  "Workspace": "工作区",
+  "Canvas Only": "仅舞台",
+  "Save Workspace": "存储工作区",
+  "Delete Workspace": "删除工作区",
+  "Workspace {name} saved.": "工作区“{name}”已存储。",
 };

@@ -53,6 +53,14 @@ The Build panel sits beside the Stage, not over it. Choose View · Build Panel t
 - **Create**: the rows of the Create card: Drawing, Flipbook, Text, Track, shapes, pictures, video and sound to import, Record sound, AI Voice and Subtitles. A row is greyed out when its command is.
 - **Camera**: **Camera mode**, which turns the camera frame on the Stage on; **Camera moves**, ready-made moves with a length of 0.5, 1, 2 or 4 seconds; **Transitions**, the group transitions Crossfade, Dip to Color, Wipe and Push, and Remove Transition; and **Depth**, which sets how much each picture track moves with the camera. See Camera.
 
+### Workspaces
+
+Window, **Workspace** sets how much of the window the Stage gets.
+
+- **Canvas Only** (Tab, with nothing but the Stage in focus) gives the Stage the whole window: the Timeline, the Build panel and the right column go away, and the tools stay. In the Vector Studio its panels sit on the thin icon column at the right edge, each opening as a popup. Tab again, or Canvas Only again, brings back exactly what was there. Tab on a button still moves the keyboard focus.
+- **Default** shows the Timeline, the Build panel, the right column and the Vector Studio's panels, with the Stage and the Timeline divider where it starts.
+- **Save Workspace...** keeps the layout as it is now under a name of your own: which areas show, whether the Studio's tools float, and where the divider sits. Its name then shows in the list; **Delete Workspace** takes the one in use out.
+
 ## Modes
 
 ![The top row of the Timeline: the Theater button, the Movie settings, Multi-select and Camera mode buttons, the Compose, Perform and Keyframe switch, the play controls, the Preview button and the Create button.](img/timeline-top-row.webp)

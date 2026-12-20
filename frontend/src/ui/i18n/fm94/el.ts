@@ -41,4 +41,9 @@ export const table: Record<string, string> = {
   "Edit Objects in the Vector Studio": "Επεξεργασία αντικειμένων στο Vector Studio",
   "Opens the drawing in the Vector Studio at its Objects panel": "Ανοίγει το σχέδιο στο Vector Studio στο πάνελ Αντικείμενα",
   "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "Ανοίγει το επιλεγμένο διανυσματικό σχέδιο στο Vector Studio στο πάνελ Αντικείμενα: επίπεδα, ομάδες, μάσκες, κλειδώματα και σειρά.",
+  "Workspace": "Χώρος εργασίας",
+  "Canvas Only": "Μόνο σκηνή",
+  "Save Workspace": "Αποθήκευση χώρου εργασίας",
+  "Delete Workspace": "Διαγραφή χώρου εργασίας",
+  "Workspace {name} saved.": "Ο χώρος εργασίας {name} αποθηκεύτηκε.",
 };

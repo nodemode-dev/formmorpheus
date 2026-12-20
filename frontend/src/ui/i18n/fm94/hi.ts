@@ -41,4 +41,9 @@ export const table: Record<string, string> = {
   "Edit Objects in the Vector Studio": "Vector Studio में ऑब्जेक्ट संपादित करें",
   "Opens the drawing in the Vector Studio at its Objects panel": "ड्रॉइंग को Vector Studio में उसके ऑब्जेक्ट पैनल पर खोलता है",
   "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "चुनी गई वेक्टर ड्रॉइंग को Vector Studio में उसके ऑब्जेक्ट पैनल पर खोलता है: लेयर, समूह, मास्क, लॉक और क्रम।",
+  "Workspace": "वर्कस्पेस",
+  "Canvas Only": "सिर्फ़ स्टेज",
+  "Save Workspace": "वर्कस्पेस सहेजें",
+  "Delete Workspace": "वर्कस्पेस हटाएँ",
+  "Workspace {name} saved.": "वर्कस्पेस {name} सहेजा गया।",
 };

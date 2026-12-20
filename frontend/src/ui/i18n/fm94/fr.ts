@@ -41,4 +41,9 @@ export const table: Record<string, string> = {
   "Edit Objects in the Vector Studio": "Modifier les objets dans Vector Studio",
   "Opens the drawing in the Vector Studio at its Objects panel": "Ouvre le dessin dans Vector Studio sur son panneau Objets",
   "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "Ouvre le dessin vectoriel choisi dans Vector Studio sur son panneau Objets : calques, groupes, masques, verrous et ordre.",
+  "Workspace": "Espace de travail",
+  "Canvas Only": "Scène seule",
+  "Save Workspace": "Enregistrer l'espace de travail",
+  "Delete Workspace": "Supprimer l'espace de travail",
+  "Workspace {name} saved.": "Espace de travail {name} enregistré.",
 };

@@ -302,6 +302,9 @@ export class VecStudio {
   }
 
   /** The tool rail floating in its own panel, or docked at the Stage's left edge (Window > Float Tools, Dock Tools). */
+  /** Whether the Studio's panel column is open; closed, its panels sit on the thin icon column and open as popups. */
+  get panelsOpen(): boolean { return this.dock.isOpen; }
+  showPanels(on: boolean): void { if (this.dock.isOpen !== on) this.dock.toggle(on); }
   get toolsFloating(): boolean { return this.railDock.floating; }
   floatTools(on: boolean): void { this.railDock.setFloating(on); }
   get editing(): string | null { return this.id; }

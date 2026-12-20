@@ -41,4 +41,9 @@ export const table: Record<string, string> = {
   "Edit Objects in the Vector Studio": "Sửa đối tượng trong Vector Studio",
   "Opens the drawing in the Vector Studio at its Objects panel": "Mở bản vẽ trong Vector Studio tại bảng Đối tượng",
   "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "Mở bản vẽ vector đã chọn trong Vector Studio tại bảng Đối tượng: lớp, nhóm, mặt nạ, khóa và thứ tự.",
+  "Workspace": "Không gian làm việc",
+  "Canvas Only": "Chỉ sân khấu",
+  "Save Workspace": "Lưu không gian làm việc",
+  "Delete Workspace": "Xóa không gian làm việc",
+  "Workspace {name} saved.": "Đã lưu không gian làm việc {name}.",
 };

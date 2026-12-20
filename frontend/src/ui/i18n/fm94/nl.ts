@@ -42,4 +42,9 @@ export const table: Record<string, string> = {
   "Edit Objects in the Vector Studio": "Objecten bewerken in Vector Studio",
   "Opens the drawing in the Vector Studio at its Objects panel": "Opent de tekening in Vector Studio bij het paneel Objecten",
   "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "Opent de gekozen vectortekening in Vector Studio bij het paneel Objecten: lagen, groepen, maskers, vergrendelingen en volgorde.",
+  "Workspace": "Werkruimte",
+  "Canvas Only": "Alleen podium",
+  "Save Workspace": "Werkruimte opslaan",
+  "Delete Workspace": "Werkruimte verwijderen",
+  "Workspace {name} saved.": "Werkruimte {name} opgeslagen.",
 };

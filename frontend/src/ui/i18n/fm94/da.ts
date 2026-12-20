@@ -42,4 +42,9 @@ export const table: Record<string, string> = {
   "Edit Objects in the Vector Studio": "Redigér objekter i Vector Studio",
   "Opens the drawing in the Vector Studio at its Objects panel": "Åbner tegningen i Vector Studio ved panelet Objekter",
   "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "Åbner den valgte vektortegning i Vector Studio ved panelet Objekter: lag, grupper, masker, låse og rækkefølge.",
+  "Workspace": "Arbejdsområde",
+  "Canvas Only": "Kun scene",
+  "Save Workspace": "Gem arbejdsområde",
+  "Delete Workspace": "Slet arbejdsområde",
+  "Workspace {name} saved.": "Arbejdsområdet {name} er gemt.",
 };
