@@ -12,6 +12,8 @@ export interface SizerOptions {
   min: number;
   max: () => number;
   label: string;
+  /** Where the handle goes, when that is not `panel` (a scrolling panel, whose own edge would scroll with it). */
+  mount?: HTMLElement;
 }
 
 const rtl = (): boolean => document.documentElement.dir === 'rtl';
@@ -51,6 +53,6 @@ export function attachSizer(o: SizerOptions): HTMLElement {
     o.host.style.removeProperty(o.name);
     try { localStorage.removeItem(o.store); } catch { /* nothing kept */ }
   });
-  o.panel.append(handle);
+  (o.mount ?? o.panel).append(handle);
   return handle;
 }
