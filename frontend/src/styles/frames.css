@@ -2,7 +2,7 @@
    the Library in a column at the inline end, and the frame grid under the Stage in place of the Dream Timeline.
    The arrangement is one grid change on the main area; the Stage refits once. */
 .cv-main.fm-main {
-  --fm-fr-tools-w: calc(var(--space-8) + var(--space-3));
+  --fm-fr-tools-w: calc(var(--space-2) + var(--space-8) + var(--space-5));
   --fm-fr-dock-w: min(calc(var(--space-8) * 8), 30vw);
 }
 .cv-main.fm-main > .fm-fr-tools,
@@ -137,8 +137,11 @@
   flex-direction: column;
   align-items: center;
   gap: var(--space-1);
+  box-sizing: border-box;
+  width: calc(var(--fm-fr-tools-w) - var(--space-2));
   padding: var(--space-2) 0;
-  margin: var(--space-2) 0 0 var(--space-2);
+  margin: var(--space-2) 0 0;
+  margin-inline-start: var(--space-2);
   border-radius: var(--radius-lg);
   background: var(--surface-1);
   box-shadow: inset 0 0 0 1px var(--border-color);

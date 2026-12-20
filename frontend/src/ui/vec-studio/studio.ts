@@ -78,6 +78,8 @@ export class VecStudio {
   readonly lib = new VEngine();
   private readonly wrap: HTMLElement;
   private readonly root: HTMLElement;
+  /** The rail's docked spot: the main area's tools column, where Frames and Dream keep their own tools. */
+  private readonly side = el('<div class="fm-vs fm-vs-side" hidden></div>');
   private readonly stageEl: HTMLElement;
   private readonly stage: Stage;
   private readonly railDock: RailDock;
@@ -126,11 +128,13 @@ export class VecStudio {
 <aside class="cv-rail fm-vs-rail" aria-label="${t('Vector tools')}"><div class="fm-vs-rail-head"><span class="fm-vs-rail-grip" title="${t('Float Tools')}" aria-hidden="true">${icon('grip', 14)}</span><button class="cv-rail-toggle" type="button" data-cmd="tool-columns" title="${t('One or two columns of tools')}" aria-label="${t('One or two columns of tools')}">${icon('chevronRight', 14)}</button><span class="fm-vs-rail-title">${t('Tools')}</span><button class="cv-float-dock fm-vs-rail-dock" type="button" title="${t('Dock Tools')}" aria-label="${t('Dock Tools')}" hidden>${icon('pin', 14)}</button></div><div class="fm-vs-rail-scroll"><div class="cv-rail-tools cv-menu-list"></div><div class="cv-menu-more" aria-hidden="true"><svg viewBox="0 0 12 8"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div><div class="cv-colors"></div><div class="cv-rail-modes"><button class="cv-tool cv-mode-btn" type="button" data-cmd="draw-mode" aria-label="${t('Drawing mode')}"></button></div></aside>
 </div>`);
     this.wrap.appendChild(this.root);
+    (this.wrap.parentElement ?? this.wrap).appendChild(this.side);
+    this.side.appendChild(q(this.root, '.fm-vs-rail'));
     this.anim = q(this.root, '.fm-vs-anim');
     this.lib.setView({ rulers: false, guides: false, artboards: false, grid: false });
     this.stage = new Stage(this.stageEl, this.lib, this.stageHost());
-    new Rail(q(this.root, '.fm-vs-rail'), this.lib);
-    this.railDock = new RailDock(q(this.root, '.fm-vs-rail'), this.wrap);
+    new Rail(q(this.side, '.fm-vs-rail'), this.lib);
+    this.railDock = new RailDock(q(this.side, '.fm-vs-rail'), this.wrap);
     this.options = new OptionsBar(q(this.root, '.cv-options'), this.lib);
     const editor = new TextEditor(this.stageEl, this.lib);
     typing.editor = editor;
@@ -141,13 +145,15 @@ export class VecStudio {
     this.root.appendChild(this.dock.root);
     this.dock.mount();
     this.panels();
-    this.root.addEventListener('cv-pick-color', (ev) => {
-      const slot = (ev as CustomEvent<'fill' | 'stroke'>).detail, e = this.lib;
-      e.setActiveSlot(slot);
-      const cur = slot === 'fill' ? e.fillPaint : e.strokePaint, start = cur.type === 'color' ? cur.color : cur.type === 'gradient' ? cur.gradient.stops[0].color : { kind: 'rgb' as const, r: 0, g: 0, b: 0 };
-      void this.picker.pick(start).then((c) => { if (c) e.setActivePaint(solid(c)); });
-    });
-    this.root.addEventListener('cv-paint-kind', (ev) => this.paintKind((ev as CustomEvent<string>).detail));
+    for (const at of [this.root, this.side]) {
+      at.addEventListener('cv-pick-color', (ev) => {
+        const slot = (ev as CustomEvent<'fill' | 'stroke'>).detail, e = this.lib;
+        e.setActiveSlot(slot);
+        const cur = slot === 'fill' ? e.fillPaint : e.strokePaint, start = cur.type === 'color' ? cur.color : cur.type === 'gradient' ? cur.gradient.stops[0].color : { kind: 'rgb' as const, r: 0, g: 0, b: 0 };
+        void this.picker.pick(start).then((c) => { if (c) e.setActivePaint(solid(c)); });
+      });
+      at.addEventListener('cv-paint-kind', (ev) => this.paintKind((ev as CustomEvent<string>).detail));
+    }
     this.anim.addEventListener('click', (e) => this.animClick(e));
     for (const [v, field] of [['oback', 'backFrames'], ['ofore', 'foreFrames']] as const) {
       q<HTMLSelectElement>(this.anim, `[data-v="${v}"]`).addEventListener('change', (e) => {
@@ -255,6 +261,7 @@ export class VecStudio {
     }
     if (tool) this.setTool(tool);
     setHidden(this.root, false);
+    setHidden(this.side, false);
     setHidden(this.stageEl, false);
     setClass(this.wrap, 'is-vs-open', true);
     setClass(this.wrap, 'is-vec-docked', true);
@@ -275,6 +282,7 @@ export class VecStudio {
     this.host.skip(null);
     this.skins.clear();
     setHidden(this.root, true);
+    setHidden(this.side, true);
     setHidden(this.stageEl, true);
     setClass(this.wrap, 'is-vs-open', false);
     setClass(this.wrap, 'is-vec-docked', false);
@@ -455,7 +463,13 @@ export class VecStudio {
     if (mod) return;
     const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     if (arrows[e.key] && this.lib.hasSelection) { const [dx, dy] = arrows[e.key], k = e.shiftKey ? 10 : 1; this.lib.transform([1, 0, 0, 1, dx * k, dy * k], { name: 'Nudge' }); stop(); return; }
-    if (e.key === 'Escape') { stop(); if (this.stage.busy) this.stage.cancelTool(); else this.close(); return; }
+    if (e.key === 'Escape') {
+      stop();
+      if (this.stage.busy) this.stage.cancelTool();
+      else if (this.lib.current?.isolation) this.lib.isolate(null);
+      else { this.stage.cancelTool(); if (this.lib.hasSelection) this.lib.deselect(); }
+      return;
+    }
     if (e.key === 'Enter') { stop(); this.close(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { if (this.lib.hasSelection) { this.lib.deleteSelection(); stop(); } return; }
     if (e.key === 'F7' || e.key === 'F6') { this.host.newDrawing(e.key === 'F6'); stop(); return; }

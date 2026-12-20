@@ -2,13 +2,17 @@
    laid around the Stage while a Vector drawing is open. The Stage area makes room: the bars along the top, the rail
    down the left, the drawing panels down the right. The rules for the rail, the option bar and the panels follow
    FormPath's own so the two apps look the same. */
-.fm-stage-wrap { --fm-vec-row-h: calc(var(--ctl-sm) + var(--space-1) * 2 + 2px); --fm-vs-rail-w: 52px; --fm-vs-top-h: calc(var(--fm-vec-row-h) * 2); --fm-vec-dock-w: 264px; --cv-chip: 26px; }
-.fm-stage-wrap.is-vs-open { position: relative; padding-top: calc(var(--fm-vs-top-h) + var(--space-1)); padding-inline-start: calc(var(--fm-vs-rail-w) + var(--space-1)); }
+.fm-stage-wrap { --fm-vec-row-h: calc(var(--ctl-sm) + var(--space-1) * 2 + 2px); --fm-vs-top-h: calc(var(--fm-vec-row-h) * 2); --fm-vec-dock-w: 264px; --cv-chip: 26px; }
+.fm-stage-wrap.is-vs-open { position: relative; padding-top: calc(var(--fm-vs-top-h) + var(--space-1)); padding-inline-start: var(--space-1); }
 .fm-stage-wrap.is-vs-open:not(.vec-dock-off) { padding-inline-end: calc(var(--fm-vec-dock-w) + var(--space-1)); }
 .fm-stage-wrap.is-vs-open .fm-stage-box, .fm-stage-wrap.is-vs-open .fm-shtool { display: none; }
 .fm-stage-wrap.is-vs-open .fm-tc-bar { z-index: var(--z-selected); }
-.cv-main.fm-main:has(> .fm-stage-wrap.is-vs-open) { --fm-fr-tools-w: 0px; }
+.cv-main.fm-main:has(> .fm-stage-wrap.is-vs-open.vs-tools-two) { --fm-fr-tools-w: calc(var(--space-2) + 84px); }
+.cv-main.fm-main:has(> .fm-stage-wrap.is-vs-open.vs-tools-float) { --fm-fr-tools-w: 0px; }
 .cv-main.fm-main:has(> .fm-stage-wrap.is-vs-open) > .fm-fr-tools { display: none; }
+.cv-main.fm-main > .fm-vs.fm-vs-side { position: relative; inset: auto; z-index: auto; grid-row: 1; grid-column: 1; min-width: 0; min-height: 0; }
+.cv-main.fm-main > .fm-vs.fm-vs-side[hidden] { display: none; }
+.fm-vs-side > .fm-vs-rail:not(.is-floating) { inset-block: var(--space-2) 0; inset-inline-start: var(--space-2); border-right: 0; border-radius: var(--radius-lg); box-shadow: inset 0 0 0 1px var(--border-color); }
 
 .fm-vs { position: absolute; inset: 0; z-index: var(--z-selected); pointer-events: none; }
 .fm-vs[hidden], .fm-vs-stage[hidden] { display: none; }
@@ -55,8 +59,6 @@
 .fm-vs .fm-vs-rail[data-cols="2"] .cv-rail-tools { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-content: start; }
 .fm-vs .fm-vs-rail[data-cols="2"] .cv-rail-sep, .fm-vs .fm-vs-rail[data-cols="2"] .cv-rail-more { grid-column: 1 / -1; }
 .fm-vs .fm-vs-rail[data-cols="2"] .cv-menu-more { width: 56px; margin-left: -28px; }
-.fm-stage-wrap.vs-tools-two { --fm-vs-rail-w: 84px; }
-.fm-stage-wrap.vs-tools-float { --fm-vs-rail-w: 0px; }
 /* the rail's head: the grip and FormPath's one-or-two-columns chevron; floating, it is the panel's title bar */
 .fm-vs .fm-vs-rail-head { display: flex; align-items: center; justify-content: center; gap: 2px; flex: none; align-self: stretch; height: 22px; margin-bottom: 2px; }
 .fm-vs .fm-vs-rail-head .cv-rail-toggle { width: 26px; margin: 0; }

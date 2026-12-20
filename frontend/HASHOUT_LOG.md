@@ -7,6 +7,24 @@ Last updated: 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the v
 
 ---
 
+## 0.93.0 · The Studio's rail takes the tools column's spot: nothing moves when it opens
+
+- refers-to: ui/vec-studio/studio.ts :: `side`, constructor, `open`, `close`; styles/vec-studio.css :: `.fm-vs-side`, `.cv-main.fm-main:has(...)`; styles/frames.css :: `--fm-fr-tools-w`, `.fm-fr-tools`
+- kind: fix (the owner: the rail should line up with the Timeline's 8 px gutter, and opening the Studio with Build open must not move Build or leave an empty strip)
+- logged: 2026-12-19
+
+**Cause.** In 0.92.0 the rail lived inside the Stage area (absolute in `.fm-vs`, the Stage padded by its width) and the main grid's tools column was set to 0 while the Studio was open. Measured at 1470x956: in Frames the rail sat at x 0 while the frame grid starts at x 8; with Build open, Build jumped from x 52 to x 8 on open and back on Done; Dream the same.
+
+**Fix.** The rail element is moved once, at construction, into `.fm-vs.fm-vs-side`, a child of the main grid in row 1, column 1, the tools column's own cell. While the Studio is open the Frames and Dream tools are hidden and the rail shows in their place, styled as that column (8 px from the edge and the top, the same rounded box). The column is the rail's width: `--fm-fr-tools-w` is 8 px plus 52 px, so the Frames and Dream tools column is now 52 px wide too (its 36 px buttons centred), the two swap in one frame and the Stage, Build and the Timeline keep their places. Two columns widen the cell to 8 plus 84 px; floating sets it to 0 (both are the person's own moves). The Stage area's start padding is only its 4 px now. Measured after, at 1470x956 at scale 2: rail at x 8 (frame grid x 8, Dream Timeline host x 0 with its 8 px padding), Build at x 68 closed and open, Stage at the same rect closed and open, in Frames, Frames with Build and Dream; with the CPU throttled 4x, sampled every frame while opening, each case has exactly two states (before, after) with no frame between. The floating rail's dock target is the cell's rect. `cv-pick-color` and `cv-paint-kind` are heard on the cell too, since the rail no longer sits inside `.fm-vs`'s root.
+
+## 0.93.0 · Escape never closes the Vector Studio
+
+- refers-to: ui/vec-studio/studio.ts :: `key` (Escape)
+- kind: fix (the owner: Escape closed the Studio in the middle of work)
+- logged: 2026-12-19
+
+Escape steps back one thing at a time, as in FormPath: a drag in progress is cancelled (`cancelTool`); else an isolated group is left (`isolate(null)`); else the tool's pending state is dropped and the selection cleared. Tools that keep a half-made thing between presses (the Pen's open path, the Type tools' field) take Escape first through `toolKeydown` and the text editor. Only Done and Enter close the Studio. The floating tool panel (`rail-dock.ts`) has no Escape handler and none of the app's closes it.
+
 ## 0.92.0 · The Vector Studio is FormPath's toolbar, option bar and panels, from formvector
 
 - refers-to: ui/vec-studio/studio.ts :: `VecStudio`, `StudioHost`, `TOOL_OF`, `key`, `underlay`, `shapeOp`; ui/vec-studio/stage.ts :: `StageHost`, `syncView`, `forwardView`, `pointer`; ui/vec-studio/rail.ts, options.ts, tool-groups.ts; ui/vec-studio/coherence.ts :: `fitOf`; ui/vec-studio/panels/color.ts, layers.ts, kit.ts, color-picker.ts; ui/vec-studio/form-dialog.ts, text-editor.ts, color-sampler.ts, palette.ts; ui/vec-studio/lib.ts :: `vicon`, `comboOfTool`; ui/vec-studio/strings.ts; ui/i18n.ts :: `load`, `LATE_PACKS` (`vecstudio`); ui/i18n/vecstudio/*; styles/vec-studio.css
