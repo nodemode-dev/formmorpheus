@@ -7,7 +7,7 @@ import { end, locate } from '../engine/model';
 import * as ops from '../engine/ops';
 import { timecode } from '../engine/time';
 import type { Command } from './commands';
-import { t } from './i18n';
+import { onLanguage, t } from './i18n';
 
 /** True when the person asked their system for less motion. */
 export const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -363,6 +363,7 @@ export function installA11y(engine: Engine): void {
       if (say && engine.selection.content.length) announce(d);
     }, 120);
   };
+  onLanguage(() => { delete skip.dataset.mode; syncInert(); update(false); });
   engine.on('selection', () => update(true));
   engine.on('movie', () => update(true));
   update(false);

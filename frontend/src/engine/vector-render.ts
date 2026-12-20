@@ -5,6 +5,7 @@ import { visualBounds } from '@formai/vector/engine/bounds';
 import { isEmptyRect } from '@formai/vector/engine/geometry';
 import { hitTest } from '@formai/vector/engine/hit';
 import { renderNodes, type RenderContext } from '@formai/vector/engine/render';
+import { enableLineBoil, setBoilFrame } from '@formai/vector/extras/styles/kinds';
 import type { Doc, LayerNode, VNode } from '@formai/vector/engine/types';
 import { srcFrame } from './retime';
 import type { Content, Movie } from './types';
@@ -30,6 +31,8 @@ export function drawingAt(c: Content, local: number): DrawingAt | null {
   const layers = recolorLayers(poseLayers(c.vec.frames[i].layers, t), c.vec.swatches, swatches);
   return { vec: c.vec, index: i, t, layers };
 }
+
+enableLineBoil(true);
 
 const docs = new WeakMap<LayerNode[], { vec: VectorDoc; doc: Doc }>();
 
@@ -85,7 +88,9 @@ export function drawLayers(ctx: Ctx, vec: VectorDoc, layers: LayerNode[], opts: 
 /** Draws what block `c` shows at its own local frame `local`. */
 export function drawVector(ctx: Ctx, c: Content, local: number, movie?: Movie): void {
   const at = drawingAt(c, local);
-  if (at) drawLayers(ctx, at.vec, at.layers, { movie });
+  if (!at) return;
+  setBoilFrame(local);
+  drawLayers(ctx, at.vec, at.layers, { movie });
 }
 
 const boxes = new WeakMap<LayerNode[], Box4 | null>();

@@ -41,7 +41,6 @@ import type { BoardView } from '../../ui/board-view';
 import type { ShapeTool } from '../../ui/shape-stage';
 import type { ShapeOp } from '../../ui/vec-studio/studio';
 import { PopupMenu, type MenuItem } from '../../ui/menu';
-import { vecObjects } from '../../ui/vector-objects-state';
 import { effectMenu } from './effect-add';
 import { keyChosen } from '../../ui/key-state';
 import { promptName } from '../../ui/dialogs';
@@ -1016,8 +1015,6 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       if (c) saveClipOf(c.id, c.name);
     },
   };
-  const objMenu = new PopupMenu(commands, null, true);
-  objMenu.onClose = () => { setTimeout(() => { vecObjects.target = null; }, 0); };
   dock.hooks = {
     libMenu: (id, x, y) => { menuItem = id; libMenu.openAt(x, y); },
     useItem: (id) => useItem(id),
@@ -1029,13 +1026,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       return id && r ? { id, kind: r.kind } : null;
     },
     readOnly: () => main.classList.contains('is-sch'),
-    objMenu: (content, obj, x, y, group) => {
-      vecObjects.target = { content, obj };
-      objMenu.setItems(obj
-        ? ['vobj-rename', 'vobj-clip', 'vobj-hide', 'vobj-lock', '-', 'vobj-up', 'vobj-down', 'vobj-out', ...(group ? ['vobj-ungroup'] : ['vobj-move-here']), 'vobj-group', '-', 'vobj-new-layer', 'vobj-new-group', '-', 'vobj-delete']
-        : ['vobj-move-here', '-', 'vobj-new-layer', 'vobj-new-group']);
-      objMenu.openAt(x, y);
-    },
+    vectorObjects: (id) => { engine.select([id]); commands.run('vector-objects'); },
   };
   layers.hooks = {
     layerMenu: (id, x, y, inner) => {

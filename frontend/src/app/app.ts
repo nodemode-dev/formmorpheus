@@ -115,6 +115,7 @@ import { installSceneStrip } from './features/scene-strip';
 import { installDepth } from './features/depth';
 import { installWalkTo } from './features/walk-to';
 import { installInterfaces } from './features/interfaces';
+import { installWorkspaces, workspaceItems } from './features/workspaces';
 import { installVector } from './features/vector';
 import { installSymbols } from './features/symbols';
 import { installBoard } from './features/board';
@@ -979,7 +980,7 @@ export function startApp(): void {
     { label: 'Movie', items: ['movie-settings', 'fit-to-content', '-', 'play', 'prev-frame', 'next-frame', 'go-start', 'go-end', '-', 'loop-in', 'loop-out', 'loop-clear'] },
     { label: 'Content', items: [{ label: 'Add', items: ['add-drawing', 'add-flipbook', FLIP_FPS_MENU, 'add-text', ...SHAPE_CREATE_ITEMS, 'add-track', 'add-starter-scene', '-', 'import-photo', 'import-video', 'import-audio', 'import-file', '-', 'record-audio', 'ai-voice', 'subtitles'] }, '-', 'split', 'fill-duration', 'push-content-left', 'push-content-right', 'flip-order', '-', { label: 'Size on Stage', items: ['size-fit', 'size-fill', 'size-original', '-', { label: 'Default on import', items: ['import-size-fit', 'import-size-fill', 'import-size-original'] }] }, { label: 'Speed', items: ['reverse-clip', 'freeze-frame', 'speed-reset'] }, { label: 'Keyframe tools', items: ['key-reverse', '-', 'keys-loop', 'keys-pingpong', 'keys-cycle', '-', 'keys-orient', 'keys-thin'] }, '-', 'group', 'ungroup', 'character.make', 'character.save', 'character.mouth', 'character.builder', 'character.builder-edit', { label: 'Actions', items: ACTION_MENU_ITEMS }] },
     { label: 'View', items: ['home', '-', 'mode-compose', 'mode-perform', 'mode-keyframe', '-', 'multi-select', 'timeline-in', 'timeline-out', 'timeline-in-h', 'timeline-out-h', 'timeline-in-v', 'timeline-out-v', 'timeline-fit', 'timeline-zoom-selection', 'timeline-zoom-loop', 'timeline-headers', 'timeline-collapse', 'timeline-expand', 'track-lock', 'timeline-snap', 'snap-seconds', 'timeline-ruler-drag', 'preview-sounds', 'marker-add', 'marker-prev', 'marker-next', 'beat-markers', 'marker-clear', '-', 'stage-options', { label: 'Stage', items: ['stage-zoom-in', 'stage-zoom-out', 'stage-fit', 'stage-zoom-100', '-', 'stage-rotate-left', 'stage-rotate-right', 'stage-rotate-reset', '-', 'stage-background', 'stage-timecode'] }, 'stage-fullscreen', SCALE_MENU, '-', 'search', ...(platform.kind === 'ipad' ? [] : ['-', 'chrome-hide-menu', 'chrome-hide-status', ...(onLinuxDesktop() ? ['desktop-titlebar'] : [])])] },
-    { label: 'Window', items: ['graph-editor', 'media-bin', 'characters-panel', 'build-panel', 'vs-tools-float', ...(!dock ? [] : onAndroid() ? ['-', 'view-terminal', 'assistant', 'termux-agents', 'ollama-tab'] : ['-', 'view-terminal', 'assistant', 'new-terminal', 'claude-code', INSTALL_MENU])] },
+    { label: 'Window', items: () => ['graph-editor', 'media-bin', 'characters-panel', 'build-panel', 'vs-tools-float', { label: 'Workspace', items: workspaceItems() }, ...(!dock ? [] : onAndroid() ? ['-', 'view-terminal', 'assistant', 'termux-agents', 'ollama-tab'] : ['-', 'view-terminal', 'assistant', 'new-terminal', 'claude-code', INSTALL_MENU])] },
     { label: 'Help', items: ['help-center', 'help', 'help-tutorials', 'help-idea', 'help-web', 'whats-new', 'tour', '-', 'reset-examples', '-', 'about'] },
   );
   const syncRecentCommands = (): void => {
@@ -1026,7 +1027,9 @@ export function startApp(): void {
   installSceneStrip(kit);
   installDepth(kit);
   installWalkTo(kit);
-  installInterfaces(kit, installVector(kit), installSymbols(kit), installBoard(kit));
+  const vectorKit = installVector(kit);
+  installInterfaces(kit, vectorKit, installSymbols(kit), installBoard(kit));
+  installWorkspaces(kit, vectorKit.editor);
   installHtmlExport(kit);
 
   setMenuStyle(prefs.menuHidden, prefs.menuColors);
@@ -1104,6 +1107,8 @@ export function startApp(): void {
     }
     const target = e.target instanceof Element ? e.target : null;
     if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+    // Tab on a button or a row moves the keyboard focus, as everywhere; on the Stage or with nothing focused it is Canvas Only
+    if (e.key === 'Tab' && target?.closest('button, a[href], [tabindex]:not(.fm-stage-wrap):not(.fm-stage), [role="button"], [role="tab"], [role="option"]')) return;
     if (home.isShown && e.key !== 'Escape' && e.key !== 'F1' && !(e.metaKey || e.ctrlKey)) return;
     const cmd = commands.forEvent(e);
     if (!cmd) return;

@@ -1,0 +1,5 @@
+/* Canvas Only (app/features/workspaces.ts): the Stage takes the rows of the divider and the Timeline. */
+.cv-main.fm-main.is-canvas { grid-template-rows: minmax(0, 1fr) 0 0 !important; }
+.cv-main.fm-main.is-canvas > .fm-split,
+.cv-main.fm-main.is-canvas > .fm-tl-host,
+.cv-main.fm-main.is-canvas > .fm-fr-grid { display: none !important; }

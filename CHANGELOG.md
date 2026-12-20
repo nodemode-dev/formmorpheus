@@ -2,6 +2,25 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.94.0 · 2026-12-20
+
+Fixes for every report from the 0.93.0 testing round, one Objects panel for vector drawings, the Style Palette, and a Canvas Only workspace.
+
+- **Style Palette.** 0.90.0's dynamic palettes are back in the Vector Studio as their own panel: the drawing's brush, stamp and pattern styles as thumbnails, and every kind under New Style, where a click makes a style and gives it to the selection. A stamp style goes along a line, or covers a fill with stamps (**Apply to Fill**). Stamp styles have the settings of Moho's Stroke Brushes: Size variation and its scale, Spacing, Follow the line, Scatter, Angle jitter and drift, Hue and Brightness drift, Pressure sets opacity, Merge overlaps, One shape per stamp and Random order (try **Mixed shapes**), and **Line boil**, which moves the stamps every few frames as the movie plays. Editing a style repaints everything that uses it.
+
+- **Properties and Stroke in the Vector Studio.** The drawing panels open on Properties, the same as FormPath's: the selection's position, size, rotation and shear, Fill and Stroke with the weight, Appearance and Quick Actions. Stroke follows Swatch Libraries, with weight, caps, corners, dashes, arrowheads and width profiles. Before, a stroke's weight could not be changed in the Studio.
+- **The drawing panels' icon column.** Each panel has an icon on a thin column beside the panels. With the panels open, an icon scrolls its panel to the top; with them hidden, it opens the panel beside the column, and a click outside, Escape or the icon again closes it. The panels are a little wider, so the X, Y, W and H fields show a 3840-pixel movie's values whole.
+- **Form Patterns are back** under Swatch Libraries, Patterns: 0.90.0's Checker, Stripes, Dots and Noise as pattern swatches.
+- **Done in the light themes** shows light text on its dark button.
+- **Menus over floating panels.** A menu or flyout opened from a floating panel, or from a panel opened from the icon column, shows above it.
+- **One Objects panel.** A vector drawing's layers, groups, masks, locks and order are in the Vector Studio's Objects panel, FormPath's, the one that groups, locks what is inside a group and drags better. Layers and Properties' Objects tab no longer lists them: with a vector drawing picked it shows **Edit Objects in the Vector Studio**, which opens the drawing at that panel, and so does a double-click on the drawing's row.
+- **Masks in the Studio.** Ctrl+7 makes a clipping mask of the selection (the top object clips the rest) and Alt+Ctrl+7 releases it; Ctrl+G and Shift+Ctrl+G group and ungroup, Ctrl+8 makes a compound path and Ctrl+] and Ctrl+[ arrange. Right-clicking the Studio's canvas opens the same object menu as the Objects panel. The Objects panel's clipping mask button works on a sublayer too.
+- **One double-click** opens a vector drawing in the Studio, also when it sits inside a group; before, it took two or more.
+- **Canvas Only.** Window, **Workspace**, **Canvas Only** (or Tab on the Stage) gives the Stage the whole window: the Timeline, the Build panel and the right column go away, the tools stay, and in the Studio its panels sit on the thin icon column as popups. Tab again brings back what was there. **Save Workspace...** keeps a layout of your own under a name, and **Default** brings back the usual one.
+- **Every string in your language.** The Home sidebar, the level meter, an effect's switch, the colour disc, gradient stops, Go to Scene Start, the Perform hint, the layer kinds, Preferences' longer notes, the keys and keyring notes and Comfy's messages are translated in all 27 languages, and starter scene names follow the language. After changing the language, the Build panel's tiles, the Frames easing buttons and values, the terminal panel and the screen reader's summary change with it instead of keeping the old one.
+- Panel labels stay on one line in every language (Brush Strokes in German and Russian wrapped).
+- formvector 0.3.4.
+
 ## 0.93.0 · 2026-12-19
 
 The Vector Studio is now built from the same UI pieces as FormPath's, from formvector 0.3.0, so the two apps' vector tools, panels and dialogs are one set, developed once.

@@ -3,7 +3,7 @@ import { onAndroid } from './platform/android';
 import { socketUrl, windowKey } from './io/window-key';
 import { formatKeys } from './ui/commands';
 import { isMac } from './ui/dom';
-import { t } from './ui/i18n';
+import { onLanguage, t } from './ui/i18n';
 
 export const DOCK_KEY = 'formmorpheus.dock';
 export const DOCK_SIZES = { minHeight: 140, maxHeightShare: 0.7, defaultHeight: 280, minWidth: 460, maxWidthShare: 0.6, defaultWidth: 460, keepWidth: 440 };
@@ -176,6 +176,7 @@ export function formmorpheusDock(host: DockHost): DockAdapter<OwnKind> {
     tabs: () => ({ builtin: onAndroid() ? [] : ['shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'], own: host.own() }),
     classes: { iconButton: 'cv-tt-btn', button: 'cv-btn', primaryButton: 'cv-btn-primary', input: 'cv-input', select: 'cv-input', note: 'cv-note' },
     t: (_key, english) => t(english),
+    onLanguage: (handler) => { onLanguage(handler); },
     onTheme: (handler) => { document.addEventListener('nm:ui-settings-changed', handler); },
     keyHeaders: (): Record<string, string> => (windowKey() ? { [KEY_HEADER]: windowKey() } : {}),
     errors: {

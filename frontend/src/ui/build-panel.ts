@@ -13,7 +13,7 @@ import { cameraMode } from './camera-view';
 import { PERSON_SVG } from './character-glyph';
 import { castPoster, type StarterEntry } from './characters-panel';
 import { el, patchList, q, setClass, setDisabled, setHidden, setText, swapMedia } from './dom';
-import { t } from './i18n';
+import { onLanguage, t } from './i18n';
 import { tf } from './i18n-fill';
 import { icon } from './icons';
 import { toast } from './toast';
@@ -121,6 +121,7 @@ export class BuildPanel {
       '<div class="fm-build-tabs" role="tablist" aria-orientation="horizontal"></div>' +
       '<div class="fm-build-panes"></div></aside>');
     this.root.setAttribute('aria-label', t('Build Panel'));
+    onLanguage(() => { this.paintCharacters(); if (this.scenes) this.paintScenes(); });
     const tabs = q(this.root, '.fm-build-tabs');
     tabs.setAttribute('aria-label', t('Build Panel'));
     const panes = q(this.root, '.fm-build-panes');
@@ -520,11 +521,12 @@ export class BuildPanel {
   }
 
   private fillScene(n: HTMLElement, s: SceneEntry): void {
-    setText(q(n, '.fm-build-name'), s.name);
+    const shown = t(s.name);
+    setText(q(n, '.fm-build-name'), shown);
     const props = s.layers.length - 1;
-    const tip = `${s.name} · ${props === 1 ? t('1 prop') : tf('{n} props', { n: props })}`;
+    const tip = `${shown} · ${props === 1 ? t('1 prop') : tf('{n} props', { n: props })}`;
     if (n.title !== tip) n.title = tip;
-    const name = tf('Add {name} behind the movie', { name: s.name });
+    const name = tf('Add {name} behind the movie', { name: shown });
     if (n.getAttribute('aria-label') !== name) n.setAttribute('aria-label', name);
     setClass(n, 'is-busy', this.sceneBusy === s.id);
     setDisabled(n as HTMLButtonElement, this.sceneBusy !== null || !this.engine.movie);

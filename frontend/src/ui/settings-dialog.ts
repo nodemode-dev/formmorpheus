@@ -103,7 +103,7 @@ export class SettingsDialog extends Dialog {
     void outsideAgents.set(v as StoredChoice).then(() => setHidden(this.agentsChanged, true), () => { toast(t('The engine did not keep the Outside agents setting. Start it with ./formmorpheus, then try again.'), 'error'); void this.loadAgents(); });
   });
   private readonly agentsChanged = el(`<p class="cv-note" role="status" hidden>${t('The Outside agents setting was changed outside FormMorpheus, so FormMorpheus asks again.')}</p>`);
-  private readonly agentsNoKeyring = el(`<p class="cv-note" role="status" hidden>${t('Allowed and Always allow need a system keyring on this computer, and none was found, so outside agents ask each time.')}</p>`);
+  private readonly agentsNoKeyring = el('<p class="cv-note" role="status" hidden></p>');
 
   constructor(private readonly onPrefs: (p: Prefs) => void) {
     super('Preferences', 620);
@@ -124,7 +124,12 @@ export class SettingsDialog extends Dialog {
       g.append(...content);
       return g;
     };
-    const nt = (text: string): HTMLElement => el(`<p class="cv-note">${text}</p>`);
+    const nt = (text: string): HTMLElement => {
+      const p = el('<p class="cv-note"></p>');
+      setText(p, t(text));
+      onLanguage(() => setText(p, t(text)));
+      return p;
+    };
     const cols = (...content: HTMLElement[]): HTMLElement => { const c = el('<div class="cv-prefs-cols"></div>'); c.append(...content); return c; };
     const add = (name: string, ...content: HTMLElement[]): void => {
       const tab = el<HTMLButtonElement>(`<button class="cv-prefs-railtab" type="button" role="tab"><span class="cv-prefs-tabicon">${icon(railIcons[name] ?? 'pfGeneral', 18)}</span><span class="cv-prefs-tablabel"></span></button>`);
@@ -206,14 +211,17 @@ export class SettingsDialog extends Dialog {
     const paintTerminalBtn = (): void => setText(terminalBtn, t('Open the Terminal Panel'));
     paintTerminalBtn();
     onLanguage(paintTerminalBtn);
+    const paintKeyring = (): void => setText(this.agentsNoKeyring, t('Allowed and Always allow need a system keyring on this computer, and none was found, so outside agents ask each time.'));
+    paintKeyring();
+    onLanguage(paintKeyring);
     terminalBtn.addEventListener('click', () => { this.close(); document.dispatchEvent(new CustomEvent('fm:dock-open')); });
     const terminalRow = el('<div class="cv-prefs-agents-row"></div>');
     terminalRow.append(terminalBtn);
     if (platform.kind === 'ipad') terminalRow.hidden = true;
     if (platform.kind !== 'ipad') add('Agents',
-      grp('Outside Agents', this.agentsRow.el, this.agentsChanged, this.agentsNoKeyring, nt(t('Off by default. Ask: an outside agent such as Claude Code, Codex, OpenCode, Grok Build, Cursor or Antigravity asks you in this window before it changes a movie. Allowed: it works without asking. Blocked: every agent is refused, the ones in the terminal panel included.'))),
-      grp('Connect a Client', mcpRow('MCP address', `http://127.0.0.1:${mcpPort}/mcp`), mcpRow('Standard input and output', './formmorpheus mcp'), nt(t('Give an MCP client the address, or, for a client that starts its own server, the command, run in the FormMorpheus folder.'))),
-      grp('Terminal', terminalRow, nt(t('The terminal panel runs a shell, Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama beside the Stage and the Timeline, and the Assistant.'))));
+      grp('Outside Agents', this.agentsRow.el, this.agentsChanged, this.agentsNoKeyring, nt('Off by default. Ask: an outside agent such as Claude Code, Codex, OpenCode, Grok Build, Cursor or Antigravity asks you in this window before it changes a movie. Allowed: it works without asking. Blocked: every agent is refused, the ones in the terminal panel included.')),
+      grp('Connect a Client', mcpRow('MCP address', `http://127.0.0.1:${mcpPort}/mcp`), mcpRow('Standard input and output', './formmorpheus mcp'), nt('Give an MCP client the address, or, for a client that starts its own server, the command, run in the FormMorpheus folder.')),
+      grp('Terminal', terminalRow, nt('The terminal panel runs a shell, Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama beside the Stage and the Timeline, and the Assistant.')));
     for (const name of SECTION_ORDER) {
       const tab = this.nav.querySelector<HTMLElement>(`[data-section="${name}"]`), card = this.sections.get(name);
       if (tab?.parentElement) tab.parentElement.appendChild(tab);

@@ -19,14 +19,7 @@ import { el, q, setClass, setHidden, setText } from './dom';
 import { exposures, LIB_DRAG, libDrag } from './frames-grid';
 import { blockOfLayer } from '../engine/span';
 import { followPick } from './follow-pick';
-import { vecObjects } from './vector-objects-state';
-import { addObjLayer, assignRefs, itemRefsOn as itemsOn, itemRefsUnder, layerList, nextLayerName as nextObjName, objLayers, objRows, objState, patchObj, placeObj, refOf } from '../engine/vector-layers';
-import { BASE_LAYER, drawingItems, vecIndexAt, withDoc } from '../engine/vector-doc';
-import { srcFrame } from '../engine/retime';
-import type { VecRef } from './vector-objects-state';
-
-const BASE_OBJ = '';
-import { t } from './i18n';
+import { onLanguage, t } from './i18n';
 import { icon } from './icons';
 
 const KIND_LABEL: Record<string, string> = {
@@ -42,8 +35,8 @@ interface LibRow { key: string; kind: string; name: string; detail: string; targ
 export interface DockHooks {
   libMenu(itemId: string, x: number, y: number): void;
   useItem(itemId: string): void;
-  /** The menu of a Vector block's object layer or group (`obj`; '' is the base layer). */
-  objMenu?(content: string, obj: string, x: number, y: number, group: boolean): void;
+  /** Opens Vector drawing `id` in the Vector Studio at its Objects panel. */
+  vectorObjects?(id: string): void;
   /** The key picked in Channels or the Sequencer: its block and lane, so Properties shows that lane's values. */
   pickedKey?(): { id: string; kind: KeyKind } | null;
   /** True while Schematic is shown: Properties is read-only there. */
@@ -164,9 +157,8 @@ export class FramesDock {
 </div>
 <div class="fm-fr-pane" data-pane="objs" hidden>
 <p class="fm-fr-k" data-v="objtrack"></p>
-<div class="fm-fr-objbar" role="toolbar" aria-label="${t('Object layers')}" hidden>
-<button class="fm-fr-txt" type="button" data-cmd="vobj-new-layer" title="${t('New Object Layer')}">${icon('add', 13)}${t('Layer')}</button>
-<button class="fm-fr-txt" type="button" data-cmd="vobj-delete-picked" title="${t('Delete Picked Objects')}">${icon('delete', 13)}${t('Delete')}</button>
+<div class="fm-fr-objbar" hidden>
+<button class="fm-fr-txt" type="button" data-cmd="vector-objects" title="${t('Opens the drawing in the Vector Studio at its Objects panel')}">${icon('layers', 13)}${t('Edit Objects in the Vector Studio')}</button>
 </div>
 <div class="fm-fr-objs"></div>
 </div>
@@ -224,6 +216,7 @@ export class FramesDock {
 </div>
 </aside>`);
     this.props = q(this.root, '[data-pane="props"]');
+    onLanguage(() => this.schedule());
     this.lib = q(this.root, '.fm-fr-lib');
     this.nameInput = q<HTMLInputElement>(this.root, '[data-f="name"]');
     for (const f of ['x', 'y', 'scaleX', 'scaleY', 'skewX', 'skewY', 'rotation', 'opacity'] as Field[]) {
@@ -269,15 +262,7 @@ export class FramesDock {
       if ((e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement).matches('[data-row]')) { e.preventDefault(); (e.target as HTMLElement).click(); }
     });
     openGroups.on(() => { const m = this.engine.movie; if (m && !q(this.root, '[data-pane="objs"]').hidden) this.patchObjs(m); });
-    vecObjects.on(() => { const m = this.engine.movie; if (m && !q(this.root, '[data-pane="objs"]').hidden) this.patchObjs(m); });
     this.objs.addEventListener('dblclick', (e) => this.objDouble(e));
-    this.objs.addEventListener('pointerdown', (e) => this.objDragStart(e));
-    this.objs.addEventListener('contextmenu', (e) => {
-      const r = (e.target as HTMLElement).closest<HTMLElement>('[data-obj]');
-      if (!r || !this.hooks?.objMenu) return;
-      e.preventDefault();
-      this.hooks.objMenu(r.dataset.row ?? '', r.dataset.obj ?? '', e.clientX, e.clientY, r.classList.contains('is-grp'));
-    });
     this.lib.addEventListener('click', (e) => {
       const id = (e.target as HTMLElement).closest<HTMLElement>('[data-target]')?.dataset.target;
       if (id) this.engine.select([id]);
@@ -646,7 +631,6 @@ export class FramesDock {
   private objClick(e: MouseEvent): void {
     const m = this.engine.movie;
     const target = e.target as HTMLElement;
-    if (this.dragged) { this.dragged = false; return; }
     if (!m) return;
     if (target.closest('[data-act="up"]')) {
       const at = this.objLayer(m);
@@ -656,11 +640,10 @@ export class FramesDock {
       else this.engine.select([g.id]);
       return;
     }
-    if (target.closest('.fm-fr-objbar')) { vecObjects.target = null; return; }
+    if (target.closest('.fm-fr-objbar')) return;
     const r = target.closest<HTMLElement>('[data-row]');
     if (!r) return;
     const act = target.closest<HTMLElement>('[data-act]')?.dataset.act;
-    if (this.objRowClick(e, r, act)) return;
     const id = r.dataset.row ?? '';
     if (r.dataset.layer) {
       const tr = trackById(m, r.dataset.layer);
@@ -693,44 +676,15 @@ export class FramesDock {
     const at = this.objLayer(m);
     const track = at?.track ?? null;
     const head = q(this.root, '[data-v="objtrack"]');
-    type ObjRow = { id: string; depth: number; name: string; detail: string; icon: string; at?: number; to?: number; layer?: string; fold?: boolean; open?: boolean; eye?: boolean; obj?: string; grp?: boolean; item?: string };
+    type ObjRow = { id: string; depth: number; name: string; detail: string; icon: string; at?: number; to?: number; layer?: string; fold?: boolean; open?: boolean; eye?: boolean };
     const rows: ObjRow[] = [];
     const base = at?.base ?? 0;
     const pickedId = this.objPicked();
-    let vecShown = false;
+    // a picked Vector drawing's objects are the Vector Studio's: its Objects panel, one button away
+    const vecShown = !!track?.content.some((c) => c.kind === 'vector' && c.id === pickedId);
     // a layer holding just the picked Vector drawing: its row would repeat the layer's, so the header names it instead
     const sole = track && track.content.length === 1 && track.content[0].kind === 'vector' && track.content[0].id === pickedId ? track.content[0] : null;
     const lift = sole ? -1 : 0;
-    /** A picked Vector block's object layers and groups, top first, each with the strokes, fills and paths of the drawing at the Playhead. */
-    const objectRows = (c: Content): void => {
-      const doc = c.vec;
-      if (!doc) return;
-      vecShown = true;
-      const i = vecIndexAt(doc, srcFrame(c, this.engine.frame - base - c.start));
-      const fr = i >= 0 ? doc.frames[i] : null;
-      const num = new Map<string, number>();
-      if (fr) {
-        const seen = { stroke: 0, fill: 0, path: 0 };
-        for (const n of drawingItems(fr)) { if ((n as { guide?: boolean }).guide) continue; const r = refOf(n); seen[r.kind] += 1; num.set(n.id, seen[r.kind]); }
-      }
-      const WORD = { stroke: 'Stroke {n}', fill: 'Fill {n}', path: 'Path {n}' } as const;
-      const ICON = { stroke: 'brush', fill: 'fill', path: 'penTool' } as const;
-      let hide = Infinity;
-      for (const { layer, depth } of objRows(doc)) {
-        if (depth > hide) continue;
-        hide = Infinity;
-        const oid = layer?.id ?? BASE_OBJ;
-        const items = fr && !layer?.group ? itemsOn(fr, oid) : [];
-        const folded = vecObjects.folded(c.id, oid);
-        const kids = layer?.group ? objLayers(doc).some((x) => x.parent === oid) : items.length > 0;
-        rows.push({ id: c.id, depth: 1 + depth + lift, name: layer ? layer.name : t('Base layer'), detail: layer?.group ? t('Group') : items.length === 1 ? t('1 object') : tf('{n} objects', { n: String(items.length) }), icon: layer?.group ? 'folder' : 'layers', obj: oid, grp: !!layer?.group, fold: kids, open: !folded });
-        if (folded) { hide = depth; continue; }
-        for (const r of items) {
-          if (rows.length > 600) break;
-          rows.push({ id: c.id, depth: 2 + depth + lift, name: tf(WORD[r.kind], { n: String(num.get(r.id) ?? 0) }), detail: '', icon: ICON[r.kind], item: `${r.kind}:${r.id}` });
-        }
-      }
-    };
     for (const c of track ? [...track.content].sort((a, b) => a.start - b.start) : []) {
       const open = c.kind === 'group' && openGroups.has(c.id);
       if (c !== sole) rows.push({ id: c.id, depth: 0, name: c.name, detail: `${t(c.character ? 'Character' : KIND_LABEL[c.kind] ?? c.kind)} · ${base + c.start + 1}-${base + c.start + c.duration}`, icon: ROW_ICON[c.kind] ?? (c.kind === 'flipbook' ? 'brush' : 'image'), fold: c.kind === 'group', open, eye: true });
@@ -738,7 +692,6 @@ export class FramesDock {
         if (rows.length > 600) break;
         rows.push({ id: c.id, depth: 1 + lift, name: tf('Drawing {n}', { n: String(xp.n) }), detail: xp.blank ? t('Empty') : xp.from === xp.to ? String(base + xp.from + 1) : `${base + xp.from + 1}-${base + xp.to + 1}`, icon: 'penTool', at: base + xp.from, to: base + xp.to });
       }
-      if (c.kind === 'vector' && pickedId === c.id) objectRows(c);
       if (open) {
         for (const tr of c.tracks) {
           const n = tr.content.length;
@@ -768,30 +721,11 @@ export class FramesDock {
         if (r.at !== undefined) { row.dataset.at = String(r.at); row.dataset.to = String(r.to); }
         if (r.layer) { row.dataset.layer = r.layer; row.classList.add('is-layer'); }
         if (r.fold) {
-          const word = r.obj !== undefined ? (r.open ? 'Collapse' : 'Expand') : r.open ? 'Hide its layers' : 'Show its layers';
-          const f = el(`<button class="fm-fr-objbtn" type="button" data-act="${r.obj !== undefined ? 'ofold' : 'fold'}" title="${t(word)}" aria-label="${t(word)}" aria-expanded="${r.open ? 'true' : 'false'}">${icon(r.open ? 'chevronDown' : 'chevronRight', 12)}</button>`);
+          const word = r.open ? 'Hide its layers' : 'Show its layers';
+          const f = el(`<button class="fm-fr-objbtn" type="button" data-act="fold" title="${t(word)}" aria-label="${t(word)}" aria-expanded="${r.open ? 'true' : 'false'}">${icon(r.open ? 'chevronDown' : 'chevronRight', 12)}</button>`);
           q(row, '.fm-fr-objfold').appendChild(f);
         }
         if (r.eye) q(row, '.fm-fr-objeye').appendChild(el(`<button class="fm-fr-objbtn" type="button" data-act="eye"></button>`));
-        if (r.obj !== undefined || r.item) {
-          row.classList.add('is-vobj');
-          row.style.setProperty('--fm-obj-depth', String(r.depth));
-        }
-        if (r.item) row.dataset.item = r.item;
-        if (r.obj !== undefined) {
-          row.dataset.obj = r.obj;
-          row.title = `${r.name} · ${r.detail}`;
-          if (r.grp) row.classList.add('is-grp');
-          {
-            const tools = q(row, '.fm-fr-objeye');
-            const clipWord = r.obj ? 'Clipping Mask' : 'The base layer is at the bottom, so there is nothing under it to clip to';
-            tools.append(
-              el(`<button class="fm-fr-objbtn" type="button" data-act="oclip" title="${t(clipWord)}" aria-label="${t(clipWord)}" aria-pressed="false"${r.obj ? '' : ' disabled'}>${icon('mask', 13)}</button>`),
-              el(`<button class="fm-fr-objbtn" type="button" data-act="olock" aria-pressed="false"></button>`),
-              el(`<button class="fm-fr-objbtn" type="button" data-act="oeye" aria-pressed="false"></button>`),
-            );
-          }
-        }
         setText(q(row, '.fm-fr-libname'), r.name);
         setText(q(row, '.fm-fr-libdet'), r.detail);
         frag.appendChild(row);
@@ -803,7 +737,6 @@ export class FramesDock {
     const f = this.engine.frame;
     for (const row of Array.from(this.objs.querySelectorAll<HTMLElement>('[data-row]'))) {
       const id = row.dataset.row ?? '';
-      if (row.dataset.obj !== undefined || row.dataset.item) { this.markObj(m, row, id); continue; }
       let on: boolean, hidden = false;
       if (row.dataset.layer) {
         const tr = trackById(m, row.dataset.layer);
@@ -828,52 +761,9 @@ export class FramesDock {
     }
   }
 
-  /** An object layer's or object's row, in place: chosen, active, picked in the editor, hidden, locked, clipping. */
-  private markObj(m: Movie, row: HTMLElement, cid: string): void {
-    const doc = findContent(m, cid)?.vec;
-    if (!doc) return;
-    if (row.dataset.item) {
-      const rid = row.dataset.item.slice(row.dataset.item.indexOf(':') + 1);
-      setClass(row, 'is-on', vecObjects.picked(cid).some((r) => r.id === rid));
-      return;
-    }
-    const oid = row.dataset.obj ?? '';
-    const l = oid ? objLayers(doc).find((x) => x.id === oid) : undefined;
-    const st = objState(doc, oid);
-    setClass(row, 'is-on', vecObjects.active(cid) === oid && !l?.group);
-    setClass(row, 'is-chosen', vecObjects.chosen(cid).includes(oid));
-    setClass(row, 'is-hidden', st.hidden);
-    setClass(row, 'is-locked', st.locked);
-    const baseNode = layerList(doc.frames[0]).find((x) => x.layer.id === BASE_LAYER)?.layer;
-    const flags = l ?? { hidden: baseNode?.hidden, locked: baseNode?.locked, clip: undefined };
-    if (!l && oid) return;
-    const set =(act: string, on: boolean, ic: string, offIc: string, onLabel: string, offLabel: string): void => {
-      const b = row.querySelector<HTMLButtonElement>(`[data-act="${act}"]`);
-      if (!b) return;
-      setClass(b, 'is-on', on);
-      if (b.getAttribute('aria-pressed') !== String(on)) b.setAttribute('aria-pressed', String(on));
-      const want = on ? ic : offIc;
-      if (b.dataset.state !== want) { b.dataset.state = want; b.innerHTML = icon(want, 13); }
-      const label = t(on ? onLabel : offLabel);
-      if (b.title !== label) { b.title = label; b.setAttribute('aria-label', label); }
-    };
-    set('oeye', !!flags.hidden, 'eyeOff', 'eye', l ? 'Show Object Layer' : 'Show Base Layer', l ? 'Hide Object Layer' : 'Hide Base Layer');
-    set('olock', !!flags.locked, 'lock', 'unlock', l ? 'Unlock Object Layer' : 'Unlock Base Layer', l ? 'Lock Object Layer' : 'Lock Base Layer');
-    const clip = row.querySelector<HTMLButtonElement>('[data-act="oclip"]');
-    if (clip) { setClass(clip, 'is-on', !!flags.clip); if (clip.getAttribute('aria-pressed') !== String(!!flags.clip)) clip.setAttribute('aria-pressed', String(!!flags.clip)); }
-  }
-
-  private dragged = false;
-
-  /** The drawing of a Vector block at the Playhead, as Objects lists it. */
-  private objFrame(m: Movie, c: Content): number {
-    const base = this.objLayer(m)?.base ?? 0;
-    return c.vec ? vecIndexAt(c.vec, srcFrame(c, this.engine.frame - base - c.start)) : -1;
-  }
-
   /**
-   * A double-click picks everything under a row on the Stage: an object layer's or group's strokes, fills and paths in
-   * the editor, or every block of a layer of the frame grid.
+   * A double-click on a layer's row of the frame grid picks every block on it; on a Vector drawing's row it opens the
+   * drawing in the Vector Studio at its Objects panel.
    */
   private objDouble(e: MouseEvent): void {
     const m = this.engine.movie;
@@ -884,142 +774,7 @@ export class FramesDock {
       if (tr?.content.length) this.engine.select(tr.content.map((x) => x.id));
       return;
     }
-    if (r.dataset.obj === undefined) return;
-    const c = findContent(m, r.dataset.row ?? '');
-    const i = c ? this.objFrame(m, c) : -1;
-    if (!c?.vec || i < 0) return;
-    const refs = itemRefsUnder(c.vec.frames[i], r.dataset.obj);
-    vecObjects.setChosen(c.id, []);
-    vecObjects.open?.(c.id, refs);
-  }
-
-  /**
-   * Drag and drop in Objects, with a mouse, a pen or a finger: a layer or group goes into a group (the middle of its row)
-   * or above or below another layer or group; strokes, fills and paths go onto a layer, onto the base layer, or into a
-   * group on a new layer of their own. What is dragged is the row's own item, or all picked ones when it is among them.
-   */
-  private objDragStart(e: PointerEvent): void {
-    const src = (e.target as HTMLElement).closest<HTMLElement>('.fm-fr-obj[data-obj], .fm-fr-obj[data-item]');
-    if (!src || e.button !== 0 || (e.target as HTMLElement).closest('[data-act]')) return;
-    if (src.dataset.obj === '') return;
-    const cid = src.dataset.row ?? '';
-    const x0 = e.clientX, y0 = e.clientY;
-    let on = false;
-    let drop: { row: HTMLElement; where: 'into' | 'above' | 'below' } | null = null;
-    const mark = (next: typeof drop): void => {
-      if (drop?.row === next?.row && drop?.where === next?.where) return;
-      if (drop) drop.row.classList.remove('is-drop-into', 'is-drop-above', 'is-drop-below');
-      drop = next;
-      if (drop) drop.row.classList.add(`is-drop-${drop.where}`);
-    };
-    const move = (ev: PointerEvent): void => {
-      if (ev.pointerId !== e.pointerId) return;
-      if (!on) {
-        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
-        on = true;
-        src.classList.add('is-dragging');
-        this.objs.classList.add('is-dragging');
-        this.objs.setPointerCapture(e.pointerId);
-      }
-      ev.preventDefault();
-      const under = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>('.fm-fr-obj[data-obj]') ?? null;
-      if (!under || under === src || under.dataset.row !== cid || !this.objs.contains(under)) { mark(null); return; }
-      const box = under.getBoundingClientRect(), y = (ev.clientY - box.top) / Math.max(1, box.height);
-      const into = under.classList.contains('is-grp') || src.dataset.item !== undefined || under.dataset.obj === '';
-      mark({ row: under, where: into && (src.dataset.item !== undefined || (y > 0.25 && y < 0.75)) ? 'into' : y < 0.5 ? 'above' : 'below' });
-    };
-    const end = (ev: PointerEvent): void => {
-      if (ev.pointerId !== e.pointerId) return;
-      this.objs.removeEventListener('pointermove', move);
-      this.objs.removeEventListener('pointerup', end);
-      this.objs.removeEventListener('pointercancel', end);
-      if (!on) return;
-      this.dragged = true;
-      window.setTimeout(() => { this.dragged = false; }, 0);
-      src.classList.remove('is-dragging');
-      this.objs.classList.remove('is-dragging');
-      if (this.objs.hasPointerCapture(e.pointerId)) this.objs.releasePointerCapture(e.pointerId);
-      const at = drop;
-      mark(null);
-      if (ev.type === 'pointerup' && at) this.objDrop(cid, src, at.row, at.where);
-    };
-    this.objs.addEventListener('pointermove', move);
-    this.objs.addEventListener('pointerup', end);
-    this.objs.addEventListener('pointercancel', end);
-  }
-
-  private objDrop(cid: string, src: HTMLElement, to: HTMLElement, where: 'into' | 'above' | 'below'): void {
-    const m = this.engine.movie;
-    const c = m ? findContent(m, cid) : null;
-    if (!m || !c?.vec) return;
-    const target = to.dataset.obj ?? '';
-    const targetGroup = to.classList.contains('is-grp');
-    if (src.dataset.item) {
-      const [kind, id] = src.dataset.item.split(':');
-      const picked = vecObjects.picked(cid);
-      const refs = picked.some((r) => r.id === id) ? picked : [{ kind: kind as VecRef['kind'], id }];
-      const i = this.objFrame(m, c);
-      if (i < 0) return;
-      this.engine.run('Move Objects', (mv) => withDoc(mv, cid, (d) => {
-        let doc = d, layer = target;
-        if (targetGroup) {
-          const r = addObjLayer(doc, nextObjName(doc, (n) => tf('Object Layer {n}', { n: String(n) })), { parent: target });
-          doc = r.doc;
-          layer = r.id;
-        }
-        const nd = doc;
-        return { ...nd, frames: nd.frames.map((f, k) => (k === i ? assignRefs(nd, f, refs, layer) : f)) };
-      }));
-      return;
-    }
-    const id = src.dataset.obj ?? '';
-    const chosen = vecObjects.chosen(cid).filter((x) => x !== '' && x !== target);
-    const ids = chosen.includes(id) ? chosen : [id];
-    this.engine.run('Move Object Layer', (mv) => withDoc(mv, cid, (d) => ids.reduce((doc, one) => (
-      where === 'into' ? placeObj(doc, one, { into: target || null }) : placeObj(doc, one, { beside: target, above: where === 'above' })
-    ), d)));
-  }
-
-  /** A click on an object layer's row or an object's row; false when the row is neither. */
-  private objRowClick(e: MouseEvent, r: HTMLElement, act: string | undefined): boolean {
-    const m = this.engine.movie, cid = r.dataset.row ?? '';
-    const doc = m ? findContent(m, cid)?.vec : undefined;
-    if (!m || !doc) return r.dataset.obj !== undefined || !!r.dataset.item;
-    const more = e.ctrlKey || e.metaKey || e.shiftKey;
-    if (r.dataset.item) {
-      const [kind, id] = r.dataset.item.split(':');
-      const ref = { kind: kind as VecRef['kind'], id };
-      const now = vecObjects.picked(cid);
-      if (!more) vecObjects.setChosen(cid, []);
-      vecObjects.open?.(cid, more ? (now.some((x) => x.id === id) ? now.filter((x) => x.id !== id) : [...now, ref]) : [ref]);
-      return true;
-    }
-    if (r.dataset.obj === undefined) return false;
-    const oid = r.dataset.obj;
-    if (act === 'ofold') { vecObjects.setFolded(cid, oid, !vecObjects.folded(cid, oid)); return true; }
-    const l = oid ? objLayers(doc).find((x) => x.id === oid) : undefined;
-    const flag = act === 'oeye' ? 'hidden' : act === 'olock' ? 'locked' : act === 'oclip' ? 'clip' : null;
-    if (flag && !l && !oid && flag !== 'clip') {
-      const on = !!layerList(doc.frames[0]).find((x) => x.layer.id === BASE_LAYER)?.layer[flag];
-      const label = flag === 'locked' ? (on ? 'Unlock Base Layer' : 'Lock Base Layer') : (on ? 'Show Base Layer' : 'Hide Base Layer');
-      this.engine.run(label, (mv) => withDoc(mv, cid, (d) => patchObj(d, '', { [flag]: !on })));
-      return true;
-    }
-    if (flag && l) {
-      const label = flag === 'clip' ? 'Clipping Mask' : flag === 'locked' ? (l.locked ? 'Unlock Object Layer' : 'Lock Object Layer') : (l.hidden ? 'Show Object Layer' : 'Hide Object Layer');
-      this.engine.run(label, (mv) => withDoc(mv, cid, (d) => patchObj(d, oid, { [flag]: !l[flag] })));
-      return true;
-    }
-    if (flag) return true;
-    if (more) {
-      const now = vecObjects.chosen(cid);
-      vecObjects.setChosen(cid, now.includes(oid) ? now.filter((x) => x !== oid) : [...now, oid]);
-      return true;
-    }
-    vecObjects.setPicked(null, []);
-    vecObjects.setChosen(cid, [oid]);
-    if (!l?.group) vecObjects.setActive(cid, oid);
-    return true;
+    if (findContent(m, r.dataset.row ?? '')?.kind === 'vector') this.hooks?.vectorObjects?.(r.dataset.row ?? '');
   }
 
   private clickSig = '';

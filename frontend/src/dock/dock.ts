@@ -109,6 +109,10 @@ export class Dock<K extends string = never> {
     q(this.root, '.ft-dock-claude').addEventListener('click', () => void this.claude());
     q(this.root, '.ft-dock-chat').addEventListener('click', () => void this.showChat());
     q(this.root, '.ft-dock-hide').addEventListener('click', () => this.toggle(false));
+    a.onLanguage?.(() => {
+      q(this.root, '.ft-dock-hide').title = this.s('hideTitle', { chord: chordLabel(a) });
+      this.syncAsk();
+    });
     q(this.root, '.ft-dock-side').addEventListener('click', () => { this.setSide(this.side() === 'right' ? 'bottom' : 'right'); this.focus(); });
     q(this.root, '.ft-dock-more').addEventListener('click', () => { this.menu(q(this.root, '.ft-dock-menu').hidden === true); });
     q(this.root, '.ft-dock-menu-settings').addEventListener('click', () => { this.menu(false); a.openSettings?.(); });

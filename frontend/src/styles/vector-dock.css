@@ -3,8 +3,9 @@
    can sit inside it; the bar itself lets the pointer through to the drawing overlay, its rows and the dock do not. */
 .fm-vec-bar { inset-block-end: 0; pointer-events: none; }
 .fm-vec-bar > * { pointer-events: auto; }
-.fm-stage-wrap { --fm-vec-dock-w: 264px; }
-.fm-stage-wrap.is-vec-docked:not(.vec-dock-off) { padding-inline-end: calc(var(--fm-vec-dock-w) + var(--space-1)); }
+.fm-stage-wrap { --fm-vec-dock-w: 284px; --fm-vec-strip-w: 36px; }
+.fm-stage-wrap.is-vec-docked:not(.vec-dock-off) { padding-inline-end: calc(var(--fm-vec-dock-w) + var(--fm-vec-strip-w) + var(--space-1)); }
+.fm-stage-wrap.is-vec-docked.vec-dock-off { padding-inline-end: calc(var(--fm-vec-strip-w) + var(--space-1)); }
 .fm-vec-row2 { overflow-x: auto; scrollbar-width: none; }
 .fm-vec-row2::-webkit-scrollbar { display: none; }
 .fm-vec-row2 .fm-vec-docktg { margin-inline-start: auto; }
@@ -12,17 +13,33 @@
   position: absolute;
   inset-block: var(--fm-vec-row-h) 0;
   inset-inline-end: 0;
-  width: var(--fm-vec-dock-w);
+  width: calc(var(--fm-vec-dock-w) + var(--fm-vec-strip-w));
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   background: var(--glass-solid-bg, var(--surface-1));
   box-shadow: inset 1px 0 0 var(--border-color);
   white-space: normal;
 }
 .fm-vec-dock[hidden] { display: none; }
+.fm-vec-dock.is-off { width: var(--fm-vec-strip-w); }
+.fm-vec-dock.is-off .fm-psize { display: none; }
+/* the icon column on the dock's outer edge: one button per panel, the same box and icon size as FormPath's */
+.fm-vec-strip { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; width: var(--fm-vec-strip-w); padding: var(--space-1) 0; overflow-y: auto; scrollbar-width: none; box-shadow: inset 1px 0 0 var(--border-color); }
+.fm-vec-strip::-webkit-scrollbar { display: none; }
+.fm-vec-strip-btn { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); cursor: pointer; }
+.fm-vec-strip-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+.fm-vec-strip-btn.is-on { background: var(--accent-soft); color: var(--accent-color); }
+.fm-vec-dock-end { flex: none; }
+/* a panel opened from the icon column while the dock is hidden: beside the column, under dialogs and every menu */
+.fm-vec-fly { position: fixed; top: var(--fly-y, 0); left: var(--fly-x, 0); z-index: var(--z-companion); box-sizing: border-box; width: var(--fm-vec-dock-w, 284px); max-height: calc(100vh - var(--fly-y, 0px) - 8px); overflow-y: auto; overscroll-behavior: contain; padding: var(--space-1) var(--space-2); border: 1px solid var(--line-3, var(--border-color)); border-radius: var(--radius-lg); background: var(--glass-solid-bg, var(--surface-1)); box-shadow: var(--shadow-md); pointer-events: auto; transform: translateX(-100%); }
+.fm-vec-fly.is-rtl { transform: none; }
+.fm-vec-fly[hidden] { display: none; }
+.fm-vec-fly .fm-vec-pnl { border: 0; }
+.fm-vec-fly .fm-vec-pnl-head { cursor: default; pointer-events: none; }
+.fm-vec-fly .fm-vec-pnl-chev { display: none; }
 .fm-stage-wrap.vec-bar .fm-vec-dock { inset-block-start: calc(var(--fm-vec-row-h) * 2); }
 .fm-vec-dock .fm-psize { z-index: var(--z-local-2); }
-.fm-vec-dock-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: var(--space-1) var(--space-2) var(--space-4); }
+.fm-vec-dock-body { position: relative; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: var(--space-1) var(--space-2) var(--space-4); }
 .fm-vec-dock-body::-webkit-scrollbar { display: none; }
 .fm-vec-pnl { border-block-end: 1px solid var(--border-color); }
 .fm-vec-pnl-head { display: flex; align-items: center; gap: var(--space-1); width: 100%; height: var(--ctl-sm); padding: 0 var(--space-1); border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: var(--fs-12); font-weight: 600; text-align: start; cursor: pointer; touch-action: manipulation; }
@@ -93,15 +110,3 @@
 .fm-grad-stop.is-off { opacity: 0.35; }
 .fm-grad-row { display: flex; align-items: center; gap: var(--space-1); }
 
-/* Objects in the dock: layers and groups with their eye and lock */
-.fm-vobj { display: flex; flex-direction: column; gap: var(--space-1); }
-.fm-vobj-bar { display: flex; gap: var(--space-1); }
-.fm-vobj-bar .fm-vec-txt { display: inline-flex; gap: 4px; align-items: center; }
-.fm-vobj-list { display: flex; flex-direction: column; gap: 1px; }
-.fm-vobj-row { display: flex; align-items: center; gap: 2px; height: var(--ctl-sm); padding-inline-start: calc(var(--fm-vobj-depth, 0) * 12px); border-radius: var(--radius-sm); color: var(--text-secondary); font-size: var(--fs-12); cursor: pointer; }
-.fm-vobj-row:hover { background: var(--bg-hover); }
-.fm-vobj-row.is-on { background: var(--accent-soft); color: var(--accent-color); }
-.fm-vobj-row.is-hidden .fm-vobj-name { opacity: 0.5; }
-.fm-vobj-row .fm-vec-btn { min-width: 24px; height: 24px; }
-.fm-vobj-ic { display: inline-grid; place-items: center; width: 16px; color: var(--text-muted); }
-.fm-vobj-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

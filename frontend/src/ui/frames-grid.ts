@@ -19,7 +19,7 @@ import { retimeBlock } from '../engine/frame-ops';
 import { el, isMac, q, setClass, setHidden, setText, setTitle } from './dom';
 import { promptName } from './dialogs';
 import { formatKeys } from './commands';
-import { t } from './i18n';
+import { onLanguage, t } from './i18n';
 import { icon } from './icons';
 import { wheelAlong, wheelPixels } from './wheel-delta';
 import { movePointKeysBy, pointRows, samePoint, type PointKeyRef, type PointRow } from './frames-points';
@@ -237,6 +237,12 @@ export class FrameGrid {
 </div>
 </section>`);
     this.names = q(this.root, '.fm-fr-rows');
+    onLanguage(() => {
+      for (const [ease, label] of EASE_BUTTONS) {
+        const b = this.root.querySelector<HTMLElement>(`[data-run="frames-key-${ease}"]`);
+        if (b) b.title = `${t(label)}: ${t('the easing of the picked keys')}`;
+      }
+    });
     this.scroller = q(this.root, '.fm-fr-scroll');
     this.spacer = q(this.root, '.fm-fr-spacer');
     this.head = q<HTMLCanvasElement>(this.root, '.fm-fr-head');

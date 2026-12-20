@@ -81,8 +81,8 @@ export class VideoToolsPage {
     this.download.addEventListener('click', () => void this.start());
     this.second.addEventListener('click', () => void (this.busy() ? this.cancel() : this.remove()));
     this.groups = [
-      group('ffmpeg', found, list, note(t('FormMorpheus uses an ffmpeg installed on this computer first, and the downloaded build only when there is none.'))),
-      group('Download ffmpeg', this.sentence, note(t(BUILD_NOTE)), actions, this.progress),
+      group('ffmpeg', found, list, note('FormMorpheus uses an ffmpeg installed on this computer first, and the downloaded build only when there is none.')),
+      group('Download ffmpeg', this.sentence, note(BUILD_NOTE), actions, this.progress),
     ];
     this.paint();
     onLanguage(() => this.paint());

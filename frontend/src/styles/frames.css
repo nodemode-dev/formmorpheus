@@ -450,21 +450,7 @@
 .fm-fr-objup { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-inline-end: var(--space-1); padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); vertical-align: middle; cursor: pointer; }
 .fm-fr-objup:hover { color: var(--text-primary); background: var(--bg-hover); }
 .fm-fr-objbar:not([hidden]) { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-block-end: var(--space-2); position: sticky; inset-block-start: 0; z-index: var(--z-local-2); margin-inline: calc(-1 * var(--space-3)); padding: var(--space-2) var(--space-3); background: var(--surface-1); box-shadow: 0 1px 0 var(--border-color); }
-.fm-fr-obj.is-drop-into { box-shadow: inset 0 0 0 2px var(--accent-color); }
-.fm-fr-obj.is-drop-above { box-shadow: inset 0 2px 0 var(--accent-color); }
-.fm-fr-obj.is-drop-below { box-shadow: inset 0 -2px 0 var(--accent-color); }
-.fm-fr-obj.is-dragging { opacity: 0.5; }
-.fm-fr-objs.is-dragging .fm-fr-obj { cursor: grabbing; }
 .fm-fr-objbar .fm-fr-txt { display: inline-flex; align-items: center; gap: var(--space-1); }
-.fm-fr-obj.is-vobj { padding-inline-start: calc(var(--space-2) + var(--space-4) * var(--fm-obj-depth, 1)); }
-.fm-fr-obj[data-obj] { grid-template-columns: 16px auto minmax(0, 1fr) auto; }
-.fm-fr-obj[data-obj] .fm-fr-objeye { display: flex; justify-content: flex-end; gap: 2px; }
-.fm-fr-obj[data-obj] .fm-fr-libdet { display: none; }
-.fm-fr-obj[data-item] .fm-fr-libname { color: var(--text-secondary); }
-.fm-fr-obj[data-item].is-on .fm-fr-libname { color: var(--text-primary); }
-.fm-fr-obj.is-chosen:not(.is-on) { box-shadow: inset 2px 0 0 var(--text-muted); }
-.fm-fr-obj.is-locked .fm-fr-libname { font-style: italic; }
-.fm-fr-objbtn.is-on { color: var(--accent-color); }
 .fm-fr-obj:not(:hover) .fm-fr-objeye .fm-fr-objbtn.is-on { opacity: 1; }
 
 /* the shape bar over the top of the Stage in Frames */

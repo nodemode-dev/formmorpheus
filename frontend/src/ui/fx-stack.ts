@@ -8,6 +8,7 @@ import { kindSpec } from '../engine/keys';
 import * as ops from '../engine/ops';
 import type { Content, KeyKind, KeyLane } from '../engine/types';
 import { el, patchList, q, setClass, setDisabled, setHidden, setText } from './dom';
+import { onLanguage, t as tr } from './i18n';
 import '../styles/fx-stack.css';
 
 const GRIP = '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="6" cy="4" r="1.2"/><circle cx="10" cy="4" r="1.2"/><circle cx="6" cy="8" r="1.2"/><circle cx="10" cy="8" r="1.2"/><circle cx="6" cy="12" r="1.2"/><circle cx="10" cy="12" r="1.2"/></svg>';
@@ -78,7 +79,9 @@ export class FxStack {
       const name = q(row, '.fm-fxs-name-t');
       const sw = q<HTMLButtonElement>(row, '.fm-fxs-sw');
       sw.title = 'Effect on or off';
-      sw.setAttribute('aria-label', `${e.label}: on or off`);
+      const paintSw = (): void => sw.setAttribute('aria-label', tr('{0}: on or off').replace('{0}', tr(e.label)));
+      paintSw();
+      onLanguage(paintSw);
       sw.addEventListener('click', () => {
         const t = this.target;
         if (!t) return;

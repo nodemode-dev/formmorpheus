@@ -2,6 +2,7 @@
 // Peak and RMS come from the AudioEngine's analysers; both are shown on a -60 to 0 dB scale with a latched clip light.
 import type { AudioEngine, MeterLevel } from '../media/audio';
 import { lufsText } from '../media/loudness';
+import { t } from './i18n';
 import '../styles/audio-fx.css';
 
 const FLOOR_DB = -60;
@@ -105,7 +106,8 @@ export class MasterMeter {
     const nums = `S ${num(ld.short)}  I ${num(ld.integrated)}  TP ${num(ld.truePeak)}`;
     // the numbers show whole or not at all; the title below carries them either way
     if (barW + 8 + c.measureText(nums).width <= w) c.fillText(nums, barW + 8, h / 2 + 0.5);
-    this.canvas.title = `Peak ${dbText(lv.peak)} · RMS ${dbText(lv.rms)} · ${lufsText(ld.short)} short-term · ${lufsText(ld.integrated)} integrated · ${num(ld.truePeak)} dBTP true peak${lv.clip ? ' · clipped' : ''} (click to reset)`;
+    const fill = (line: string, v: string): string => t(line).replace('{0}', v);
+    this.canvas.title = `${fill('Peak {0}', dbText(lv.peak))} · RMS ${dbText(lv.rms)} · ${fill('{0} short-term', lufsText(ld.short))} · ${fill('{0} integrated', lufsText(ld.integrated))} · ${fill('{0} dBTP true peak', num(ld.truePeak))}${lv.clip ? ` · ${t('clipped')}` : ''} (${t('click to reset')})`;
   }
 
   dispose(): void {

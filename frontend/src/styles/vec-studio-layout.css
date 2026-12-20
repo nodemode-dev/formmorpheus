@@ -2,9 +2,9 @@
    widgets come from formvector's kit (ui/kit/kit.css, the same rules as FormPath); this file lays them around the
    Stage: the bars along the top, the rail in the Frames and Dream tools column's own cell, the drawing panels down
    the right, and FormMorpheus's own drawings bar. */
-.fm-stage-wrap { --fm-vec-row-h: calc(var(--ctl-sm) + var(--space-1) * 2 + 2px); --fm-vs-top-h: calc(var(--fm-vec-row-h) * 2); --fm-vec-dock-w: 264px; --cv-chip: 26px; }
+.fm-stage-wrap { --fm-vec-row-h: calc(var(--ctl-sm) + var(--space-1) * 2 + 2px); --fm-vs-top-h: calc(var(--fm-vec-row-h) * 2); --fm-vec-dock-w: 284px; --cv-chip: 26px; }
 .fm-stage-wrap.is-vs-open { position: relative; padding-top: calc(var(--fm-vs-top-h) + var(--space-1)); padding-inline-start: var(--space-1); }
-.fm-stage-wrap.is-vs-open:not(.vec-dock-off) { padding-inline-end: calc(var(--fm-vec-dock-w) + var(--space-1)); }
+.fm-stage-wrap.is-vs-open:not(.vec-dock-off) { padding-inline-end: calc(var(--fm-vec-dock-w) + var(--fm-vec-strip-w, 36px) + var(--space-1)); }
 .fm-stage-wrap.is-vs-open .fm-stage-box, .fm-stage-wrap.is-vs-open .fm-shtool { display: none; }
 .fm-stage-wrap.is-vs-open .fm-tc-bar { z-index: var(--z-selected); }
 .cv-main.fm-main:has(> .fm-stage-wrap.is-vs-open.cv-rail-two) { --fm-fr-tools-w: calc(var(--space-2) + 84px); }
@@ -47,7 +47,7 @@ html[dir='rtl'] .fm-vs-edge .icon { transform: scaleX(-1); }
 .fm-vs-num { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; color: var(--text-muted); font-size: var(--fs-11); }
 .fm-vs-sep { display: inline-block; flex: none; width: 1px; height: 18px; margin: 0 var(--space-1); background: var(--line-2); }
 .fm-vs-docktg { margin-inline-start: auto; }
-.fm-vs-done { flex: none; height: 26px; padding: 0 var(--space-3); border: 0; border-radius: 7px; background: var(--cta-bg); color: var(--text-on-cta); font: inherit; font-size: var(--fs-12); font-weight: 600; cursor: pointer; }
+.fm-vs-done { flex: none; height: 26px; padding: 0 var(--space-3); border: 0; border-radius: 7px; background: var(--cta-bg); color: var(--cta-text); font: inherit; font-size: var(--fs-12); font-weight: 600; cursor: pointer; }
 .fm-vs-done:hover { background: var(--cta-bg-hover); }
 
 /* the kit's form dialogs sit in FormMorpheus's Dialog, whose fields are FormMorpheus's: the number boxes and lists take
@@ -60,7 +60,8 @@ html[dir='rtl'] .fm-vs-edge .icon { transform: scaleX(-1); }
 /* right to left: the Stage area is left to right for the drawing (shell.css .cv-stage), so the Studio's bars and
    drawing panels are turned back to the page's direction, the panels on the inline end (the left) */
 html[dir='rtl'] .fm-stage-wrap .fm-vs { direction: rtl; }
-html[dir='rtl'] .fm-stage-wrap.is-vs-open:not(.vec-dock-off) { padding-inline-start: calc(var(--fm-vec-dock-w) + var(--space-1)); padding-inline-end: var(--space-1); }
+html[dir='rtl'] .fm-stage-wrap.is-vs-open:not(.vec-dock-off) { padding-inline-start: calc(var(--fm-vec-dock-w) + var(--fm-vec-strip-w, 36px) + var(--space-1)); padding-inline-end: var(--space-1); }
+html[dir='rtl'] .fm-stage-wrap.is-vs-open.vec-dock-off { padding-inline-start: calc(var(--fm-vec-strip-w) + var(--space-1)); padding-inline-end: var(--space-1); }
 html[dir='rtl'] .fm-vs-anim [data-act="prev"] .icon, html[dir='rtl'] .fm-vs-anim [data-act="next"] .icon { transform: scaleX(-1); }
 
 /* FormMorpheus's own segmented controls draw a line between their buttons (shell.css); the kit's do not */
