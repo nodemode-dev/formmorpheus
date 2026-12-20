@@ -160,33 +160,12 @@ function carryKeys(out: VNode, after: VNode, self: VNode | undefined, st: Map<st
     }
     return acc;
   };
-  // where a new point sits on the old line at the frame edited: the library's sources, or, when they put it farther
-  // from where it is, the nearest segment of the old points of the same node, as the edit saw them
-  const aIds = pointIdsOf(a), aPts = pointList(a), best = new Map<string, PointRef[]>();
-  const sourcesOf = (id: string, from: PointRef[]): PointRef[] => {
-    const hit = best.get(id);
-    if (hit) return hit;
-    const p = aPts[aIds.indexOf(id)], node = from[0]?.node ?? after.id, sh = shown.get(node);
-    const miss = (refs: PointRef[]): number => { const v = mix(refs, t); return v && p ? Math.hypot(v[0] - p[0], v[1] - p[1]) : Infinity; };
-    let pick = from, err = miss(from);
-    if (p && isKeyable(sh)) {
-      const ids = pointIdsOf(geomOf(sh)), pts = pointList(geomAt(st.get(node) as KeyedNode, t));
-      for (let i = 0; i + 1 < pts.length && i + 1 < ids.length; i++) {
-        const [ax, ay] = pts[i], [bx, by] = pts[i + 1], dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
-        const u = len > 0 ? Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / len)) : 0;
-        const d = Math.hypot(ax + dx * u - p[0], ay + dy * u - p[1]);
-        if (d < err && ids[i] && ids[i + 1]) { err = d; pick = [{ node, id: ids[i] as string, w: 1 - u }, { node, id: ids[i + 1] as string, w: u }]; }
-      }
-    }
-    best.set(id, pick);
-    return pick;
-  };
   const at = (f: number): Geom => withPointValues(a, (id) => {
     if (!id) return null;
     const from = added?.get(id);
     if (!from) return self ? value(self.id, id, f) : null;
     if (!from.length) return null;
-    return mix(sourcesOf(id, from), f);
+    return mix(from, f);
   });
   const mine = self && isKeyable(self) ? keysOf(self) : [];
   const frames = new Set<number>();
