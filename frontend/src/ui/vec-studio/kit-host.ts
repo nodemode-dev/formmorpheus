@@ -1,9 +1,10 @@
+import { onVectorText, useVectorLanguage, vf, vt } from '@formai/vector';
 import { installKit, type KitMenuCommand, type KitMenuItem } from '@formai/vector/ui/kit';
 import { downloadBlob } from '../../io/api';
 import { Commands } from '../commands';
 import { anyDialogOpen, Dialog } from '../dialogs';
 import { enhanceSelect } from '../dropdown';
-import { onLanguage, t } from '../i18n';
+import { language, onLanguage, t } from '../i18n';
 import { tf } from '../i18n-fill';
 import { PopupMenu, type MenuItem } from '../menu';
 import { toast } from '../toast';
@@ -30,6 +31,10 @@ function row(c: KitMenuCommand): string {
   return id;
 }
 
+/** A name the kit puts into a sentence (a default swatch's, a node's kind), in the current language when either table
+ *  has it; a name the person typed stays as typed. */
+const said = (v: string): string => { const own = t(v); return own !== v ? own : vt(v); };
+
 const items = (list: KitMenuItem[]): MenuItem[] => list.map((i) => (i === '-' ? '-' : 'items' in i ? { label: i.label, items: items(i.items) } : row(i)));
 
 /** The movie's own undo and redo, for the Objects menu's rows; the Studio sets them when it is built. */
@@ -45,8 +50,11 @@ function installStudioKit(): void {
     prefix: 'formmorpheus.vecStudio.',
     icon: (name, size) => vicon(name, size, ''),
     t,
-    tf: (en, vars) => tf(en, vars),
-    onLanguage: (fn) => { onLanguage(fn); },
+    tf: (en, vars) => {
+      const named = Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, typeof v === 'string' ? said(v) : v]));
+      return t(en) !== en ? tf(en, named) : vf(en, named);
+    },
+    onLanguage: (fn) => { onLanguage(fn); onVectorText(() => fn()); },
     overlayRoot: () => document.getElementById('overlay-root') ?? document.body,
     dialog: (title, width) => new Dialog(title, width),
     anyDialogOpen,
@@ -63,3 +71,15 @@ function installStudioKit(): void {
 }
 
 installStudioKit();
+let spoken = '';
+/** The library's own run-time strings (default names, notices, readouts, history step names for vtx) in the app's
+ *  language: loaded when the language changes and checked again whenever the Studio opens, since the saved language is
+ *  made current at start without a change event. */
+export function followLanguage(): void {
+  const l = language();
+  if (l === spoken) return;
+  spoken = l;
+  void useVectorLanguage(l);
+}
+followLanguage();
+onLanguage(followLanguage);

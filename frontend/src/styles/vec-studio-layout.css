@@ -47,6 +47,12 @@
 .cv-scrim.cv-kit .cv-field .cv-select, .cv-scrim.cv-kit .cv-field .cv-dd-btn { width: 100%; height: var(--ctl-md); }
 .cv-scrim.cv-kit .cv-check { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-secondary); font-size: var(--fs-12); cursor: pointer; }
 
+/* right to left: the Stage area is left to right for the drawing (shell.css .cv-stage), so the Studio's bars and
+   drawing panels are turned back to the page's direction, the panels on the inline end (the left) */
+html[dir='rtl'] .fm-stage-wrap .fm-vs { direction: rtl; }
+html[dir='rtl'] .fm-stage-wrap.is-vs-open:not(.vec-dock-off) { padding-inline-start: calc(var(--fm-vec-dock-w) + var(--space-1)); padding-inline-end: var(--space-1); }
+html[dir='rtl'] .fm-vs-anim [data-act="prev"] .icon, html[dir='rtl'] .fm-vs-anim [data-act="next"] .icon { transform: scaleX(-1); }
+
 /* FormMorpheus's own segmented controls draw a line between their buttons (shell.css); the kit's do not */
 .cv-kit .cv-seg button + button { border-left: 0; }
 

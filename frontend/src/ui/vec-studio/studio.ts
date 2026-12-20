@@ -13,7 +13,7 @@ import {
   ColorPanel, ColorPicker, comboOfTool, fitOf, GradientPanel, hostToolCommands, LayersPanel, OptionsBar, PatternOptionsPanel, Rail, RailDock, registeredPanels,
   Stage, SwatchesPanel, swatchInfo, SwatchLibraryMenu, SwatchLibraryPanel, TextEditor, toolForCombo, typing, type KitStageHost,
 } from '@formai/vector/ui/kit';
-import { movieHistory } from './kit-host';
+import { followLanguage, movieHistory } from './kit-host';
 import { loadFaces, vicon as icon } from './lib';
 import '../../styles/vec-studio-layout.css';
 
@@ -246,6 +246,7 @@ export class VecStudio {
       this.host.skip(id);
     }
     if (tool) this.setTool(tool);
+    followLanguage();
     setHidden(this.root, false);
     setHidden(this.side, false);
     setHidden(this.stageEl, false);
