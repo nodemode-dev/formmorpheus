@@ -7,6 +7,28 @@ Last updated: 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the v
 
 ---
 
+## 0.93.0 · The pin moves to formvector 0.3.0
+
+- refers-to: formvector.json; ../NOTICE.md; ../THIRD-PARTY-NOTICES.txt
+- kind: decision
+- logged: 2026-12-19
+
+The record is copied from formai-binaries' `formvector/records/formvector-0.3.0.json` by hand (version, tag, asset, url, sha256 `9acd6854...`, 6051840 bytes, 230 files, source c5e067b); it compares equal to the packed record. Installed with `FORMVECTOR_ARCHIVE=.../formvector-0.3.0.tar python3 setup/formvector.py`; `--check` and `setup/notices.py --check` pass. The archive's LICENSE and THIRD-PARTY-NOTICES hashes are unchanged from 0.2.0, so only the version and the kit are named anew.
+
+## 0.93.0 · The Vector Studio is built from formvector's UI kit; FormMorpheus's copies are gone
+
+- refers-to: ui/vec-studio/kit-host.ts (new) :: `movieHistory`, `installStudioKit`, `row`, `items`; ui/vec-studio/studio.ts :: imports, constructor (rail markup, `cv-kit`, `cv-kit-stage`, `RailDock` options), `panels` (`registeredPanels`, `LayersPanel` with the kit's menu); ui/vec-studio/lib.ts :: `vicon` (fallback), the key helpers removed; styles/vec-studio-layout.css (new); styles/vec-studio.css (removed); index.html (kit.css)
+- kind: feature (a user: "Form Morpheus and Form Path should share the exact same common libraries for vector drawing and editing tools", developed once)
+- logged: 2026-12-19
+
+**What moved.** 0.92.0 carried copies of FormPath's UI under `ui/vec-studio/`: the rail, tool groups, option bar, Stage tool host, overlay space, text editor, form and width point dialogs, tool dialogs, ASE, pattern thumbnails, palette, color sampler, coherence and every panel (Color, Swatches, Gradient, Swatch Libraries, Pattern Options, Graph Data and Graph, Perspective Grid, Color Picker, Layers as Objects), and the CSS that styled them. formvector 0.3.0 has them as `ui/kit/` with FormMorpheus's improvements folded in, so they are `git rm`-ed and the Studio imports the kit. What stays is FormMorpheus's own: `studio.ts` (StudioHost, the drawings bar, onion skins, Light Table, keys, the rail's place in the tools column), `lib.ts` (extras registration, fonts and faces, icons), `strings.ts` (the library rows in FormMorpheus's i18n) and the new `kit-host.ts`.
+
+**The host.** `kit-host.ts` installs the kit when it loads, so before any class field of the Studio builds a kit part (the Color Picker is one): FormMorpheus's icons (an unknown name gives an empty string, so the kit draws its own grip and pin), `t` and `tf`, its language event, `#overlay-root`, its `Dialog` class (the kit fills body and foot), `anyDialogOpen`, its `PopupMenu` (kit menu rows become commands of one private `Commands`, added once per id and read from the latest opening, so no command is ever added twice), its searchable dropdown, toasts, `downloadBlob`, the storage prefix `formmorpheus.vecStudio.` (the 0.92.0 keys, so columns, floating, hidden slots and user libraries carry over), and `undo`/`redo` that run the movie's own history (`movieHistory`, set by the Studio), so the Objects menu's Undo and Redo are FormMorpheus's.
+
+**CSS.** `kit.css` is linked last in `index.html`: FormMorpheus's shell styles its own `.cv-rail`, `.cv-tool` and `.cv-seg` for the family shell at the same specificity as the kit's `:where(.cv-kit)` rules, so the kit has to come after them to win, as 0.92.0's scoped `.fm-vs` copies did. One shell rule is more specific than the kit's (`.cv-seg button + button` draws a divider) and is undone inside `.cv-kit`. `vec-studio-layout.css` keeps only the layout: the top bars, the rail in the tools column's cell, the drawing panels' room, the drawings bar, the form dialog field sizes (FormPath keeps them in its own stylesheet) and the kit's layout tokens with FormMorpheus's values.
+
+**Compared with 0.92.0.** At 1470x956 at scale 2, 1366x768, 1920x1080 and 1180x820 at scale 2, full windows, the Studio with a rectangle drawn, a rail flyout, two columns, floating and docked again: 0.04% to 0.33% of pixels differ, all in the rail (its slots 1 to 2 px higher) and the flyout under it (the same rows, 1 to 2 px), and the movie's title number. The Color Picker is identical. New: the Objects panel's right-click menu. Opening the Studio with the CPU throttled 4x in Frames, Frames with Build and Dream still gives exactly two layout states with nothing between. The tool dialogs, Escape, ASE and the Width tool were run again on the kit with the same results as above.
+
 ## 0.93.0 · The migration's 1% at frames 0, 12 and 24 is edge antialiasing of the checker pattern, not a change
 
 - refers-to: engine/vector-migrate.ts (unchanged); the library's pattern paint

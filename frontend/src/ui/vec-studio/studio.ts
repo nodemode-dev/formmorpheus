@@ -1,4 +1,4 @@
-import { Engine as VEngine, extras, getTool, kindsOf, panelList, type Doc, type Mat, type ToolId, type VNode } from '@formai/vector';
+import { Engine as VEngine, extras, getTool, kindsOf, type Doc, type Mat, type ToolId, type VNode } from '@formai/vector';
 import { defaultGradient, solid, NONE } from '@formai/vector/engine/paint';
 import { renderDocument } from '@formai/vector/engine/render';
 import type { Engine } from '../../engine/engine';
@@ -9,20 +9,13 @@ import { onLanguage, t } from '../i18n';
 import { tf } from '../i18n-fill';
 import { toast } from '../toast';
 import { VecDock } from '../vector-dock';
-import { comboOfTool, loadFaces, toolForCombo, vicon as icon } from './lib';
-import { fitOf } from './coherence';
-import { OptionsBar } from './options';
-import { Rail } from './rail';
-import { RailDock } from './rail-dock';
-import { Stage, type StageHost } from './stage';
-import { TextEditor, typing } from './text-editor';
-import { ColorPanel, GradientPanel, SwatchesPanel } from './panels/color';
-import { ColorPicker } from './panels/color-picker';
-import { LayersPanel } from './panels/layers';
-import { swatchInfo, SwatchLibraryMenu, SwatchLibraryPanel } from './panels/libraries';
-import { PatternOptionsPanel } from './panels/pattern-options';
-import { hostToolCommands } from './tool-dialogs';
-import '../../styles/vec-studio.css';
+import {
+  ColorPanel, ColorPicker, comboOfTool, fitOf, GradientPanel, hostToolCommands, LayersPanel, OptionsBar, PatternOptionsPanel, Rail, RailDock, registeredPanels,
+  Stage, SwatchesPanel, swatchInfo, SwatchLibraryMenu, SwatchLibraryPanel, TextEditor, toolForCombo, typing, type KitStageHost,
+} from '@formai/vector/ui/kit';
+import { movieHistory } from './kit-host';
+import { loadFaces, vicon as icon } from './lib';
+import '../../styles/vec-studio-layout.css';
 
 export type ShapeOp = 'union' | 'subtract' | 'intersect' | 'exclude' | 'clip' | 'merge' | 'blend' | 'weld' | 'split' | 'raise' | 'lower';
 export type VecTool = string;
@@ -79,7 +72,7 @@ export class VecStudio {
   private readonly wrap: HTMLElement;
   private readonly root: HTMLElement;
   /** The rail's docked spot: the main area's tools column, where Frames and Dream keep their own tools. */
-  private readonly side = el('<div class="fm-vs fm-vs-side" hidden></div>');
+  private readonly side = el('<div class="fm-vs fm-vs-side cv-kit" hidden></div>');
   private readonly stageEl: HTMLElement;
   private readonly stage: Stage;
   private readonly railDock: RailDock;
@@ -99,9 +92,11 @@ export class VecStudio {
   constructor(stageRoot: HTMLElement, private readonly fm: Engine, private readonly hooks: VectorEditorHooks) {
     this.wrap = stageRoot.parentElement ?? stageRoot;
     const space = stageRoot.querySelector<HTMLElement>('.fm-stage-space') ?? stageRoot;
-    this.stageEl = el('<div class="fm-vs-stage" hidden><canvas class="cv-scene"></canvas><canvas class="cv-overlay-canvas"></canvas><canvas class="cv-ruler-h" hidden></canvas><canvas class="cv-ruler-v" hidden></canvas><div class="cv-welcome" hidden></div></div>');
+    movieHistory.undo = () => fm.undo();
+    movieHistory.redo = () => fm.redo();
+    this.stageEl = el('<div class="fm-vs-stage cv-kit cv-kit-stage" hidden></div>');
     space.appendChild(this.stageEl);
-    this.root = el(`<div class="fm-vs" hidden>
+    this.root = el(`<div class="fm-vs cv-kit" hidden>
 <div class="fm-vs-top"><div class="fm-vs-opts"><div class="cv-options"></div></div>
 <div class="fm-vs-anim" role="toolbar" aria-label="${t('Drawings')}">
 <button class="fm-vs-btn" type="button" data-act="prev" title="${t('Previous drawing')} (Alt+,)" aria-label="${t('Previous drawing')}">${icon('chevronLeft', 16)}</button>
@@ -125,7 +120,7 @@ export class VecStudio {
 <button class="fm-vs-btn fm-vs-docktg" type="button" data-act="dock" aria-pressed="true" title="${t('Show or hide the drawing panels')}" aria-label="${t('Drawing panels')}">${icon('panelProps', 16)}</button>
 <button class="fm-vs-done" type="button" data-act="done">${t('Done')}</button>
 </div></div>
-<aside class="cv-rail fm-vs-rail" aria-label="${t('Vector tools')}"><div class="fm-vs-rail-head"><span class="fm-vs-rail-grip" title="${t('Float Tools')}" aria-hidden="true">${icon('grip', 14)}</span><button class="cv-rail-toggle" type="button" data-cmd="tool-columns" title="${t('One or two columns of tools')}" aria-label="${t('One or two columns of tools')}">${icon('chevronRight', 14)}</button><span class="fm-vs-rail-title">${t('Tools')}</span><button class="cv-float-dock fm-vs-rail-dock" type="button" title="${t('Dock Tools')}" aria-label="${t('Dock Tools')}" hidden>${icon('pin', 14)}</button></div><div class="fm-vs-rail-scroll"><div class="cv-rail-tools cv-menu-list"></div><div class="cv-menu-more" aria-hidden="true"><svg viewBox="0 0 12 8"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div><div class="cv-colors"></div><div class="cv-rail-modes"><button class="cv-tool cv-mode-btn" type="button" data-cmd="draw-mode" aria-label="${t('Drawing mode')}"></button></div></aside>
+<aside class="fm-vs-rail" aria-label="${t('Vector tools')}"></aside>
 </div>`);
     this.wrap.appendChild(this.root);
     (this.wrap.parentElement ?? this.wrap).appendChild(this.side);
@@ -134,7 +129,7 @@ export class VecStudio {
     this.lib.setView({ rulers: false, guides: false, artboards: false, grid: false });
     this.stage = new Stage(this.stageEl, this.lib, this.stageHost());
     new Rail(q(this.side, '.fm-vs-rail'), this.lib);
-    this.railDock = new RailDock(q(this.side, '.fm-vs-rail'), this.wrap);
+    this.railDock = new RailDock(q(this.side, '.fm-vs-rail'), this.wrap, { shown: false });
     this.options = new OptionsBar(q(this.root, '.cv-options'), this.lib);
     const editor = new TextEditor(this.stageEl, this.lib);
     typing.editor = editor;
@@ -175,7 +170,7 @@ export class VecStudio {
     onLanguage(() => { this.sync(); this.lib.emit('options', null); });
   }
 
-  private stageHost(): StageHost {
+  private stageHost(): KitStageHost {
     return {
       local: (e) => this.hooks.point(e),
       matrix: () => (this.id ? this.host.matrix(this.id) : null),
@@ -220,17 +215,8 @@ export class VecStudio {
     panel('vs-pattern', 'Pattern Options', 'swatchGrid').appendChild(new PatternOptionsPanel(this.lib, (c) => patternRun[c]?.()).body);
     hostToolCommands(this.lib, { 'panel-pattern-options': showPattern });
     panel('vs-gradient', 'Gradient', 'paintGradient').appendChild(new GradientPanel(this.lib, pick).body);
-    for (const p of panelList()) {
-      const g = this.options.build(p.options(this.lib), null);
-      setHidden(g.node, false);
-      g.node.classList.add('fm-vs-xpanel');
-      panel(`vs-${p.id}`, p.label, p.icon).appendChild(g.node);
-      let frame = 0;
-      const sync = (): void => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; for (const fn of g.sync) fn(); }); };
-      for (const k of ['doc', 'selection', 'colors', 'options', 'active'] as const) this.lib.on(k, sync);
-      for (const fn of g.sync) fn();
-    }
-    panel('vs-objects', 'Objects', 'layers').appendChild(new LayersPanel(this.lib, null).body);
+    for (const p of registeredPanels(this.lib, this.options)) panel(`vs-${p.id}`, p.label, p.icon).appendChild(p.body);
+    panel('vs-objects', 'Objects', 'layers').appendChild(new LayersPanel(this.lib).body);
   }
 
   private paintKind(k: string): void {
