@@ -7,6 +7,18 @@ Last updated: 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the v
 
 ---
 
+## 0.93.0 · Labels in every language fit: tabs, the drawings bar, the Bones card, the Theater pill, Movie Settings
+
+- refers-to: styles/frames.css :: `.fm-fr-tabs`, `.fm-fr-tab`; ui/vec-studio/studio.ts :: the drawings bar's `.fm-vs-strip`, `scrollEdges`; styles/vec-studio-layout.css :: `.fm-vs-scroll`, `.fm-vs-edge`; styles/bones.css :: `.fm-bc-actions`, `.fm-bc-btn`; styles/morpheus.css :: `.fm-pill-btn`; styles/build-panel.css :: `.fm-build-tab`, `.fm-build-tablabel`; styles/movie-settings.css :: the list buttons
+- kind: fix (the coordinator, from P2's sweep of FormPath)
+- logged: 2026-12-19
+
+**How it was found.** Every interface language at 1366x768, 1470x956 at scale 2 and 1180x820 at scale 2, in Home, Frames, the Studio, Dream, Movie Settings, Export and Settings, each visible text read for an element narrower than its text without an ellipsis, a one-line label (menubar, buttons, tabs) on two lines, text cut by a clipping parent, and text painted over a control it does not belong to (both reached at the same point before anything covering them). The menubar, the title and the mode switcher were clean everywhere.
+
+**Fixed.** The Properties, Objects and Library tabs wrapped (ja) or would cut their words (de, hu, nl and 15 more): they size by their text at 11 px with tighter gaps, which fits the widest, Hungarian, in the 248 px pane. The Studio's drawings bar scrolled with a hidden scroll bar, so in a long language or a small window its last controls, the panels switch and Done among them, were off the end with nothing to say so: the drawing controls now scroll in a strip of their own between edges that show where there is more (in the reading direction, so right to left too), and the panels switch and Done stay at the end. The Bones card's buttons broke onto two lines (de and others): they keep one line and the row wraps instead. The Timeline's Theater pill wrapped in Japanese. A Build tab's label was cut ("Oggetti di scena"): it may take two lines, the tab growing with it. Movie Settings' lists had a fixed 150 px and cut a long choice ("24 · Κινηματογράφος"): a list takes its text's width up to 240 px.
+
+**By design.** The status bar's hint is one line ending in an ellipsis when long, with the whole hint in its tooltip.
+
 ## 0.93.0 · Every shortcut FormMorpheus writes comes from the library's keyLabel: Strg in German, the symbols on a Mac
 
 - refers-to: ui/commands.ts :: `setKeyLabel`, `formatKeys`, `modifierLabel`, `keysAgain`, `modifierAgain`; ui/vec-studio/kit-host.ts :: `setKeyLabel(keyLabel)`, `vectorLanguageReady`; app/app.ts :: `appLanguageReady`; main.ts; ui/i18n.ts :: `tp`, `groupText`, `holdsKeys`, `capAgain`, `knownAt`; ui/key-layout.ts :: `capsOf`; ui/paint-view.ts (Undo, Redo); dock-adapter.ts :: `chordLabel`; ui/help-center.ts (Keyboard shortcuts); ui/home.ts (keycaps); ui/timeline.ts (loop toast); ui/perform-ui.ts (Retake); ui/flip-xsheet.ts (footer); app/app.ts (menu bar notice); i18n tables: the Undo, Redo, loop, Light Table, Retake, menu bar and exposure sheet rows

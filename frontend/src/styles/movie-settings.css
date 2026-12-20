@@ -14,6 +14,8 @@
 .fm-ms-row > .fm-ms-label { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
 .fm-ms-pair { flex: none; }
 .fm-ms-row > .fm-ms-input.fm-ms-wide { width: 200px; }
+/* a list's choice is shown whole ("24 · Κινηματογράφος"): the button takes its text's width, the label beside it wraps */
+.fm-ms-row > .cv-dd-btn.fm-ms-input { flex: 0 1 auto; width: auto; min-width: 150px; max-width: 240px; }
 .fm-ms-sub { display: grid; gap: 2px; }
 .fm-ms-sub[hidden] { display: none; }
 .fm-ms-pane[hidden] { display: none; }

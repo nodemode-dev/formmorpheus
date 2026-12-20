@@ -23,10 +23,20 @@
 .fm-vs-top { position: absolute; inset-block-start: 0; inset-inline: 0; display: flex; flex-direction: column; background: var(--surface-0); box-shadow: inset 0 -1px 0 var(--line-0); }
 .fm-vs-opts { position: relative; height: var(--fm-vec-row-h); min-width: 0; }
 .fm-vs-opts > .cv-options { height: 100%; background: transparent; border-bottom: 1px solid var(--line-0); }
-.fm-vs-anim { display: flex; align-items: center; gap: var(--space-1); height: var(--fm-vec-row-h); padding: 0 var(--space-2); overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
-.fm-vs-anim::-webkit-scrollbar { display: none; }
+.fm-vs-anim { display: flex; align-items: center; gap: var(--space-1); height: var(--fm-vec-row-h); padding: 0 var(--space-2); white-space: nowrap; }
 .fm-vs-anim [hidden] { display: none; }
-.fm-vs-anim > * { flex: none; }
+.fm-vs-anim > *, .fm-vs-scroll > * { flex: none; }
+/* the drawing controls scroll between edges; the panels switch and Done stay at the end */
+.fm-vs-anim > .fm-vs-strip { position: relative; flex: 1 1 auto; min-width: 0; height: 100%; }
+.fm-vs-scroll { display: flex; align-items: center; gap: var(--space-1); height: 100%; overflow-x: auto; scrollbar-width: none; }
+.fm-vs-scroll::-webkit-scrollbar { display: none; }
+.fm-vs-edge { position: absolute; inset-block: 0; z-index: var(--z-raised); display: inline-flex; align-items: center; justify-content: center; width: 28px; padding: 0; border: 0; color: var(--text-muted); cursor: pointer; }
+.fm-vs-edge.is-start { inset-inline-start: 0; background: linear-gradient(to right, var(--surface-0) 60%, transparent); }
+.fm-vs-edge.is-end { inset-inline-end: 0; background: linear-gradient(to left, var(--surface-0) 60%, transparent); }
+.fm-vs-edge:hover { color: var(--text-primary); }
+html[dir='rtl'] .fm-vs-edge.is-start { background: linear-gradient(to left, var(--surface-0) 60%, transparent); }
+html[dir='rtl'] .fm-vs-edge.is-end { background: linear-gradient(to right, var(--surface-0) 60%, transparent); }
+html[dir='rtl'] .fm-vs-edge .icon { transform: scaleX(-1); }
 .fm-vs-btn, .fm-vs-txt { display: inline-grid; place-items: center; flex: none; height: 26px; padding: 0 var(--space-2); border: 0; border-radius: 7px; background: transparent; color: var(--text-secondary); font: inherit; font-size: var(--fs-12); cursor: pointer; }
 .fm-vs-btn { width: 28px; padding: 0; }
 .fm-vs-btn:hover, .fm-vs-txt:hover { background: var(--surface-raised); color: var(--text-primary); }

@@ -174,16 +174,21 @@
   box-shadow: inset 0 0 0 1px var(--border-color);
   overflow: hidden;
 }
-.fm-fr-tabs { display: flex; gap: var(--space-1); padding: var(--space-2); border-block-end: 1px solid var(--border-color); }
+.fm-fr-tabs { display: flex; gap: 2px; padding: var(--space-2) var(--space-1); border-block-end: 1px solid var(--border-color); }
 .fm-fr-tab {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   height: var(--ctl-sm);
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-size: var(--fs-12);
+  font-size: var(--fs-11);
   cursor: pointer;
 }
 .fm-fr-tab:hover { color: var(--text-primary); }

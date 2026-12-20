@@ -45,8 +45,8 @@
   justify-content: center;
   gap: calc(var(--space-1) / 2);
   min-width: 0;
-  height: var(--ctl-xl);
-  padding: 0;
+  min-height: var(--ctl-xl);
+  padding: 2px 1px;
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
@@ -60,7 +60,7 @@
 .fm-build-tab.is-on .fm-build-tabicon { color: var(--accent-ink); }
 .fm-build-tab:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -2px; }
 .fm-build-tabicon { display: inline-flex; line-height: 0; }
-.fm-build-tablabel { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-build-tablabel { max-width: 100%; text-align: center; line-height: 1.15; overflow-wrap: normal; }
 
 /* ---- panes: each scrolls on its own ---- */
 .fm-build-panes { position: relative; flex: 1 1 auto; min-height: 0; }

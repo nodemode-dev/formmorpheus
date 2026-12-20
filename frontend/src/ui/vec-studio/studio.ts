@@ -3,6 +3,7 @@ import { defaultGradient, solid, NONE } from '@formai/vector/engine/paint';
 import { renderDocument } from '@formai/vector/engine/render';
 import type { Engine } from '../../engine/engine';
 import type { View } from '../../engine/render';
+import { formatKeys } from '../commands';
 import { anyDialogOpen } from '../dialogs';
 import { el, q, setClass, setHidden, setText, setValue } from '../dom';
 import { onLanguage, t } from '../i18n';
@@ -99,9 +100,10 @@ export class VecStudio {
     this.root = el(`<div class="fm-vs cv-kit" hidden>
 <div class="fm-vs-top"><div class="fm-vs-opts"><div class="cv-options"></div></div>
 <div class="fm-vs-anim" role="toolbar" aria-label="${t('Drawings')}">
-<button class="fm-vs-btn" type="button" data-act="prev" title="${t('Previous drawing')} (Alt+,)" aria-label="${t('Previous drawing')}">${icon('chevronLeft', 16)}</button>
+<div class="fm-vs-strip"><button class="fm-vs-edge is-start" type="button" tabindex="-1" aria-label="${t('Earlier settings')}" hidden>${icon('chevronLeft', 14)}</button><div class="fm-vs-scroll">
+<button class="fm-vs-btn" type="button" data-act="prev" title="${t('Previous drawing')} (${formatKeys('Alt+,')})" aria-label="${t('Previous drawing')}">${icon('chevronLeft', 16)}</button>
 <span class="fm-vs-readout"></span>
-<button class="fm-vs-btn" type="button" data-act="next" title="${t('Next drawing')} (Alt+.)" aria-label="${t('Next drawing')}">${icon('chevronRight', 16)}</button>
+<button class="fm-vs-btn" type="button" data-act="next" title="${t('Next drawing')} (${formatKeys('Alt+.')})" aria-label="${t('Next drawing')}">${icon('chevronRight', 16)}</button>
 <button class="fm-vs-txt" type="button" data-act="blank" title="F7">${t('New Drawing')}</button>
 <button class="fm-vs-txt" type="button" data-act="copy" title="F6">${t('Copy Drawing')}</button>
 <span class="fm-vs-hold" title="${t('How many frames this drawing holds')}"><button class="fm-vs-btn" type="button" data-act="holdless" aria-label="${t('Hold one frame less')}">${icon('minus', 14)}</button><span class="fm-vs-holdn"></span><button class="fm-vs-btn" type="button" data-act="holdmore" aria-label="${t('Hold one frame more')}">${icon('plus', 14)}</button></span>
@@ -113,10 +115,11 @@ export class VecStudio {
 <button class="fm-vs-btn" type="button" data-act="onion" aria-pressed="true" title="${t('Onion skin')}" aria-label="${t('Onion skin')}">${icon('layers', 16)}</button>
 <label class="fm-vs-num" data-g="onion" title="${t('Drawings shown before this one')}"><span>${t('Before')}</span><select class="cv-opt-select" data-v="oback"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
 <label class="fm-vs-num" data-g="onion" title="${t('Drawings shown after this one')}"><span>${t('After')}</span><select class="cv-opt-select" data-v="ofore"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
-<button class="fm-vs-txt" type="button" data-act="light" aria-pressed="false" title="${t('Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.')}">${t('Light Table')}</button>
+<button class="fm-vs-txt" type="button" data-act="light" aria-pressed="false" title="${tf('Light Table: everything else on the Stage washed out while you draw. Hold {key} to flip through the drawings before this one.', { key: formatKeys('Shift+Q') })}">${t('Light Table')}</button>
 <span class="fm-vs-sep" aria-hidden="true"></span>
 <button class="fm-vs-txt" type="button" data-act="animpts" aria-pressed="false" title="${t('Edits of paths make point keys at the Playhead')}">${t('Animate Points')}</button>
 <button class="fm-vs-btn" type="button" data-act="unkey" title="${t('Removes the point keys of the picked paths at the Playhead')}" aria-label="${t('Remove Point Key')}">${icon('remove', 16)}</button>
+</div><button class="fm-vs-edge is-end" type="button" tabindex="-1" aria-label="${t('More settings')}" hidden>${icon('chevronRight', 14)}</button></div>
 <button class="fm-vs-btn fm-vs-docktg" type="button" data-act="dock" aria-pressed="true" title="${t('Show or hide the drawing panels')}" aria-label="${t('Drawing panels')}">${icon('panelProps', 16)}</button>
 <button class="fm-vs-done" type="button" data-act="done">${t('Done')}</button>
 </div></div>
@@ -126,6 +129,7 @@ export class VecStudio {
     (this.wrap.parentElement ?? this.wrap).appendChild(this.side);
     this.side.appendChild(q(this.root, '.fm-vs-rail'));
     this.anim = q(this.root, '.fm-vs-anim');
+    this.scrollEdges(q(this.anim, '.fm-vs-scroll'));
     this.lib.setView({ rulers: false, guides: false, artboards: false, grid: false });
     this.stage = new Stage(this.stageEl, this.lib, this.stageHost());
     new Rail(q(this.side, '.fm-vs-rail'), this.lib);
@@ -188,6 +192,28 @@ export class VecStudio {
         return true;
       },
     };
+  }
+
+  /** The drawings bar's controls scroll when the bar is too narrow for them (a long language, a small window); an edge
+   *  shows on each side there is more, in the reading direction, and the wheel scrolls across. */
+  private scrollEdges(strip: HTMLElement): void {
+    const [start, end] = [q<HTMLButtonElement>(this.anim, '.fm-vs-edge.is-start'), q<HTMLButtonElement>(this.anim, '.fm-vs-edge.is-end')];
+    const rtl = (): boolean => getComputedStyle(strip).direction === 'rtl';
+    const sync = (): void => {
+      const max = strip.scrollWidth - strip.clientWidth, at = Math.abs(strip.scrollLeft);
+      setHidden(start, !(max > 1 && at > 1));
+      setHidden(end, !(max > 1 && at < max - 1));
+    };
+    const step = (dir: 1 | -1): void => strip.scrollBy({ left: dir * (rtl() ? -1 : 1) * strip.clientWidth * 0.7, behavior: 'smooth' });
+    start.addEventListener('click', () => step(-1));
+    end.addEventListener('click', () => step(1));
+    strip.addEventListener('wheel', (e) => {
+      if (strip.scrollWidth <= strip.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      strip.scrollLeft += rtl() ? -e.deltaY : e.deltaY;
+    }, { passive: false });
+    strip.addEventListener('scroll', sync, { passive: true });
+    new ResizeObserver(sync).observe(strip);
   }
 
   /** Color, Swatches and Gradient as FormPath has them, the library's registered panels (Linked Palette), and Objects. */
