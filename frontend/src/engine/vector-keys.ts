@@ -5,7 +5,6 @@
 // both keys carry the same ids); before the first key and after the last the node holds. Every key has the node's
 // shape (as many sub-paths and points, or samples). Pure; no DOM.
 import type { Anchor, LayerNode, PathData, PathNode, StrokeNode, VNode, WidthPoint } from '@formai/vector/engine/types';
-import { profileAt as widthAt } from '@formai/vector/engine/effects';
 import { firstStroke, withFirstStroke } from '@formai/vector/engine/paint';
 import { POINT_KEYS } from './vector-doc';
 
@@ -39,6 +38,18 @@ export const sameProfile = (a: WidthPoint[] | null, b: WidthPoint[] | null): boo
   a === b || (!!a && !!b && a.length === b.length && a.every((p, i) => p.t === b[i].t && p.l === b[i].l && p.r === b[i].r));
 
 const EVEN: WidthPoint[] = [{ t: 0, l: 1, r: 1 }, { t: 1, l: 1, r: 1 }];
+
+/** A profile's two widths at place `t` along the line, between its points, as the library reads it when it draws. */
+function widthAt(prof: WidthPoint[], t: number): { l: number; r: number } {
+  const p = [...prof].sort((a, b) => a.t - b.t);
+  if (!p.length) return { l: 1, r: 1 };
+  if (t <= p[0].t) return { l: p[0].l, r: p[0].r };
+  for (let i = 0; i < p.length - 1; i++) {
+    if (t <= p[i + 1].t) { const u = (t - p[i].t) / Math.max(1e-9, p[i + 1].t - p[i].t); return { l: p[i].l + (p[i + 1].l - p[i].l) * u, r: p[i].r + (p[i + 1].r - p[i].r) * u }; }
+  }
+  const last = p[p.length - 1];
+  return { l: last.l, r: last.r };
+}
 
 /** Two profiles mixed: matched point for point when they have as many, otherwise both read at every place either has a
  *  point (no profile is an even line), so a width grows out of a plain line smoothly. */
