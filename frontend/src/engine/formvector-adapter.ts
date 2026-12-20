@@ -4,7 +4,7 @@
 // moved point written into its path's key at that frame (Animate Points, the Magnet, Direct Selection), and any change
 // on the FormMorpheus side (a frame step, undo, redo, another panel's edit) loads the drawing into the library again.
 // No DOM.
-import type { Engine as VEngine } from '@formai/vector/engine/index';
+import type { Engine as VEngine, PointMap, PointRef } from '@formai/vector/engine/index';
 import type { Doc, LayerNode, VNode } from '@formai/vector/engine/types';
 import type { Engine } from './engine';
 import { srcFrame } from './retime';
@@ -12,7 +12,10 @@ import { findContent, mul, topMatrix, viewMat, worldMatrix, type Mat } from './t
 import { animate } from './keys';
 import type { Content, Movie, Track } from './types';
 import { putDrawing, sharedFrom, vecIndexAt, withDoc, type VectorDoc } from './vector-doc';
-import { geomOf, isAnimated, isKeyable, profileOf, sameProfile, withGeom, writePoints, type Geom, type KeyedNode } from './vector-keys';
+import {
+  geomAt, geomOf, isAnimated, isKeyable, keysOf, pointIdsOf, pointList, profileOf, sameProfile, sameShape, withGeom, withKeys, withPointValues, writePoints,
+  type Geom, type KeyedNode, type PointKey,
+} from './vector-keys';
 import { docFor, drawingAt, type DrawingAt } from './vector-render';
 
 /** The block's own frame at movie frame `frame`: groups it sits in are unwound (a symbol edited in place). */
@@ -113,11 +116,96 @@ function index(list: VNode[], into = new Map<string, VNode>()): Map<string, VNod
   return into;
 }
 
-function unposeLayers(after: LayerNode[], shown: LayerNode[], stored: LayerNode[], t: number, animatePts: boolean): LayerNode[] {
-  const s = index(shown), st = index(stored);
+/** Where each new point of each node came from: node id, then point id, then its weighted old points. */
+function addedBy(points: PointMap | undefined): Map<string, Map<string, PointRef[]>> {
+  const out = new Map<string, Map<string, PointRef[]>>();
+  for (const a of points?.added ?? []) { const m = out.get(a.node) ?? new Map<string, PointRef[]>(); m.set(a.id, a.from); out.set(a.node, m); }
+  return out;
+}
+
+/**
+ * Keys carried across an edit that added, dropped or resampled points (split, simplify, smooth, weld, erase, Add and
+ * Delete Anchor). Every key frame of the node and of the nodes its new points came from gets the node's new set of
+ * points: a kept point takes its own place at that frame, an added one the weighted sum of its sources' places there,
+ * a dropped one is gone. The frame edited gets the points as edited. `out` when no animated node is involved or the
+ * points still pair up one to one (the plain path in `unpose` keyed it).
+ */
+function carryKeys(out: VNode, after: VNode, self: VNode | undefined, st: Map<string, VNode>, shown: Map<string, VNode>, added: Map<string, PointRef[]> | undefined, t: number, animatePts: boolean): VNode {
+  if (!isKeyable(out) || !isKeyable(after)) return out;
+  const sources = new Set<KeyedNode>();
+  if (isAnimated(self) && self.kind === after.kind) sources.add(self);
+  for (const refs of added?.values() ?? []) for (const r of refs) { const s = st.get(r.node); if (isAnimated(s) && s.kind === after.kind) sources.add(s); }
+  if (!sources.size) return out;
+  const a = geomOf(after);
+  if (self && isKeyable(self) && !added?.size && sameShape(geomAt(self, t), a)) return out;
+  // the map names points by the ids the library held them under (the drawing as shown), which need not be the ids
+  // the stored keys carry; the shown node and the stored keys list the same points in the same order
+  const place = new Map<string, Map<string, number>>();
+  const value = (node: string, id: string, f: number): number[] | null => {
+    const s = st.get(node), sh = shown.get(node);
+    if (!isKeyable(s) || s.kind !== after.kind) return null;
+    if (!place.has(node)) {
+      const ids = isKeyable(sh) && sh.kind === s.kind ? pointIdsOf(geomOf(sh)) : pointIdsOf(geomOf(s));
+      place.set(node, new Map(ids.flatMap((x, i) => (x ? [[x, i] as const] : []))));
+    }
+    const i = place.get(node)?.get(id);
+    return i === undefined ? null : pointList(geomAt(s, f))[i] ?? null;
+  };
+  const mix = (refs: PointRef[], f: number): number[] | null => {
+    let acc: number[] | null = null;
+    for (const r of refs) {
+      const v = value(r.node, r.id, f);
+      if (!v) return null;
+      acc = acc ? acc.map((x, i) => x + v[i] * r.w) : v.map((x) => x * r.w);
+    }
+    return acc;
+  };
+  // where a new point sits on the old line at the frame edited: the library's sources, or, when they put it farther
+  // from where it is, the nearest segment of the old points of the same node, as the edit saw them
+  const aIds = pointIdsOf(a), aPts = pointList(a), best = new Map<string, PointRef[]>();
+  const sourcesOf = (id: string, from: PointRef[]): PointRef[] => {
+    const hit = best.get(id);
+    if (hit) return hit;
+    const p = aPts[aIds.indexOf(id)], node = from[0]?.node ?? after.id, sh = shown.get(node);
+    const miss = (refs: PointRef[]): number => { const v = mix(refs, t); return v && p ? Math.hypot(v[0] - p[0], v[1] - p[1]) : Infinity; };
+    let pick = from, err = miss(from);
+    if (p && isKeyable(sh)) {
+      const ids = pointIdsOf(geomOf(sh)), pts = pointList(geomAt(st.get(node) as KeyedNode, t));
+      for (let i = 0; i + 1 < pts.length && i + 1 < ids.length; i++) {
+        const [ax, ay] = pts[i], [bx, by] = pts[i + 1], dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
+        const u = len > 0 ? Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / len)) : 0;
+        const d = Math.hypot(ax + dx * u - p[0], ay + dy * u - p[1]);
+        if (d < err && ids[i] && ids[i + 1]) { err = d; pick = [{ node, id: ids[i] as string, w: 1 - u }, { node, id: ids[i + 1] as string, w: u }]; }
+      }
+    }
+    best.set(id, pick);
+    return pick;
+  };
+  const at = (f: number): Geom => withPointValues(a, (id) => {
+    if (!id) return null;
+    const from = added?.get(id);
+    if (!from) return self ? value(self.id, id, f) : null;
+    if (!from.length) return null;
+    return mix(sourcesOf(id, from), f);
+  });
+  const mine = self && isKeyable(self) ? keysOf(self) : [];
+  const frames = new Set<number>();
+  for (const s of sources) for (const k of keysOf(s)) frames.add(k.frame);
+  const keys: PointKey[] = [...frames].filter((f) => f !== t).map((f) => {
+    const k = mine.find((x) => x.frame === f);
+    return { frame: f, d: at(f), ...(k?.ease ? { ease: k.ease } : {}), ...(k && k.w !== undefined ? { w: k.w } : {}) };
+  });
+  const kt = mine.find((x) => x.frame === t);
+  if (t >= 0 && (isAnimated(self) || animatePts || keys.length)) keys.push({ frame: t, d: a, ...(kt?.ease ? { ease: kt.ease } : {}), ...(kt && kt.w !== undefined ? { w: kt.w } : {}) });
+  return withKeys(withGeom(out, a), keys);
+}
+
+function unposeLayers(after: LayerNode[], shown: LayerNode[], stored: LayerNode[], t: number, animatePts: boolean, points?: PointMap): LayerNode[] {
+  const s = index(shown), st = index(stored), adds = addedBy(points);
   const walk = (list: VNode[]): VNode[] => list.map((n) => {
     const kids = n.kind === 'layer' || n.kind === 'group' ? { children: walk(n.children) } : {};
-    const own = n.kind === 'layer' ? n : unpose(n, s.get(n.id), st.get(n.id), t, animatePts);
+    let own = n.kind === 'layer' ? n : unpose(n, s.get(n.id), st.get(n.id), t, animatePts);
+    if (points && n.kind !== 'layer') own = carryKeys(own, n, st.get(n.id), st, s, adds.get(n.id), t, animatePts);
     return Object.keys(kids).length ? ({ ...own, ...kids } as VNode) : own;
   });
   return walk(after) as LayerNode[];
@@ -163,15 +251,14 @@ export function bindDrawing(lib: VEngine, fm: Engine, contentId: string, opts: {
     shown = { vec: at.vec, index: at.index, t: at.t, layers: held.layers, doc: held };
   };
 
-  const commit = (e: { name: string; doc: Doc; merge: boolean }): void => {
+  const commit = (e: { name: string; doc: Doc; merge: boolean; points?: PointMap }): void => {
     const m = fm.movie;
     const was = shown;
     if (!m || !was || writing) return;
     const c = findContent(m, contentId);
     if (!c?.vec || c.vec !== was.vec) { load(); return; }
     const stored = c.vec.frames[was.index]?.layers ?? [];
-    const layers = unposeLayers(e.doc.layers, was.layers, stored, was.t, binding.animatePoints);
-    const next = putDrawing(sharedFrom(c.vec, e.doc), was.index, layers);
+    const layers = unposeLayers(e.doc.layers, was.layers, stored, was.t, binding.animatePoints, e.points);    const next = putDrawing(sharedFrom(c.vec, e.doc), was.index, layers);
     if (next === c.vec) return;
     if (!e.merge) fm.endGesture();
     writing = true;

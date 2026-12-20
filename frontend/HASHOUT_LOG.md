@@ -7,6 +7,20 @@ Last updated: 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the v
 
 ---
 
+## 0.93.0 · Point keys survive edits that add, drop or resample points
+
+- refers-to: engine/formvector-adapter.ts :: `addedBy`, `carryKeys`, `unposeLayers` (points), `bindDrawing` commit (points); engine/vector-keys.ts :: `withKeys`, `pointIdsOf`, `pointValues`, `pointList`, `withPointValues`
+- kind: fix (0.92.0: "an edit that changes the shape drops the keys")
+- logged: 2026-12-19
+
+**Cause.** `writePoints` keyed only when the edited points paired one to one with the shown ones; Add or Delete Anchor, Scissors, the erasers, Smooth, Simplify, Smooth Lines, Weld and Split change the count, so the keys were dropped and the node held still.
+
+**Fix.** formvector 0.3.0 puts a `PointMap` on every commit (with `pointIds` on, which the binding sets). `carryKeys` runs after `unpose` for every node: when an animated node is involved (the node itself, or a node its new points came from, as for a split piece) and the points no longer pair up, every key frame of those nodes gets the node's new set of points: a kept point its own place at that frame, an added one the weighted sum of its sources' places there, a dropped one nothing. The frame edited gets the points as edited. Easing and width profiles of the node's own keys carry over. The map names points by the ids the library held them under; they are looked up in the drawing as shown (the library's) and read by their place in the stored keys, which list the same points in the same order, so ids the library gave anew never miss.
+
+**A guard for the map.** Checked against the positions at the frame edited, the library's sources for Smooth Lines on a stroke cut by the Stroke Eraser named the stroke's first and last samples (weights 0.91 and 0.09 for a sample next to the first), which put the frame-0 key on a straight chord: the drawing flattened at 0. So each added point's sources are tried at the frame edited, and when the nearest segment of the node's old points (as the edit saw them) puts it closer to where it now is, that segment is used. Reported to the library.
+
+**Checked** in Chrome, playing frames 0, 6 and 12 after each edit: a line keyed at 0 and 12 keeps animating after Add Anchor Point and then Delete Anchor Point at 12 (one Points row throughout); a brush stroke keyed at 0 and 12 (Nudge) is cut in two by the Stroke Eraser at 12 and both pieces keep their keys (two Points rows) and play; Smooth Lines at 12 then keeps both animating with their shape at 0. Figures: /tmp/r3/fm/path-keys-add-delete-anchor-sheet.png, stroke-keys-erase-smooth-sheet.png.
+
 ## 0.93.0 · The pin moves to formvector 0.3.0
 
 - refers-to: formvector.json; ../NOTICE.md; ../THIRD-PARTY-NOTICES.txt

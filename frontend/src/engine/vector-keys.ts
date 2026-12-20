@@ -234,6 +234,41 @@ export function writePoints<N extends KeyedNode>(n: N, d: Geom, frame: number, a
   return plain(withGeom(n, d));
 }
 
+/** The node with exactly these keys (none: not animated), its own points the first key's. */
+export const withKeys = <N extends KeyedNode>(n: N, keys: PointKey[]): N => settle(n, keys);
+
+/** The ids of the points in order: a path's anchors, a stroke's samples (undefined where a point has none). */
+export const pointIdsOf = (g: Geom): Array<string | undefined> => (isPathData(g) ? g.flatMap((sp) => sp.pts.map((p) => p.id)) : g.ids ?? []);
+
+/** Each point's numbers by id: an anchor's x, y and both handles, a sample's x, y and pressure. `ids`, in order, name
+ *  the points of a key written without ids. */
+export function pointValues(g: Geom, ids?: ReadonlyArray<string | undefined>): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  if (isPathData(g)) {
+    let i = 0;
+    for (const sp of g) for (const p of sp.pts) { const id = p.id ?? ids?.[i]; if (id) out.set(id, [p.x, p.y, p.ix, p.iy, p.ox, p.oy]); i++; }
+    return out;
+  }
+  for (let i = 0; i < g.pts.length / 3; i++) { const id = g.ids?.[i] ?? ids?.[i]; if (id) out.set(id, [g.pts[i * 3], g.pts[i * 3 + 1], g.pts[i * 3 + 2]]); }
+  return out;
+}
+
+/** Each point's numbers in order (as `pointValues` gives them). */
+export function pointList(g: Geom): number[][] {
+  if (isPathData(g)) return g.flatMap((sp) => sp.pts.map((p) => [p.x, p.y, p.ix, p.iy, p.ox, p.oy]));
+  return Array.from({ length: g.pts.length / 3 }, (_, i) => [g.pts[i * 3], g.pts[i * 3 + 1], g.pts[i * 3 + 2]]);
+}
+
+/** `g` with the numbers of each point `get` gives (asked by id, in order); a point it has none for keeps its own. */
+export function withPointValues(g: Geom, get: (id: string | undefined) => number[] | null): Geom {
+  if (isPathData(g)) {
+    return g.map((sp) => ({ ...sp, pts: sp.pts.map((p) => { const v = get(p.id); return v && v.length === 6 ? { ...p, x: v[0], y: v[1], ix: v[2], iy: v[3], ox: v[4], oy: v[5] } : p; }) }));
+  }
+  const pts = g.pts.slice();
+  for (let i = 0; i < pts.length / 3; i++) { const v = get(g.ids?.[i]); if (v && v.length === 3) { pts[i * 3] = v[0]; pts[i * 3 + 1] = v[1]; pts[i * 3 + 2] = v[2]; } }
+  return g.ids ? { pts, ids: g.ids } : { pts };
+}
+
 /** Every key frame of every path and stroke of a drawing, in order, once each. */
 export function keyFrames(nodes: VNode[]): number[] {
   const s = new Set<number>();
