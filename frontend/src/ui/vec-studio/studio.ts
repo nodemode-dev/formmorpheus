@@ -11,8 +11,8 @@ import { tf } from '../i18n-fill';
 import { toast } from '../toast';
 import { VecDock } from '../vector-dock';
 import {
-  ColorPanel, ColorPicker, comboOfTool, fitOf, GradientPanel, hostToolCommands, LayersPanel, OptionsBar, PatternOptionsPanel, Rail, RailDock, registeredPanels,
-  Stage, SwatchesPanel, swatchInfo, SwatchLibraryMenu, SwatchLibraryPanel, TextEditor, toolForCombo, typing, type KitStageHost,
+  ColorPanel, ColorPicker, comboOfTool, fitOf, GradientPanel, hostToolCommands, LayersPanel, OptionsBar, PatternOptionsPanel, PropertiesPanel, Rail, RailDock, registeredPanels,
+  Stage, StrokePanel, SwatchesPanel, swatchInfo, SwatchLibraryMenu, SwatchLibraryPanel, TextEditor, toolForCombo, typing, type KitStageHost,
 } from '@formai/vector/ui/kit';
 import { followLanguage, movieHistory } from './kit-host';
 import { loadFaces, vicon as icon } from './lib';
@@ -140,7 +140,7 @@ export class VecStudio {
     editor.redraw = () => this.stage.ctx.redraw();
     editor.view = () => this.stage.sv;
     this.stage.onType((r) => { if (!/^(type|areaType|typePath|typeVertical|areaTypeVertical|typePathVertical)$/.test(this.lib.tool)) this.lib.setTool('type'); editor.begin(r); });
-    this.dock = new VecDock(this.wrap);
+    this.dock = new VecDock(this.wrap, (name, size) => icon(name, size));
     this.root.appendChild(this.dock.root);
     this.dock.mount();
     this.panels();
@@ -216,22 +216,26 @@ export class VecStudio {
     new ResizeObserver(sync).observe(strip);
   }
 
-  /** Color, Swatches and Gradient as FormPath has them, the library's registered panels (Linked Palette), and Objects. */
+  /** Properties, Color, Swatches, Stroke and Gradient as FormPath has them (the same panels, from the library's kit),
+   *  the library's registered panels (Linked Palette), and Objects. */
   private panels(): void {
     const pick = (c: Parameters<ColorPicker['pick']>[0]): ReturnType<ColorPicker['pick']> => this.picker.pick(c);
     const panel = (id: string, title: string, name: string): HTMLElement => {
-      const body = this.dock.panel(id, title, name), ic = body.parentElement?.querySelector('.fm-vec-pnl-ic');
-      if (ic) ic.innerHTML = icon(name, 14);
-      return body;
+      return this.dock.panel(id, title, name);
     };
+    const quick = this.quickActions();
+    panel('vs-props', 'Properties', 'panelProps').appendChild(new PropertiesPanel(this.lib, { run: (cmd) => quick[cmd]?.(), has: (cmd) => cmd in quick, document: false }).body);
+    this.root.addEventListener('cv-paint-menu', () => this.dock.reveal('vs-color'));
+    this.root.addEventListener('cv-stroke-menu', () => this.dock.reveal('vs-stroke'));
     panel('vs-color', 'Color', 'paintColor').appendChild(new ColorPanel(this.lib).body);
     let libP: SwatchLibraryPanel | null = null;
-    const libMenu = new SwatchLibraryMenu(this.lib, (l) => { libP?.show(l); this.dock.fold('vs-swatch-lib', false); });
+    const libMenu = new SwatchLibraryMenu(this.lib, (l) => { libP?.show(l); this.dock.reveal('vs-swatch-lib'); });
     const swP: SwatchesPanel = new SwatchesPanel(this.lib, pick, (a) => libMenu.openAt(a), () => swatchInfo(this.lib, swP.pickedIds()));
     panel('vs-swatches', 'Swatches', 'swatchGrid').appendChild(swP.body);
     libP = new SwatchLibraryPanel(this.lib, (a) => libMenu.openAt(a));
     panel('vs-swatch-lib', 'Swatch Libraries', 'library').appendChild(libP.body);
-    const showPattern = (): void => this.dock.fold('vs-pattern', false);
+    panel('vs-stroke', 'Stroke', 'pStroke').appendChild(new StrokePanel(this.lib).body);
+    const showPattern = (): void => this.dock.reveal('vs-pattern');
     const patternRun: Record<string, () => void> = {
       'make-pattern': () => { if (!this.lib.current?.selection.size) { this.lib.notice('Select the artwork to make a pattern from.'); return; } if (this.lib.enterPatternEdit(null)) showPattern(); },
       'pattern-done': () => { if (this.lib.exitPatternEdit(true)) toast(t('The pattern is in the Swatches panel.')); },
@@ -245,10 +249,42 @@ export class VecStudio {
     panel('vs-objects', 'Objects', 'layers').appendChild(new LayersPanel(this.lib).body);
   }
 
+  /** The Properties panel's Quick Actions the drawing's engine can run here; the panel shows only these. */
+  private quickActions(): Record<string, () => void> {
+    const e = this.lib;
+    return {
+      group: () => { e.group(); },
+      ungroup: () => { e.ungroup(); },
+      'make-clip': () => { e.makeClip(); },
+      'release-clip': () => { e.releaseClip(); },
+      'pf-unite': () => { e.pathfinder('unite'); },
+      'pf-minus_front': () => { e.pathfinder('minus_front'); },
+      'pf-intersect': () => { e.pathfinder('intersect'); },
+      'pf-exclude': () => { e.pathfinder('exclude'); },
+      'compound-make': () => { e.makeCompound(); },
+      'compound-release': () => { e.releaseCompound(); },
+      'compound-shape-expand': () => { e.expandCompoundShape(); },
+      'compound-shape-release': () => { e.releaseCompoundShape(); },
+      'blend-make': () => { e.makeBlend(); },
+      'expand-object': () => { e.expand('object'); },
+      'release-live': () => { e.releaseLive(); },
+      'expand-appearance': () => { e.expand('appearance'); },
+      'expand-shape': () => { e.applyToSelection('Expand Shape', (n) => (n.kind === 'path' ? { ...n, live: undefined } : n)); },
+      'outline-stroke': () => { e.pathOp('outline_stroke'); },
+      simplify: () => { e.pathOp('simplify'); },
+      'bring-to-front': () => { e.arrange('bring_to_front'); },
+      'break-symbol': () => { e.breakSymbolLink(); },
+      'live-paint-expand': () => { e.expandLivePaint(); },
+      'live-paint-release': () => { e.releaseLivePaint(); },
+      'trace-expand': () => { e.expandTrace(); },
+      'shaper-expand': () => { e.expandShaper(); },
+    };
+  }
+
   private paintKind(k: string): void {
     const e = this.lib, cur = e.activeSlot === 'fill' ? e.fillPaint : e.strokePaint;
     if (k === 'none') e.setActivePaint(NONE);
-    else if (k === 'gradient') { e.setActivePaint(cur.type === 'gradient' ? cur : { type: 'gradient', gradient: defaultGradient() }); this.dock.fold('vs-gradient', false); }
+    else if (k === 'gradient') { e.setActivePaint(cur.type === 'gradient' ? cur : { type: 'gradient', gradient: defaultGradient() }); this.dock.reveal('vs-gradient'); }
     else e.setActivePaint(cur.type === 'color' ? cur : solid(cur.type === 'gradient' ? cur.gradient.stops[0].color : { kind: 'rgb', r: 0, g: 0, b: 0 }));
   }
 
@@ -294,6 +330,7 @@ export class VecStudio {
     this.id = null;
     this.host.skip(null);
     this.skins.clear();
+    this.dock.closeFly();
     setHidden(this.root, true);
     setHidden(this.side, true);
     setHidden(this.stageEl, true);
