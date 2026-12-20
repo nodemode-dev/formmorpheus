@@ -73,7 +73,7 @@ export class NewMovieDialog extends Dialog {
       card.prepend(outline(p.aspect[0], p.aspect[1]));
       setText(q(card, '.fm-nm-label'), p.label);
       setText(q(card, '.fm-nm-ratio'), `${p.aspect[0]}:${p.aspect[1]}`);
-      const sel = el<HTMLSelectElement>(`<select class="cv-input fm-nm-size" aria-label="${p.label} size">${p.sizes.map(([w, h], k) => `<option value="${k}">${w} x ${h}</option>`).join('')}</select>`);
+      const sel = el<HTMLSelectElement>(`<select class="cv-input fm-nm-size" aria-label="${t('{format} size').replace('{format}', t(p.label))}">${p.sizes.map(([w, h], k) => `<option value="${k}">${w} x ${h}</option>`).join('')}</select>`);
       sel.value = i === 0 ? wideDefault() : '0';
       sel.addEventListener('change', () => this.pick(i));
       this.sizes.push(sel);

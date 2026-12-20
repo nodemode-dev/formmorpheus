@@ -7,6 +7,16 @@ Last updated: 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the v
 
 ---
 
+## 0.93.0 · The New Movie dialog's size fields and the Frames Pen hint in the window's language
+
+- refers-to: ui/new-movie-dialog.ts :: the `.fm-nm-size` select's aria-label; app/features/interfaces.ts :: `TOOLS` (pen); ui/i18n.ts :: `LATE_PACKS` (frames93); ui/i18n/frames93/*.ts
+- kind: fix (the English sweep in 27 languages)
+- logged: 2026-12-19
+
+**What it was.** Each format's size field in the New Movie dialog was named `${p.label} size`, English label and English word, so a screen reader read "Wide screen size" in every language. The Frames tool column's Pen hint, "Pen: editable vector paths", went through `t` but had no row in any table.
+
+**What it does now.** The field name is the template `{format} size` with the translated format put in, and the new `frames93` pack holds both rows in the 27 tables (es-MX and fr-CA take them from es and fr).
+
 ## 0.93.0 · Labels in every language fit: tabs, the drawings bar, the Bones card, the Theater pill, Movie Settings
 
 - refers-to: styles/frames.css :: `.fm-fr-tabs`, `.fm-fr-tab`; ui/vec-studio/studio.ts :: the drawings bar's `.fm-vs-strip`, `scrollEdges`; styles/vec-studio-layout.css :: `.fm-vs-scroll`, `.fm-vs-edge`; styles/bones.css :: `.fm-bc-actions`, `.fm-bc-btn`; styles/morpheus.css :: `.fm-pill-btn`; styles/build-panel.css :: `.fm-build-tab`, `.fm-build-tablabel`; styles/movie-settings.css :: the list buttons
