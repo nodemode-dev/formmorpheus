@@ -2,10 +2,50 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.93.0
-Last updated: 2026-12-19 · v0.93.0: the Vector Studio is built from formvector 0.3.0's UI kit, shared with FormPath, with the Objects panel's layer menu; Escape never closes it; its rail takes the tools column's spot so nothing moves when it opens; point keys survive edits that add or drop points, the Width tool keys widths, stroke keys paste on any stroke; every language, right to left included; 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the vector library FormMorpheus shares with FormPath (its tools, option bars and panels, Vector drawings stored as its nodes in project format 2, older movies migrated on open, the pin fetched by hash and followed by a daily update workflow); 2026-12-19 · v0.91.0: the Magnet tool in the Vector studio, and Direct Selection grabs the lines between the points (two user requests); 2026-12-18 · v0.90.1: Dream shows the Stage again and the side panels leave it room, the panels button in Frames, a smaller Movie FX and Layer FX switch, grouping picked objects keeps them and Group and Group Picked leave the Objects bar (Discord, Morpheus), and a new movie no longer freezes the window with the engine down; 2026-12-18 · Warp, Distort and Bones under Add Effect, Movie FX and Layer FX, Warp and Distort on the drawing's box, bone weights on the drawing (Discord, Morpheus), and the loose ends of 0.89.0; 2026-12-18 · Palette styles, vector fills and strokes, the docked Vector studio and gradient points, the colour picker from FormVis, Board tools, timeline folders (issue #103) and point keys picked together (Discord Bug 2.2); 2026-12-17 · Ripple keys missing from Channels and Properties (Discord Batch 2, Bug 2.1); 2026-12-17 · The Objects panel and the tablet panels from the second Discord round; 2026-12-17 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
+Current build version: v0.94.0
+Last updated: 2026-12-20 · v0.94.0: Properties and Stroke in the Vector Studio's drawing panels, the same as FormPath's, Properties first; the panels' icon column, which scrolls a panel to the top or opens it beside the column with the panels hidden; Form Patterns back under Swatch Libraries > Patterns; Done readable in light themes; menus above floating panels; 2026-12-19 · v0.93.0: the Vector Studio is built from formvector 0.3.0's UI kit, shared with FormPath, with the Objects panel's layer menu; Escape never closes it; its rail takes the tools column's spot so nothing moves when it opens; point keys survive edits that add or drop points, the Width tool keys widths, stroke keys paste on any stroke; every language, right to left included; 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the vector library FormMorpheus shares with FormPath (its tools, option bars and panels, Vector drawings stored as its nodes in project format 2, older movies migrated on open, the pin fetched by hash and followed by a daily update workflow); 2026-12-19 · v0.91.0: the Magnet tool in the Vector studio, and Direct Selection grabs the lines between the points (two user requests); 2026-12-18 · v0.90.1: Dream shows the Stage again and the side panels leave it room, the panels button in Frames, a smaller Movie FX and Layer FX switch, grouping picked objects keeps them and Group and Group Picked leave the Objects bar (Discord, Morpheus), and a new movie no longer freezes the window with the engine down; 2026-12-18 · Warp, Distort and Bones under Add Effect, Movie FX and Layer FX, Warp and Distort on the drawing's box, bone weights on the drawing (Discord, Morpheus), and the loose ends of 0.89.0; 2026-12-18 · Palette styles, vector fills and strokes, the docked Vector studio and gradient points, the colour picker from FormVis, Board tools, timeline folders (issue #103) and point keys picked together (Discord Bug 2.2); 2026-12-17 · Ripple keys missing from Channels and Properties (Discord Batch 2, Bug 2.1); 2026-12-17 · The Objects panel and the tablet panels from the second Discord round; 2026-12-17 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
 
 ---
+
+## 0.94.0 · Properties is the drawing panels' first panel, with Stroke after the libraries
+
+- refers-to: ui/vec-studio/studio.ts :: `panels`, `quickActions`, the `cv-paint-menu` and `cv-stroke-menu` listeners
+- kind: fix (tester report, Discord: "Missing Properties Panel", and the stroke weight they could not find)
+- logged: 2026-12-20
+
+**What it was.** A tester drew a rectangle in the Vector Studio, selected it, and could not change its stroke weight: the drawing panels had Color, Swatches, Swatch Libraries, Pattern Options, Gradient, Linked Palette, Brush Strokes and Objects, and no Properties or Stroke panel. FormPath's were its own code, so the move to the kit in 0.93.0 left them out.
+
+**What it does now.** formvector 0.3.3 has them in the kit, and the Studio adds `PropertiesPanel` first and `StrokePanel` after Swatch Libraries: the same panels as FormPath's, so the selection's X, Y, W, H, rotate and shear, Fill and Stroke with the weight, opacity, Quick Actions and the live shape's fields read and work the same. `quickActions` is what the Studio can run through the drawing's engine (group and ungroup, clipping masks, the four shape modes, compound paths and shapes, blends, expand, outline stroke, simplify, bring to front and the rest), and `has` keeps the panel from showing a button for any other; the Document part says "Select an object to see its properties." since a drawing has no units, artboards or rulers of its own. The Fill and Stroke chips bring Color into view and the Stroke label brings Stroke, where FormPath opens its popovers.
+
+## 0.94.0 · The drawing panels' icon column: scroll a panel to the top, or open it beside the column with the panels hidden
+
+- refers-to: ui/vector-dock.ts :: `VecDock` (`reveal`, `openFly`, `closeFly`, the strip and the end spacer); ui/panel-sizer.ts :: `SizerOptions.mount`; styles/vector-dock.css :: `.fm-vec-strip`, `.fm-vec-fly`, `.fm-vec-dock.is-off`; styles/vec-studio-layout.css :: the Stage's padding
+- kind: feature (tester report, Discord: "Sub-panel Icons & Navigation", FormPath parity)
+- logged: 2026-12-20
+
+**What it was.** The panels' icons were only in their heads, and hiding the drawing panels hid all of them.
+
+**What it does now.** A column of the panels' icons sits on the dock's outer edge, as FormPath has its panels' column, with the dock open or hidden (36 px; the Stage keeps its room). With the dock open, an icon unfolds its panel and scrolls it to the dock's top: a spacer after the last panel is made just tall enough for that, so even Objects reaches the top. With the dock hidden, an icon opens that panel in a small panel beside the column, at `--z-companion` under dialogs and every menu; the panel's own element is moved there and back (a comment holds its place), so nothing is rebuilt and what it holds stays. A click outside it, Escape, the same icon again, showing the dock or closing the Studio puts it back, folded as it was. Gradient, Pattern Options and a library picked from the Swatch Libraries menu are brought into view the same way, so they open with the dock hidden too. In right-to-left languages the dock is on the left and the panel opens to the column's right.
+
+**Width.** `--fm-vec-dock-w` is still the panels' width; the column is added to it, so a width set by dragging stays what it was. The sizer measures the panels' body and puts its handle on the dock (`mount`). The default is 284 px, FormPath's Properties column, where 264 px cut a 3840-pixel movie's W off.
+
+**Done in light themes.** The Studio's Done button paired `--cta-bg` with `--text-on-cta`, black in every theme, so on a light theme's dark button its text was black on near-black. It takes `--cta-text`, the text FormMorpheus pairs with `--cta-bg` (light themes set it to the light background).
+
+## 0.94.0 · Menus and flyouts above floating panels
+
+- refers-to: styles/panels.css :: `.cv-menu`; styles/shell.css :: `.cv-flyout`; styles/tokens.css :: `--kit-z-menu`
+- kind: fix (the same fault a Windows user's video showed in FormPath 0.75.0)
+- logged: 2026-12-20
+
+`.cv-menu` and `.cv-flyout` set no layer, so inside `#overlay-root` they drew under any floating panel there that sets one, such as the drawing panels' new side panel. They sit at `--z-context` with the dropdown lists and popovers, and the kit's menus read `--kit-z-menu` as the same layer.
+
+## 0.94.0 · The pin moves to formvector 0.3.3
+
+- refers-to: frontend/formvector.json; NOTICE.md; THIRD-PARTY-NOTICES.txt
+- kind: build
+- logged: 2026-12-20
+
+0.3.3 brings Form Patterns (0.90.0's Checker, Stripes, Dots and Noise, under Swatch Libraries > Patterns beside Dots and Grids and Basic Lines, which a tester asked for back) and the Properties, Transform and Stroke panels in the kit.
 
 ## 0.93.0 · The New Movie dialog's size fields and the Frames Pen hint in the window's language
 
