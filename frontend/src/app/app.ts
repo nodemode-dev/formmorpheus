@@ -1,5 +1,5 @@
 import { Engine } from '../engine/engine';
-import { content as makeContent, flipTrack, textColorFor, uid } from '../engine/model';
+import { content as makeContent, flipTrack, setDefaultNames, textColorFor, uid } from '../engine/model';
 import * as ops from '../engine/ops';
 import * as groupInner from '../engine/group-inner-ops';
 import { groupCtx } from '../engine/group-ctx';
@@ -168,6 +168,7 @@ const SCALE_MENU = { label: 'Interface Size', items: ['ui-zoom-in', 'ui-zoom-out
 const CREATE_MORE: CreateItem[] = [FLIP_FPS_MENU, 'add-vector', ...SHAPE_CREATE_ITEMS, '-', 'import-audio', 'record-audio', 'ai-voice', 'subtitles', ...(platform.kind === 'ipad' ? [] : ['-', 'comfy-generate']), '-', 'create-opens-paint'];
 
 export function startApp(): void {
+  setDefaultNames(t);
   const host = document.getElementById('app') as HTMLElement;
   mountOnce(host, SHELL);
   const root = q(host, '.cv-app');
@@ -584,7 +585,7 @@ export function startApp(): void {
       if (!m || engine.libraryName) return;
       id = m.id;
       if (!(await serviceReady())) return;
-      const name = await freeLibraryName(m.name || 'Untitled Movie');
+      const name = await freeLibraryName(!m.name || m.name === 'Untitled Movie' ? t('Untitled Movie') : m.name);
       if (engine.movie?.id !== id || engine.libraryName) return;
       engine.nameMovie(name);
       engine.libraryName = name;

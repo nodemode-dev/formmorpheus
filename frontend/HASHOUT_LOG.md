@@ -7,6 +7,22 @@ Last updated: 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the v
 
 ---
 
+## 0.93.0 · A new drawing and a new movie are named in the window's language
+
+- refers-to: engine/model.ts :: `setDefaultNames`, `defaultName`; engine/engine.ts :: `insert`; app/app.ts :: `startApp`, the library's adoption (`freeLibraryName`); app/features/my-scenes.ts :: `unnamed`
+- kind: fix (a left-over of the 0.93.0 language pass)
+- logged: 2026-12-19
+
+**What it was.** A content block's name ("Vector Drawing", "Image", ...) came from `kindName`, the English table, at the moment the block was made, and a movie from the library without a name was adopted as "Untitled Movie"; both were stored in English and shown in English in every language. The interface table already has every kind name and "Untitled Movie" in all 27 languages. The engine stays free of the interface: the model holds a namer, English by default, and `startApp` hands it the interface's `t` first thing, so `insert` names a block in the current language when it is made. A name given with the block (a person's own, or one an import carries) is used as is, and names already saved are left alone; only the default is translated. My Scenes counts a movie as unnamed under either the English or the translated name, with or without its number.
+
+## 0.93.0 · "Release" in the Studio is the library's word, not the audio compressor's
+
+- refers-to: ui/i18n.ts :: `setKitText`, `tpAt`, `knownAt`, `refreshPageText`, `translateText`, `translateAttrs`; ui/vec-studio/kit-host.ts :: `setKitText(vt)`, `onVectorText`
+- kind: fix (a left-over of the 0.93.0 language pass)
+- logged: 2026-12-19
+
+**What it was.** The kit's option bar sets its buttons in English and the page translator then looked the word up in FormMorpheus's table, where "Release" is the compressor's release time: kept as "Release" in Danish, Norwegian, Dutch and Swedish, and "Ausklingzeit" in German, so Perspective Grid's Release (and the other kit buttons with an audio twin) read as the compressor. Inside the Studio (`.cv-kit`) the page translator now asks the library's own table first and uses its row when it has one; outside it FormMorpheus's row is used as before. The kit host hands the translator `vt` and asks for a fresh pass when the library's table arrives. Checked both places: the audio label stays Release, Release, Release, Release, Ausklingzeit, and the Studio's button reads Frigør, Frigjør, Loslaten, Frigör, Zurückwandeln (da, nb, nl, sv, de). Font style names and CSS family keywords stay as font data.
+
 ## 0.93.0 · Every language in the Studio: the library's run-time strings, history names, kinds in tooltips, right to left
 
 - refers-to: ui/vec-studio/kit-host.ts :: `followLanguage`, `said`, host `tf` and `onLanguage`; ui/vec-studio/studio.ts :: `open` (followLanguage); ui/history-label.ts :: `historyLabel` (vtx); ui/i18n/vecstudio4/*.ts (new, 27 languages); ui/i18n.ts :: `LATE_PACKS`; styles/vec-studio-layout.css :: `html[dir='rtl']` rules

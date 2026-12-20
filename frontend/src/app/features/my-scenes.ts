@@ -254,7 +254,8 @@ export function installMyScenes(kit: FeatureKit): void {
     const m = engine.movie;
     if (!m || saving) return;
     try { items = (await scenesApi.list()).items; } catch (e) { toast(e instanceof Error && e.message ? t(e.message) : t('My scenes could not be read.'), 'error'); return; }
-    const base = m.name && !/^Untitled Movie( \d+)?$/.test(m.name) ? m.name : t('My Scene');
+    const unnamed = (n: string): boolean => [/^Untitled Movie( \d+)?$/, new RegExp(`^${t('Untitled Movie').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\d+)?$`)].some((re) => re.test(n));
+    const base = m.name && !unnamed(m.name) ? m.name : t('My Scene');
     card ??= new SaveSceneCard();
     const choice = await card.ask(freeSceneName(base, items.map((s) => s.name)), m.tracks.filter((tr) => tr.content.length > 0), m.background);
     if (!choice || !engine.movie) return;
