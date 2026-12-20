@@ -24,17 +24,19 @@ Add one with Content, **Vector Drawing**, or the Brush in the Frames tools colum
 
 **On the block as placed.** The Studio follows the block's Rotation, Scale, Skew and the Stage's turn exactly, so points, handles and the Magnet circle sit on the drawing, at FormPath's size and shape on any block. Free Transform's and the Perspective Grid's widgets sit beside it upright, and the tools' exact-value dialogs (Rotate, Reflect, Scale, Shear, Corners, a shape's size, Width Point Edit, Graph Data and Type, Define Grid) open as in FormPath. One Magnet drag is one **Undo Magnet** step; a drag with no point inside the circle does nothing. The Type tools' **Font** list is FormMorpheus's fonts, each loaded the first time text uses it, and pattern swatches show the pattern itself.
 
-**The panels** dock on the right: **Color**, **Swatches** (with Create Swatch Info), **Swatch Libraries** (FormPath's libraries by folder, User Defined, ASE in and out), **Pattern Options** (Make Pattern and the pattern's tile), **Gradient** (FormPath's, so color fills and gradient fills work as in FormPath, with FormPath's Color Picker), **Linked Palette** (linked palettes and custom styles), **Brush Strokes** (Smooth Lines, Thicker, Thinner, Weld, Split, Convert to Path, Convert to Stroke) and **Objects** (the object layers, as FormPath's Layers panel).
+**The panels** dock on the right: **Color**, **Swatches** (with Create Swatch Info), **Swatch Libraries** (FormPath's libraries by folder, User Defined, ASE in and out), **Pattern Options** (Make Pattern and the pattern's tile), **Gradient** (FormPath's, so color fills and gradient fills work as in FormPath, with FormPath's Color Picker), **Linked Palette** (linked palettes), **Style Palette** (the custom styles as thumbnails; a kind under New Style makes one and gives it to the selection, on its line or its fill), **Brush Strokes** (Smooth Lines, Thicker, Thinner, Weld, Split, Convert to Path, Convert to Stroke) and **Objects** (the object layers, as FormPath's Layers panel).
 
 **Where the 0.91.0 tools went.** Select Strokes is Selection, Edit Points is Direct Selection, Line Width is Width, Draw Behind is the drawing mode, Round, Grow, Shrink and Reverse are the shared corners, Offset Path and Reverse Path Direction, Add, Subtract, Intersect, Exclude and Merge are Pathfinder, and Direct Selection keeps its Falloff. Moved into the shared tools: **Fill** (Shift+Y, with Fill gaps) and **Close Gap** (Shift+U) in the Shape Crafter group, the **Stroke Eraser** (Shift+Z, with the Erase menu: Cut Everything, Cut Lines, Cut Fills, Cut Picked, Whole Lines), the Vector Brush's **Snap reach**, and the stroke actions in the Brush Strokes panel.
 
-**Style kinds** of the Linked Palette's custom styles:
+**Style kinds** of the Style Palette's custom styles:
 
 | Group | Kinds |
 |---|---|
 | Generated fills | Linear gradient, Radial gradient, Checker, Stripes, Dots, Noise |
 | Vector brushes | Tapered, Rough, Dashed, Zigzag, Wavy, Calligraphic |
-| Custom styles | Dots along, Stars, Sparkles, Hearts, Leaves, Diamonds, Flowers, Drops, Selection stamp |
+| Custom styles | Dots along, Stars, Hearts, Leaves, Diamonds, Flowers, Drops, Mixed shapes, Selection stamp |
+
+**Stamp settings**, after Moho's Stroke Brushes: Stamp size, Size variation and Variation scale, Spacing, Follow the line, Scatter, Angle jitter, Angle drift, Hue drift, Brightness drift, Pressure sets opacity, Merge overlaps, One shape per stamp, Random order, and Line boil with Boil every (frames), which moves the stamps every few frames. A custom style on a fill (Apply to Fill) covers the shape with its stamps.
 
 **The color picker (v0.89.0).** Every color swatch outside the Vector Studio opens the app's own picker: **Wheel**, **Field** and **Sliders**, alpha, Hex, an eyedropper, **Recent colors** and **Saved colors**. On Linux it replaces the desktop's color dialog.
 
