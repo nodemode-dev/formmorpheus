@@ -36,7 +36,7 @@ On macOS read Cmd where these pages say Ctrl.
 
 **Make a character talk.** Add a starter character from the Build panel's Characters tab, put a voice on the Timeline (Record sound..., Import, or AI Voice...), then choose **Lip-sync from Sound...** on the sound block's menu. See [[Manual-Characters-and-Scenes]].
 
-**Group the parts of a vector drawing.** Open the drawing, press **+ Layer** in the Objects panel, pick strokes, fills, paths or layers (Ctrl or Shift adds) and drag them onto the new layer, or right-click a layer row and choose **Group Object Layers**. See [[Manual-Screen-and-Panels]].
+**Group the parts of a vector drawing.** Double-click the drawing to open it in the Vector Studio, select the parts and press Ctrl+G, or right-click them in the Studio's Objects panel and choose **Group**. Ctrl+7 makes a clipping mask of the selection. See [[Manual-Screen-and-Panels]].
 
 **Get a movie out to someone.** Ctrl+E for a video or GIF, File, **HTML Page...** for a web page, or File, **Share Movie File** for an editable `.fmo`. See [[Manual-Files-and-Export]].
 
@@ -44,5 +44,4 @@ On macOS read Cmd where these pages say Ctrl.
 
 ## Where this manual is out of step
 
-- `docs/MANUAL.md` (and so the in-app Help) still describes the Objects panel of v0.87.0: Group Picked as taking only object layers, and no Eye or Lock on the base layer. The v0.88.0 behaviour on [[Manual-Screen-and-Panels]] is what the code does.
 - The shortcut table in `docs/MANUAL.md` calls Shift+Ctrl+S "Save As". The File menu labels that command **Duplicate as...**.

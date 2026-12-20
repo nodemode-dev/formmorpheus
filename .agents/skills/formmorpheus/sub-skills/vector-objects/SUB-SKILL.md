@@ -1,6 +1,6 @@
 ---
 name: vector-objects
-description: "How a FormMorpheus Vector drawing's object layers, groups and clipping masks work: the model on the block, the draw order and the non-destructive clip, the Objects panel tree, the object commands, Select Strokes on the Frames toolbar and Clipping Mask in the Layers menu. Use when object layers draw in the wrong order, a clip cuts the wrong thing, the Objects tree misses strokes, or when changing engine/vector-objects.ts, engine/vector-draw.ts, ui/frames-dock.ts, ui/vector-objects-state.ts or app/features/vector.ts."
+description: "How a FormMorpheus Vector drawing's object layers, groups and clipping masks work: the model on the block, the draw order and the non-destructive clip, the one Objects panel (the Vector Studio's, from formvector), its keys and canvas menu, Select Strokes on the Frames toolbar and Clipping Mask in the Layers menu. Use when object layers draw in the wrong order, a clip cuts the wrong thing, a mask or group key does nothing in the Studio, a double-click does not open a drawing, or when changing ui/vec-studio/studio.ts, ui/frames-dock.ts, ui/stage-view.ts or app/features/vector.ts."
 ---
 
 # Object layers, groups and clipping in Vector drawings
@@ -21,17 +21,17 @@ Hidden items are left out of `vectorPaints` (Stage picking); hidden or locked it
 
 ## The panel and the commands
 
-`ui/vector-objects-state.ts` is what the panel and the editor share: the active layer per block (new strokes, fills, shapes and paths go on it through `VectorEditor.onObj`, Pen and Pencil through `host.style().extra.obj`), the layers chosen in the panel, the editor's pick, the row a menu was opened on, and `open`, which `app/features/vector.ts` sets to open the editor on Select Strokes with refs picked.
+Since 0.94.0 a Vector drawing has one Objects panel: the Vector Studio's (`vs-objects` in ui/vec-studio/studio.ts), formvector's `LayersPanel`, the same as FormPath's. The old object-layer rows of the Frames dock's Objects tab, their bar, row menu, drag and drop, `ui/vector-objects-state.ts`, `engine/vector-layers.ts` and the `vobj-*` commands are gone. With a Vector block picked, the Objects tab shows one button, `vector-objects` (app/features/vector.ts), which calls `VecStudio.openObjects(id)`: the Studio opens on the Selection tool with its Objects panel revealed. A double-click on the block's row in that tab does the same (`DockHooks.vectorObjects`).
 
-`FramesDock.patchObjs` adds, under the picked Vector block, `objRows` (top first, with depth) and, under each layer, `itemsOn` for the drawing at the Playhead, at most 600 rows in all. The row list is rebuilt only when its structure changes; active, chosen, picked, hidden, locked and clip are written in place by `markObj`.
+Inside the Studio, `VecStudio.objectKey` runs the command of formvector's `layerMenuItems` whose `keys` the key press matches (Group, Ungroup, Make and Release Clipping Mask, Make Compound Path, Arrange, Select Above and Below), leaving Undo, Redo and the clipboard to the Studio and the movie. A right-click on the Studio's canvas opens formvector's `LayerMenu`. Masks are the library's: a clip group (`group.clip`, the top child clips the rest) and a layer clip (`layer.clip`, set by the panel's foot button through `updateNode`, so a sublayer works too). `clipBelow` on a layer, the old panel's clip to the layer below, is still drawn by the library's renderer for drawings that have it.
 
-The commands (`vobj-*` in app/features/vector.ts) act on `vecObjects.target` (the row a menu was opened on) else the active layer, through the pure ops `addObjLayer`, `patchObj`, `removeObj`, `shiftObj`, `groupObjs`, `ungroupObj`, `nestObj` and `assignItems`. Each is one Undo step.
+The Stage opens a Vector drawing on one double-click (`StageView` `dbl`), also when it is a part inside a group.
 
 `frames-layer-clip` (app/features/interfaces.ts) is the Layers menu's Clipping Mask: it sets `mask: 'clipping'` on every block of the layer, or `none` on all of them when all were clipping. The `vselect` button on the Frames tool rail opens the picked Vector block, or the one on the active layer at the Playhead, with Select Strokes.
 
 ## Checking a change
 
-- Draw on a Vector drawing, open Objects: every stroke is under Base layer. Add a layer, draw: the new strokes are under it.
-- Turn on Clipping Mask for the new layer over thick strokes on the base: only the overlap shows; off again, all of it is back. Export SVG: the same picture.
+- Draw two overlapping shapes in the Studio, select both, Ctrl+7: one Clip Group in the Objects panel, the lower shape shows only inside the top one, in the Studio and on the Stage after Done; Alt+Ctrl+7 releases it.
+- In Frames, pick the Vector drawing: Objects shows only its row and Edit Objects in the Vector Studio, which opens the Studio at its Objects panel. Group the drawing with another block and double-click it on the Stage: the Studio opens at once.
 - Save, close, open: the layers, their flags and the items on them are kept.
 - `npx vitest run` from `frontend/`.

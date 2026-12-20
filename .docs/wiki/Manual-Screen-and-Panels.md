@@ -44,13 +44,11 @@ The picked block's name, place, scale, Scale X % and Scale Y %, Skew X and Skew 
 
 ## Objects
 
-Objects lists what is on one layer in time order, and, for a picked Vector drawing, its **object layers** and groups with every stroke, fill and path at the Playhead under the layer it is on. What was drawn before any layer was added sits on the **Base layer** at the bottom. As of v0.88.0:
+Objects lists what is on one layer in time order. As of v0.94.0 a Vector drawing's layers, groups, masks and objects are not listed here: they have one panel, the Vector Studio's **Objects** panel from the shared vector library (the one FormPath has). With a Vector drawing picked, Objects shows **Edit Objects in the Vector Studio**, which opens the drawing at that panel; double-clicking the drawing's row does the same.
 
-- **The bar** stays in view at the top while you scroll: **Layer** (New Object Layer) and **Delete** (Delete Picked Objects). Group and Group Picked left the bar in v0.90.1: a new layer and drag and drop do the same.
-- **Picking.** Click a layer, group, the base layer, or a stroke, fill or path; Ctrl or Shift adds more.
-- **Group Object Layers** on a layer row's right-click menu makes one group of everything picked: picked layers and groups move in, and the base layer's items and the picked strokes, fills and paths go onto new layers inside it. **New Object Group** there makes an empty group.
-- **Delete** removes the picked layers and groups, or else the picked strokes, fills and paths.
-- **Drag and drop** with a mouse, a pen or a finger: a layer or group drops into a group (the middle of its row) or above or below another; strokes, fills and paths drop onto any layer, onto the base layer, or into a group, where they get a new layer. Dragging a picked row carries everything picked.
+- In the Studio's Objects panel: drag rows to restack or nest them, use the eye and lock (a locked group locks what is in it), and right-click for the object menu (Group, Ungroup, Arrange, Make and Release Clipping Mask, compound paths and more).
+- The same object menu opens on a right-click on the Studio's canvas, and its keys work there: Ctrl+G, Shift+Ctrl+G, Ctrl+7, Alt+Ctrl+7, Ctrl+8, Ctrl+] and Ctrl+[.
+- A double-click on a Vector drawing on the Stage opens it in the Studio at once, also when it sits inside a group.
 - **Fold.** Each layer and group has an arrow (**Collapse**, **Expand**).
 - **Double-click** a layer or group to pick everything in it on the Stage. On a layer of the frame grid, a double-click picks all its blocks.
 - **The base layer** has its own Eye and Lock (**Hide Base Layer**, **Show Base Layer**, **Lock Base Layer**, **Unlock Base Layer**), obeyed by the Stage, the editor and SVG export. Its Mask shows but stays off: "The base layer is at the bottom, so there is nothing under it to clip to".
