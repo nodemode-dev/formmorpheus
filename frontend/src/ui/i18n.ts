@@ -73,7 +73,7 @@ const GRAPH: Partial<Record<Exclude<Lang, 'en'>, () => Promise<Table>>> = Object
 // channel names and Refresh From Drawing (paltidy), the Vector studio's Magnet tool and Direct Selection's segments (magnet, 0.91.0),
 // the Vector Studio on the shared vector library: its bars, panels and hints (vecstudio, 0.92.0), and its Swatch
 // Libraries, Pattern Options and tool dialogs (vecstudio2, 0.92.0), and its tool rail's columns and floating (vecstudio3)
-const LATE_PACKS = ['transform', 'keys', 'suite', 'snap', 'objects', 'fxprops', 'board', 'skew', 'panels', 'boardfold', 'colour', 'palette', 'layerfx', 'paltidy', 'magnet', 'vecstudio', 'vecstudio2', 'vecstudio3', 'vecstudio4', 'frames93'] as const;
+const LATE_PACKS = ['transform', 'keys', 'suite', 'snap', 'objects', 'fxprops', 'board', 'skew', 'panels', 'boardfold', 'colour', 'palette', 'layerfx', 'paltidy', 'magnet', 'vecstudio', 'vecstudio2', 'vecstudio3', 'vecstudio4', 'frames93', 'fm94'] as const;
 const latePack = (dir: string, code: string): Promise<Table> => import(`./i18n/${dir}/${code}.ts`).then((m: { table: Table }) => m.table).catch(() => ({}));
 const tables = new Map<Lang, Table>([['en', {}]]);
 
@@ -104,7 +104,7 @@ async function load(l: Lang): Promise<void> {
 }
 
 /** Names the engine builds from a number (a Palette lane's channels, engine/keys.ts paletteSpec), found by their template. */
-const NUMBERED = new Set(['Style {n} red', 'Style {n} green', 'Style {n} blue']);
+const NUMBERED = new Set(['Style {n} red', 'Style {n} green', 'Style {n} blue', 'Gradient stop {n}', 'Gradient stop {n} red', 'Gradient stop {n} green', 'Gradient stop {n} blue']);
 
 function numbered(text: string, look: (k: string) => string | undefined): string | undefined {
   const m = /\d+/.exec(text);
