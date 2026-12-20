@@ -23,7 +23,7 @@ import { PathView } from './path-view';
 import { hugBox, inkIndex, mapPt, screenMat, stageMovie, unmapPt } from './stage-world';
 import { CameraOverlay, cameraMode } from './camera-view';
 import { FxStageTools } from './fx-stage-tools';
-import type { Mat } from '../engine/transform';
+import { findContent, type Mat } from '../engine/transform';
 import * as tops from '../engine/transform-ops';
 import { icon } from './icons';
 import { StageBoxMenu } from './stage-box-menu';
@@ -257,7 +257,9 @@ export class StageView {
       // into a group (a character): the part under the pointer is picked; a click then picks another, Escape leaves
       const into = pickedPart(this.engine)?.group ?? (c?.kind === 'group' ? c : null);
       const part = into && this.engine.mode !== 'perform' ? partAt(stageMovie(m, cameraMode.on), into, this.engine.frame, this.view, lx, ly) : null;
-      if (part) this.engine.select([part]);
+      // a Vector drawing inside the group opens in the Vector Studio at once, not after a second double-click
+      if (part && findContent(m, part)?.kind === 'vector') { this.engine.select([part]); this.onEditVector?.(part); }
+      else if (part) this.engine.select([part]);
       else if (id && c && c.kind === 'text' && c.text) { this.engine.select([id]); this.textStage.start(id); this.textStage.showMenu(e.clientX, e.clientY); }
       else if (id && c && (c.kind === 'shape' || c.kind === 'solid')) { this.engine.select([id]); this.onEditShape?.(id, e.clientX, e.clientY); }
       else if (id && c && c.kind === 'vector') { this.engine.select([id]); this.onEditVector?.(id); }
