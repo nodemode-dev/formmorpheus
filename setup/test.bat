@@ -27,7 +27,7 @@ if not exist "%FM_VPY%" (
   echo [formmorpheus] error: backend venv missing, run formmorpheus.bat install
   exit /b 1
 )
-"%FM_VPY%" -c "import pytest, httpx" 2>nul || "%FM_VPY%" -m pip install -q -r "%~dp0..\backend\requirements-test.txt" || exit /b 1
+"%FM_VPY%" -m pip install -q -r "%~dp0..\backend\requirements-test.txt" || exit /b 1
 echo [formmorpheus] engine tests (pytest)
 pushd "%~dp0..\backend"
 "%FM_VPY%" -m pytest

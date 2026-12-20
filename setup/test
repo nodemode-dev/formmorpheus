@@ -9,7 +9,7 @@ run_interface() {
 }
 run_engine() {
   fm_venv
-  python -c 'import pytest, httpx' 2>/dev/null || python -m pip install -q -r "$FM_ROOT/backend/requirements-test.txt"
+  python -m pip install -q -r "$FM_ROOT/backend/requirements-test.txt"
   fm_say "engine tests (pytest)"
   (cd "$FM_ROOT/backend" && python -m pytest "$@")
 }
