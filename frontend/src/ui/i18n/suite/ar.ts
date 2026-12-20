@@ -56,7 +56,7 @@ export const table: Record<string, string> = {
   "OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google and OpenRouter need a key of your own. Ollama and LM Studio run on your computer or your network; give the address where one answers. Your own provider is any server that speaks the OpenAI chat completions protocol.": "تحتاج OpenCode وOpenCode Go وAnthropic وOpenAI وxAI وGoogle وOpenRouter إلى مفتاحك الخاص. يعمل Ollama وLM Studio على حاسوبك أو شبكتك؛ أدخل العنوان الذي يرد عليه أحدهما. ومزوّدك الخاص هو أي خادم يتحدث بروتوكول chat completions من OpenAI.",
   "Stopped after the most steps one question may take; ask again to go on.": "توقف بعد أقصى عدد من الخطوات لسؤال واحد؛ اسأل مجددًا للمتابعة.",
   "{n} models: pick one in Model.": "عدد النماذج: {n}. اختر واحدًا في النموذج.",
-  "The menu bar could not be built; every command is still in Search Commands (Cmd+K).": "تعذّر إنشاء شريط القوائم؛ كل الأوامر لا تزال في البحث في الأوامر (Cmd+K).",
+  "The menu bar could not be built; every command is still in Search Commands ({key}).": "تعذّر إنشاء شريط القوائم؛ كل الأوامر لا تزال في البحث في الأوامر ({key}).",
   "Allow this app to run commands in Termux (Android settings, Apps, this app, Permissions, Additional permissions, Run commands in Termux environment).": "اسمح لهذا التطبيق بتشغيل الأوامر في Termux (إعدادات Android، التطبيقات، هذا التطبيق، الأذونات، أذونات إضافية، Run commands in Termux environment).",
   "In Termux, add the line allow-external-apps=true to ~/.termux/termux.properties, then run termux-reload-settings.": "في Termux، أضف السطر allow-external-apps=true إلى ~/.termux/termux.properties، ثم شغّل termux-reload-settings.",
   "Termux is not installed.": "Termux غير مثبت.",

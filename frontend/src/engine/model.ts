@@ -77,6 +77,16 @@ export function kindName(kind: ContentKind): string {
   return KIND_NAMES[kind];
 }
 
+let named: (english: string) => string = (english) => english;
+/** The words a new block is named with in the person's language; the window gives its `t` (the engine keeps no
+ *  strings table of its own). A name typed later is the person's and is never touched. */
+export function setDefaultNames(fn: (english: string) => string): void { named = fn; }
+
+/** A new block's name: its kind's name in the current language. */
+export function defaultName(kind: ContentKind): string {
+  return named(KIND_NAMES[kind]);
+}
+
 export function defaultText(): TextStyle {
   return { text: 'Text', font: 'Inter', size: 160, weight: 600, color: '#111111', align: 'center' };
 }

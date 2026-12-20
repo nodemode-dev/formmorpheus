@@ -100,6 +100,6 @@ export const table: Record<string, string> = {
   "Draw Inside": "Kreslit dovnitř",
   "Shift+D cycles": "Shift+D přepíná",
   "Earlier settings": "Dřívější nastavení",
-  "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "Prosvětlovací stůl: vše ostatní na scéně při kreslení vybledne. Podržením Shift+Q listujete předchozími kresbami.",
+  "Light Table: everything else on the Stage washed out while you draw. Hold {key} to flip through the drawings before this one.": "Prosvětlovací stůl: vše ostatní na scéně při kreslení vybledne. Podržením {key} listujete předchozími kresbami.",
   "Edits of paths make point keys at the Playhead": "Úpravy cest vytvářejí klíče bodů u přehrávací hlavy",
 };

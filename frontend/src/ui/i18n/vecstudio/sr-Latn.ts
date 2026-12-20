@@ -100,6 +100,6 @@ export const table: Record<string, string> = {
   "Draw Inside": "Crtaj unutra",
   "Shift+D cycles": "Shift+D menja redom",
   "Earlier settings": "Ranija podešavanja",
-  "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "Svetleći sto: sve ostalo na sceni bledi dok crtate. Držite Shift+Q da prelistate crteže pre ovog.",
+  "Light Table: everything else on the Stage washed out while you draw. Hold {key} to flip through the drawings before this one.": "Svetleći sto: sve ostalo na sceni bledi dok crtate. Držite {key} da prelistate crteže pre ovog.",
   "Edits of paths make point keys at the Playhead": "Izmene putanja prave ključeve tačaka kod glave za reprodukciju",
 };

@@ -24,6 +24,7 @@ import { keyChosen } from './key-state';
 import { mods, perform, REC_GLYPH } from './perform-ui';
 import { el, isMac, q, setClass, setHidden, setHtml, setText, setTitle } from './dom';
 import { formatKeys } from './commands';
+import { tf } from './i18n-fill';
 import { icon } from './icons';
 import { cameraMode } from './camera-view';
 import { LANES_GAP, LANE_H, drawLanes, hitLanes, keyBefore, laneSlots, lanesHeight, setGlyphLoadHandler, setLaneHover, type LaneGeom, type LaneHit } from './key-lanes';
@@ -797,7 +798,7 @@ export class TimelineView {
   zoomToLoop(): void {
     const m = this.engine.movie;
     if (!m) return;
-    if (m.loopFrom === undefined || m.loopTo === undefined) { toast('Set a loop range first (Alt+I and Alt+O).', 'info', { ms: 1600 }); return; }
+    if (m.loopFrom === undefined || m.loopTo === undefined) { toast(tf('Set a loop range first ({in} and {out}).', { in: formatKeys('Alt+I'), out: formatKeys('Alt+O') }), 'info', { ms: 1600 }); return; }
     this.zoomTo(m.loopFrom, m.loopTo + 1);
   }
 

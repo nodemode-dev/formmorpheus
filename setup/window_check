@@ -10,6 +10,7 @@ refused. Run it with the engine's Python, after `npm run build` in frontend/.
   setup/window_check [--chrome PATH] [--wait SECONDS] [--dist FOLDER]
 The browser is CHROME, then google-chrome, chromium or chromium-browser on PATH. Linux and macOS."""
 import fcntl
+import importlib.util
 import json
 import os
 import secrets
@@ -145,6 +146,9 @@ def main() -> int:
     dist = Path(arg("--dist", str(DIST))).resolve()
     if not (dist / "index.html").is_file():
         sys.exit(f"window check: {dist}/index.html is missing; run npm run build in frontend first")
+    if not any(importlib.util.find_spec(m) for m in ("websockets", "wsproto")):
+        sys.exit(f"window check: {sys.executable} has no WebSocket library, so the engine would refuse every socket; "
+                 "run it with the engine's Python (backend/venv, from ./formmorpheus install)")
     chrome, port, wait = browser(), free_port(), int(arg("--wait", "15"))
     data, profile = tempfile.mkdtemp(prefix="fm-window-"), tempfile.mkdtemp(prefix="fm-window-profile-")
     # the page claims the window key with a launcher's one-time code, as a person's browser does

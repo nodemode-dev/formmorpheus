@@ -1,3 +1,4 @@
+import { vtx } from '@formai/vector/i18n/text';
 import { t } from './i18n';
 
 // History labels are made in code as "<verb> <name>" ("Add photo", "Clear Position"). A whole label has an entry of its
@@ -20,6 +21,9 @@ export function historyLabel(label: string): string {
   if (!label) return label;
   const whole = t(label);
   if (whole !== label) return whole;
+  // the Vector Studio's steps are named by the shared library ("Add Anchor Point", "Fill"), whose tables know them
+  const lib = vtx(label);
+  if (lib !== label) return lib;
   for (const p of PATTERNS) {
     const m = p.re.exec(label);
     if (!m) continue;

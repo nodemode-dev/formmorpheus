@@ -2,9 +2,9 @@
 // point keys. A key's frame is counted from the start of its drawing; on the grid it sits at the block frame where
 // that drawing frame plays (a retimed block shows the keys at their unretimed places).
 import type { Content, Movie } from '../engine/types';
-import type { VNode } from '@formai/vector/engine/types';
+import type { VNode, WidthPoint } from '@formai/vector/engine/types';
 import { drawingItems, editDrawing, updateItem, vecStarts } from '../engine/vector-doc';
-import { geomOf, isAnimated, isKeyable, remapKeys, removeKey, sameShape, setKey, setKeyEase, sortedKeys, type Geom, type KeyedNode, type PathEase } from '../engine/vector-keys';
+import { geomOf, isAnimated, isKeyable, remapKeys, removeKey, sameShape, setKey, setKeyEase, sortedKeys, type Geom, type KeyedNode, type PathEase, type Samples } from '../engine/vector-keys';
 import { keyZero } from '../engine/key-select-ops';
 import { findContent } from '../engine/transform';
 
@@ -108,8 +108,27 @@ export function easePointKeys(m: Movie, refs: readonly PointKeyRef[], kind: Path
   return out;
 }
 
-/** Point keys kept to paste: each key's points and easing, its frame counted from the first one copied. */
-export interface PointClip { at: number; d: Geom; ease: PathEase }
+/** Point keys kept to paste: each key's points, easing and width profile, its frame counted from the first one copied. */
+export interface PointClip { at: number; d: Geom; ease: PathEase; w?: WidthPoint[] | null }
+
+/** Stroke samples `from` read at `count` even places along their order (x, y and pressure mixed between neighbours),
+ *  carrying `ids`, so a copied stroke key fits a stroke with another number of samples. */
+function resampled(from: Samples, count: number, ids?: string[]): Samples {
+  const n = from.pts.length / 3, pts = new Array<number>(count * 3);
+  for (let i = 0; i < count; i++) {
+    const at = count > 1 ? (i * (n - 1)) / (count - 1) : 0, k = Math.min(n - 2, Math.floor(at)), u = n > 1 ? at - k : 0;
+    for (let c = 0; c < 3; c++) pts[i * 3 + c] = n > 1 ? from.pts[k * 3 + c] + (from.pts[(k + 1) * 3 + c] - from.pts[k * 3 + c]) * u : from.pts[c];
+  }
+  return ids && ids.length === count ? { pts, ids } : { pts };
+}
+
+/** A copied key's points as they go on node `p`: a path's as they are, a stroke's matched to its samples and ids. */
+function fitClip(d: Geom, p: KeyedNode): Geom | null {
+  const own = geomOf(p);
+  if (Array.isArray(d) || Array.isArray(own)) return sameShape(d, own) ? d : null;
+  if (d.pts.length < 3 || own.pts.length < 3) return null;
+  return resampled(d, own.pts.length / 3, own.ids);
+}
 
 /** The picked keys of the first picked path or stroke, to paste on any of the same kind with as many points. */
 export function copyPointKeys(m: Movie, refs: readonly PointKeyRef[]): PointClip[] {
@@ -119,14 +138,17 @@ export function copyPointKeys(m: Movie, refs: readonly PointKeyRef[]): PointClip
   const mine = refs.filter((r) => r.block === first.block && r.drawing === first.drawing && r.path === first.path).map((r) => r.frame);
   const keys = sortedKeys(p).filter((k) => mine.includes(k.frame));
   const lo = keys[0]?.frame ?? 0;
-  return keys.map((k) => ({ at: k.frame - lo, d: k.d, ease: k.ease ?? 'linear' }));
+  return keys.map((k) => ({ at: k.frame - lo, d: k.d, ease: k.ease ?? 'linear', ...(k.w !== undefined ? { w: k.w } : {}) }));
 }
 
-/** Copied point keys put on path or stroke `ref` (its frame the first key's drawing frame); null when it has a different number of points. */
+/** Copied point keys put on path or stroke `ref` (its frame the first key's drawing frame); null when a path has a
+ *  different number of points, or the keys are a path's and it is a stroke or the other way round. */
 export function pastePointKeys(m: Movie, ref: PointKeyRef, clips: readonly PointClip[]): Movie | null {
   const p = pathOf(m, ref);
-  if (!p || !clips.length || clips.some((c) => !sameShape(c.d, geomOf(p)))) return null;
-  return editPath(m, ref, (q) => clips.reduce((acc, c) => setKey(acc, Math.max(0, ref.frame + c.at), c.d, c.ease), q));
+  if (!p || !clips.length) return null;
+  const fitted = clips.map((c) => fitClip(c.d, p));
+  if (fitted.some((d) => !d)) return null;
+  return editPath(m, ref, (q) => clips.reduce((acc, c, i) => setKey(acc, Math.max(0, ref.frame + c.at), fitted[i] as Geom, c.ease, c.w), q));
 }
 
 /** The easing of the picked point key, or null. */

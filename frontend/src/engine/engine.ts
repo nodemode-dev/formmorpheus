@@ -1,7 +1,7 @@
 import { strayPixels, usedAssetIds } from './asset-gc';
 import { Emitter } from './events';
 import { History, type RecoveryPoint } from './history';
-import { content as makeContent, contentEnd, end, flipTrack, kindName, locate, newMovie, type NewMovieOptions } from './model';
+import { content as makeContent, contentEnd, defaultName, end, flipTrack, locate, newMovie, type NewMovieOptions } from './model';
 import * as ops from './ops';
 import * as groupInner from './group-inner-ops';
 import { findGroup } from './group-inner-ops';
@@ -465,7 +465,7 @@ export class Engine extends Emitter<EngineEvents> {
     const flip = kind === 'flipbook' && !extra.flip ? [flipTrack('Track 1', length)] : undefined;
     const palette = HIGHLIGHTS.filter((h) => h !== 'none');
     const tint = kind === 'flipbook' ? { highlight: palette[m.tracks.reduce((n, t) => n + t.content.filter((c) => c.kind === 'flipbook').length, 0) % palette.length] } : {};
-    const item = makeContent(kind, start, extra.duration ?? length, { name: extra.name ?? kindName(kind), ...(flip ? { flip } : {}), ...tint, ...extra });
+    const item = makeContent(kind, start, extra.duration ?? length, { name: extra.name ?? defaultName(kind), ...(flip ? { flip } : {}), ...tint, ...extra });
     // an open group being worked in takes the new block on its own tracks, in the group's frames
     const gid = groupCtx.target();
     const grp = gid ? findGroup(m.tracks, gid) : null;

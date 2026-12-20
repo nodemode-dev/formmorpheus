@@ -1,0 +1,70 @@
+/* The Vector Studio's place in FormMorpheus (ui/vec-studio/studio.ts). The rail, option bar, panels, dialogs and Stage
+   widgets come from formvector's kit (ui/kit/kit.css, the same rules as FormPath); this file lays them around the
+   Stage: the bars along the top, the rail in the Frames and Dream tools column's own cell, the drawing panels down
+   the right, and FormMorpheus's own drawings bar. */
+.fm-stage-wrap { --fm-vec-row-h: calc(var(--ctl-sm) + var(--space-1) * 2 + 2px); --fm-vs-top-h: calc(var(--fm-vec-row-h) * 2); --fm-vec-dock-w: 264px; --cv-chip: 26px; }
+.fm-stage-wrap.is-vs-open { position: relative; padding-top: calc(var(--fm-vs-top-h) + var(--space-1)); padding-inline-start: var(--space-1); }
+.fm-stage-wrap.is-vs-open:not(.vec-dock-off) { padding-inline-end: calc(var(--fm-vec-dock-w) + var(--space-1)); }
+.fm-stage-wrap.is-vs-open .fm-stage-box, .fm-stage-wrap.is-vs-open .fm-shtool { display: none; }
+.fm-stage-wrap.is-vs-open .fm-tc-bar { z-index: var(--z-selected); }
+.cv-main.fm-main:has(> .fm-stage-wrap.is-vs-open.cv-rail-two) { --fm-fr-tools-w: calc(var(--space-2) + 84px); }
+.cv-main.fm-main:has(> .fm-stage-wrap.is-vs-open.cv-rail-float) { --fm-fr-tools-w: 0px; }
+.cv-main.fm-main:has(> .fm-stage-wrap.is-vs-open) > .fm-fr-tools { display: none; }
+.cv-main.fm-main > .fm-vs.fm-vs-side { position: relative; inset: auto; z-index: auto; grid-row: 1; grid-column: 1; min-width: 0; min-height: 0; }
+.cv-main.fm-main > .fm-vs.fm-vs-side[hidden] { display: none; }
+.fm-vs-side > .fm-vs-rail:not(.is-floating) { position: absolute; inset-block: var(--space-2) 0; inset-inline-start: var(--space-2); border-radius: var(--radius-lg); box-shadow: inset 0 0 0 1px var(--border-color); }
+
+.fm-vs { position: absolute; inset: 0; z-index: var(--z-selected); pointer-events: none; }
+.fm-vs[hidden], .fm-vs-stage[hidden] { display: none; }
+.fm-vs > * { pointer-events: auto; }
+.fm-vs .fm-vec-dock { inset-block-start: var(--fm-vs-top-h); }
+.fm-vs-stage { position: absolute; inset: 0; z-index: var(--z-raised); overflow: hidden; touch-action: none; }
+
+.fm-vs-top { position: absolute; inset-block-start: 0; inset-inline: 0; display: flex; flex-direction: column; background: var(--surface-0); box-shadow: inset 0 -1px 0 var(--line-0); }
+.fm-vs-opts { position: relative; height: var(--fm-vec-row-h); min-width: 0; }
+.fm-vs-opts > .cv-options { height: 100%; background: transparent; border-bottom: 1px solid var(--line-0); }
+.fm-vs-anim { display: flex; align-items: center; gap: var(--space-1); height: var(--fm-vec-row-h); padding: 0 var(--space-2); white-space: nowrap; }
+.fm-vs-anim [hidden] { display: none; }
+.fm-vs-anim > *, .fm-vs-scroll > * { flex: none; }
+/* the drawing controls scroll between edges; the panels switch and Done stay at the end */
+.fm-vs-anim > .fm-vs-strip { position: relative; flex: 1 1 auto; min-width: 0; height: 100%; }
+.fm-vs-scroll { display: flex; align-items: center; gap: var(--space-1); height: 100%; overflow-x: auto; scrollbar-width: none; }
+.fm-vs-scroll::-webkit-scrollbar { display: none; }
+.fm-vs-edge { position: absolute; inset-block: 0; z-index: var(--z-raised); display: inline-flex; align-items: center; justify-content: center; width: 28px; padding: 0; border: 0; color: var(--text-muted); cursor: pointer; }
+.fm-vs-edge.is-start { inset-inline-start: 0; background: linear-gradient(to right, var(--surface-0) 60%, transparent); }
+.fm-vs-edge.is-end { inset-inline-end: 0; background: linear-gradient(to left, var(--surface-0) 60%, transparent); }
+.fm-vs-edge:hover { color: var(--text-primary); }
+html[dir='rtl'] .fm-vs-edge.is-start { background: linear-gradient(to left, var(--surface-0) 60%, transparent); }
+html[dir='rtl'] .fm-vs-edge.is-end { background: linear-gradient(to right, var(--surface-0) 60%, transparent); }
+html[dir='rtl'] .fm-vs-edge .icon { transform: scaleX(-1); }
+.fm-vs-btn, .fm-vs-txt { display: inline-grid; place-items: center; flex: none; height: 26px; padding: 0 var(--space-2); border: 0; border-radius: 7px; background: transparent; color: var(--text-secondary); font: inherit; font-size: var(--fs-12); cursor: pointer; }
+.fm-vs-btn { width: 28px; padding: 0; }
+.fm-vs-btn:hover, .fm-vs-txt:hover { background: var(--surface-raised); color: var(--text-primary); }
+.fm-vs-btn.is-on, .fm-vs-txt.is-on { background: var(--accent-soft); color: var(--accent-ink); }
+.fm-vs-readout, .fm-vs-holdn { flex: none; min-width: 64px; color: var(--text-secondary); font-size: var(--fs-12); font-variant-numeric: tabular-nums; text-align: center; }
+.fm-vs-holdn { min-width: 36px; }
+.fm-vs-hold { display: inline-flex; align-items: center; flex: none; }
+.fm-vs-num { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; color: var(--text-muted); font-size: var(--fs-11); }
+.fm-vs-sep { display: inline-block; flex: none; width: 1px; height: 18px; margin: 0 var(--space-1); background: var(--line-2); }
+.fm-vs-docktg { margin-inline-start: auto; }
+.fm-vs-done { flex: none; height: 26px; padding: 0 var(--space-3); border: 0; border-radius: 7px; background: var(--cta-bg); color: var(--text-on-cta); font: inherit; font-size: var(--fs-12); font-weight: 600; cursor: pointer; }
+.fm-vs-done:hover { background: var(--cta-bg-hover); }
+
+/* the kit's form dialogs sit in FormMorpheus's Dialog, whose fields are FormMorpheus's: the number boxes and lists take
+   FormPath's sizes there */
+.cv-scrim.cv-kit .cv-field > .cv-num { box-sizing: border-box; width: 110px; height: var(--ctl-md); }
+.cv-scrim.cv-kit .cv-field > .cv-num input { flex: 1 1 auto; width: 100%; min-width: 0; }
+.cv-scrim.cv-kit .cv-field .cv-select, .cv-scrim.cv-kit .cv-field .cv-dd-btn { width: 100%; height: var(--ctl-md); }
+.cv-scrim.cv-kit .cv-check { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-secondary); font-size: var(--fs-12); cursor: pointer; }
+
+/* right to left: the Stage area is left to right for the drawing (shell.css .cv-stage), so the Studio's bars and
+   drawing panels are turned back to the page's direction, the panels on the inline end (the left) */
+html[dir='rtl'] .fm-stage-wrap .fm-vs { direction: rtl; }
+html[dir='rtl'] .fm-stage-wrap.is-vs-open:not(.vec-dock-off) { padding-inline-start: calc(var(--fm-vec-dock-w) + var(--space-1)); padding-inline-end: var(--space-1); }
+html[dir='rtl'] .fm-vs-anim [data-act="prev"] .icon, html[dir='rtl'] .fm-vs-anim [data-act="next"] .icon { transform: scaleX(-1); }
+
+/* FormMorpheus's own segmented controls draw a line between their buttons (shell.css); the kit's do not */
+.cv-kit .cv-seg button + button { border-left: 0; }
+
+/* the kit's layout tokens, FormMorpheus's values */
+.fm-vs.cv-kit { --kit-layers-max: 320px; --kit-layers-search-pad: 6px 0 2px; --kit-page-pad: var(--space-1) 0 var(--space-2); }

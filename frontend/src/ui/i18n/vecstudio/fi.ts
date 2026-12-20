@@ -100,6 +100,6 @@ export const table: Record<string, string> = {
   "Draw Inside": "Piirrä sisään",
   "Shift+D cycles": "Vaihto+D vaihtaa",
   "Earlier settings": "Aiemmat asetukset",
-  "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "Valopöytä: kaikki muu näyttämöllä haalistuu piirtäessäsi. Pidä Vaihto+Q painettuna selataksesi tätä edeltäviä piirroksia.",
+  "Light Table: everything else on the Stage washed out while you draw. Hold {key} to flip through the drawings before this one.": "Valopöytä: kaikki muu näyttämöllä haalistuu piirtäessäsi. Pidä {key} painettuna selataksesi tätä edeltäviä piirroksia.",
   "Edits of paths make point keys at the Playhead": "Polkujen muokkaukset tekevät pisteavaimia toistopäähän",
 };

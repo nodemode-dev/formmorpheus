@@ -1,5 +1,5 @@
 import { Engine } from '../engine/engine';
-import { content as makeContent, flipTrack, textColorFor, uid } from '../engine/model';
+import { content as makeContent, flipTrack, setDefaultNames, textColorFor, uid } from '../engine/model';
 import * as ops from '../engine/ops';
 import * as groupInner from '../engine/group-inner-ops';
 import { groupCtx } from '../engine/group-ctx';
@@ -33,7 +33,7 @@ import { characterCommands, selectedCharacter } from '../ui/character-commands';
 import { setupSourceLink } from './source-link';
 import { CaptionButtons, onLinuxDesktop } from '../ui/caption-buttons';
 import { CommandPalette } from '../ui/command-palette';
-import { Commands, type Command } from '../ui/commands';
+import { Commands, formatKeys, type Command } from '../ui/commands';
 import { ContentMenu } from '../ui/content-menu';
 import { LipsyncDialog } from '../ui/lipsync-dialog';
 import { VoicePanel } from '../ui/voice-panel';
@@ -60,6 +60,7 @@ import { previewFor } from '../ui/preview-strip';
 import { HomeScreen } from '../ui/home';
 import { t } from '../ui/i18n';
 import { tf } from '../ui/i18n-fill';
+import { vectorLanguageReady } from '../ui/vec-studio/kit-host';
 import { historyLabel } from '../ui/history-label';
 import { ICONS, icon } from '../ui/icons';
 import '../ui/icons-morph';
@@ -167,7 +168,11 @@ const SCALE_MENU = { label: 'Interface Size', items: ['ui-zoom-in', 'ui-zoom-out
 /** Under the card's More row: what the four tiles and three rows leave out. */
 const CREATE_MORE: CreateItem[] = [FLIP_FPS_MENU, 'add-vector', ...SHAPE_CREATE_ITEMS, '-', 'import-audio', 'record-audio', 'ai-voice', 'subtitles', ...(platform.kind === 'ipad' ? [] : ['-', 'comfy-generate']), '-', 'create-opens-paint'];
 
+/** What `startApp` needs loaded first: the vector library's table for the saved language. */
+export const appLanguageReady = vectorLanguageReady;
+
 export function startApp(): void {
+  setDefaultNames(t);
   const host = document.getElementById('app') as HTMLElement;
   mountOnce(host, SHELL);
   const root = q(host, '.cv-app');
@@ -584,7 +589,7 @@ export function startApp(): void {
       if (!m || engine.libraryName) return;
       id = m.id;
       if (!(await serviceReady())) return;
-      const name = await freeLibraryName(m.name || 'Untitled Movie');
+      const name = await freeLibraryName(!m.name || m.name === 'Untitled Movie' ? t('Untitled Movie') : m.name);
       if (engine.movie?.id !== id || engine.libraryName) return;
       engine.nameMovie(name);
       engine.libraryName = name;
@@ -1028,7 +1033,7 @@ export function startApp(): void {
   const menubar = new MenuBar(q(root, '.cv-menubar'), commands, menus);
   if (wantsNativeMenus()) {
     const native = new NativeMenus(commands, () => menus);
-    void native.build().catch(() => toast(t('The menu bar could not be built; every command is still in Search Commands (Cmd+K).'), 'error'));
+    void native.build().catch(() => toast(tf('The menu bar could not be built; every command is still in Search Commands ({key}).', { key: formatKeys('Mod+K') }), 'error'));
     for (const ev of ['movie', 'selection', 'history', 'mode', 'playing'] as const) engine.on(ev, () => native.refresh());
     engine.on('projects', () => { void native.build().catch(() => undefined); });
   }

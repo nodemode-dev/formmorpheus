@@ -56,7 +56,7 @@ export const table: Record<string, string> = {
   "OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google and OpenRouter need a key of your own. Ollama and LM Studio run on your computer or your network; give the address where one answers. Your own provider is any server that speaks the OpenAI chat completions protocol.": "OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google và OpenRouter cần khóa riêng của bạn. Ollama và LM Studio chạy trên máy tính hoặc mạng của bạn; nhập địa chỉ nơi một trong số đó trả lời. Nhà cung cấp của bạn là bất kỳ máy chủ nào dùng giao thức chat completions của OpenAI.",
   "Stopped after the most steps one question may take; ask again to go on.": "Đã dừng sau số bước tối đa cho một câu hỏi; hãy hỏi lại để tiếp tục.",
   "{n} models: pick one in Model.": "{n} mô hình: chọn một trong Mô hình.",
-  "The menu bar could not be built; every command is still in Search Commands (Cmd+K).": "Không thể tạo thanh menu; mọi lệnh vẫn có trong Tìm lệnh (Cmd+K).",
+  "The menu bar could not be built; every command is still in Search Commands ({key}).": "Không thể tạo thanh menu; mọi lệnh vẫn có trong Tìm lệnh ({key}).",
   "Allow this app to run commands in Termux (Android settings, Apps, this app, Permissions, Additional permissions, Run commands in Termux environment).": "Cho phép ứng dụng này chạy lệnh trong Termux (Cài đặt Android, Ứng dụng, ứng dụng này, Quyền, Quyền bổ sung, Run commands in Termux environment).",
   "In Termux, add the line allow-external-apps=true to ~/.termux/termux.properties, then run termux-reload-settings.": "Trong Termux, thêm dòng allow-external-apps=true vào ~/.termux/termux.properties, rồi chạy termux-reload-settings.",
   "Termux is not installed.": "Chưa cài Termux.",

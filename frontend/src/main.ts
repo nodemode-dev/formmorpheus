@@ -22,7 +22,8 @@ void loadWindowKey().catch(() => undefined).then(() => keyTaken()).then((is) => 
     void import('./ui/dom').then((m) => m.revealApp());
     return;
   }
-  void app.then((m) => {
+  void app.then(async (m) => {
+    await m.appLanguageReady();
     m.startApp();
     startPageTranslator();
     platform.ready();

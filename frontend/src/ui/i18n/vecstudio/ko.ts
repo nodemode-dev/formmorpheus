@@ -100,6 +100,6 @@ export const table: Record<string, string> = {
   "Draw Inside": "안쪽에 그리기",
   "Shift+D cycles": "Shift+D로 전환",
   "Earlier settings": "이전 설정",
-  "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "라이트 테이블: 그리는 동안 스테이지의 나머지는 흐리게 보입니다. Shift+Q를 누르고 있으면 이전 드로잉을 넘겨 볼 수 있습니다.",
+  "Light Table: everything else on the Stage washed out while you draw. Hold {key} to flip through the drawings before this one.": "라이트 테이블: 그리는 동안 스테이지의 나머지는 흐리게 보입니다. {key}를 누르고 있으면 이전 드로잉을 넘겨 볼 수 있습니다.",
   "Edits of paths make point keys at the Playhead": "패스를 편집하면 재생 헤드에 점 키가 생깁니다",
 };

@@ -1,4 +1,4 @@
-import { VECTOR_ICONS, registerExtras, setDirectFalloff, setFontSource, toolList, type Tool } from '@formai/vector';
+import { VECTOR_ICONS, registerExtras, setDirectFalloff, setFontSource } from '@formai/vector';
 import { ICONS } from '../icons';
 import type { Doc } from '@formai/vector/engine';
 import { allNodes } from '@formai/vector/engine/doc';
@@ -44,16 +44,9 @@ export function loadFaces(doc: Doc | null): void {
   }
 }
 
-export function vicon(name: string, size = 16): string {
-  const svg = LIB_ICONS[name] ?? ICONS[name] ?? ICONS.info;
-  return `<span class="icon" style="width:${size}px;height:${size}px" aria-hidden="true">${svg}</span>`;
+/** The icon's markup; for a name neither the library nor FormMorpheus has, `fallback` (an empty string lets the kit
+ *  draw its own). */
+export function vicon(name: string, size = 16, fallback: string = ICONS.info): string {
+  const svg = LIB_ICONS[name] ?? ICONS[name] ?? fallback;
+  return svg ? `<span class="icon" style="width:${size}px;height:${size}px" aria-hidden="true">${svg}</span>` : '';
 }
-
-export const studioTools = (): Tool[] => toolList();
-
-export function comboOfTool(e: KeyboardEvent): string {
-  const k = /^[a-z]$/i.test(e.key) ? e.key.toUpperCase() : e.code.startsWith('Key') ? e.code.slice(3) : e.code === 'Backslash' ? '\\' : e.code === 'Equal' ? '=' : e.code === 'Minus' ? '-' : e.code === 'Backquote' ? '~' : e.key;
-  return `${e.altKey ? 'Alt+' : ''}${e.shiftKey ? 'Shift+' : ''}${k}`;
-}
-
-export const toolForCombo = (combo: string): Tool | undefined => toolList().find((t) => t.shortcut === combo);

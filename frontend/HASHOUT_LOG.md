@@ -2,10 +2,166 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.92.0
-Last updated: 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the vector library FormMorpheus shares with FormPath (its tools, option bars and panels, Vector drawings stored as its nodes in project format 2, older movies migrated on open, the pin fetched by hash and followed by a daily update workflow); 2026-12-19 · v0.91.0: the Magnet tool in the Vector studio, and Direct Selection grabs the lines between the points (two user requests); 2026-12-18 · v0.90.1: Dream shows the Stage again and the side panels leave it room, the panels button in Frames, a smaller Movie FX and Layer FX switch, grouping picked objects keeps them and Group and Group Picked leave the Objects bar (Discord, Morpheus), and a new movie no longer freezes the window with the engine down; 2026-12-18 · Warp, Distort and Bones under Add Effect, Movie FX and Layer FX, Warp and Distort on the drawing's box, bone weights on the drawing (Discord, Morpheus), and the loose ends of 0.89.0; 2026-12-18 · Palette styles, vector fills and strokes, the docked Vector studio and gradient points, the colour picker from FormVis, Board tools, timeline folders (issue #103) and point keys picked together (Discord Bug 2.2); 2026-12-17 · Ripple keys missing from Channels and Properties (Discord Batch 2, Bug 2.1); 2026-12-17 · The Objects panel and the tablet panels from the second Discord round; 2026-12-17 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
+Current build version: v0.93.0
+Last updated: 2026-12-19 · v0.93.0: the Vector Studio is built from formvector 0.3.0's UI kit, shared with FormPath, with the Objects panel's layer menu; Escape never closes it; its rail takes the tools column's spot so nothing moves when it opens; point keys survive edits that add or drop points, the Width tool keys widths, stroke keys paste on any stroke; every language, right to left included; 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the vector library FormMorpheus shares with FormPath (its tools, option bars and panels, Vector drawings stored as its nodes in project format 2, older movies migrated on open, the pin fetched by hash and followed by a daily update workflow); 2026-12-19 · v0.91.0: the Magnet tool in the Vector studio, and Direct Selection grabs the lines between the points (two user requests); 2026-12-18 · v0.90.1: Dream shows the Stage again and the side panels leave it room, the panels button in Frames, a smaller Movie FX and Layer FX switch, grouping picked objects keeps them and Group and Group Picked leave the Objects bar (Discord, Morpheus), and a new movie no longer freezes the window with the engine down; 2026-12-18 · Warp, Distort and Bones under Add Effect, Movie FX and Layer FX, Warp and Distort on the drawing's box, bone weights on the drawing (Discord, Morpheus), and the loose ends of 0.89.0; 2026-12-18 · Palette styles, vector fills and strokes, the docked Vector studio and gradient points, the colour picker from FormVis, Board tools, timeline folders (issue #103) and point keys picked together (Discord Bug 2.2); 2026-12-17 · Ripple keys missing from Channels and Properties (Discord Batch 2, Bug 2.1); 2026-12-17 · The Objects panel and the tablet panels from the second Discord round; 2026-12-17 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
 
 ---
+
+## 0.93.0 · The New Movie dialog's size fields and the Frames Pen hint in the window's language
+
+- refers-to: ui/new-movie-dialog.ts :: the `.fm-nm-size` select's aria-label; app/features/interfaces.ts :: `TOOLS` (pen); ui/i18n.ts :: `LATE_PACKS` (frames93); ui/i18n/frames93/*.ts
+- kind: fix (the English sweep in 27 languages)
+- logged: 2026-12-19
+
+**What it was.** Each format's size field in the New Movie dialog was named `${p.label} size`, English label and English word, so a screen reader read "Wide screen size" in every language. The Frames tool column's Pen hint, "Pen: editable vector paths", went through `t` but had no row in any table.
+
+**What it does now.** The field name is the template `{format} size` with the translated format put in, and the new `frames93` pack holds both rows in the 27 tables (es-MX and fr-CA take them from es and fr).
+
+## 0.93.0 · Labels in every language fit: tabs, the drawings bar, the Bones card, the Theater pill, Movie Settings
+
+- refers-to: styles/frames.css :: `.fm-fr-tabs`, `.fm-fr-tab`; ui/vec-studio/studio.ts :: the drawings bar's `.fm-vs-strip`, `scrollEdges`; styles/vec-studio-layout.css :: `.fm-vs-scroll`, `.fm-vs-edge`; styles/bones.css :: `.fm-bc-actions`, `.fm-bc-btn`; styles/morpheus.css :: `.fm-pill-btn`; styles/build-panel.css :: `.fm-build-tab`, `.fm-build-tablabel`; styles/movie-settings.css :: the list buttons
+- kind: fix (the coordinator, from P2's sweep of FormPath)
+- logged: 2026-12-19
+
+**How it was found.** Every interface language at 1366x768, 1470x956 at scale 2 and 1180x820 at scale 2, in Home, Frames, the Studio, Dream, Movie Settings, Export and Settings, each visible text read for an element narrower than its text without an ellipsis, a one-line label (menubar, buttons, tabs) on two lines, text cut by a clipping parent, and text painted over a control it does not belong to (both reached at the same point before anything covering them). The menubar, the title and the mode switcher were clean everywhere.
+
+**Fixed.** The Properties, Objects and Library tabs wrapped (ja) or would cut their words (de, hu, nl and 15 more): they size by their text at 11 px with tighter gaps, which fits the widest, Hungarian, in the 248 px pane. The Studio's drawings bar scrolled with a hidden scroll bar, so in a long language or a small window its last controls, the panels switch and Done among them, were off the end with nothing to say so: the drawing controls now scroll in a strip of their own between edges that show where there is more (in the reading direction, so right to left too), and the panels switch and Done stay at the end. The Bones card's buttons broke onto two lines (de and others): they keep one line and the row wraps instead. The Timeline's Theater pill wrapped in Japanese. A Build tab's label was cut ("Oggetti di scena"): it may take two lines, the tab growing with it. Movie Settings' lists had a fixed 150 px and cut a long choice ("24 · Κινηματογράφος"): a list takes its text's width up to 240 px.
+
+**By design.** The status bar's hint is one line ending in an ellipsis when long, with the whole hint in its tooltip.
+
+## 0.93.0 · Every shortcut FormMorpheus writes comes from the library's keyLabel: Strg in German, the symbols on a Mac
+
+- refers-to: ui/commands.ts :: `setKeyLabel`, `formatKeys`, `modifierLabel`, `keysAgain`, `modifierAgain`; ui/vec-studio/kit-host.ts :: `setKeyLabel(keyLabel)`, `vectorLanguageReady`; app/app.ts :: `appLanguageReady`; main.ts; ui/i18n.ts :: `tp`, `groupText`, `holdsKeys`, `capAgain`, `knownAt`; ui/key-layout.ts :: `capsOf`; ui/paint-view.ts (Undo, Redo); dock-adapter.ts :: `chordLabel`; ui/help-center.ts (Keyboard shortcuts); ui/home.ts (keycaps); ui/timeline.ts (loop toast); ui/perform-ui.ts (Retake); ui/flip-xsheet.ts (footer); app/app.ts (menu bar notice); i18n tables: the Undo, Redo, loop, Light Table, Retake, menu bar and exposure sheet rows
+- kind: fix (the coordinator, from the 0.3.1 findings: "(Ctrl+Z)" in the paint view is FormMorpheus's own)
+- logged: 2026-12-19
+
+**What it was.** FormMorpheus wrote shortcuts three ways: `formatKeys` (English Ctrl, Apple glyphs on a Mac), hand-written English in titles and sentences ("Undo (Ctrl or Cmd+Z, two-finger tap)", "Alt+I and Alt+O", "Cmd+K" also on Windows, "Hold Shift+Q"), and per-language rows that spelled the keys again, half of them in English ("Shift+R" in Czech, "Umschalt+R" in German). The library's `keyLabel` (0.3.1) is the one formatter for the kit's tooltips: Strg, Umschalt, Maj, Maiusc by language, ⌃⌥⇧⌘ in Apple's order on a Mac.
+
+**Now.** `formatKeys` hands every combo to `keyLabel` once the kit host has installed the kit (glyphs for the arrow and edit keys stay FormMorpheus's on a Mac); before that, and in English while the library still holds another language's table during a switch, FormMorpheus's own English form is used. `keyLabel` needs the library's table for the saved language, which loaded only when the Studio opened, so the app now waits for it once before it builds the interface (`appLanguageReady`). `modifierLabel` writes one modifier the same way, for Home's and the shortcuts list's keycaps. Every hand-written shortcut goes through them: sentences that hold keys are templates (`{key}`, `{in}`, `{out}`, `{alt}`), their rows converted in place in all 27 languages, and the Undo and Redo titles are "Undo ({keys}, two-finger tap)" with the gesture as its own row.
+
+**A language change.** Titles and text are built in the language of the moment and the page translator keeps them in step: `formatKeys` remembers which combo each text it wrote came from, and the translator writes a remembered shortcut again for the new language, whole or as one part of a trailing "(...)" group split at commas, English included, and keeps such text recorded even while it reads the same. A bare modifier (Shift, Alt) is rewritten only on a keycap (`kbd`), since Hue shift's short label is also "Shift". When the library's table arrives after the language does, the kit host's `onVectorText` asks for the same pass again.
+
+**Kept.** Hints that name a modifier for a mouse or pen action ("Shift: keep proportions", "Hold Ctrl and turn the wheel", "Alt+click a layer") stay whole translated sentences: they say which key to hold, not a shortcut, and each language's row already names its own key.
+
+## 0.93.0 · The pin moves to formvector 0.3.1; FormMorpheus's stand-ins for what it lacked are gone
+
+- refers-to: frontend/formvector.json; NOTICE.md; THIRD-PARTY-NOTICES.txt; ui/i18n/vecstudio4/*.ts; engine/formvector-adapter.ts :: `carryKeys`
+- kind: build, removal
+- logged: 2026-12-19
+
+**The pin.** formvector 0.3.1 (sha256 cc48d3a1..., 230 files, source d558a82) carries the seven findings from this release: flyouts, the hidden-tools menu and the floating rail's dock target on the rail's side in right to left; the canvas readouts as templates; rows for the swatch kinds and default swatch names; the Layers panel's rows, search and rename through `t`; the point map fixed for Smooth Lines on erased, split and welded strokes; `keyLabel`; segment tabs on one line.
+
+**Removed.** The `vecstudio4` rows for process, global process, spot, [None] and [Registration]: the library has the same words in every language now (compared row by row, all 27 equal), so only the paste message is left in the pack. The nearest-segment fallback in `carryKeys`, which put an added point on the closest old segment when the library's sources missed: 0.3.1's sources are right, so an added point is the weighted sum of its sources again. Replayed: a path through Add and Delete Anchor Point, and a brush stroke through the Stroke Eraser and Smooth Lines, at frames 0, 6 and 12, the keys playing with no jump toward the stroke's far end.
+
+## 0.93.0 · A new drawing and a new movie are named in the window's language
+
+- refers-to: engine/model.ts :: `setDefaultNames`, `defaultName`; engine/engine.ts :: `insert`; app/app.ts :: `startApp`, the library's adoption (`freeLibraryName`); app/features/my-scenes.ts :: `unnamed`
+- kind: fix (a left-over of the 0.93.0 language pass)
+- logged: 2026-12-19
+
+**What it was.** A content block's name ("Vector Drawing", "Image", ...) came from `kindName`, the English table, at the moment the block was made, and a movie from the library without a name was adopted as "Untitled Movie"; both were stored in English and shown in English in every language. The interface table already has every kind name and "Untitled Movie" in all 27 languages. The engine stays free of the interface: the model holds a namer, English by default, and `startApp` hands it the interface's `t` first thing, so `insert` names a block in the current language when it is made. A name given with the block (a person's own, or one an import carries) is used as is, and names already saved are left alone; only the default is translated. My Scenes counts a movie as unnamed under either the English or the translated name, with or without its number.
+
+## 0.93.0 · "Release" in the Studio is the library's word, not the audio compressor's
+
+- refers-to: ui/i18n.ts :: `setKitText`, `tpAt`, `knownAt`, `refreshPageText`, `translateText`, `translateAttrs`; ui/vec-studio/kit-host.ts :: `setKitText(vt)`, `onVectorText`
+- kind: fix (a left-over of the 0.93.0 language pass)
+- logged: 2026-12-19
+
+**What it was.** The kit's option bar sets its buttons in English and the page translator then looked the word up in FormMorpheus's table, where "Release" is the compressor's release time: kept as "Release" in Danish, Norwegian, Dutch and Swedish, and "Ausklingzeit" in German, so Perspective Grid's Release (and the other kit buttons with an audio twin) read as the compressor. Inside the Studio (`.cv-kit`) the page translator now asks the library's own table first and uses its row when it has one; outside it FormMorpheus's row is used as before. The kit host hands the translator `vt` and asks for a fresh pass when the library's table arrives. Checked both places: the audio label stays Release, Release, Release, Release, Ausklingzeit, and the Studio's button reads Frigør, Frigjør, Loslaten, Frigör, Zurückwandeln (da, nb, nl, sv, de). Font style names and CSS family keywords stay as font data.
+
+## 0.93.0 · Every language in the Studio: the library's run-time strings, history names, kinds in tooltips, right to left
+
+- refers-to: ui/vec-studio/kit-host.ts :: `followLanguage`, `said`, host `tf` and `onLanguage`; ui/vec-studio/studio.ts :: `open` (followLanguage); ui/history-label.ts :: `historyLabel` (vtx); ui/i18n/vecstudio4/*.ts (new, 27 languages); ui/i18n.ts :: `LATE_PACKS`; styles/vec-studio-layout.css :: `html[dir='rtl']` rules
+- kind: fix (the owner: "No English may be left in the Studio in any language")
+- logged: 2026-12-19
+
+**How it was found.** The Studio was opened in English and in each of the 29 interface languages with a rectangle and a brush stroke drawn, and every text and title, label and placeholder was read from the Studio, its rail, every slot's flyout, the option bar of 43 tools picked by their keys, the Rotate dialog, the Objects menu and the rail's menu; a string the same as in English was a candidate. Most are fonts, units, product names and words the language shares (German Magnet, Normal, Radial; French Angle, Document, Mode), or FormMorpheus's own kept terms ("Onion skin" in Danish, Dutch, Italian, Norwegian, Swedish, Indonesian and Greek, as its tables already chose).
+
+**What was English, and why.** (1) The library's own run-time strings (default names, notices, its history step names) come from its table, which only `useVectorLanguage` fills; nothing called it, so the library spoke English everywhere. `followLanguage` now loads it when the kit host installs, on every language change, and whenever the Studio opens (the saved language is made current at start without a change event), and the kit relabels on the library's own `onVectorText` too, since that table arrives after the FormMorpheus one. (2) The movie's Undo and Redo names for Studio steps ("Add Anchor Point", "Fill") are the library's English names; `historyLabel` asks the library's `vtx` after FormMorpheus's own rows and before its patterns, so "Add {name}" cannot half-translate them. (3) A swatch's tooltip is `{name} · {kind}` with the library's default name and kind in English: the host's `tf` now puts every name it is given through FormMorpheus's table, then the library's (`said`; a name a person typed has no row and stays as typed) and uses the library's template row when FormMorpheus has none. The kinds `process`, `global process`, `spot` and the library's `[None]` and `[Registration]` have no library rows, so they are in the new `vecstudio4` pack, translated by hand with the print terms each language uses (de Prozessfarbe, Volltonfarbe, [Ohne], [Passermarken]; fr quadrichromie, ton direct; ja プロセスカラー, 特色; ...), with the new paste message. Reported to the library: those rows, `nodeLabel` in the kit's Layers panel, and the canvas readouts (W:, H:, D:), which 0.3.0 still builds by concatenation; 0.3.1 has them as templates and the Studio picks them up through `useVectorLanguage` with no change.
+
+**Right to left.** The Stage area is left to right in an RTL page (shell.css `.cv-stage`, for the drawing), and the Studio's bars and panels inherited it: in Arabic the drawing panels stayed on the right of the Stage and their padding with them. The Studio's own layer is turned back to the page's direction, the panels and their room go to the inline end (the left), and the drawings bar's previous and next arrows are mirrored. The rail is already in the tools column's cell, which the grid mirrors. The kit's flyout still opens to the right of the rail, off screen in RTL (reported).
+
+## 0.93.0 · Point keys survive edits that add, drop or resample points
+
+- refers-to: engine/formvector-adapter.ts :: `addedBy`, `carryKeys`, `unposeLayers` (points), `bindDrawing` commit (points); engine/vector-keys.ts :: `withKeys`, `pointIdsOf`, `pointValues`, `pointList`, `withPointValues`
+- kind: fix (0.92.0: "an edit that changes the shape drops the keys")
+- logged: 2026-12-19
+
+**Cause.** `writePoints` keyed only when the edited points paired one to one with the shown ones; Add or Delete Anchor, Scissors, the erasers, Smooth, Simplify, Smooth Lines, Weld and Split change the count, so the keys were dropped and the node held still.
+
+**Fix.** formvector 0.3.0 puts a `PointMap` on every commit (with `pointIds` on, which the binding sets). `carryKeys` runs after `unpose` for every node: when an animated node is involved (the node itself, or a node its new points came from, as for a split piece) and the points no longer pair up, every key frame of those nodes gets the node's new set of points: a kept point its own place at that frame, an added one the weighted sum of its sources' places there, a dropped one nothing. The frame edited gets the points as edited. Easing and width profiles of the node's own keys carry over. The map names points by the ids the library held them under; they are looked up in the drawing as shown (the library's) and read by their place in the stored keys, which list the same points in the same order, so ids the library gave anew never miss.
+
+**A guard for the map.** Checked against the positions at the frame edited, the library's sources for Smooth Lines on a stroke cut by the Stroke Eraser named the stroke's first and last samples (weights 0.91 and 0.09 for a sample next to the first), which put the frame-0 key on a straight chord: the drawing flattened at 0. So each added point's sources are tried at the frame edited, and when the nearest segment of the node's old points (as the edit saw them) puts it closer to where it now is, that segment is used. Reported to the library.
+
+**Checked** in Chrome, playing frames 0, 6 and 12 after each edit: a line keyed at 0 and 12 keeps animating after Add Anchor Point and then Delete Anchor Point at 12 (one Points row throughout); a brush stroke keyed at 0 and 12 (Nudge) is cut in two by the Stroke Eraser at 12 and both pieces keep their keys (two Points rows) and play; Smooth Lines at 12 then keeps both animating with their shape at 0. Figures: /tmp/r3/fm/path-keys-add-delete-anchor-sheet.png, stroke-keys-erase-smooth-sheet.png.
+
+## 0.93.0 · The pin moves to formvector 0.3.0
+
+- refers-to: formvector.json; ../NOTICE.md; ../THIRD-PARTY-NOTICES.txt
+- kind: decision
+- logged: 2026-12-19
+
+The record is copied from formai-binaries' `formvector/records/formvector-0.3.0.json` by hand (version, tag, asset, url, sha256 `9acd6854...`, 6051840 bytes, 230 files, source c5e067b); it compares equal to the packed record. Installed with `FORMVECTOR_ARCHIVE=.../formvector-0.3.0.tar python3 setup/formvector.py`; `--check` and `setup/notices.py --check` pass. The archive's LICENSE and THIRD-PARTY-NOTICES hashes are unchanged from 0.2.0, so only the version and the kit are named anew.
+
+## 0.93.0 · The Vector Studio is built from formvector's UI kit; FormMorpheus's copies are gone
+
+- refers-to: ui/vec-studio/kit-host.ts (new) :: `movieHistory`, `installStudioKit`, `row`, `items`; ui/vec-studio/studio.ts :: imports, constructor (rail markup, `cv-kit`, `cv-kit-stage`, `RailDock` options), `panels` (`registeredPanels`, `LayersPanel` with the kit's menu); ui/vec-studio/lib.ts :: `vicon` (fallback), the key helpers removed; styles/vec-studio-layout.css (new); styles/vec-studio.css (removed); index.html (kit.css)
+- kind: feature (a user: "Form Morpheus and Form Path should share the exact same common libraries for vector drawing and editing tools", developed once)
+- logged: 2026-12-19
+
+**What moved.** 0.92.0 carried copies of FormPath's UI under `ui/vec-studio/`: the rail, tool groups, option bar, Stage tool host, overlay space, text editor, form and width point dialogs, tool dialogs, ASE, pattern thumbnails, palette, color sampler, coherence and every panel (Color, Swatches, Gradient, Swatch Libraries, Pattern Options, Graph Data and Graph, Perspective Grid, Color Picker, Layers as Objects), and the CSS that styled them. formvector 0.3.0 has them as `ui/kit/` with FormMorpheus's improvements folded in, so they are `git rm`-ed and the Studio imports the kit. What stays is FormMorpheus's own: `studio.ts` (StudioHost, the drawings bar, onion skins, Light Table, keys, the rail's place in the tools column), `lib.ts` (extras registration, fonts and faces, icons), `strings.ts` (the library rows in FormMorpheus's i18n) and the new `kit-host.ts`.
+
+**The host.** `kit-host.ts` installs the kit when it loads, so before any class field of the Studio builds a kit part (the Color Picker is one): FormMorpheus's icons (an unknown name gives an empty string, so the kit draws its own grip and pin), `t` and `tf`, its language event, `#overlay-root`, its `Dialog` class (the kit fills body and foot), `anyDialogOpen`, its `PopupMenu` (kit menu rows become commands of one private `Commands`, added once per id and read from the latest opening, so no command is ever added twice), its searchable dropdown, toasts, `downloadBlob`, the storage prefix `formmorpheus.vecStudio.` (the 0.92.0 keys, so columns, floating, hidden slots and user libraries carry over), and `undo`/`redo` that run the movie's own history (`movieHistory`, set by the Studio), so the Objects menu's Undo and Redo are FormMorpheus's.
+
+**CSS.** `kit.css` is linked last in `index.html`: FormMorpheus's shell styles its own `.cv-rail`, `.cv-tool` and `.cv-seg` for the family shell at the same specificity as the kit's `:where(.cv-kit)` rules, so the kit has to come after them to win, as 0.92.0's scoped `.fm-vs` copies did. One shell rule is more specific than the kit's (`.cv-seg button + button` draws a divider) and is undone inside `.cv-kit`. `vec-studio-layout.css` keeps only the layout: the top bars, the rail in the tools column's cell, the drawing panels' room, the drawings bar, the form dialog field sizes (FormPath keeps them in its own stylesheet) and the kit's layout tokens with FormMorpheus's values.
+
+**Compared with 0.92.0.** At 1470x956 at scale 2, 1366x768, 1920x1080 and 1180x820 at scale 2, full windows, the Studio with a rectangle drawn, a rail flyout, two columns, floating and docked again: 0.04% to 0.33% of pixels differ, all in the rail (its slots 1 to 2 px higher) and the flyout under it (the same rows, 1 to 2 px), and the movie's title number. The Color Picker is identical. New: the Objects panel's right-click menu. Opening the Studio with the CPU throttled 4x in Frames, Frames with Build and Dream still gives exactly two layout states with nothing between. The tool dialogs, Escape, ASE and the Width tool were run again on the kit with the same results as above.
+
+## 0.93.0 · The migration's 1% at frames 0, 12 and 24 is edge antialiasing of the checker pattern, not a change
+
+- refers-to: engine/vector-migrate.ts (unchanged); the library's pattern paint
+- kind: decision (checked, no code change)
+- logged: 2026-12-19
+
+M1's 0.92.0 check found a movie drawn on main 0.91.0 drawing the same on the branch at frames 60 and 120 and differing by about 1% at 0, 12 and 24, along the checker tile. Measured on those captures (838x474, frames 0, 12, 24, 60, 120): 1.82%, 1.97% and 2.14% of pixels differ at 0, 12 and 24, none at 60 and 120. Every differing pixel lies inside the shapes painted with the checker pattern (the keyed rectangle, which grows between 0 and 24, so the count grows with it, and the checker-patterned dashed line); all but 9 sit on a square's edge, where a neighbour 3x3 differs by more than 20 levels. The squares are where they were: the checker repeats every 14 pixels in both, the blue squares cover 47.7% of the box, and shifting one image by a pixel in any direction makes the mismatch 14 to 25% against 2.2% unshifted, so period, phase and colors agree. A row across the box shows it: main reads 255, 229, 91 ... 91, 124, 255, the branch 255, 255, 91 ... 91, 91, 255; the tile is drawn at a fractional device size, and 0.91.0's own tiling and the library's pattern raster round each square's edge at a different subpixel phase, so the partly covered edge pixels take other values (at most 121 levels on one channel). Frames 60 and 120 show no patterned shape, hence no difference. It is not a real difference, so nothing is changed; the library draws patterns as FormPath does, which is the point of sharing it. Figure: /tmp/r3/fm/migration-checker-main-vs-branch.png (main, the formvector render, their difference, 8x).
+
+## 0.93.0 · The Width tool keys a line's width; copied stroke keys fit any brush stroke
+
+- refers-to: engine/vector-keys.ts :: `PointKey.w`, `profileOf`, `withProfile`, `sameProfile`, `mixProfile`, `profileAt`, `settle`, `setKey`, `writePoints`, `poseLayers`; engine/formvector-adapter.ts :: `unpose`; ui/frames-points.ts :: `PointClip.w`, `resampled`, `fitClip`, `copyPointKeys`, `pastePointKeys`; app/features/interfaces.ts :: `frames-paste-keys`
+- kind: fix
+- logged: 2026-12-19
+
+**Width.** A Width tool edit changes the first stroke's width profile (`StrokeItem.profile`), not the points, and `unpose` only keyed points, so with Animate Points on a width point added at frame 12 showed at every frame. A point key now also carries `w`, the profile at that key (null: an even line). `unpose` sees a profile that differs from the one shown and, when the node is keyed or Animate Points is on, writes a key with the points as they are and the new profile, the stored paint kept (the keys hold the width). Keys written before have no `w`; when the first `w` arrives the other keys take the profile they showed, so they hold it. Posing mixes two profiles point for point when they have as many, otherwise reads both (`widthAt`, the same reading as the library's `profileAt`, no profile being even) at every place either has a point, so a width grows out of a plain line. `widthAt` is FormMorpheus's own: importing the library's from `engine/effects` pulled paper.js into `engine/` and into every unit test that reaches `vector-keys.ts`, where happy-dom has no canvas (`tests/unit/ui/warp-view.test.ts` could not load). Checked: a line keyed by the Width tool at frame 12 is plain at 0, half at 6 and full at 12, one "Add Width Point" step.
+
+**Paste.** Pasting copied point keys needed the same number of points, which two brush strokes almost never have, and the message spoke of paths only. A stroke key now goes on any brush stroke: its samples are read at as many even places as the target has (x, y and pressure mixed between neighbours) and take the target's ids, so they pair with its other keys. Path keys still need as many points. Copied keys carry their width profile. Checked: a stroke key copied from frame 9 and pasted at 5 makes a third key, "Paste Keys".
+
+## 0.93.0 · The tool dialogs, clicked through
+
+- refers-to: ui/vec-studio/form-dialog.ts :: `FormDialog` (`fm-vs-form`); styles/vec-studio.css :: `.fm-vs-form`; ui/vec-studio/studio.ts :: `key` (Escape with a list open)
+- kind: fix
+- logged: 2026-12-19
+
+Each dialog the library's tools ask for was opened in the running app and run to its end: Rotate, Reflect, Scale and Shear (the tool, then Enter; each OK changes the drawing as one step), Corners (Direct Selection, double-click on a corner widget; it is Direct Selection's gesture, as in FormPath, not Selection's), Width Point Edit (the Width tool, a point dragged out, then double-clicked), the graph size dialog, Graph Data (opens after the size dialog and from the bar) and Graph Type, Define Grid, Attach, Release and Match Plane (each one undo step: "Attach to Active Plane", "Move Plane to Match Object", "Release with Perspective"), and Edit Text on text attached to a plane (the Type tool takes it and typing is "Typing"). ASE: Save Swatch Library as ASE wrote an `ASEF` file of 822 bytes, Other Library read it back as "User Defined · round" with its 21 swatches.
+
+Two things failed and are fixed. **The form fields:** FormPath sizes a dialog's number box (110 px, the input filling it) and its selects (full width, `--ctl-md` high) in its own stylesheet, which the port did not bring, so FormMorpheus's 34 px `.cv-num` input cut "100" to "10" and pushed the unit out, and the check rows had no gap. The dialog now carries `fm-vs-form` and those rules are scoped to it, so no other FormMorpheus dialog changes. **Escape with a list open:** the Studio hears keys at the window's capture phase, before the rail's flyout and the menus hear them at the document; Escape there cleared the selection (and in 0.92.0 closed the Studio) while it was only meant to close the list. With a flyout or menu open the Studio now leaves Escape to it.
+
+## 0.93.0 · The Studio's rail takes the tools column's spot: nothing moves when it opens
+
+- refers-to: ui/vec-studio/studio.ts :: `side`, constructor, `open`, `close`; styles/vec-studio.css :: `.fm-vs-side`, `.cv-main.fm-main:has(...)`; styles/frames.css :: `--fm-fr-tools-w`, `.fm-fr-tools`
+- kind: fix (the owner: the rail should line up with the Timeline's 8 px gutter, and opening the Studio with Build open must not move Build or leave an empty strip)
+- logged: 2026-12-19
+
+**Cause.** In 0.92.0 the rail lived inside the Stage area (absolute in `.fm-vs`, the Stage padded by its width) and the main grid's tools column was set to 0 while the Studio was open. Measured at 1470x956: in Frames the rail sat at x 0 while the frame grid starts at x 8; with Build open, Build jumped from x 52 to x 8 on open and back on Done; Dream the same.
+
+**Fix.** The rail element is moved once, at construction, into `.fm-vs.fm-vs-side`, a child of the main grid in row 1, column 1, the tools column's own cell. While the Studio is open the Frames and Dream tools are hidden and the rail shows in their place, styled as that column (8 px from the edge and the top, the same rounded box). The column is the rail's width: `--fm-fr-tools-w` is 8 px plus 52 px, so the Frames and Dream tools column is now 52 px wide too (its 36 px buttons centred), the two swap in one frame and the Stage, Build and the Timeline keep their places. Two columns widen the cell to 8 plus 84 px; floating sets it to 0 (both are the person's own moves). The Stage area's start padding is only its 4 px now. Measured after, at 1470x956 at scale 2: rail at x 8 (frame grid x 8, Dream Timeline host x 0 with its 8 px padding), Build at x 68 closed and open, Stage at the same rect closed and open, in Frames, Frames with Build and Dream; with the CPU throttled 4x, sampled every frame while opening, each case has exactly two states (before, after) with no frame between. The floating rail's dock target is the cell's rect. `cv-pick-color` and `cv-paint-kind` are heard on the cell too, since the rail no longer sits inside `.fm-vs`'s root.
+
+## 0.93.0 · Escape never closes the Vector Studio
+
+- refers-to: ui/vec-studio/studio.ts :: `key` (Escape)
+- kind: fix (the owner: Escape closed the Studio in the middle of work)
+- logged: 2026-12-19
+
+Escape steps back one thing at a time, as in FormPath: a drag in progress is cancelled (`cancelTool`); else an isolated group is left (`isolate(null)`); else the tool's pending state is dropped and the selection cleared. Tools that keep a half-made thing between presses (the Pen's open path, the Type tools' field) take Escape first through `toolKeydown` and the text editor. Only Done and Enter close the Studio. The floating tool panel (`rail-dock.ts`) has no Escape handler and none of the app's closes it.
 
 ## 0.92.0 · The Vector Studio is FormPath's toolbar, option bar and panels, from formvector
 

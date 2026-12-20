@@ -1,3 +1,4 @@
+import { keysAgain, modifierAgain } from './commands';
 import { loadPrefs } from './prefs';
 import { LANG_NAMES, LANG_PARENT, RTL_LANGS, isLang as isLangCode, type Lang } from './i18n/langs';
 
@@ -72,7 +73,7 @@ const GRAPH: Partial<Record<Exclude<Lang, 'en'>, () => Promise<Table>>> = Object
 // channel names and Refresh From Drawing (paltidy), the Vector studio's Magnet tool and Direct Selection's segments (magnet, 0.91.0),
 // the Vector Studio on the shared vector library: its bars, panels and hints (vecstudio, 0.92.0), and its Swatch
 // Libraries, Pattern Options and tool dialogs (vecstudio2, 0.92.0), and its tool rail's columns and floating (vecstudio3)
-const LATE_PACKS = ['transform', 'keys', 'suite', 'snap', 'objects', 'fxprops', 'board', 'skew', 'panels', 'boardfold', 'colour', 'palette', 'layerfx', 'paltidy', 'magnet', 'vecstudio', 'vecstudio2', 'vecstudio3'] as const;
+const LATE_PACKS = ['transform', 'keys', 'suite', 'snap', 'objects', 'fxprops', 'board', 'skew', 'panels', 'boardfold', 'colour', 'palette', 'layerfx', 'paltidy', 'magnet', 'vecstudio', 'vecstudio2', 'vecstudio3', 'vecstudio4', 'frames93'] as const;
 const latePack = (dir: string, code: string): Promise<Table> => import(`./i18n/${dir}/${code}.ts`).then((m: { table: Table }) => m.table).catch(() => ({}));
 const tables = new Map<Lang, Table>([['en', {}]]);
 
@@ -147,23 +148,62 @@ export function dateText(ms: number): string {
   try { return new Intl.DateTimeFormat(current, { dateStyle: 'medium' }).format(new Date(ms)); } catch { return new Date(ms).toLocaleDateString(); }
 }
 
-/** Whether `text` has an entry in the current language (the page translator only touches text that does). */
-const known = (text: string): boolean => current !== 'en' && tp(text) !== text;
+let kitText: ((english: string) => string) | null = null;
+/** The vector kit's own table (formvector's), set by the Vector Studio. Inside the kit's UI (`.cv-kit`) the kit's row
+ *  for English it left wins over FormMorpheus's row for the same English with another meaning: the perspective grid's
+ *  "Release" is not the audio compressor's (German Ausklingzeit, Danish kept as Release). */
+export function setKitText(fn: ((english: string) => string) | null): void { kitText = fn; }
+
+const elementOf = (at: Node | null): Element | null => (at instanceof Element ? at : at?.parentElement ?? null);
+/** A modifier on a keycap of its own (Home's, the shortcuts list's): Strg, Ctrl or the Command glyph, as the language has it. */
+const capAgain = (text: string, at: Node | null): string | undefined => (elementOf(at)?.closest('kbd') ? modifierAgain(text) : undefined);
+
+/** `tp` for text in node `at`: in the kit's UI, the kit's row first, then FormMorpheus's. */
+function tpAt(text: string, at: Node | null): string {
+  const cap = capAgain(text, at);
+  if (cap !== undefined) return cap;
+  if (kitText && current !== 'en') {
+    if (elementOf(at)?.closest('.cv-kit')) { const kit = kitText(text); if (kit !== text) return kit; }
+  }
+  return tp(text);
+}
+/** Whether `text` has an entry in the current language where it stands (the page translator only touches text that does). */
+const knownAt = (text: string, at: Node | null): boolean => current !== 'en' && (tpAt(text, at) !== text || holdsKeys(text) || capAgain(text, at) !== undefined);
+
+/** Whether `text` is, or ends in a group holding, a shortcut `formatKeys` wrote: kept by the translator even while it
+ *  reads the same, so the next language writes it again. */
+function holdsKeys(text: string): boolean {
+  if (keysAgain(text) !== undefined) return true;
+  const m = /^(.*\S) \(([^()]+)\)$/.exec(text);
+  return !!m && m[2]!.split(', ').some((part) => keysAgain(part) !== undefined);
+}
+
+/** Walks the page again, for a table that arrived after the language did (the kit's). */
+export function refreshPageText(): void { if (observer && current !== 'en') translatePage(); }
 
 /** `t` for translator text: a trailing " (group)" (a shortcut, a hint) is split off, its label and its group each looked
- *  up, and the group kept as it is when it has no entry ("Undo (Ctrl+Z)", "Theme (right-click to add to favorites)"). */
+ *  up, and the group kept as it is when it has no entry ("Undo (Ctrl+Z)", "Theme (right-click to add to favorites)").
+ *  A group of comma-separated parts is looked up part by part, and a shortcut `formatKeys` wrote is written again for
+ *  the current language ("Undo (Strg+Z, two-finger tap)"), English included. */
 function tp(text: string): string {
   const whole = t(text);
-  if (whole !== text || current === 'en') return whole;
+  if (whole !== text) return whole;
+  const keys = keysAgain(text);
+  if (keys !== undefined) return keys;
   const m = /^(.*\S) \(([^()]+)\)$/.exec(text);
+  if (current === 'en') { const g = m ? groupText(m[2]!) : ''; return m && g !== m[2] ? `${m[1]} (${g})` : text; }
   if (!m) {
     // "<label> value": the name of a number box beside a slider, composed from its translated parts.
     const v = /^(.*\S) value$/.exec(text);
     if (v) { const head = tp(v[1]!), tail = t('value'); if (tail !== 'value') return `${head} ${tail}`; }
     return text;
   }
-  const head = t(m[1]!), group = t(m[2]!);
+  const head = t(m[1]!), own = t(m[2]!), group = own !== m[2] ? own : groupText(m[2]!);
   return head === m[1] && group === m[2] ? text : `${head} (${group})`;
+}
+
+function groupText(group: string): string {
+  return group.split(', ').map((part) => keysAgain(part) ?? t(part)).join(', ');
 }
 
 /** Switches language once its table has loaded, then tells every listener, which re-label their text in place. A later
@@ -215,14 +255,14 @@ const skipped = (n: Node | null): boolean => {
 function translateText(node: Text): void {
   const raw = node.data, rec = textEn.get(node);
   if (rec && raw === rec.shown) {   // ours: shown in an earlier language, the English kept
-    const next = tp(rec.en);
+    const next = tpAt(rec.en, node);
     if (next !== raw) { rec.shown = next; node.data = next; }
     if (current === 'en' || next === rec.en) textEn.delete(node);
     return;
   }
   const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 200 || !known(trimmed) || skipped(node)) { if (rec) textEn.delete(node); return; }
-  const next = raw.replace(trimmed, tp(trimmed));
+  if (!trimmed || trimmed.length > 200 || !knownAt(trimmed, node) || skipped(node)) { if (rec) textEn.delete(node); return; }
+  const next = raw.replace(trimmed, tpAt(trimmed, node));
   textEn.set(node, { en: raw, shown: next });
   node.data = next;
 }
@@ -234,13 +274,13 @@ function translateAttrs(el: Element): void {
     let recs = attrEn.get(el);
     const rec = recs?.get(a);
     if (rec && v === rec.shown) {
-      const next = tp(rec.en);
+      const next = tpAt(rec.en, el);
       if (next !== v) { rec.shown = next; el.setAttribute(a, next); }
       continue;
     }
-    if (!known(v) || skippedAttr(el)) { recs?.delete(a); continue; }
+    if (!knownAt(v, el) || skippedAttr(el)) { recs?.delete(a); continue; }
     if (!recs) { recs = new Map(); attrEn.set(el, recs); }
-    const next = tp(v);
+    const next = tpAt(v, el);
     recs.set(a, { en: v, shown: next });
     el.setAttribute(a, next);
   }

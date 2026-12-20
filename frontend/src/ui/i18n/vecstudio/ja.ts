@@ -100,6 +100,6 @@ export const table: Record<string, string> = {
   "Draw Inside": "内側描画",
   "Shift+D cycles": "Shift+D で切り替え",
   "Earlier settings": "前の設定",
-  "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "ライトテーブル：描いている間、ステージのほかのものは薄く表示されます。Shift+Q を押し続けると、これより前の描画をめくれます。",
+  "Light Table: everything else on the Stage washed out while you draw. Hold {key} to flip through the drawings before this one.": "ライトテーブル：描いている間、ステージのほかのものは薄く表示されます。{key} を押し続けると、これより前の描画をめくれます。",
   "Edits of paths make point keys at the Playhead": "パスの編集で再生ヘッドにポイントキーを作成",
 };

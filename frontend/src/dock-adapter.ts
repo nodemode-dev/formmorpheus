@@ -1,6 +1,7 @@
 import type { ConsentChoice, ConsentRequest, DockAdapter, DockAgentStatus, DockAppTab, DockChannel, DockOpen, DockProgram, DockState, DockTerminal, PtyKind, StoredChoice, StoredChoiceState } from './dock/adapter';
 import { onAndroid } from './platform/android';
 import { socketUrl, windowKey } from './io/window-key';
+import { formatKeys } from './ui/commands';
 import { isMac } from './ui/dom';
 import { t } from './ui/i18n';
 
@@ -170,7 +171,7 @@ export function formmorpheusDock(host: DockHost): DockAdapter<OwnKind> {
       canDockRight: () => window.innerWidth >= RIGHT_FROM,
     },
     isDockChord: (e) => mod(e) && !e.altKey && !e.shiftKey && e.code === 'Backquote' && !(host.layerOpen() && !inDock(e)),
-    chordLabel: () => `${isMac ? 'Cmd' : 'Ctrl'}+\``,
+    chordLabel: () => formatKeys('Mod+`'),
     passKey: (e) => mod(e) && e.shiftKey && !e.altKey && e.code === 'Backquote',
     tabs: () => ({ builtin: onAndroid() ? [] : ['shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'], own: host.own() }),
     classes: { iconButton: 'cv-tt-btn', button: 'cv-btn', primaryButton: 'cv-btn-primary', input: 'cv-input', select: 'cv-input', note: 'cv-note' },

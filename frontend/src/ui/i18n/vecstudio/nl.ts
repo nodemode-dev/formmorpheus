@@ -100,6 +100,6 @@ export const table: Record<string, string> = {
   "Draw Inside": "Binnen tekenen",
   "Shift+D cycles": "Shift+D wisselt",
   "Earlier settings": "Eerdere instellingen",
-  "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "Lichtbak: al het andere op het toneel vervaagt terwijl je tekent. Houd Shift+Q ingedrukt om door de tekeningen ervoor te bladeren.",
+  "Light Table: everything else on the Stage washed out while you draw. Hold {key} to flip through the drawings before this one.": "Lichtbak: al het andere op het toneel vervaagt terwijl je tekent. Houd {key} ingedrukt om door de tekeningen ervoor te bladeren.",
   "Edits of paths make point keys at the Playhead": "Bewerkingen van paden maken puntsleutels bij de afspeelkop",
 };

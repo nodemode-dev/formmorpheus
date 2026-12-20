@@ -56,7 +56,7 @@ export const table: Record<string, string> = {
   "OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google and OpenRouter need a key of your own. Ollama and LM Studio run on your computer or your network; give the address where one answers. Your own provider is any server that speaks the OpenAI chat completions protocol.": "OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google และ OpenRouter ต้องใช้คีย์ของคุณเอง Ollama และ LM Studio ทำงานบนคอมพิวเตอร์หรือเครือข่ายของคุณ ใส่ที่อยู่ที่ตัวใดตัวหนึ่งตอบ ผู้ให้บริการของคุณเองคือเซิร์ฟเวอร์ใดก็ได้ที่ใช้โปรโตคอล chat completions ของ OpenAI",
   "Stopped after the most steps one question may take; ask again to go on.": "หยุดหลังจากถึงจำนวนขั้นตอนสูงสุดของหนึ่งคำถาม ถามอีกครั้งเพื่อทำต่อ",
   "{n} models: pick one in Model.": "โมเดล {n} รายการ: เลือกหนึ่งรายการในโมเดล",
-  "The menu bar could not be built; every command is still in Search Commands (Cmd+K).": "สร้างแถบเมนูไม่ได้ ทุกคำสั่งยังอยู่ในค้นหาคำสั่ง (Cmd+K)",
+  "The menu bar could not be built; every command is still in Search Commands ({key}).": "สร้างแถบเมนูไม่ได้ ทุกคำสั่งยังอยู่ในค้นหาคำสั่ง ({key})",
   "Allow this app to run commands in Termux (Android settings, Apps, this app, Permissions, Additional permissions, Run commands in Termux environment).": "อนุญาตให้แอปนี้รันคำสั่งใน Termux (การตั้งค่า Android, แอป, แอปนี้, สิทธิ์, สิทธิ์เพิ่มเติม, Run commands in Termux environment)",
   "In Termux, add the line allow-external-apps=true to ~/.termux/termux.properties, then run termux-reload-settings.": "ใน Termux ให้เพิ่มบรรทัด allow-external-apps=true ลงใน ~/.termux/termux.properties แล้วรัน termux-reload-settings",
   "Termux is not installed.": "ยังไม่ได้ติดตั้ง Termux",

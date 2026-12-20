@@ -100,6 +100,6 @@ export const table: Record<string, string> = {
   "Draw Inside": "İçine çiz",
   "Shift+D cycles": "Shift+D sırayla değiştirir",
   "Earlier settings": "Önceki ayarlar",
-  "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "Işıklı masa: siz çizerken sahnedeki diğer her şey soluklaşır. Önceki çizimler arasında gezinmek için Shift+Q tuşunu basılı tutun.",
+  "Light Table: everything else on the Stage washed out while you draw. Hold {key} to flip through the drawings before this one.": "Işıklı masa: siz çizerken sahnedeki diğer her şey soluklaşır. Önceki çizimler arasında gezinmek için {key} tuşunu basılı tutun.",
   "Edits of paths make point keys at the Playhead": "Yol düzenlemeleri oynatma kafasında nokta anahtarları oluşturur",
 };

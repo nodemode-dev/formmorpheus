@@ -56,7 +56,7 @@ export const table: Record<string, string> = {
   "OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google and OpenRouter need a key of your own. Ollama and LM Studio run on your computer or your network; give the address where one answers. Your own provider is any server that speaks the OpenAI chat completions protocol.": "OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter는 직접 받은 키가 필요합니다. Ollama와 LM Studio는 컴퓨터나 네트워크에서 실행되므로 응답하는 주소를 입력하세요. 직접 추가하는 제공자는 OpenAI chat completions 프로토콜을 지원하는 서버면 무엇이든 됩니다.",
   "Stopped after the most steps one question may take; ask again to go on.": "질문 하나에 허용된 최대 단계 후 멈췄습니다. 계속하려면 다시 요청하세요.",
   "{n} models: pick one in Model.": "모델 {n}개: 모델에서 하나를 고르세요.",
-  "The menu bar could not be built; every command is still in Search Commands (Cmd+K).": "메뉴 막대를 만들 수 없습니다. 모든 명령은 여전히 명령 검색(Cmd+K)에 있습니다.",
+  "The menu bar could not be built; every command is still in Search Commands ({key}).": "메뉴 막대를 만들 수 없습니다. 모든 명령은 여전히 명령 검색({key})에 있습니다.",
   "Allow this app to run commands in Termux (Android settings, Apps, this app, Permissions, Additional permissions, Run commands in Termux environment).": "이 앱이 Termux에서 명령을 실행하도록 허용하세요(Android 설정, 앱, 이 앱, 권한, 추가 권한, Run commands in Termux environment).",
   "In Termux, add the line allow-external-apps=true to ~/.termux/termux.properties, then run termux-reload-settings.": "Termux에서 ~/.termux/termux.properties에 allow-external-apps=true 줄을 추가한 다음 termux-reload-settings를 실행하세요.",
   "Termux is not installed.": "Termux가 설치되어 있지 않습니다.",

@@ -56,7 +56,7 @@ export const table: Record<string, string> = {
   "OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google and OpenRouter need a key of your own. Ollama and LM Studio run on your computer or your network; give the address where one answers. Your own provider is any server that speaks the OpenAI chat completions protocol.": "OpenCode、OpenCode Go、Anthropic、OpenAI、xAI、Google、OpenRouter には自分のキーが必要です。Ollama と LM Studio はコンピューターかネットワーク上で動作するので、応答するアドレスを入力してください。独自のプロバイダーには OpenAI の chat completions プロトコルに対応した任意のサーバーを使えます。",
   "Stopped after the most steps one question may take; ask again to go on.": "1 つの質問で実行できる最大ステップ数に達したため停止しました。続けるにはもう一度頼んでください。",
   "{n} models: pick one in Model.": "モデル {n} 個: モデル欄で選んでください。",
-  "The menu bar could not be built; every command is still in Search Commands (Cmd+K).": "メニューバーを作成できませんでした。すべてのコマンドは引き続きコマンド検索 (Cmd+K) にあります。",
+  "The menu bar could not be built; every command is still in Search Commands ({key}).": "メニューバーを作成できませんでした。すべてのコマンドは引き続きコマンド検索 ({key}) にあります。",
   "Allow this app to run commands in Termux (Android settings, Apps, this app, Permissions, Additional permissions, Run commands in Termux environment).": "このアプリに Termux でのコマンド実行を許可してください (Android の設定、アプリ、このアプリ、権限、その他の権限、Run commands in Termux environment)。",
   "In Termux, add the line allow-external-apps=true to ~/.termux/termux.properties, then run termux-reload-settings.": "Termux で ~/.termux/termux.properties に allow-external-apps=true の行を追加し、termux-reload-settings を実行してください。",
   "Termux is not installed.": "Termux がインストールされていません。",

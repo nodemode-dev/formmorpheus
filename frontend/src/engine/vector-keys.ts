@@ -4,7 +4,8 @@
 // ids (`d: { pts, ids }`). Between keys every point moves from one key to the next (stroke samples paired by id when
 // both keys carry the same ids); before the first key and after the last the node holds. Every key has the node's
 // shape (as many sub-paths and points, or samples). Pure; no DOM.
-import type { Anchor, LayerNode, PathData, PathNode, StrokeNode, VNode } from '@formai/vector/engine/types';
+import type { Anchor, LayerNode, PathData, PathNode, StrokeNode, VNode, WidthPoint } from '@formai/vector/engine/types';
+import { firstStroke, withFirstStroke } from '@formai/vector/engine/paint';
 import { POINT_KEYS } from './vector-doc';
 
 export type PathEase = 'linear' | 'smooth' | 'hold';
@@ -18,8 +19,47 @@ export type Geom = PathData | Samples;
 /** A node that can carry point keys. */
 export type KeyedNode = PathNode | StrokeNode;
 
-/** The points of a path or stroke at one frame of its drawing. */
-export interface PointKey { frame: number; d: Geom; ease?: PathEase }
+/** The points of a path or stroke at one frame of its drawing, and, once the Width tool has keyed it, the width
+ *  profile of its first stroke there (`null`: no profile, an even line). */
+export interface PointKey { frame: number; d: Geom; ease?: PathEase; w?: WidthPoint[] | null }
+
+/** The width profile of the node's first stroke (null when it has none, or no stroke). */
+export function profileOf(n: VNode): WidthPoint[] | null {
+  return n.kind === 'text' || !n.ap ? null : firstStroke(n.ap)?.profile ?? null;
+}
+
+/** The node with its first stroke's width profile set (a node with no stroke is unchanged). */
+export function withProfile<N extends VNode>(n: N, w: WidthPoint[] | null): N {
+  if (n.kind === 'text' || !n.ap || !firstStroke(n.ap) || profileOf(n) === w) return n;
+  return { ...n, ap: withFirstStroke(n.ap, { profile: w }) };
+}
+
+export const sameProfile = (a: WidthPoint[] | null, b: WidthPoint[] | null): boolean =>
+  a === b || (!!a && !!b && a.length === b.length && a.every((p, i) => p.t === b[i].t && p.l === b[i].l && p.r === b[i].r));
+
+const EVEN: WidthPoint[] = [{ t: 0, l: 1, r: 1 }, { t: 1, l: 1, r: 1 }];
+
+/** A profile's two widths at place `t` along the line, between its points, as the library reads it when it draws. */
+function widthAt(prof: WidthPoint[], t: number): { l: number; r: number } {
+  const p = [...prof].sort((a, b) => a.t - b.t);
+  if (!p.length) return { l: 1, r: 1 };
+  if (t <= p[0].t) return { l: p[0].l, r: p[0].r };
+  for (let i = 0; i < p.length - 1; i++) {
+    if (t <= p[i + 1].t) { const u = (t - p[i].t) / Math.max(1e-9, p[i + 1].t - p[i].t); return { l: p[i].l + (p[i + 1].l - p[i].l) * u, r: p[i].r + (p[i + 1].r - p[i].r) * u }; }
+  }
+  const last = p[p.length - 1];
+  return { l: last.l, r: last.r };
+}
+
+/** Two profiles mixed: matched point for point when they have as many, otherwise both read at every place either has a
+ *  point (no profile is an even line), so a width grows out of a plain line smoothly. */
+function mixProfile(a: WidthPoint[] | null, b: WidthPoint[] | null, t: number): WidthPoint[] | null {
+  if (!a && !b) return null;
+  const m = (x: number, y: number): number => x + (y - x) * t;
+  if (a && b && a.length === b.length) return a.map((p, i) => ({ t: m(p.t, b[i].t), l: m(p.l, b[i].l), r: m(p.r, b[i].r) }));
+  const A = a ?? EVEN, B = b ?? EVEN, at = [...new Set([...A, ...B].map((p) => p.t))].sort((x, y) => x - y);
+  return at.map((s) => { const p = widthAt(A, s), q = widthAt(B, s); return { t: s, l: m(p.l, q.l), r: m(p.r, q.r) }; });
+}
 
 export function keysOf(n: VNode | null | undefined): PointKey[] {
   const raw = n?.ext?.[POINT_KEYS];
@@ -114,6 +154,21 @@ export function geomAt(n: KeyedNode, frame: number): Geom {
   return t <= 0 ? a.d : mixGeom(a.d, b.d, t);
 }
 
+/** The width profile at drawing frame `frame`, or undefined when no key carries one (the node's own stands). */
+export function profileAt(n: KeyedNode, frame: number): WidthPoint[] | null | undefined {
+  const keys = keysOf(n);
+  if (!keys.some((k) => k.w !== undefined) || frame < 0) return undefined;
+  const ks = sortedKeys(n), own = profileOf(n), w = (k: PointKey): WidthPoint[] | null => (k.w === undefined ? own : k.w);
+  if (frame <= ks[0].frame) return w(ks[0]);
+  const last = ks[ks.length - 1];
+  if (frame >= last.frame) return w(last);
+  let k = 0;
+  while (k < ks.length - 2 && ks[k + 1].frame <= frame) k++;
+  const a = ks[k], b = ks[k + 1];
+  const t = ease(a.ease, (frame - a.frame) / Math.max(1, b.frame - a.frame));
+  return t <= 0 ? w(a) : mixProfile(w(a), w(b), t);
+}
+
 export function keyAt(n: VNode, frame: number): PointKey | null {
   return keysOf(n).find((k) => k.frame === frame) ?? null;
 }
@@ -123,15 +178,19 @@ function settle<N extends KeyedNode>(n: N, keys: PointKey[]): N {
   const { [POINT_KEYS]: _k, ...rest } = n.ext ?? {};
   if (!keys.length) return { ...n, ext: Object.keys(rest).length ? rest : undefined };
   const ks = keys.slice().sort((a, b) => a.frame - b.frame);
-  return withGeom({ ...n, ext: { ...rest, [POINT_KEYS]: ks } }, ks[0].d);
+  const out = withGeom({ ...n, ext: { ...rest, [POINT_KEYS]: ks } }, ks[0].d);
+  return ks[0].w === undefined ? out : withProfile(out, ks[0].w);
 }
 
-export function setKey<N extends KeyedNode>(n: N, frame: number, d: Geom, kind?: PathEase): N {
+/** A key at `frame`. `w` keys the width profile too; the other keys then carry the profile they show, so they hold it. */
+export function setKey<N extends KeyedNode>(n: N, frame: number, d: Geom, kind?: PathEase, w?: WidthPoint[] | null): N {
   const f = Math.max(0, Math.round(frame));
   const old = keyAt(n, f);
-  const e = kind ?? old?.ease;
-  const key: PointKey = { frame: f, d, ...(e && e !== 'linear' ? { ease: e } : {}) };
-  return settle(n, [...keysOf(n).filter((k) => k.frame !== f), key]);
+  const e = kind ?? old?.ease, prof = w !== undefined ? w : old?.w;
+  const key: PointKey = { frame: f, d, ...(e && e !== 'linear' ? { ease: e } : {}), ...(prof !== undefined ? { w: prof } : {}) };
+  const own = profileOf(n);
+  const rest = keysOf(n).filter((k) => k.frame !== f).map((k) => (w !== undefined && k.w === undefined ? { ...k, w: own } : k));
+  return settle(n, [...rest, key]);
 }
 
 /** The key at `frame` taken out; with one key left the node stops being animated and keeps that key's points. */
@@ -168,19 +227,57 @@ export function setKeyEase<N extends KeyedNode>(n: N, frame: number, kind: PathE
  * A path or stroke edited at drawing frame `frame` to have points `d`. An animated node gets a key there. A node not
  * yet animated gets its first two keys (its points at frame 0 and the new ones at `frame`) when `animate` is on and
  * the frame is past the drawing's first; otherwise its own points change. An edit that changes the shape (points or
- * samples added or taken out) drops the keys, as the points no longer pair up.
+ * samples added or taken out) drops the keys, as the points no longer pair up. `w`, when given, is the first stroke's
+ * new width profile (the Width tool), keyed with the points in the same way.
  */
-export function writePoints<N extends KeyedNode>(n: N, d: Geom, frame: number, animate: boolean, before: Geom = geomAt(n, frame)): N {
+export function writePoints<N extends KeyedNode>(n: N, d: Geom, frame: number, animate: boolean, before: Geom = geomAt(n, frame), w?: WidthPoint[] | null): N {
   const keyed = keysOf(n).length > 0;
-  if (!sameShape(d, before)) return withGeom(keyed ? settle(n, []) : n, d);
-  if (keyed && frame >= 0) return setKey(n, frame, d);
+  const plain = (m: N): N => (w === undefined ? m : withProfile(m, w));
+  if (!sameShape(d, before)) return plain(withGeom(keyed ? settle(n, []) : n, d));
+  if (keyed && frame >= 0) return setKey(n, frame, d, undefined, w);
   if (animate && frame > 0) {
     // a stroke's first key takes the ids its samples were given for this edit, so both keys pair up by id
     const own = geomOf(n);
     const first = !isPathData(own) && !own.ids && !isPathData(d) && d.ids && d.pts.length === own.pts.length ? { ...own, ids: d.ids } : own;
-    return settle({ ...n }, [{ frame: 0, d: first }, { frame, d }]);
+    const wk = (x: WidthPoint[] | null): { w?: WidthPoint[] | null } => (w === undefined ? {} : { w: x });
+    return settle({ ...n }, [{ frame: 0, d: first, ...wk(profileOf(n)) }, { frame, d, ...wk(w ?? null) }]);
   }
-  return withGeom(n, d);
+  return plain(withGeom(n, d));
+}
+
+/** The node with exactly these keys (none: not animated), its own points the first key's. */
+export const withKeys = <N extends KeyedNode>(n: N, keys: PointKey[]): N => settle(n, keys);
+
+/** The ids of the points in order: a path's anchors, a stroke's samples (undefined where a point has none). */
+export const pointIdsOf = (g: Geom): Array<string | undefined> => (isPathData(g) ? g.flatMap((sp) => sp.pts.map((p) => p.id)) : g.ids ?? []);
+
+/** Each point's numbers by id: an anchor's x, y and both handles, a sample's x, y and pressure. `ids`, in order, name
+ *  the points of a key written without ids. */
+export function pointValues(g: Geom, ids?: ReadonlyArray<string | undefined>): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  if (isPathData(g)) {
+    let i = 0;
+    for (const sp of g) for (const p of sp.pts) { const id = p.id ?? ids?.[i]; if (id) out.set(id, [p.x, p.y, p.ix, p.iy, p.ox, p.oy]); i++; }
+    return out;
+  }
+  for (let i = 0; i < g.pts.length / 3; i++) { const id = g.ids?.[i] ?? ids?.[i]; if (id) out.set(id, [g.pts[i * 3], g.pts[i * 3 + 1], g.pts[i * 3 + 2]]); }
+  return out;
+}
+
+/** Each point's numbers in order (as `pointValues` gives them). */
+export function pointList(g: Geom): number[][] {
+  if (isPathData(g)) return g.flatMap((sp) => sp.pts.map((p) => [p.x, p.y, p.ix, p.iy, p.ox, p.oy]));
+  return Array.from({ length: g.pts.length / 3 }, (_, i) => [g.pts[i * 3], g.pts[i * 3 + 1], g.pts[i * 3 + 2]]);
+}
+
+/** `g` with the numbers of each point `get` gives (asked by id, in order); a point it has none for keeps its own. */
+export function withPointValues(g: Geom, get: (id: string | undefined) => number[] | null): Geom {
+  if (isPathData(g)) {
+    return g.map((sp) => ({ ...sp, pts: sp.pts.map((p) => { const v = get(p.id); return v && v.length === 6 ? { ...p, x: v[0], y: v[1], ix: v[2], iy: v[3], ox: v[4], oy: v[5] } : p; }) }));
+  }
+  const pts = g.pts.slice();
+  for (let i = 0; i < pts.length / 3; i++) { const v = get(g.ids?.[i]); if (v && v.length === 3) { pts[i * 3] = v[0]; pts[i * 3 + 1] = v[1]; pts[i * 3 + 2] = v[2]; } }
+  return g.ids ? { pts, ids: g.ids } : { pts };
 }
 
 /** Every key frame of every path and stroke of a drawing, in order, once each. */
@@ -200,7 +297,11 @@ export function poseLayers(layers: LayerNode[], frame: number): LayerNode[] {
     let changed = false;
     const next = list.map((n) => {
       let m: VNode = n;
-      if (isAnimated(n)) { const g = geomAt(n, frame); if (!isOwnGeom(n, g)) m = withGeom(n, g); }
+      if (isAnimated(n)) {
+        const g = geomAt(n, frame), w = profileAt(n, frame);
+        if (!isOwnGeom(n, g)) m = withGeom(n, g);
+        if (w !== undefined && !sameProfile(w, profileOf(m))) m = withProfile(m, w);
+      }
       else if ('children' in n && Array.isArray(n.children)) { const kids = walk(n.children as VNode[]); if (kids !== n.children) m = { ...n, children: kids } as VNode; }
       if (m !== n) changed = true;
       return m;

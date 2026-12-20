@@ -7,6 +7,15 @@ Last updated: 2026-12-15 · the key store, providers and the Assistant, the engi
 
 ---
 
+## v0.93.0 · the recovery socket's 403s and test_guard's IPv6 host were the interpreter, not the engine
+
+- refers-to: ../setup/window_check :: main (the WebSocket library check); ../setup/test :: run_engine; ../setup/test.bat :: :engine
+- kind: decision
+- logged: 2026-12-19
+
+- **The four 403s on `/api/recovery/<session>/live`:** `setup/window_check` starts the engine with the Python that runs it. Run with a Python that has no `websockets` or `wsproto` (a system Python, not `backend/venv`), uvicorn cannot upgrade a socket, so the handshake reaches the app as a plain GET; `WindowKeyGuard` sees an `/api` request with no window key and answers 403, once per retry of `Recovery.keepLive` until it gives up. With `backend/venv` (`uvicorn[standard]` brings `websockets`) the socket opens and the check reports nothing, on this branch and on main. The check now stops at once with that sentence when its Python has neither library, rather than reporting the engine's refusals as the page's problems.
+- **test_guard on `[::1]`:** `test_a_loopback_host_may_read` builds a client for `http://[::1]:9494`. starlette 0.46's TestClient splits the address at the first colon and fails before the guard is reached; the pinned starlette 1.10.0 reads `url.raw_host` and `url.port` and the test passes. The engine was never wrong. `setup/test` installed `requirements-test.txt` only when pytest or httpx was missing, so an older venv kept its older starlette; it now installs the pinned set on every run (pip does nothing when they match).
+
 ## v0.92.0 · project format 2
 
 - refers-to: services/movies.py :: FORMAT_VERSION

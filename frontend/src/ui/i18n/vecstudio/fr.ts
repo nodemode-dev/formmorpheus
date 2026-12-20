@@ -100,6 +100,6 @@ export const table: Record<string, string> = {
   "Draw Inside": "Dessin intérieur",
   "Shift+D cycles": "Maj+D pour alterner",
   "Earlier settings": "Réglages précédents",
-  "Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.": "Table lumineuse : tout le reste de la scène est estompé pendant que vous dessinez. Maintenez Maj+Q pour feuilleter les dessins précédents.",
+  "Light Table: everything else on the Stage washed out while you draw. Hold {key} to flip through the drawings before this one.": "Table lumineuse : tout le reste de la scène est estompé pendant que vous dessinez. Maintenez {key} pour feuilleter les dessins précédents.",
   "Edits of paths make point keys at the Playhead": "Les modifications de tracés créent des clés de points à la tête de lecture",
 };
