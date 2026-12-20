@@ -4,7 +4,7 @@ import { downloadBlob } from '../../io/api';
 import { Commands } from '../commands';
 import { anyDialogOpen, Dialog } from '../dialogs';
 import { enhanceSelect } from '../dropdown';
-import { language, onLanguage, t } from '../i18n';
+import { language, onLanguage, refreshPageText, setKitText, t } from '../i18n';
 import { tf } from '../i18n-fill';
 import { PopupMenu, type MenuItem } from '../menu';
 import { toast } from '../toast';
@@ -83,3 +83,5 @@ export function followLanguage(): void {
 }
 followLanguage();
 onLanguage(followLanguage);
+setKitText(vt);
+onVectorText(() => refreshPageText());

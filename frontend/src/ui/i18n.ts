@@ -147,8 +147,25 @@ export function dateText(ms: number): string {
   try { return new Intl.DateTimeFormat(current, { dateStyle: 'medium' }).format(new Date(ms)); } catch { return new Date(ms).toLocaleDateString(); }
 }
 
-/** Whether `text` has an entry in the current language (the page translator only touches text that does). */
-const known = (text: string): boolean => current !== 'en' && tp(text) !== text;
+let kitText: ((english: string) => string) | null = null;
+/** The vector kit's own table (formvector's), set by the Vector Studio. Inside the kit's UI (`.cv-kit`) the kit's row
+ *  for English it left wins over FormMorpheus's row for the same English with another meaning: the perspective grid's
+ *  "Release" is not the audio compressor's (German Ausklingzeit, Danish kept as Release). */
+export function setKitText(fn: ((english: string) => string) | null): void { kitText = fn; }
+
+/** `tp` for text in node `at`: in the kit's UI, the kit's row first, then FormMorpheus's. */
+function tpAt(text: string, at: Node | null): string {
+  if (kitText && current !== 'en') {
+    const e = at instanceof Element ? at : at?.parentElement ?? null;
+    if (e?.closest('.cv-kit')) { const kit = kitText(text); if (kit !== text) return kit; }
+  }
+  return tp(text);
+}
+/** Whether `text` has an entry in the current language where it stands (the page translator only touches text that does). */
+const knownAt = (text: string, at: Node | null): boolean => current !== 'en' && tpAt(text, at) !== text;
+
+/** Walks the page again, for a table that arrived after the language did (the kit's). */
+export function refreshPageText(): void { if (observer && current !== 'en') translatePage(); }
 
 /** `t` for translator text: a trailing " (group)" (a shortcut, a hint) is split off, its label and its group each looked
  *  up, and the group kept as it is when it has no entry ("Undo (Ctrl+Z)", "Theme (right-click to add to favorites)"). */
@@ -215,14 +232,14 @@ const skipped = (n: Node | null): boolean => {
 function translateText(node: Text): void {
   const raw = node.data, rec = textEn.get(node);
   if (rec && raw === rec.shown) {   // ours: shown in an earlier language, the English kept
-    const next = tp(rec.en);
+    const next = tpAt(rec.en, node);
     if (next !== raw) { rec.shown = next; node.data = next; }
     if (current === 'en' || next === rec.en) textEn.delete(node);
     return;
   }
   const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 200 || !known(trimmed) || skipped(node)) { if (rec) textEn.delete(node); return; }
-  const next = raw.replace(trimmed, tp(trimmed));
+  if (!trimmed || trimmed.length > 200 || !knownAt(trimmed, node) || skipped(node)) { if (rec) textEn.delete(node); return; }
+  const next = raw.replace(trimmed, tpAt(trimmed, node));
   textEn.set(node, { en: raw, shown: next });
   node.data = next;
 }
@@ -234,13 +251,13 @@ function translateAttrs(el: Element): void {
     let recs = attrEn.get(el);
     const rec = recs?.get(a);
     if (rec && v === rec.shown) {
-      const next = tp(rec.en);
+      const next = tpAt(rec.en, el);
       if (next !== v) { rec.shown = next; el.setAttribute(a, next); }
       continue;
     }
-    if (!known(v) || skippedAttr(el)) { recs?.delete(a); continue; }
+    if (!knownAt(v, el) || skippedAttr(el)) { recs?.delete(a); continue; }
     if (!recs) { recs = new Map(); attrEn.set(el, recs); }
-    const next = tp(v);
+    const next = tpAt(v, el);
     recs.set(a, { en: v, shown: next });
     el.setAttribute(a, next);
   }
