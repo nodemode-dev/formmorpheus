@@ -271,6 +271,7 @@ body.nm-home .nm-canvas-surface { display: none !important; }
   --cv-action-blue: #3b82f6;
   --cv-action-violet: #8b5cf6;
   --z-toast: 3000;
+  --kit-z-menu: var(--z-context);
   --shadow-color: #000000;
   /* fixed colours of content and of marks drawn over it: the same in every theme */
   --label-red: #e5484d;

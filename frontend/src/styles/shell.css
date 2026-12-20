@@ -258,7 +258,7 @@ body { font-size: var(--fs-12); line-height: 1.35; }
 .cv-rail-tools [hidden] { display: none; }
 .cv-tool.has-group { position: relative; }
 .cv-tool.has-group::after { content: ''; position: absolute; right: 3px; bottom: 3px; border-style: solid; border-width: 0 0 5px 5px; border-color: transparent transparent currentColor transparent; opacity: 0.55; }
-.cv-flyout { position: fixed; min-width: 196px; padding: var(--space-1); background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: var(--radius-md); box-shadow: var(--shadow-window); }
+.cv-flyout { position: fixed; z-index: var(--z-context); min-width: 196px; padding: var(--space-1); background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: var(--radius-md); box-shadow: var(--shadow-window); }
 .cv-flyout[hidden] { display: none; }
 .cv-flyout-item { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-2); width: 100%; height: var(--ctl-md); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); font-size: var(--fs-12); text-align: left; }
 .cv-flyout-item:hover { background: var(--accent-color); color: var(--text-on-accent); }
