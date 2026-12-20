@@ -7,6 +7,16 @@ Last updated: 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the v
 
 ---
 
+## 0.93.0 · The tool dialogs, clicked through
+
+- refers-to: ui/vec-studio/form-dialog.ts :: `FormDialog` (`fm-vs-form`); styles/vec-studio.css :: `.fm-vs-form`; ui/vec-studio/studio.ts :: `key` (Escape with a list open)
+- kind: fix
+- logged: 2026-12-19
+
+Each dialog the library's tools ask for was opened in the running app and run to its end: Rotate, Reflect, Scale and Shear (the tool, then Enter; each OK changes the drawing as one step), Corners (Direct Selection, double-click on a corner widget; it is Direct Selection's gesture, as in FormPath, not Selection's), Width Point Edit (the Width tool, a point dragged out, then double-clicked), the graph size dialog, Graph Data (opens after the size dialog and from the bar) and Graph Type, Define Grid, Attach, Release and Match Plane (each one undo step: "Attach to Active Plane", "Move Plane to Match Object", "Release with Perspective"), and Edit Text on text attached to a plane (the Type tool takes it and typing is "Typing"). ASE: Save Swatch Library as ASE wrote an `ASEF` file of 822 bytes, Other Library read it back as "User Defined · round" with its 21 swatches.
+
+Two things failed and are fixed. **The form fields:** FormPath sizes a dialog's number box (110 px, the input filling it) and its selects (full width, `--ctl-md` high) in its own stylesheet, which the port did not bring, so FormMorpheus's 34 px `.cv-num` input cut "100" to "10" and pushed the unit out, and the check rows had no gap. The dialog now carries `fm-vs-form` and those rules are scoped to it, so no other FormMorpheus dialog changes. **Escape with a list open:** the Studio hears keys at the window's capture phase, before the rail's flyout and the menus hear them at the document; Escape there cleared the selection (and in 0.92.0 closed the Studio) while it was only meant to close the list. With a flyout or menu open the Studio now leaves Escape to it.
+
 ## 0.93.0 · The Studio's rail takes the tools column's spot: nothing moves when it opens
 
 - refers-to: ui/vec-studio/studio.ts :: `side`, constructor, `open`, `close`; styles/vec-studio.css :: `.fm-vs-side`, `.cv-main.fm-main:has(...)`; styles/frames.css :: `--fm-fr-tools-w`, `.fm-fr-tools`

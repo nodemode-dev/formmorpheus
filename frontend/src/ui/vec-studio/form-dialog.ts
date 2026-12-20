@@ -49,6 +49,7 @@ export class FormDialog extends Dialog {
 
   constructor() {
     super('', 380);
+    q(this.scrim, '.cv-dialog').classList.add('fm-vs-form');
     this.extraBtn = this.button('', 'ghost', () => { const v = this.values(); this.opts.extra?.run(v); this.finish(v); });
     this.button('Cancel', '', () => this.close());
     this.okBtn = this.button('OK', 'primary', () => this.finish(this.values()));

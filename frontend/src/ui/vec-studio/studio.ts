@@ -444,6 +444,7 @@ export class VecStudio {
   /** The Studio's keys while it is open, ahead of the app's: the library's tool keys, exactly as in FormPath, and its own. */
   private key(e: KeyboardEvent): void {
     if (!this.id || e.defaultPrevented || anyDialogOpen()) return;
+    if (e.key === 'Escape' && document.querySelector('.cv-flyout:not([hidden]), .cv-menu:not([hidden])')) return;
     const target = e.target instanceof Element ? e.target : null;
     if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
     if (target?.closest('.cv-timeline, .fm-timeline, .fm-tl, [data-scope="timeline"]')) return;
