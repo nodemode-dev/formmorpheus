@@ -837,7 +837,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
           const zero = pointMovieFrame(mm, { ...pk, frame: 0 });
           const ref = { ...pk, frame: Math.max(0, engine.frame - (zero ?? 0)) };
           const next = pastePointKeys(mm, ref, pc);
-          if (!next) { toast(t('The copied point keys fit only a path with as many points.'), 'info', { ms: 2400 }); return; }
+          if (!next) { toast(t('Copied path keys fit only a path with as many points; copied brush stroke keys fit any brush stroke.'), 'info', { ms: 2400 }); return; }
           engine.run('Paste Keys', () => next);
           return;
         }

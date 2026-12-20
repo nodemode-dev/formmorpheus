@@ -12,7 +12,7 @@ import { findContent, mul, topMatrix, viewMat, worldMatrix, type Mat } from './t
 import { animate } from './keys';
 import type { Content, Movie, Track } from './types';
 import { putDrawing, sharedFrom, vecIndexAt, withDoc, type VectorDoc } from './vector-doc';
-import { geomOf, isAnimated, isKeyable, withGeom, writePoints, type Geom } from './vector-keys';
+import { geomOf, isAnimated, isKeyable, profileOf, sameProfile, withGeom, writePoints, type Geom, type KeyedNode } from './vector-keys';
 import { docFor, drawingAt, type DrawingAt } from './vector-render';
 
 /** The block's own frame at movie frame `frame`: groups it sits in are unwound (a symbol edited in place). */
@@ -94,9 +94,13 @@ function unpose(after: VNode, shown: VNode | undefined, stored: VNode | undefine
   let out = after;
   if (after.ap === shown.ap && stored.ap !== shown.ap) out = { ...out, ap: stored.ap } as VNode;
   if (isKeyable(out) && isKeyable(stored) && isKeyable(shown) && stored.kind === out.kind) {
-    const a = geomOf(out), sh = geomOf(shown), st = geomOf(stored);
-    if (samePoints(a, sh)) { if (!samePoints(st, sh)) out = withGeom(out, st); }
-    else if (isAnimated(stored) || animatePts) out = writePoints(withGeom(out, st), a, t, animatePts, sh);
+    const a = geomOf(out), sh = geomOf(shown), st = geomOf(stored), keying = isAnimated(stored) || animatePts;
+    const w = profileOf(after), widthEdit = keying && !sameProfile(w, profileOf(shown));
+    if (samePoints(a, sh) && !widthEdit) { if (!samePoints(st, sh)) out = withGeom(out, st); }
+    else if (keying) {
+      const base = widthEdit ? ({ ...out, ap: stored.ap } as KeyedNode) : out;
+      out = writePoints(withGeom(base, st), a, t, animatePts, sh, widthEdit ? w : undefined);
+    }
   }
   return out;
 }

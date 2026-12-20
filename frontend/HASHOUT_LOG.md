@@ -7,6 +7,16 @@ Last updated: 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the v
 
 ---
 
+## 0.93.0 · The Width tool keys a line's width; copied stroke keys fit any brush stroke
+
+- refers-to: engine/vector-keys.ts :: `PointKey.w`, `profileOf`, `withProfile`, `sameProfile`, `mixProfile`, `profileAt`, `settle`, `setKey`, `writePoints`, `poseLayers`; engine/formvector-adapter.ts :: `unpose`; ui/frames-points.ts :: `PointClip.w`, `resampled`, `fitClip`, `copyPointKeys`, `pastePointKeys`; app/features/interfaces.ts :: `frames-paste-keys`
+- kind: fix
+- logged: 2026-12-19
+
+**Width.** A Width tool edit changes the first stroke's width profile (`StrokeItem.profile`), not the points, and `unpose` only keyed points, so with Animate Points on a width point added at frame 12 showed at every frame. A point key now also carries `w`, the profile at that key (null: an even line). `unpose` sees a profile that differs from the one shown and, when the node is keyed or Animate Points is on, writes a key with the points as they are and the new profile, the stored paint kept (the keys hold the width). Keys written before have no `w`; when the first `w` arrives the other keys take the profile they showed, so they hold it. Posing mixes two profiles point for point when they have as many, otherwise reads both (the library's `profileAt`, no profile being even) at every place either has a point, so a width grows out of a plain line. Checked: a line keyed by the Width tool at frame 12 is plain at 0, half at 6 and full at 12, one "Add Width Point" step.
+
+**Paste.** Pasting copied point keys needed the same number of points, which two brush strokes almost never have, and the message spoke of paths only. A stroke key now goes on any brush stroke: its samples are read at as many even places as the target has (x, y and pressure mixed between neighbours) and take the target's ids, so they pair with its other keys. Path keys still need as many points. Copied keys carry their width profile. Checked: a stroke key copied from frame 9 and pasted at 5 makes a third key, "Paste Keys".
+
 ## 0.93.0 · The tool dialogs, clicked through
 
 - refers-to: ui/vec-studio/form-dialog.ts :: `FormDialog` (`fm-vs-form`); styles/vec-studio.css :: `.fm-vs-form`; ui/vec-studio/studio.ts :: `key` (Escape with a list open)
