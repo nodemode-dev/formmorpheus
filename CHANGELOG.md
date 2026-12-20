@@ -2,6 +2,40 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.93.0 · 2026-12-19
+
+The Vector Studio is now built from the same UI pieces as FormPath's, from formvector 0.3.0, so the two apps' vector tools, panels and dialogs are one set, developed once.
+
+### Changed
+
+- The tool rail, option bar, panels, dialogs and Color Picker come from formvector's shared kit. They look and work as before. The Objects panel gains FormPath's right-click menu: Undo and Redo, Cut, Copy and Paste, Group, Transform, Arrange, Select, clipping masks, compound paths and more.
+- Escape no longer closes the Studio. It cancels what the tool is doing, then leaves an isolated group, then clears the selection. Done or Enter closes the Studio; Escape never closes the floating tool panel, and with a tool flyout or menu open it closes only that.
+- The tool rail now takes the place of the Frames and Dream tools column, in the same spot and at the same width, lined up with the Timeline 8 px from the edge. Opening a drawing moves nothing: not the Stage, and not the Build panel when it is open. The Frames and Dream tools column is a little wider to match.
+- Point keys survive edits that add, remove or resample points: Add and Delete Anchor Point, the erasers, splitting, welding, Smooth Lines and the rest. Every key keeps the drawing's shape there, and the pieces of a split stroke keep animating.
+- With Animate Points on, the Width tool keys a line's width: a width point added at one frame grows from the frames before.
+- Copied brush stroke keys paste onto any brush stroke in the Points channel, its samples matched along the line; path keys still need a path with as many points.
+- The tools' dialogs (Rotate, Scale, Shear and the others) show their whole values and units again.
+
+### Languages
+
+- Nothing in the Studio is left in English in any of the interface languages: the library's own messages, default names and Undo and Redo step names, swatch kinds in tooltips and the paste message are translated.
+- A new Vector Drawing, any other new block and a new movie from the library are named in the window's language. Names you type, and names already saved, stay as they are.
+- In Danish, Norwegian, Dutch and Swedish (and German), the Studio's Release buttons (Perspective Grid and the others) use the drawing term, no longer the audio compressor's Release.
+- In right-to-left languages the Studio's bars and drawing panels mirror with the rest of the window, and its tool flyouts open beside the rail inside the window.
+- Shortcuts are written the way your keyboard and language name them: Strg and Umschalt in German, Maj in French, the ⌘ ⌥ ⇧ symbols on a Mac, in tooltips, menus, Home, Help and the shortcuts list.
+- A dimmed tool's hint, the canvas readouts (W, H, D) and the Layers panel's rows are in your language.
+- The New Movie dialog's size fields and the Frames Pen hint are in your language.
+
+### Fixed
+
+- Labels fit in every language: the Properties, Objects and Library tabs stay on one line, the Bones card's buttons and the Theater button no longer break, Build tabs show their whole name, and Movie Settings shows a long frame-rate choice whole.
+- The Studio's drawings bar keeps the panels switch and Done in view on a small window or in a long language; the other controls scroll between arrows that show where there is more.
+
+### Building
+
+- formvector 0.3.2 is pinned by hash.
+- The window check stops with a clear message when it is run with a Python that cannot serve WebSockets, and the engine tests install the pinned test packages on every run.
+
 ## 0.92.0 · 2026-12-19
 
 The Vector studio now runs on formvector, the vector library FormMorpheus shares with FormPath, as a tester asked: the same tools, names, icons, shortcuts and settings in both apps, and tools that are clear about what they work on.
