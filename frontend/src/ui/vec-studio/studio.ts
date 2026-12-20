@@ -11,7 +11,7 @@ import { tf } from '../i18n-fill';
 import { toast } from '../toast';
 import { VecDock } from '../vector-dock';
 import {
-  ColorPanel, ColorPicker, comboOfTool, fitOf, GradientPanel, hostToolCommands, LayersPanel, OptionsBar, PatternOptionsPanel, PropertiesPanel, Rail, RailDock, registeredPanels,
+  ColorPanel, ColorPicker, comboOfTool, fitOf, GradientPanel, hostToolCommands, LayerMenu, layerMenuItems, LayersPanel, OptionsBar, PatternOptionsPanel, PropertiesPanel, Rail, RailDock, registeredPanels,
   Stage, StrokePanel, SwatchesPanel, swatchInfo, SwatchLibraryMenu, SwatchLibraryPanel, TextEditor, toolForCombo, typing, type KitStageHost,
 } from '@formai/vector/ui/kit';
 import { followLanguage, movieHistory } from './kit-host';
@@ -132,6 +132,11 @@ export class VecStudio {
     this.scrollEdges(q(this.anim, '.fm-vs-scroll'));
     this.lib.setView({ rulers: false, guides: false, artboards: false, grid: false });
     this.stage = new Stage(this.stageEl, this.lib, this.stageHost());
+    this.stageEl.addEventListener('contextmenu', (ev) => {
+      if (this.stage.busy) return;
+      ev.preventDefault();
+      new LayerMenu(this.lib).openAt(ev.clientX, ev.clientY);
+    });
     new Rail(q(this.side, '.fm-vs-rail'), this.lib);
     this.railDock = new RailDock(q(this.side, '.fm-vs-rail'), this.wrap, { shown: false });
     this.options = new OptionsBar(q(this.root, '.cv-options'), this.lib);
@@ -289,6 +294,12 @@ export class VecStudio {
   }
 
   get isOpen(): boolean { return this.id !== null; }
+
+  /** Opens drawing `id` with its Objects panel in view: the one Objects panel of a Vector drawing. */
+  openObjects(id: string): void {
+    this.open(id, 'select');
+    if (this.id === id) this.dock.reveal('vs-objects');
+  }
 
   /** The tool rail floating in its own panel, or docked at the Stage's left edge (Window > Float Tools, Dock Tools). */
   get toolsFloating(): boolean { return this.railDock.floating; }
@@ -491,6 +502,22 @@ export class VecStudio {
     for (let d = this.host.drawings(id); d && d.index < f.home; d = this.host.drawings(id)) this.host.step(id, 1);
   }
 
+  /** Runs the object command of the library's object menu whose keys `e` presses (Group, Make Clipping Mask, Arrange and
+   *  the rest); the clipboard and Undo stay the Studio's and the movie's own. */
+  private objectKey(e: KeyboardEvent): boolean {
+    const code = /^(Digit|Key)(.)$/.exec(e.code)?.[2] ?? ({ BracketLeft: '[', BracketRight: ']' } as Record<string, string>)[e.code] ?? e.key.toUpperCase();
+    const combo = [e.altKey ? 'Alt' : '', e.shiftKey ? 'Shift' : '', 'Mod', code].filter(Boolean).join('+');
+    const own = new Set(['undo', 'redo', 'cut', 'copy', 'paste', 'paste-in-place']);
+    const walk = (items: ReturnType<typeof layerMenuItems>): boolean => items.some((it) => {
+      if (it === '-') return false;
+      if ('items' in it) return walk(it.items);
+      if (own.has(it.id) || it.keys !== combo || it.enabled === false) return false;
+      it.run();
+      return true;
+    });
+    return walk(layerMenuItems(this.lib));
+  }
+
   /** The Studio's keys while it is open, ahead of the app's: the library's tool keys, exactly as in FormPath, and its own. */
   private key(e: KeyboardEvent): void {
     if (!this.id || e.defaultPrevented || anyDialogOpen()) return;
@@ -503,6 +530,7 @@ export class VecStudio {
     if (ed?.active && !mod) { stop(); (ed as TextEditor).take(e); return; }
     if (e.code === 'Space' && !mod) { stop(); if (!e.repeat) this.stage.setSpace(true); return; }
     if (this.stage.toolKeydown(e)) { stop(); return; }
+    if (mod && this.objectKey(e)) { stop(); return; }
     if (mod && !e.altKey && !e.shiftKey) {
       const k = e.key.toLowerCase();
       if (k === 'c') { this.lib.copy(); stop(); return; }

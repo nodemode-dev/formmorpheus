@@ -39,4 +39,7 @@ export const table: Record<string, string> = {
   "Shape layer": "Muototaso",
   "Layer of clips": "Leiketaso",
   "Disc": "Kiekko",
+  "Edit Objects in the Vector Studio": "Muokkaa objekteja Vector Studiossa",
+  "Opens the drawing in the Vector Studio at its Objects panel": "Avaa piirroksen Vector Studiossa Objektit-paneelin kohdalta",
+  "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "Avaa valitun vektoripiirroksen Vector Studiossa Objektit-paneelin kohdalta: tasot, ryhmät, maskit, lukitukset ja järjestys.",
 };

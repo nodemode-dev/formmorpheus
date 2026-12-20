@@ -38,4 +38,7 @@ export const table: Record<string, string> = {
   "Text layer": "Текстовий шар",
   "Shape layer": "Шар фігури",
   "Layer of clips": "Шар кліпів",
+  "Edit Objects in the Vector Studio": "Змінити об'єкти у Vector Studio",
+  "Opens the drawing in the Vector Studio at its Objects panel": "Відкриває малюнок у Vector Studio на панелі «Об'єкти»",
+  "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "Відкриває вибраний векторний малюнок у Vector Studio на панелі «Об'єкти»: шари, групи, маски, блокування й порядок.",
 };

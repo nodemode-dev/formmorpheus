@@ -38,4 +38,7 @@ export const table: Record<string, string> = {
   "Text layer": "Metin katmanı",
   "Shape layer": "Şekil katmanı",
   "Layer of clips": "Klip katmanı",
+  "Edit Objects in the Vector Studio": "Nesneleri Vector Studio'da Düzenle",
+  "Opens the drawing in the Vector Studio at its Objects panel": "Çizimi Vector Studio'da Nesneler panelinde açar",
+  "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "Seçili vektör çizimini Vector Studio'da Nesneler panelinde açar: katmanlar, gruplar, maskeler, kilitler ve sıra.",
 };

@@ -38,4 +38,7 @@ export const table: Record<string, string> = {
   "Text layer": "Επίπεδο κειμένου",
   "Shape layer": "Επίπεδο σχήματος",
   "Layer of clips": "Επίπεδο κλιπ",
+  "Edit Objects in the Vector Studio": "Επεξεργασία αντικειμένων στο Vector Studio",
+  "Opens the drawing in the Vector Studio at its Objects panel": "Ανοίγει το σχέδιο στο Vector Studio στο πάνελ Αντικείμενα",
+  "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "Ανοίγει το επιλεγμένο διανυσματικό σχέδιο στο Vector Studio στο πάνελ Αντικείμενα: επίπεδα, ομάδες, μάσκες, κλειδώματα και σειρά.",
 };

@@ -38,4 +38,7 @@ export const table: Record<string, string> = {
   "Text layer": "เลเยอร์ข้อความ",
   "Shape layer": "เลเยอร์รูปร่าง",
   "Layer of clips": "เลเยอร์คลิป",
+  "Edit Objects in the Vector Studio": "แก้ไขวัตถุใน Vector Studio",
+  "Opens the drawing in the Vector Studio at its Objects panel": "เปิดภาพวาดใน Vector Studio ที่แผงวัตถุ",
+  "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "เปิดภาพวาดเวกเตอร์ที่เลือกใน Vector Studio ที่แผงวัตถุ: เลเยอร์ กลุ่ม มาสก์ การล็อก และลำดับ",
 };

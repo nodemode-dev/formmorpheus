@@ -38,4 +38,7 @@ export const table: Record<string, string> = {
   "Text layer": "टेक्स्ट लेयर",
   "Shape layer": "आकार लेयर",
   "Layer of clips": "क्लिप की लेयर",
+  "Edit Objects in the Vector Studio": "Vector Studio में ऑब्जेक्ट संपादित करें",
+  "Opens the drawing in the Vector Studio at its Objects panel": "ड्रॉइंग को Vector Studio में उसके ऑब्जेक्ट पैनल पर खोलता है",
+  "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "चुनी गई वेक्टर ड्रॉइंग को Vector Studio में उसके ऑब्जेक्ट पैनल पर खोलता है: लेयर, समूह, मास्क, लॉक और क्रम।",
 };

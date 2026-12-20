@@ -110,15 +110,3 @@
 .fm-grad-stop.is-off { opacity: 0.35; }
 .fm-grad-row { display: flex; align-items: center; gap: var(--space-1); }
 
-/* Objects in the dock: layers and groups with their eye and lock */
-.fm-vobj { display: flex; flex-direction: column; gap: var(--space-1); }
-.fm-vobj-bar { display: flex; gap: var(--space-1); }
-.fm-vobj-bar .fm-vec-txt { display: inline-flex; gap: 4px; align-items: center; }
-.fm-vobj-list { display: flex; flex-direction: column; gap: 1px; }
-.fm-vobj-row { display: flex; align-items: center; gap: 2px; height: var(--ctl-sm); padding-inline-start: calc(var(--fm-vobj-depth, 0) * 12px); border-radius: var(--radius-sm); color: var(--text-secondary); font-size: var(--fs-12); cursor: pointer; }
-.fm-vobj-row:hover { background: var(--bg-hover); }
-.fm-vobj-row.is-on { background: var(--accent-soft); color: var(--accent-color); }
-.fm-vobj-row.is-hidden .fm-vobj-name { opacity: 0.5; }
-.fm-vobj-row .fm-vec-btn { min-width: 24px; height: 24px; }
-.fm-vobj-ic { display: inline-grid; place-items: center; width: 16px; color: var(--text-muted); }
-.fm-vobj-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

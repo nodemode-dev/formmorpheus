@@ -38,4 +38,7 @@ export const table: Record<string, string> = {
   "Text layer": "Textová vrstva",
   "Shape layer": "Vrstva tvaru",
   "Layer of clips": "Vrstva klipů",
+  "Edit Objects in the Vector Studio": "Upravit objekty ve Vector Studiu",
+  "Opens the drawing in the Vector Studio at its Objects panel": "Otevře kresbu ve Vector Studiu na panelu Objekty",
+  "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "Otevře vybranou vektorovou kresbu ve Vector Studiu na panelu Objekty: vrstvy, skupiny, masky, zámky a pořadí.",
 };

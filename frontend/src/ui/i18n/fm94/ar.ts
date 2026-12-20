@@ -38,4 +38,7 @@ export const table: Record<string, string> = {
   "Text layer": "طبقة نص",
   "Shape layer": "طبقة شكل",
   "Layer of clips": "طبقة مقاطع",
+  "Edit Objects in the Vector Studio": "تحرير الكائنات في Vector Studio",
+  "Opens the drawing in the Vector Studio at its Objects panel": "يفتح الرسم في Vector Studio على لوحة الكائنات",
+  "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "يفتح الرسم المتجهي المختار في Vector Studio على لوحة الكائنات: الطبقات والمجموعات والأقنعة والأقفال والترتيب.",
 };

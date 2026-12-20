@@ -38,4 +38,7 @@ export const table: Record<string, string> = {
   "Text layer": "Szövegréteg",
   "Shape layer": "Alakzatréteg",
   "Layer of clips": "Klipek rétege",
+  "Edit Objects in the Vector Studio": "Objektumok szerkesztése a Vector Studióban",
+  "Opens the drawing in the Vector Studio at its Objects panel": "Megnyitja a rajzot a Vector Studióban az Objektumok panelnél",
+  "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "Megnyitja a kiválasztott vektoros rajzot a Vector Studióban az Objektumok panelnél: rétegek, csoportok, maszkok, zárolások és sorrend.",
 };

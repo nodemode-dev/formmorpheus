@@ -38,4 +38,7 @@ export const table: Record<string, string> = {
   "Text layer": "Camada de texto",
   "Shape layer": "Camada de forma",
   "Layer of clips": "Camada de clipes",
+  "Edit Objects in the Vector Studio": "Editar objetos no Vector Studio",
+  "Opens the drawing in the Vector Studio at its Objects panel": "Abre o desenho no Vector Studio no painel Objetos",
+  "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "Abre o desenho vetorial escolhido no Vector Studio no painel Objetos: camadas, grupos, máscaras, bloqueios e ordem.",
 };

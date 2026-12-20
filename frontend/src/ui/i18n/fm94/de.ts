@@ -39,4 +39,7 @@ export const table: Record<string, string> = {
   "Shape layer": "Formebene",
   "Layer of clips": "Ebene mit Clips",
   "Disc": "Scheibe",
+  "Edit Objects in the Vector Studio": "Objekte im Vector Studio bearbeiten",
+  "Opens the drawing in the Vector Studio at its Objects panel": "Öffnet die Zeichnung im Vector Studio beim Objekte-Bedienfeld",
+  "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "Öffnet die gewählte Vektorzeichnung im Vector Studio beim Objekte-Bedienfeld: Ebenen, Gruppen, Masken, Sperren und Reihenfolge.",
 };

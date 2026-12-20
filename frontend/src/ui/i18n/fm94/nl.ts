@@ -39,4 +39,7 @@ export const table: Record<string, string> = {
   "Shape layer": "Vormlaag",
   "Layer of clips": "Laag met clips",
   "Disc": "Schijf",
+  "Edit Objects in the Vector Studio": "Objecten bewerken in Vector Studio",
+  "Opens the drawing in the Vector Studio at its Objects panel": "Opent de tekening in Vector Studio bij het paneel Objecten",
+  "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "Opent de gekozen vectortekening in Vector Studio bij het paneel Objecten: lagen, groepen, maskers, vergrendelingen en volgorde.",
 };

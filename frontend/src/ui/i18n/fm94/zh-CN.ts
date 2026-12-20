@@ -38,4 +38,7 @@ export const table: Record<string, string> = {
   "Text layer": "文本图层",
   "Shape layer": "形状图层",
   "Layer of clips": "片段图层",
+  "Edit Objects in the Vector Studio": "在 Vector Studio 中编辑对象",
+  "Opens the drawing in the Vector Studio at its Objects panel": "在 Vector Studio 中打开绘图并显示其“对象”面板",
+  "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "在 Vector Studio 中打开所选矢量绘图并显示其“对象”面板：图层、编组、蒙版、锁定和顺序。",
 };

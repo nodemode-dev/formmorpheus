@@ -38,4 +38,7 @@ export const table: Record<string, string> = {
   "Text layer": "텍스트 레이어",
   "Shape layer": "도형 레이어",
   "Layer of clips": "클립 레이어",
+  "Edit Objects in the Vector Studio": "Vector Studio에서 오브젝트 편집",
+  "Opens the drawing in the Vector Studio at its Objects panel": "Vector Studio에서 그림을 열고 오브젝트 패널을 표시합니다",
+  "Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.": "선택한 벡터 그림을 Vector Studio에서 열고 오브젝트 패널을 표시합니다: 레이어, 그룹, 마스크, 잠금, 순서.",
 };
