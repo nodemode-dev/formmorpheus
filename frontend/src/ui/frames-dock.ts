@@ -26,7 +26,7 @@ import { srcFrame } from '../engine/retime';
 import type { VecRef } from './vector-objects-state';
 
 const BASE_OBJ = '';
-import { t } from './i18n';
+import { onLanguage, t } from './i18n';
 import { icon } from './icons';
 
 const KIND_LABEL: Record<string, string> = {
@@ -224,6 +224,7 @@ export class FramesDock {
 </div>
 </aside>`);
     this.props = q(this.root, '[data-pane="props"]');
+    onLanguage(() => this.schedule());
     this.lib = q(this.root, '.fm-fr-lib');
     this.nameInput = q<HTMLInputElement>(this.root, '[data-f="name"]');
     for (const f of ['x', 'y', 'scaleX', 'scaleY', 'skewX', 'skewY', 'rotation', 'opacity'] as Field[]) {

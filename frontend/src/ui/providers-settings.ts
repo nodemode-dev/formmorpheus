@@ -49,9 +49,9 @@ export class ProvidersSettingsPage {
     const own = el('<div class="fm-prov-split"></div>');
     own.append(this.addBtn, this.removeBtn);
     this.groups = [
-      group('Assistant', toggle, note(t("Off by default. On, the Assistant tab in the terminal panel (Window, Assistant) asks the provider chosen here in words and runs FormMorpheus's own menu commands, the ones you see, one at a time."))),
+      group('Assistant', toggle, note("Off by default. On, the Assistant tab in the terminal panel (Window, Assistant) asks the provider chosen here in words and runs FormMorpheus's own menu commands, the ones you see, one at a time.")),
       group('Provider', field('Provider', this.pick), this.nameRow, field('Address', this.address), field('Model', modelRow), field('Key', keyRow), this.line, own, this.kept,
-        note(t('OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google and OpenRouter need a key of your own. Ollama and LM Studio run on your computer or your network; give the address where one answers. Your own provider is any server that speaks the OpenAI chat completions protocol.'))),
+        note('OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google and OpenRouter need a key of your own. Ollama and LM Studio run on your computer or your network; give the address where one answers. Your own provider is any server that speaks the OpenAI chat completions protocol.')),
     ];
     this.enabled.addEventListener('change', () => void this.patch({ assistant: { enabled: this.enabled.checked } }));
     this.pick.addEventListener('change', () => { const v = this.view; if (v) void this.patch({ providers: { ...v.providers, active: this.pick.value } }); });
@@ -103,7 +103,7 @@ export class ProvidersSettingsPage {
     setHidden(this.removeBtn, p?.kind !== 'custom');
     const k = v.keys.find((x) => x.id === p?.id);
     setText(this.line, k?.error ?? (k?.present ? `${t('A key is saved')}${k.last4 ? ` (... ${k.last4})` : ''}` : t('No key is saved')));
-    setText(this.kept, v.kept);
+    setText(this.kept, t(v.kept));
     this.paintButtons();
   }
 

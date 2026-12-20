@@ -7,7 +7,15 @@ import '../styles/comfy-generate.css';
 export const COMFY_SECTION = 'Comfy';
 export const COMFY_CHANGED = 'fm:comfy-changed';
 
-const message = (e: unknown): string => (e instanceof ApiError || e instanceof Error ? e.message : String(e));
+const ADDRESS_LINES = ['Comfy did not answer at {0}. Check that it is running and that the address is right.', 'Comfy answered with error {0}.'];
+const comfyText = (s: string): string => {
+  for (const line of ADDRESS_LINES) {
+    const [head, tail] = line.split('{0}') as [string, string];
+    if (s.startsWith(head) && s.endsWith(tail) && s.length > head.length + tail.length) return t(line).replace('{0}', s.slice(head.length, s.length - tail.length));
+  }
+  return t(s);
+};
+const message = (e: unknown): string => comfyText(e instanceof ApiError || e instanceof Error ? e.message : String(e));
 
 export class ComfySettingsPage {
   readonly groups: HTMLElement[];
@@ -26,8 +34,8 @@ export class ComfySettingsPage {
     const keyRow = el('<div class="fm-comfy-split"></div>');
     keyRow.append(this.key, this.saveKey, this.forget);
     this.groups = [
-      group('Comfy server', urlRow, this.result, note(t('Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.'))),
-      group('Sign-in key', keyRow, this.keyLine, note(t('Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.'))),
+      group('Comfy server', urlRow, this.result, note('Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.')),
+      group('Sign-in key', keyRow, this.keyLine, note('Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.')),
     ];
     this.test.addEventListener('click', () => void this.save());
     this.url.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); void this.save(); } });
@@ -50,7 +58,7 @@ export class ComfySettingsPage {
     const pack = st.pack ? `${st.pack.name} ${st.pack.version}` : '';
     let line: string;
     if (st.installed && st.supported !== false) line = t('Connected') + (st.comfy ? ` · Comfy ${st.comfy.version}` : '') + (pack ? ` · ${pack}` : '') + (st.device ? ` · ${st.device.name}` : '');
-    else if (st.message) line = st.message;
+    else if (st.message) line = comfyText(st.message);
     else if (st.installed && st.comfy) line = t('This Comfy server is too old. It needs version {v} or newer.').replace('{v}', st.comfy.minimum);
     else line = t('Comfy-FormBridge-Suite is not installed. Put it in the custom_nodes folder of your Comfy server and restart it.');
     setText(this.result, line);
