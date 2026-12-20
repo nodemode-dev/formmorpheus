@@ -7,6 +7,14 @@ Last updated: 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the v
 
 ---
 
+## 0.93.0 · The migration's 1% at frames 0, 12 and 24 is edge antialiasing of the checker pattern, not a change
+
+- refers-to: engine/vector-migrate.ts (unchanged); the library's pattern paint
+- kind: decision (checked, no code change)
+- logged: 2026-12-19
+
+M1's 0.92.0 check found a movie drawn on main 0.91.0 drawing the same on the branch at frames 60 and 120 and differing by about 1% at 0, 12 and 24, along the checker tile. Measured on those captures (838x474, frames 0, 12, 24, 60, 120): 1.82%, 1.97% and 2.14% of pixels differ at 0, 12 and 24, none at 60 and 120. Every differing pixel lies inside the shapes painted with the checker pattern (the keyed rectangle, which grows between 0 and 24, so the count grows with it, and the checker-patterned dashed line); all but 9 sit on a square's edge, where a neighbour 3x3 differs by more than 20 levels. The squares are where they were: the checker repeats every 14 pixels in both, the blue squares cover 47.7% of the box, and shifting one image by a pixel in any direction makes the mismatch 14 to 25% against 2.2% unshifted, so period, phase and colors agree. A row across the box shows it: main reads 255, 229, 91 ... 91, 124, 255, the branch 255, 255, 91 ... 91, 91, 255; the tile is drawn at a fractional device size, and 0.91.0's own tiling and the library's pattern raster round each square's edge at a different subpixel phase, so the partly covered edge pixels take other values (at most 121 levels on one channel). Frames 60 and 120 show no patterned shape, hence no difference. It is not a real difference, so nothing is changed; the library draws patterns as FormPath does, which is the point of sharing it. Figure: /tmp/r3/fm/migration-checker-main-vs-branch.png (main, the formvector render, their difference, 8x).
+
 ## 0.93.0 · The Width tool keys a line's width; copied stroke keys fit any brush stroke
 
 - refers-to: engine/vector-keys.ts :: `PointKey.w`, `profileOf`, `withProfile`, `sameProfile`, `mixProfile`, `profileAt`, `settle`, `setKey`, `writePoints`, `poseLayers`; engine/formvector-adapter.ts :: `unpose`; ui/frames-points.ts :: `PointClip.w`, `resampled`, `fitClip`, `copyPointKeys`, `pastePointKeys`; app/features/interfaces.ts :: `frames-paste-keys`
