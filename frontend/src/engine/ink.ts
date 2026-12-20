@@ -5,7 +5,7 @@ import type { Content, Movie } from './types';
 import { canvasOf } from './canvas';
 import { flipIndexAt } from './model';
 import { srcFrame } from './retime';
-import { vectorBox } from './vector-bounds';
+import { vectorHooks } from './vector-hooks';
 
 /** Ink bounds of a pixels asset as shares of its size [x0, y0, x1, y1]; null: no ink; undefined: not decoded yet. */
 export type InkOf = (asset: string) => [number, number, number, number] | null | undefined;
@@ -88,6 +88,6 @@ export function flipInk(m: Movie, c: Content, local: number, ink: InkOf): R4 | n
 export function drawnInk(m: Movie, c: Content, local: number, ink: InkOf): R4 | null | undefined {
   if (c.kind === 'drawing') return layersInk(c.layers, canvasOf(c, m), ink);
   if (c.kind === 'flipbook') return flipInk(m, c, local, ink);
-  if (c.kind === 'vector') return vectorBox(c, local);
+  if (c.kind === 'vector') return vectorHooks.box ? vectorHooks.box(c, local) : undefined;
   return undefined;
 }

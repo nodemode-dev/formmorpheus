@@ -7,7 +7,7 @@ import { deleteKey, mapFrames } from './key-ops';
 import { laneFrames } from './keys';
 import { OpError, trimContent } from './ops';
 import { isRetimed, srcFrame } from './retime';
-import { vecIndexAt, vecStarts } from './vector';
+import { vecIndexAt, vecStarts } from './vector-doc';
 
 function trackOf(movie: Movie, trackId: string): Track {
   const t = movie.tracks.find((x) => x.id === trackId);

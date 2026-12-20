@@ -31,7 +31,6 @@ Open Preferences with Ctrl+, (Edit, **Preferences...**). The pages sit in a rail
 | History | Undo steps (saved inside the movie file) · Recent undo steps (%) · Undo and Redo buttons on the Stage |
 | Keyboard | Opens Keyboard Shortcuts to see and change every key |
 | Playhead | Scrub speed (Precise, Medium, Fast) · When you pick from a list, the Playhead (Moves to it when it is not on the Stage, Always moves to its middle, Stays where it is) |
-| Vector Drawing | Vector tools (two columns, one grouped column, or a bar) · One Direct Selection tool for path points and drawn-line points |
 | Gestures | Two-finger tap undoes and three-finger tap redoes · Rotate the Stage with pinch zoom · A second finger held while dragging snaps (Shift) and Free Trims (Alt) · Touch and hold opens the context menu · Multi-select with finger · Pen hover scrubs the Timeline · Rotate while performing with a twisting pen · Pen button plays and pauses · Paint with finger |
 | Editing | Ask before deleting content · Snap Stage drags to the frame without Shift · Show tips |
 

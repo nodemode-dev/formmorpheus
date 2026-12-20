@@ -2,6 +2,31 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.92.0 · 2026-12-19
+
+The Vector studio now runs on formvector, the vector library FormMorpheus shares with FormPath, as a tester asked: the same tools, names, icons, shortcuts and settings in both apps, and tools that are clear about what they work on.
+
+### Changed
+
+- The Vector studio's tool rail, option bar and panels are FormPath's, in FormPath's groups, with their icons, names, shortcuts and settings. Every FormPath vector tool is there; so are FormMorpheus's own: the Vector Brush, the Magnet, Fill with gap closing, Close Gap, the Stroke Eraser's modes, Direct Selection's Falloff and the Brush Strokes panel (smooth, thicker, thinner, weld, split, convert either way).
+- A tool that cannot work on what is picked, or on the layer you are on, is dimmed and says why when you point at it. Where a conversion helps (Convert to Path, Convert to Stroke) it is one click away in the option bar.
+- The Magnet moves only the points that are there and adds none, with the same falloff, strongest at the centre and nothing at the edge.
+- Palettes are Linked Palettes on swatches, with the same custom styles (brush profiles, stamps, tiles, gradients). A palette color can still be keyed on the Palette lane.
+- Drawings, holds, New and Copy Drawing, Reverse, In-between, the onion skin, Light Table, Animate Points and point keys work as before. A Magnet pull or a Direct Selection drag on an animated path keys it at the Playhead, as before, and now on a brush stroke too: with Animate Points on, a stroke you pull at one frame moves there smoothly from the frames before, and its keys show in the Points channel.
+- Text in a Vector drawing set in one of the bundled fonts (Permanent Marker, say) shows in that font when the movie is opened again and in exports, not in the fallback face.
+- Each edit in the studio is still one undo step in the movie.
+- The tool rail is one column by default; the chevron at its top switches it to FormPath's two-column toolbar and back, and the choice is kept. Each tool family stays on its own rows. When the tools are taller than the space, the rail scrolls, and the same "more below" hint the menus use shows while more tools are below. Fill and Stroke at its foot are never cut off, and the rail sits right against the window's edge, with no empty strip beside it.
+- The tool rail floats: drag its grip off the edge, right-click its top or choose Window > Float Tools, and it becomes a panel you can place anywhere in the window. Drag it back to the Stage's left edge, double-click its title, press its pin or choose Window > Dock Tools to put it back where it was. Its place, columns and floating state are kept.
+
+### Files
+
+- Movies are saved in project format 2, which keeps Vector drawings as the library's nodes. A movie saved by 0.91.0 or earlier opens as it always did and is converted as it opens: strokes, fills, paths, shapes, gradients, palettes, custom styles, object layers and groups, clipping layers, point keys, holds and every drawing come across. Saving writes the new format, which FormMorpheus 0.91.0 and earlier cannot open (they say the movie was saved by a newer FormMorpheus).
+- Board sketches are kept the same way; shapes drawn on a sketch are no longer dropped when the movie is opened again.
+
+### Building
+
+- formvector is fetched by hash from formai-binaries when the app is built and compiled into it, so every copy has it from its first launch, offline too. A daily workflow proposes each newer formvector release as a pull request after checking its archive and building and testing FormMorpheus with it.
+
 ## 0.91.0 · 2026-12-19
 
 Two requests from users for the Vector studio.

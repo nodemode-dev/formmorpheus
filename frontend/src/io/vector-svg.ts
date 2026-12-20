@@ -4,25 +4,24 @@ import { uid } from '../engine/model';
 import { t } from '../ui/i18n';
 import type { BezNode } from '../engine/shape-types';
 import type { Movie } from '../engine/types';
-import type { VecFill, VecFrame, VecStroke } from '../engine/vector-types';
-import { segsToD, type Seg } from '../engine/vector-path';
+import { fill as fillItem, parseColor } from '@formai/vector/engine/paint';
+import type { Paint, PathNode, SubPath, VNode } from '@formai/vector/engine/types';
+import { makeStroke } from '@formai/vector/extras/vbrush/node';
+import { baseLayer, type VecDrawing } from '../engine/vector-doc';
 import { parseSvgParts, type SvgShape } from './svg-import';
 
-function shapeSegs(s: SvgShape, map: (x: number, y: number) => [number, number]): Seg[] {
-  const n = s.nodes;
-  if (!n.length) return [];
-  const out: Seg[] = [];
-  const [x0, y0] = map(n[0].x, n[0].y);
-  out.push({ c: 'M', x: x0, y: y0 });
-  const last = s.closed ? n.length : n.length - 1;
-  for (let i = 0; i < last; i++) {
-    const a: BezNode = n[i], b: BezNode = n[(i + 1) % n.length];
-    const [x1, y1] = map(a.x + a.ox, a.y + a.oy), [x2, y2] = map(b.x + b.ix, b.y + b.iy), [x, y] = map(b.x, b.y);
-    out.push({ c: 'C', x1, y1, x2, y2, x, y });
-  }
-  if (s.closed) out.push({ c: 'Z' });
-  return out;
+/** A shape's points in movie pixels, each with its two handles (the SVG nodes keep handles as offsets). */
+function shapePath(s: SvgShape, map: (x: number, y: number) => [number, number]): SubPath {
+  return {
+    closed: s.closed,
+    pts: s.nodes.map((a: BezNode) => {
+      const [x, y] = map(a.x, a.y), [ix, iy] = map(a.x + a.ix, a.y + a.iy), [ox, oy] = map(a.x + a.ox, a.y + a.oy);
+      return { x, y, ix, iy, ox, oy };
+    }),
+  };
 }
+
+const paintOf = (hex: string): Paint => ({ type: 'color', color: parseColor(hex) ?? { kind: 'rgb', r: 0, g: 0, b: 0 } });
 
 /** Pen samples every few pixels along a shape's outline, for a stroke of even width. */
 function samples(s: SvgShape, map: (x: number, y: number) => [number, number]): number[] {
@@ -50,35 +49,34 @@ function samples(s: SvgShape, map: (x: number, y: number) => [number, number]): 
 const solid = (p: SvgShape['fill']): string | null => (p ? (p.kind === 'solid' ? p.color : p.stops?.[0]?.color ?? p.color) : null);
 
 /** One drawing from the SVG's text; throws when the file cannot be read or holds no shapes. */
-export function svgToVectorFrame(text: string, movie: Movie): { frame: VecFrame; skipped: number } {
+export function svgToVectorFrame(text: string, movie: Movie): { frame: VecDrawing; skipped: number } {
   const doc = parseSvgParts(text, undefined, { holes: true });
   const s = Math.min(movie.width / doc.width, movie.height / doc.height);
   const ox = (movie.width - doc.width * s) / 2, oy = (movie.height - doc.height * s) / 2;
   const map = (x: number, y: number): [number, number] => [ox + x * s, oy + y * s];
-  const fills: VecFill[] = [], strokes: VecStroke[] = [];
+  const fills: PathNode[] = [], strokes: VNode[] = [];
   let skipped = 0;
   const parts = doc.parts.map((p, i) => ({ p, z: p.z ?? i })).sort((a, b) => a.z - b.z).map((x) => x.p);
   for (const part of parts) {
     if (part.hidden || part.undisplayed) continue;
     if (part.raster) { skipped++; continue; }
-    const alpha = part.opacity < 1 ? part.opacity : undefined;
-    let open: { group: number; fill: VecFill } | null = null;
+    const opacity = part.opacity < 1 ? part.opacity : 1;
+    let open: { group: number; at: number } | null = null;
     for (const shape of part.shapes) {
       if (shape.hidden || shape.nodes.length < 2) continue;
       const fill = solid(shape.fill);
       if (fill && shape.closed) {
-        const d = segsToD(shapeSegs(shape, map));
-        if (open && shape.group !== undefined && open.group === shape.group) open.fill.d += ' ' + d;
+        const sub = shapePath(shape, map);
+        if (open && shape.group !== undefined && open.group === shape.group) { const f = fills[open.at]; fills[open.at] = { ...f, d: [...f.d, sub] }; }
         else {
-          const f: VecFill = { id: uid('vp'), d, color: fill, rule: shape.evenodd ? 'evenodd' : 'nonzero', ...(alpha !== undefined ? { alpha } : {}) };
-          fills.push(f);
-          open = shape.group !== undefined ? { group: shape.group, fill: f } : null;
+          fills.push({ id: uid('vn'), kind: 'path', d: [sub], rule: shape.evenodd ? 'evenodd' : 'nonzero', opacity, blend: 'normal', ap: { items: [fillItem(paintOf(fill))], effects: [] } });
+          open = shape.group !== undefined ? { group: shape.group, at: fills.length - 1 } : null;
         }
       }
       const st = shape.stroke;
-      if (st && st.width > 0) strokes.push({ id: uid('vs'), pts: samples(shape, map), color: st.color, size: Math.max(0.5, st.width * s), thin: 0, ...(alpha !== undefined ? { alpha } : {}) });
+      if (st && st.width > 0) strokes.push(makeStroke({ pts: samples(shape, map), size: Math.max(0.5, st.width * s), thin: 0 }, { id: uid('vn'), opacity, blend: 'normal', ap: { items: [fillItem(paintOf(st.color))], effects: [] } }));
     }
   }
   if (!fills.length && !strokes.length) throw new Error(t('This SVG file has no shapes that a vector drawing can hold.'));
-  return { frame: { id: uid('vf'), hold: 1, fills, strokes }, skipped };
+  return { frame: { id: uid('vf'), hold: 1, layers: [{ ...baseLayer(), children: [...fills, ...strokes] }] }, skipped };
 }

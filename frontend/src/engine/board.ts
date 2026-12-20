@@ -4,8 +4,11 @@
 import { content as makeContent, identity, track as makeTrack, uid } from './model';
 import { OpError } from './ops';
 import type { Board, BoardCam, BoardCut, BoardPanel, BoardSound, Content, Movie, SceneMark, Track, Transition } from './types';
-import type { VecPath, VecStroke } from './vector-types';
-import { addPath, nearestOnPath, pathsOf } from './vector-paths';
+import type { LayerNode, VNode } from '@formai/vector/engine/types';
+import { ellipsePath, linePath, nearestOnPath, polygonPath, rectPath, rotateAbout, starPath, transformPath } from '@formai/vector/engine/geometry';
+import type { PathData } from '@formai/vector/engine/types';
+import { vstrokeOf } from '@formai/vector/extras/vbrush/node';
+import { emptyDrawing, freshIds, newVectorDoc, type VecDrawing } from './vector-doc';
 
 export const BOARD_CUTS: readonly (BoardCut | 'cut')[] = ['cut', 'dissolve', 'wipe'];
 export const BOARD_CAMS = ['pan', 'zoomIn', 'zoomOut', 'truck', 'shake', 'frame'] as const;
@@ -13,7 +16,7 @@ export const BOARD_CAMS = ['pan', 'zoomIn', 'zoomOut', 'truck', 'shake', 'frame'
 export const boardOf = (m: Movie): Board => m.board ?? { panels: [] };
 
 export function newPanel(fps: number): BoardPanel {
-  return { id: uid('bp'), sketch: { id: uid('vf'), hold: 1, fills: [], strokes: [] }, note: '', dialogue: '', frames: Math.max(1, Math.round(fps * 2)) };
+  return { id: uid('bp'), sketch: emptyDrawing(1), note: '', dialogue: '', frames: Math.max(1, Math.round(fps * 2)) };
 }
 
 function withPanels(m: Movie, panels: BoardPanel[]): Movie {
@@ -50,20 +53,44 @@ export function patchPanel(m: Movie, id: string, fn: (p: BoardPanel) => BoardPan
   return withPanels(m, panels);
 }
 
-export const addSketchStroke = (m: Movie, id: string, s: VecStroke): Movie => patchPanel(m, id, (p) => ({ ...p, sketch: { ...p.sketch, strokes: [...p.sketch.strokes, s] } }));
-/** A shape (line, rectangle, ellipse, polygon or star) on a panel's sketch, as an editable path. */
-export const addSketchPath = (m: Movie, id: string, path: VecPath): Movie => patchPanel(m, id, (p) => ({ ...p, sketch: addPath(p.sketch, path) }));
+/** A sketch's items: everything on its first layer, in drawing order. */
+export const sketchItems = (sk: VecDrawing): VNode[] => (sk.layers[0]?.children ?? []).filter((n) => n.kind !== 'layer');
 
-/** When an item of a sketch was made: `uid` writes the time in base 36 after its two-letter prefix. */
-const madeAt = (id: string): number => { const n = parseInt(id.slice(2, 10), 36); return Number.isFinite(n) ? n : 0; };
+function withItems(sk: VecDrawing, items: VNode[]): VecDrawing {
+  const [first, ...rest] = sk.layers;
+  const keep = (first?.children ?? []).filter((n): n is LayerNode => n.kind === 'layer');
+  return { ...sk, layers: [{ ...(first ?? emptyDrawing(1).layers[0]), children: [...items, ...keep] }, ...rest] };
+}
 
-/** The last stroke or shape drawn on a panel taken out, whichever came last. */
-export const undoSketchStroke = (m: Movie, id: string): Movie => patchPanel(m, id, (p) => {
-  const s = p.sketch.strokes[p.sketch.strokes.length - 1], paths = pathsOf(p.sketch), h = paths[paths.length - 1];
-  if (h && (!s || madeAt(h.id) >= madeAt(s.id))) return { ...p, sketch: { ...p.sketch, paths: paths.slice(0, -1) } };
-  return { ...p, sketch: { ...p.sketch, strokes: p.sketch.strokes.slice(0, -1) } };
-});
-export const clearSketch = (m: Movie, id: string): Movie => patchPanel(m, id, (p) => { const { paths: _h, ...sk } = p.sketch; return { ...p, sketch: { ...sk, strokes: [], fills: [] } }; });
+/** A brush stroke, or a shape (line, rectangle, ellipse, polygon or star) as an editable path, on top of a panel's sketch. */
+export const addSketchItem = (m: Movie, id: string, n: VNode): Movie => patchPanel(m, id, (p) => ({ ...p, sketch: withItems(p.sketch, [...sketchItems(p.sketch), n]) }));
+
+/** The last stroke or shape drawn on a panel taken out. */
+export const undoSketchStroke = (m: Movie, id: string): Movie => patchPanel(m, id, (p) => ({ ...p, sketch: withItems(p.sketch, sketchItems(p.sketch).slice(0, -1)) }));
+export const clearSketch = (m: Movie, id: string): Movie => patchPanel(m, id, (p) => ({ ...p, sketch: withItems(p.sketch, []) }));
+
+export type SketchShape = 'rect' | 'ellipse' | 'polygon' | 'star' | 'line';
+
+/**
+ * The shape for a drag from `a` to `b` on a sketch: a box for the rectangle and ellipse (Shift: square or circle, Alt:
+ * from the centre), a centre and radius for the polygon and star (Shift: upright, else its first point toward the
+ * pointer), two ends for the line (Shift: 45 degree steps).
+ */
+export function sketchShape(kind: SketchShape, a: [number, number], b: [number, number], shift: boolean, alt: boolean, o: { sides?: number; points?: number; inner?: number } = {}): PathData {
+  let dx = b[0] - a[0], dy = b[1] - a[1];
+  if (kind === 'line') {
+    if (shift) { const ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4), len = Math.hypot(dx, dy); dx = Math.cos(ang) * len; dy = Math.sin(ang) * len; }
+    return linePath(a[0], a[1], a[0] + dx, a[1] + dy);
+  }
+  if (kind === 'polygon' || kind === 'star') {
+    const r = Math.hypot(dx, dy);
+    const d = kind === 'polygon' ? polygonPath(a[0], a[1], r, o.sides ?? 6) : starPath(a[0], a[1], r, r * (o.inner ?? 0.5), o.points ?? 5);
+    return !shift && r > 1e-6 ? transformPath(d, rotateAbout(((Math.atan2(dy, dx) + Math.PI / 2) * 180) / Math.PI, a[0], a[1])) : d;
+  }
+  if (shift) { const m = Math.max(Math.abs(dx), Math.abs(dy)); dx = Math.sign(dx || 1) * m; dy = Math.sign(dy || 1) * m; }
+  const x = alt ? a[0] - dx : a[0], y = alt ? a[1] - dy : a[1], w = alt ? dx * 2 : dx, h = alt ? dy * 2 : dy;
+  return kind === 'rect' ? rectPath(Math.min(x, x + w), Math.min(y, y + h), Math.abs(w), Math.abs(h)) : ellipsePath(Math.min(x, x + w), Math.min(y, y + h), Math.abs(w), Math.abs(h));
+}
 
 /** Copies of panels `ids`, each right after its own: the sketch, picture, sound, note, dialogue, length, way in and camera
  *  directions, with new ids throughout. A copy is not linked to a scene; Make Scenes gives it one. */
@@ -79,7 +106,7 @@ export function duplicatePanels(m: Movie, ids: readonly string[]): { movie: Movi
     const copy: BoardPanel = {
       ...rest,
       id: uid('bp'),
-      sketch: { ...sk, id: uid('vf'), strokes: sk.strokes.map((s) => ({ ...s, id: uid('vs') })), fills: sk.fills.map((f) => ({ ...f, id: uid('vp') })), ...(sk.paths ? { paths: sk.paths.map((h) => ({ ...h, id: uid('vh') })) } : {}) },
+      sketch: freshIds({ ...newVectorDoc(), frames: [sk] }).frames[0],
       ...(p.sound ? { sound: { ...p.sound } } : {}),
       ...(p.camera ? { camera: p.camera.map((c) => ({ ...c, id: uid('bc') })) } : {}),
     };
@@ -186,16 +213,21 @@ export const clearCams = (m: Movie, id: string): Movie => patchPanel(m, id, (p) 
 export function eraseSketch(m: Movie, id: string, x: number, y: number, r: number): Movie | null {
   const p = boardOf(m).panels.find((q) => q.id === id);
   if (!p) return null;
-  const near = (s: VecStroke): boolean => {
-    const rr = (r + s.size / 2) ** 2;
-    for (let i = 0; i + 2 < s.pts.length; i += 3) if ((s.pts[i] - x) ** 2 + (s.pts[i + 1] - y) ** 2 <= rr) return true;
-    return false;
+  const near = (n: VNode): boolean => {
+    const s = vstrokeOf(n);
+    if (s) {
+      const rr = (r + s.size / 2) ** 2;
+      for (let i = 0; i + 2 < s.pts.length; i += 3) if ((s.pts[i] - x) ** 2 + (s.pts[i + 1] - y) ** 2 <= rr) return true;
+      return false;
+    }
+    // a shape goes when the eraser touches its outline
+    if (n.kind !== 'path') return false;
+    const w = n.ap.items.find((i) => i.kind === 'stroke');
+    return (nearestOnPath(n.d, { x, y })?.d ?? Infinity) <= r + (w && w.kind === 'stroke' ? w.width : 4) / 2;
   };
-  const strokes = p.sketch.strokes.filter((s) => !near(s));
-  // a shape goes when the eraser touches its outline
-  const paths = pathsOf(p.sketch).filter((h) => (nearestOnPath(h.pts, h.closed, { x, y })?.d ?? Infinity) > r + (h.width ?? 4) / 2);
-  if (strokes.length === p.sketch.strokes.length && paths.length === pathsOf(p.sketch).length) return null;
-  return patchPanel(m, id, (q) => ({ ...q, sketch: { ...q.sketch, strokes, ...(q.sketch.paths ? { paths } : {}) } }));
+  const items = sketchItems(p.sketch), kept = items.filter((n) => !near(n));
+  if (kept.length === items.length) return null;
+  return patchPanel(m, id, (q) => ({ ...q, sketch: withItems(q.sketch, kept) }));
 }
 
 /** One new panel per picture, after `after`, each with the picture under an empty sketch. */
@@ -247,7 +279,7 @@ export function makeScenes(m: Movie, fallback: (n: number) => string, trackName:
     const tr = transitionFor(p, panels[i - 1], m.fps);
     return makeContent('vector', starts[i], len(p), {
       name: panelTitle(p, i + 1, fallback),
-      vec: { frames: [{ ...p.sketch, id: uid('vf'), hold: len(p) }] },
+      vec: { ...newVectorDoc(), frames: [{ ...p.sketch, id: uid('vf'), hold: len(p) }] },
       ...(tr ? { transition: tr } : {}),
     });
   });

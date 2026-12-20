@@ -348,6 +348,13 @@ export class StageView {
   /** The Stage's current zoom and scroll, for tools drawn over it (the Vector editor). */
   get currentView(): View | null { return this.view; }
 
+  /** Leaves block `id` out of the Stage while the Vector studio draws it itself (null: draw everything). */
+  skipContent(id: string | null): void {
+    if (this.renderer.skipContent === id) return;
+    this.renderer.skipContent = id;
+    this.schedule();
+  }
+
   schedule(): void {
     this.stale = true;
     this.hard = true;
@@ -412,7 +419,7 @@ export class StageView {
     const ref = preview ? null : boardRef(m, this.engine.assets);
     const opts = { backstage: !preview, background: this.bg, transparentChecker: this.pattern, noCamera: cameraMode.on, under: ref?.under ?? null };
     const { lo, last } = this.engine.playSpan();
-    this.frames.retarget({ movie: m, view, opts, lo, last, sig: `${this.canvas.width}x${this.canvas.height}:${view.scale.toFixed(5)}:${view.ox.toFixed(2)}:${view.oy.toFixed(2)}:${this.bg}:${preview}:${cameraMode.on}:${this.renderer.gpuActive}:${this.checkerGen}:${fontEpoch()}:${ref?.key ?? ''}` });
+    this.frames.retarget({ movie: m, view, opts, lo, last, sig: `${this.canvas.width}x${this.canvas.height}:${view.scale.toFixed(5)}:${view.ox.toFixed(2)}:${view.oy.toFixed(2)}:${this.bg}:${preview}:${cameraMode.on}:${this.renderer.gpuActive}:${this.checkerGen}:${fontEpoch()}:${ref?.key ?? ''}:${this.renderer.skipContent ?? ''}` });
     const g = this.grab;
     const moved = g && !g.rec && !this.nav.preview ? (g.kind === 'move' ? g.ids : [g.id]) : null;
     if (!moved && this.drag.live) this.drag.drop();

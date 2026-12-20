@@ -11,7 +11,7 @@ import type { Content, KeyKind, LayerFolder, Mode, Movie, Track } from '../engin
 import { renameFolder } from '../engine/folder-ops';
 import { folderFold, folderInk } from './folder-fold';
 import { timecode } from '../engine/time';
-import { isBlankFrame, vecStarts } from '../engine/vector';
+import { isBlankDrawing, vecStarts } from '../engine/vector-doc';
 import { findContent } from '../engine/transform';
 import { groupCtx } from '../engine/group-ctx';
 import { innerBase, moveInner, ownerGroup, trimInner } from '../engine/group-inner-ops';
@@ -76,7 +76,7 @@ export function exposures(c: Content, last: number): Exposure[] {
     c.vec.frames.forEach((f, i) => {
       const from = Math.max(c.start, c.start + starts[i] - c.offset);
       const to = i === c.vec!.frames.length - 1 ? blockEnd(c) : c.start + starts[i + 1] - c.offset - 1;
-      if (to >= c.start && from <= stop) out.push({ from, to: Math.min(to, blockEnd(c)), n: i + 1, blank: isBlankFrame(f) });
+      if (to >= c.start && from <= stop) out.push({ from, to: Math.min(to, blockEnd(c)), n: i + 1, blank: isBlankDrawing(f) });
     });
   } else if (c.kind === 'flipbook') {
     const row = c.flip.find((r) => !r.hidden) ?? c.flip[0];

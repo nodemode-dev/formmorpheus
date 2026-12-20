@@ -1,0 +1,477 @@
+import { Engine as VEngine, extras, getTool, kindsOf, panelList, type Doc, type Mat, type ToolId, type VNode } from '@formai/vector';
+import { defaultGradient, solid, NONE } from '@formai/vector/engine/paint';
+import { renderDocument } from '@formai/vector/engine/render';
+import type { Engine } from '../../engine/engine';
+import type { View } from '../../engine/render';
+import { anyDialogOpen } from '../dialogs';
+import { el, q, setClass, setHidden, setText, setValue } from '../dom';
+import { onLanguage, t } from '../i18n';
+import { tf } from '../i18n-fill';
+import { toast } from '../toast';
+import { VecDock } from '../vector-dock';
+import { comboOfTool, loadFaces, toolForCombo, vicon as icon } from './lib';
+import { fitOf } from './coherence';
+import { OptionsBar } from './options';
+import { Rail } from './rail';
+import { RailDock } from './rail-dock';
+import { Stage, type StageHost } from './stage';
+import { TextEditor, typing } from './text-editor';
+import { ColorPanel, GradientPanel, SwatchesPanel } from './panels/color';
+import { ColorPicker } from './panels/color-picker';
+import { LayersPanel } from './panels/layers';
+import { swatchInfo, SwatchLibraryMenu, SwatchLibraryPanel } from './panels/libraries';
+import { PatternOptionsPanel } from './panels/pattern-options';
+import { hostToolCommands } from './tool-dialogs';
+import '../../styles/vec-studio.css';
+
+export type ShapeOp = 'union' | 'subtract' | 'intersect' | 'exclude' | 'clip' | 'merge' | 'blend' | 'weld' | 'split' | 'raise' | 'lower';
+export type VecTool = string;
+export interface ShapeRef { kind: 'stroke' | 'path' | 'fill'; id: string }
+
+export interface VectorEditorHooks {
+  view(): View | null;
+  point(e: { clientX: number; clientY: number }): [number, number];
+}
+
+/** Everything the Studio needs from the FormMorpheus movie model; `app/features/vector.ts` fills it from the adapter. */
+export interface StudioHost {
+  matrix(id: string): Mat | null;
+  bind(lib: VEngine, id: string): () => void;
+  skip(id: string | null): void;
+  drawings(id: string): { index: number; count: number; hold: number } | null;
+  docAt(id: string, offset: number): Doc | null;
+  step(id: string, dir: -1 | 1): void;
+  hold(id: string, delta: number): void;
+  reverse(id: string): void;
+  inbetween(id: string, count: number, ease: string): void;
+  newDrawing(copy: boolean): void;
+  animPoints: boolean;
+  unkey(id: string, nodeIds: string[]): void;
+  zoomAt(factor: number, sx: number, sy: number): void;
+  panBy(dx: number, dy: number): void;
+  rotateBy(rad: number): void;
+}
+
+const IDLE: StudioHost = {
+  matrix: () => null, bind: () => () => undefined, skip: () => undefined, drawings: () => null, docAt: () => null,
+  step: () => undefined, hold: () => undefined, reverse: () => undefined, inbetween: () => undefined, newDrawing: () => undefined,
+  animPoints: false, unkey: () => undefined, zoomAt: () => undefined, panBy: () => undefined, rotateBy: () => undefined,
+};
+
+/** FormMorpheus's own tool names (menus, the Frames bar, older calls) to the library's. */
+const TOOL_OF: Record<string, ToolId> = {
+  brush: 'vectorBrush', select: 'selection', points: 'direct', direct: 'direct', pen: 'pen', curve: 'curvature', eraser: 'eraser',
+  magnet: 'magnet', width: 'width', fill: 'livePaint', eyedropper: 'eyedropper', addpt: 'penAdd', delpt: 'penDelete',
+  convert: 'anchorPoint', pencil: 'pencil', smooth: 'smooth', join: 'join', scissors: 'scissors', knife: 'knife',
+  patherase: 'pathEraser', rect: 'rectangle', ellipse: 'ellipse', polygon: 'polygon', star: 'star', line: 'line', lasso: 'lasso',
+};
+
+const strokeLike = (n: VNode): boolean => extras.isVStroke(n) || (kindsOf(n) as string[]).includes('stroke');
+
+/**
+ * The Vector Studio: FormPath's toolbar, option bar, panels and Stage tools from the shared formvector library, over the
+ * FormMorpheus Stage, with the animation controls (drawings, onion skin, in-betweens, Light Table, point keys) beside them.
+ * Built once; opening a drawing binds the library's document to it and patches the bars in place.
+ */
+export class VecStudio {
+  host: StudioHost = IDLE;
+  readonly lib = new VEngine();
+  private readonly wrap: HTMLElement;
+  private readonly root: HTMLElement;
+  private readonly stageEl: HTMLElement;
+  private readonly stage: Stage;
+  private readonly railDock: RailDock;
+  private readonly options: OptionsBar;
+  private readonly dock: VecDock;
+  private readonly anim: HTMLElement;
+  private readonly picker = new ColorPicker();
+  private readonly watchers: Array<() => void> = [];
+  private id: string | null = null;
+  private unbind: (() => void) | null = null;
+  private loop = 0;
+  private onion = true;
+  private light = false;
+  private flip: { timer: number; home: number } | null = null;
+  private skins = new Map<Doc, { key: string; bmp: HTMLCanvasElement }>();
+
+  constructor(stageRoot: HTMLElement, private readonly fm: Engine, private readonly hooks: VectorEditorHooks) {
+    this.wrap = stageRoot.parentElement ?? stageRoot;
+    const space = stageRoot.querySelector<HTMLElement>('.fm-stage-space') ?? stageRoot;
+    this.stageEl = el('<div class="fm-vs-stage" hidden><canvas class="cv-scene"></canvas><canvas class="cv-overlay-canvas"></canvas><canvas class="cv-ruler-h" hidden></canvas><canvas class="cv-ruler-v" hidden></canvas><div class="cv-welcome" hidden></div></div>');
+    space.appendChild(this.stageEl);
+    this.root = el(`<div class="fm-vs" hidden>
+<div class="fm-vs-top"><div class="fm-vs-opts"><div class="cv-options"></div></div>
+<div class="fm-vs-anim" role="toolbar" aria-label="${t('Drawings')}">
+<button class="fm-vs-btn" type="button" data-act="prev" title="${t('Previous drawing')} (Alt+,)" aria-label="${t('Previous drawing')}">${icon('chevronLeft', 16)}</button>
+<span class="fm-vs-readout"></span>
+<button class="fm-vs-btn" type="button" data-act="next" title="${t('Next drawing')} (Alt+.)" aria-label="${t('Next drawing')}">${icon('chevronRight', 16)}</button>
+<button class="fm-vs-txt" type="button" data-act="blank" title="F7">${t('New Drawing')}</button>
+<button class="fm-vs-txt" type="button" data-act="copy" title="F6">${t('Copy Drawing')}</button>
+<span class="fm-vs-hold" title="${t('How many frames this drawing holds')}"><button class="fm-vs-btn" type="button" data-act="holdless" aria-label="${t('Hold one frame less')}">${icon('minus', 14)}</button><span class="fm-vs-holdn"></span><button class="fm-vs-btn" type="button" data-act="holdmore" aria-label="${t('Hold one frame more')}">${icon('plus', 14)}</button></span>
+<button class="fm-vs-txt" type="button" data-act="reverse" title="${t('Reverse Drawings: the drawings in the opposite order, so the action plays backward')}">${t('Reverse')}</button>
+<span class="fm-vs-sep" aria-hidden="true"></span>
+<button class="fm-vs-txt" type="button" data-act="tween" title="${t('In-between: drawings worked out between this drawing and the next one, put after this one')}">${t('In-between')}</button>
+<select class="cv-opt-select" data-v="tweens" title="${t('How many in-betweens')}"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+<select class="cv-opt-select" data-v="tease" title="${t('Spacing of the in-betweens: even, closer to this drawing, closer to the next one, or closer to both')}"><option value="linear">${t('Even')}</option><option value="in">${t('Ease Out of This')}</option><option value="out">${t('Ease Into Next')}</option><option value="inout">${t('Ease Both')}</option></select>
+<button class="fm-vs-btn" type="button" data-act="onion" aria-pressed="true" title="${t('Onion skin')}" aria-label="${t('Onion skin')}">${icon('layers', 16)}</button>
+<label class="fm-vs-num" data-g="onion" title="${t('Drawings shown before this one')}"><span>${t('Before')}</span><select class="cv-opt-select" data-v="oback"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+<label class="fm-vs-num" data-g="onion" title="${t('Drawings shown after this one')}"><span>${t('After')}</span><select class="cv-opt-select" data-v="ofore"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+<button class="fm-vs-txt" type="button" data-act="light" aria-pressed="false" title="${t('Light Table: everything else on the Stage washed out while you draw. Hold Shift+Q to flip through the drawings before this one.')}">${t('Light Table')}</button>
+<span class="fm-vs-sep" aria-hidden="true"></span>
+<button class="fm-vs-txt" type="button" data-act="animpts" aria-pressed="false" title="${t('Edits of paths make point keys at the Playhead')}">${t('Animate Points')}</button>
+<button class="fm-vs-btn" type="button" data-act="unkey" title="${t('Removes the point keys of the picked paths at the Playhead')}" aria-label="${t('Remove Point Key')}">${icon('remove', 16)}</button>
+<button class="fm-vs-btn fm-vs-docktg" type="button" data-act="dock" aria-pressed="true" title="${t('Show or hide the drawing panels')}" aria-label="${t('Drawing panels')}">${icon('panelProps', 16)}</button>
+<button class="fm-vs-done" type="button" data-act="done">${t('Done')}</button>
+</div></div>
+<aside class="cv-rail fm-vs-rail" aria-label="${t('Vector tools')}"><div class="fm-vs-rail-head"><span class="fm-vs-rail-grip" title="${t('Float Tools')}" aria-hidden="true">${icon('grip', 14)}</span><button class="cv-rail-toggle" type="button" data-cmd="tool-columns" title="${t('One or two columns of tools')}" aria-label="${t('One or two columns of tools')}">${icon('chevronRight', 14)}</button><span class="fm-vs-rail-title">${t('Tools')}</span><button class="cv-float-dock fm-vs-rail-dock" type="button" title="${t('Dock Tools')}" aria-label="${t('Dock Tools')}" hidden>${icon('pin', 14)}</button></div><div class="fm-vs-rail-scroll"><div class="cv-rail-tools cv-menu-list"></div><div class="cv-menu-more" aria-hidden="true"><svg viewBox="0 0 12 8"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div><div class="cv-colors"></div><div class="cv-rail-modes"><button class="cv-tool cv-mode-btn" type="button" data-cmd="draw-mode" aria-label="${t('Drawing mode')}"></button></div></aside>
+</div>`);
+    this.wrap.appendChild(this.root);
+    this.anim = q(this.root, '.fm-vs-anim');
+    this.lib.setView({ rulers: false, guides: false, artboards: false, grid: false });
+    this.stage = new Stage(this.stageEl, this.lib, this.stageHost());
+    new Rail(q(this.root, '.fm-vs-rail'), this.lib);
+    this.railDock = new RailDock(q(this.root, '.fm-vs-rail'), this.wrap);
+    this.options = new OptionsBar(q(this.root, '.cv-options'), this.lib);
+    const editor = new TextEditor(this.stageEl, this.lib);
+    typing.editor = editor;
+    editor.redraw = () => this.stage.ctx.redraw();
+    editor.view = () => this.stage.sv;
+    this.stage.onType((r) => { if (!/^(type|areaType|typePath|typeVertical|areaTypeVertical|typePathVertical)$/.test(this.lib.tool)) this.lib.setTool('type'); editor.begin(r); });
+    this.dock = new VecDock(this.wrap);
+    this.root.appendChild(this.dock.root);
+    this.dock.mount();
+    this.panels();
+    this.root.addEventListener('cv-pick-color', (ev) => {
+      const slot = (ev as CustomEvent<'fill' | 'stroke'>).detail, e = this.lib;
+      e.setActiveSlot(slot);
+      const cur = slot === 'fill' ? e.fillPaint : e.strokePaint, start = cur.type === 'color' ? cur.color : cur.type === 'gradient' ? cur.gradient.stops[0].color : { kind: 'rgb' as const, r: 0, g: 0, b: 0 };
+      void this.picker.pick(start).then((c) => { if (c) e.setActivePaint(solid(c)); });
+    });
+    this.root.addEventListener('cv-paint-kind', (ev) => this.paintKind((ev as CustomEvent<string>).detail));
+    this.anim.addEventListener('click', (e) => this.animClick(e));
+    for (const [v, field] of [['oback', 'backFrames'], ['ofore', 'foreFrames']] as const) {
+      q<HTMLSelectElement>(this.anim, `[data-v="${v}"]`).addEventListener('change', (e) => {
+        const n = Number((e.target as HTMLSelectElement).value);
+        this.fm.view((mv) => (mv.onion[field] === n ? mv : { ...mv, onion: { ...mv.onion, [field]: n } }));
+        this.skins.clear();
+        this.stage.ctx.redraw();
+        this.queueScene();
+      });
+    }
+    window.addEventListener('keydown', (e) => this.key(e), true);
+    window.addEventListener('keyup', (e) => { if (e.code === 'Space') this.stage.setSpace(false); if (e.key.toLowerCase() === 'q') this.stopFlip(); });
+    window.addEventListener('blur', () => { this.stage.setSpace(false); this.stopFlip(); });
+    for (const ev of ['movie', 'time', 'selection', 'projects'] as const) fm.on(ev, () => this.sync());
+    for (const k of ['tool', 'selection', 'doc'] as const) this.lib.on(k, () => this.changed());
+    this.lib.on('doc', () => loadFaces(this.lib.doc));
+    window.addEventListener('fm:fonts', () => { if (this.isOpen) this.lib.reflowAll(); });
+    this.lib.on('notice', (n) => toast(t(n.text), n.kind === 'error' ? 'error' : 'info', { ms: 2400 }));
+    onLanguage(() => { this.sync(); this.lib.emit('options', null); });
+  }
+
+  private stageHost(): StageHost {
+    return {
+      local: (e) => this.hooks.point(e),
+      matrix: () => (this.id ? this.host.matrix(this.id) : null),
+      zoomAt: (k, sx, sy) => this.host.zoomAt(k, sx, sy),
+      panBy: (dx, dy) => this.host.panBy(dx, dy),
+      rotateBy: (rad) => this.host.rotateBy(rad),
+      undo: () => this.fm.undo(),
+      redo: () => this.fm.redo(),
+      underlay: (g) => this.underlay(g),
+      blocked: (tool) => {
+        const fit = fitOf(this.lib, tool);
+        if (fit.ok) return false;
+        this.options.flashHint();
+        toast(fit.hint, 'info', { ms: 2600 });
+        return true;
+      },
+    };
+  }
+
+  /** Color, Swatches and Gradient as FormPath has them, the library's registered panels (Linked Palette), and Objects. */
+  private panels(): void {
+    const pick = (c: Parameters<ColorPicker['pick']>[0]): ReturnType<ColorPicker['pick']> => this.picker.pick(c);
+    const panel = (id: string, title: string, name: string): HTMLElement => {
+      const body = this.dock.panel(id, title, name), ic = body.parentElement?.querySelector('.fm-vec-pnl-ic');
+      if (ic) ic.innerHTML = icon(name, 14);
+      return body;
+    };
+    panel('vs-color', 'Color', 'paintColor').appendChild(new ColorPanel(this.lib).body);
+    let libP: SwatchLibraryPanel | null = null;
+    const libMenu = new SwatchLibraryMenu(this.lib, (l) => { libP?.show(l); this.dock.fold('vs-swatch-lib', false); });
+    const swP: SwatchesPanel = new SwatchesPanel(this.lib, pick, (a) => libMenu.openAt(a), () => swatchInfo(this.lib, swP.pickedIds()));
+    panel('vs-swatches', 'Swatches', 'swatchGrid').appendChild(swP.body);
+    libP = new SwatchLibraryPanel(this.lib, (a) => libMenu.openAt(a));
+    panel('vs-swatch-lib', 'Swatch Libraries', 'library').appendChild(libP.body);
+    const showPattern = (): void => this.dock.fold('vs-pattern', false);
+    const patternRun: Record<string, () => void> = {
+      'make-pattern': () => { if (!this.lib.current?.selection.size) { this.lib.notice('Select the artwork to make a pattern from.'); return; } if (this.lib.enterPatternEdit(null)) showPattern(); },
+      'pattern-done': () => { if (this.lib.exitPatternEdit(true)) toast(t('The pattern is in the Swatches panel.')); },
+      'pattern-copy': () => { if (this.lib.exitPatternEdit(true, true)) toast(t('The copy is in the Swatches panel.')); },
+      'pattern-cancel': () => { this.lib.exitPatternEdit(false); },
+    };
+    panel('vs-pattern', 'Pattern Options', 'swatchGrid').appendChild(new PatternOptionsPanel(this.lib, (c) => patternRun[c]?.()).body);
+    hostToolCommands(this.lib, { 'panel-pattern-options': showPattern });
+    panel('vs-gradient', 'Gradient', 'paintGradient').appendChild(new GradientPanel(this.lib, pick).body);
+    for (const p of panelList()) {
+      const g = this.options.build(p.options(this.lib), null);
+      setHidden(g.node, false);
+      g.node.classList.add('fm-vs-xpanel');
+      panel(`vs-${p.id}`, p.label, p.icon).appendChild(g.node);
+      let frame = 0;
+      const sync = (): void => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; for (const fn of g.sync) fn(); }); };
+      for (const k of ['doc', 'selection', 'colors', 'options', 'active'] as const) this.lib.on(k, sync);
+      for (const fn of g.sync) fn();
+    }
+    panel('vs-objects', 'Objects', 'layers').appendChild(new LayersPanel(this.lib, null).body);
+  }
+
+  private paintKind(k: string): void {
+    const e = this.lib, cur = e.activeSlot === 'fill' ? e.fillPaint : e.strokePaint;
+    if (k === 'none') e.setActivePaint(NONE);
+    else if (k === 'gradient') { e.setActivePaint(cur.type === 'gradient' ? cur : { type: 'gradient', gradient: defaultGradient() }); this.dock.fold('vs-gradient', false); }
+    else e.setActivePaint(cur.type === 'color' ? cur : solid(cur.type === 'gradient' ? cur.gradient.stops[0].color : { kind: 'rgb', r: 0, g: 0, b: 0 }));
+  }
+
+  get isOpen(): boolean { return this.id !== null; }
+
+  /** The tool rail floating in its own panel, or docked at the Stage's left edge (Window > Float Tools, Dock Tools). */
+  get toolsFloating(): boolean { return this.railDock.floating; }
+  floatTools(on: boolean): void { this.railDock.setFloating(on); }
+  get editing(): string | null { return this.id; }
+
+  /** Runs `fn` whenever the Studio opens, closes, or its selection or tool change. */
+  onChange(fn: () => void): void { this.watchers.push(fn); }
+
+  open(id: string, tool?: VecTool): void {
+    if (this.id !== id) {
+      this.unbind?.();
+      if (this.id) this.host.skip(null);
+      this.id = id;
+      this.skins.clear();
+      this.unbind = this.host.bind(this.lib, id);
+      this.host.skip(id);
+    }
+    if (tool) this.setTool(tool);
+    setHidden(this.root, false);
+    setHidden(this.stageEl, false);
+    setClass(this.wrap, 'is-vs-open', true);
+    setClass(this.wrap, 'is-vec-docked', true);
+    this.railDock.setShown(true);
+    this.startLoop();
+    this.sync();
+    this.changed();
+  }
+
+  close(): void {
+    if (!this.id) return;
+    typing.editor?.end();
+    this.stage.cancelTool();
+    this.stopFlip();
+    this.unbind?.();
+    this.unbind = null;
+    this.id = null;
+    this.host.skip(null);
+    this.skins.clear();
+    setHidden(this.root, true);
+    setHidden(this.stageEl, true);
+    setClass(this.wrap, 'is-vs-open', false);
+    setClass(this.wrap, 'is-vec-docked', false);
+    this.railDock.setShown(false);
+    cancelAnimationFrame(this.loop);
+    this.loop = 0;
+    this.changed();
+  }
+
+  setTool(tool: VecTool): void {
+    const id = TOOL_OF[tool] ?? tool;
+    if (getTool(id)) this.lib.setTool(id);
+  }
+
+  /** The Frames shape bar's view of the Studio: how many objects are picked and how many are brush strokes. */
+  state(): { shapes: number; strokes: number; point: boolean } {
+    const sel = this.lib.selected();
+    return { shapes: sel.length, strokes: sel.filter(strokeLike).length, point: false };
+  }
+
+  shapesOf(id: string): ShapeRef[] {
+    const doc = id === this.id ? this.lib.doc : this.host.docAt(id, 0);
+    if (!doc) return [];
+    const out: ShapeRef[] = [];
+    const dig = (n: VNode): void => {
+      if (n.kind === 'layer' || n.kind === 'group') { for (const c of n.children) dig(c); return; }
+      out.push({ kind: strokeLike(n) ? 'stroke' : 'path', id: n.id });
+    };
+    for (const l of doc.layers) dig(l);
+    return out;
+  }
+
+  opOnAll(id: string, op: ShapeOp): void {
+    this.open(id, 'select');
+    this.lib.selectAll();
+    this.shapeOp(op);
+  }
+
+  pickRefs(id: string, refs: ReadonlyArray<{ id: string }>): void {
+    this.open(id, 'select');
+    this.lib.select(refs.map((r) => r.id));
+  }
+
+  /** The Frames shape bar's operations, done by the library's own: Pathfinder, the clipping mask, Blend and Arrange. */
+  shapeOp(op: ShapeOp): void {
+    const e = this.lib;
+    if (!e.hasSelection) { toast(t('Pick two or more shapes first.'), 'info', { ms: 2200 }); return; }
+    const run: Record<ShapeOp, () => unknown> = {
+      union: () => e.shapeMode('add'), subtract: () => e.shapeMode('subtract'), intersect: () => e.shapeMode('intersect'), exclude: () => e.shapeMode('exclude'),
+      clip: () => e.makeClip(), blend: () => e.makeBlend(), merge: () => extras.mergeSelected(e), weld: () => extras.weldSelected(e), split: () => extras.splitSelected(e),
+      raise: () => e.arrange('bring_forward'), lower: () => e.arrange('send_backward'),
+    };
+    run[op]();
+    this.changed();
+  }
+
+  private changed(): void { for (const fn of this.watchers) fn(); }
+
+  private sync(): void {
+    if (!this.id) return;
+    const d = this.host.drawings(this.id);
+    setText(q(this.anim, '.fm-vs-readout'), d ? tf('Drawing {n} of {count}', { n: d.index + 1, count: d.count }) : t('Outside the block'));
+    setText(q(this.anim, '.fm-vs-holdn'), d ? tf('{n} fr', { n: d.hold }) : '');
+    const mo = this.fm.movie?.onion;
+    if (mo) { setValue(q<HTMLSelectElement>(this.anim, '[data-v="oback"]'), String(Math.min(5, mo.backFrames))); setValue(q<HTMLSelectElement>(this.anim, '[data-v="ofore"]'), String(Math.min(5, mo.foreFrames))); }
+    for (const [act, on] of [['onion', this.onion], ['light', this.light], ['animpts', this.host.animPoints], ['dock', this.dock.isOpen]] as const) {
+      const b = q(this.anim, `[data-act="${act}"]`);
+      setClass(b, 'is-on', on);
+      if (b.getAttribute('aria-pressed') !== String(on)) b.setAttribute('aria-pressed', String(on));
+    }
+    for (const n of Array.from(this.anim.querySelectorAll<HTMLElement>('[data-g="onion"]'))) setHidden(n, !this.onion);
+    this.queueScene();
+  }
+
+  private animClick(e: MouseEvent): void {
+    const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act, id = this.id;
+    if (!act || !id) return;
+    const h = this.host;
+    if (act === 'prev' || act === 'next') h.step(id, act === 'prev' ? -1 : 1);
+    else if (act === 'blank' || act === 'copy') h.newDrawing(act === 'copy');
+    else if (act === 'holdless' || act === 'holdmore') h.hold(id, act === 'holdless' ? -1 : 1);
+    else if (act === 'reverse') h.reverse(id);
+    else if (act === 'tween') h.inbetween(id, Number(q<HTMLSelectElement>(this.anim, '[data-v="tweens"]').value), q<HTMLSelectElement>(this.anim, '[data-v="tease"]').value);
+    else if (act === 'onion') { this.onion = !this.onion; this.skins.clear(); }
+    else if (act === 'light') this.light = !this.light;
+    else if (act === 'animpts') h.animPoints = !h.animPoints;
+    else if (act === 'unkey') h.unkey(id, this.lib.selectedIds());
+    else if (act === 'dock') this.dock.toggle();
+    else if (act === 'done') { this.close(); return; }
+    this.sync();
+  }
+
+  private queueScene(): void { this.stage.restyle(); }
+
+  /** Under the drawing: the Light Table's wash, then the onion skins of the drawings around it in the movie's colors. */
+  private underlay(g: CanvasRenderingContext2D): void {
+    const id = this.id, m = this.fm.movie;
+    if (!id || !m) return;
+    if (this.light) {
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.7; g.fillStyle = m.background; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore();
+    }
+    if (!this.onion) return;
+    const o = m.onion, cs = getComputedStyle(this.root);
+    const back = o.backColor ?? (cs.getPropertyValue('--danger').trim() || '#ef4444'), fore = o.foreColor ?? (cs.getPropertyValue('--accent-color').trim() || '#7c6cff');
+    const base = Math.max(0.1, Math.min(0.8, (o.opacity ?? 0.4) * 0.75)), tr = g.getTransform(), key = `${tr.a},${tr.b},${tr.c},${tr.d},${tr.e},${tr.f},${g.canvas.width},${g.canvas.height}`;
+    const keep = new Map<Doc, { key: string; bmp: HTMLCanvasElement }>();
+    const draw = (offset: number, color: string): void => {
+      const doc = this.host.docAt(id, offset);
+      if (!doc) return;
+      let skin = this.skins.get(doc);
+      if (!skin || skin.key !== `${key}|${color}`) {
+        const bmp = skin?.bmp ?? document.createElement('canvas');
+        bmp.width = g.canvas.width; bmp.height = g.canvas.height;
+        const c = bmp.getContext('2d');
+        if (!c) return;
+        c.setTransform(tr);
+        try { renderDocument(c, { doc, scale: tr.a, outline: false, assets: () => null, pixelRatio: 1 }); } catch { return; }
+        if (o.tint !== false) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = color; c.fillRect(0, 0, bmp.width, bmp.height); c.globalCompositeOperation = 'source-over'; }
+        skin = { key: `${key}|${color}`, bmp };
+      }
+      keep.set(doc, skin);
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = base / Math.max(1, Math.abs(offset)); g.drawImage(skin.bmp, 0, 0); g.restore();
+    };
+    for (let k = Math.min(5, o.backFrames); k >= 1; k--) draw(-k, back);
+    for (let k = Math.min(5, o.foreFrames); k >= 1; k--) draw(k, fore);
+    this.skins = keep;
+  }
+
+  private startLoop(): void {
+    const tick = (): void => {
+      if (!this.id) return;
+      this.stage.syncView();
+      this.loop = requestAnimationFrame(tick);
+    };
+    cancelAnimationFrame(this.loop);
+    this.loop = requestAnimationFrame(tick);
+  }
+
+  private startFlip(): void {
+    const id = this.id;
+    if (!id || this.flip) return;
+    const d = this.host.drawings(id);
+    if (!d || d.index === 0) return;
+    const home = d.index, back = Math.min(2, home);
+    let at = 0;
+    const go = (to: number): void => { while (at < to) { this.host.step(id, 1); at++; } while (at > to) { this.host.step(id, -1); at--; } };
+    this.flip = { home, timer: window.setInterval(() => go(at === 0 ? -back : at + 1), 160) };
+  }
+
+  private stopFlip(): void {
+    const f = this.flip, id = this.id;
+    if (!f) return;
+    window.clearInterval(f.timer);
+    this.flip = null;
+    if (!id) return;
+    for (let d = this.host.drawings(id); d && d.index < f.home; d = this.host.drawings(id)) this.host.step(id, 1);
+  }
+
+  /** The Studio's keys while it is open, ahead of the app's: the library's tool keys, exactly as in FormPath, and its own. */
+  private key(e: KeyboardEvent): void {
+    if (!this.id || e.defaultPrevented || anyDialogOpen()) return;
+    const target = e.target instanceof Element ? e.target : null;
+    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (target?.closest('.cv-timeline, .fm-timeline, .fm-tl, [data-scope="timeline"]')) return;
+    const stop = (): void => { e.preventDefault(); e.stopPropagation(); };
+    const mod = e.ctrlKey || e.metaKey, ed = typing.editor;
+    if (ed?.active && !mod) { stop(); (ed as TextEditor).take(e); return; }
+    if (e.code === 'Space' && !mod) { stop(); if (!e.repeat) this.stage.setSpace(true); return; }
+    if (this.stage.toolKeydown(e)) { stop(); return; }
+    if (mod && !e.altKey && !e.shiftKey) {
+      const k = e.key.toLowerCase();
+      if (k === 'c') { this.lib.copy(); stop(); return; }
+      if (k === 'x') { this.lib.copy(); this.lib.deleteSelection(); stop(); return; }
+      if (k === 'v') { this.lib.paste('in_place'); stop(); return; }
+      if (k === 'a') { this.lib.selectAll(); stop(); return; }
+      return;
+    }
+    if (mod) return;
+    const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (arrows[e.key] && this.lib.hasSelection) { const [dx, dy] = arrows[e.key], k = e.shiftKey ? 10 : 1; this.lib.transform([1, 0, 0, 1, dx * k, dy * k], { name: 'Nudge' }); stop(); return; }
+    if (e.key === 'Escape') { stop(); if (this.stage.busy) this.stage.cancelTool(); else this.close(); return; }
+    if (e.key === 'Enter') { stop(); this.close(); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') { if (this.lib.hasSelection) { this.lib.deleteSelection(); stop(); } return; }
+    if (e.key === 'F7' || e.key === 'F6') { this.host.newDrawing(e.key === 'F6'); stop(); return; }
+    if (e.altKey && (e.key === ',' || e.key === '.' || e.code === 'Comma' || e.code === 'Period')) { this.host.step(this.id, e.code === 'Comma' || e.key === ',' ? -1 : 1); this.sync(); stop(); return; }
+    if (e.altKey) return;
+    if (e.shiftKey && e.code === 'KeyQ') { if (!e.repeat) this.startFlip(); stop(); return; }
+    if (e.shiftKey && e.code === 'KeyX') { this.lib.swapFillStroke(); stop(); return; }
+    if (e.shiftKey && e.code === 'KeyD') { const m = this.lib.options.shapeMode; this.lib.update({ shapeMode: m === 'normal' ? 'behind' : m === 'behind' ? 'inside' : 'normal' }); stop(); return; }
+    if (!e.shiftKey && e.code === 'KeyD') { this.lib.defaultFillStroke(); stop(); return; }
+    if (e.key === ',' || e.key === '.' || e.key === '/') { this.paintKind(e.key === ',' ? 'color' : e.key === '.' ? 'gradient' : 'none'); stop(); return; }
+    if (e.repeat) return;
+    const tool = toolForCombo(comboOfTool(e));
+    if (!tool) return;
+    stop();
+    this.lib.setTool(tool.id);
+    const fit = fitOf(this.lib, tool);
+    if (!fit.ok) toast(fit.hint, 'info', { ms: 2400 });
+  }
+}

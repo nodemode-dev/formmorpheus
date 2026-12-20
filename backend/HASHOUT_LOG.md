@@ -7,6 +7,14 @@ Last updated: 2026-12-15 · the key store, providers and the Assistant, the engi
 
 ---
 
+## v0.92.0 · project format 2
+
+- refers-to: services/movies.py :: FORMAT_VERSION
+- kind: decision
+- logged: 2026-12-19
+
+- **Why:** the window keeps Vector drawings as formvector nodes from 0.92.0 and calls that project format 2 (`frontend/src/engine/types.ts` FORMAT_VERSION, the mapping in `frontend/HASHOUT_LOG.md`). The engine writes the format number into the empty movies it makes, so it moves with the window's: a movie the engine makes is the same format the window saves. An empty movie has no Vector block, so nothing else in it changes; the window still opens format 1 files and migrates them.
+
 ## v0.81.0 · the key store, providers and the Assistant, OpenCode and Ollama, the installed MCP bridge, the engine on Android
 
 - refers-to: core/form_secrets.py (new, the family's file, unchanged); core/keys.py (new) :: APP_ID, LEGACY_SERVICE, LEGACY, ready, get, put, drop, where, _move_legacy; services/comfy_bridge.py :: KEY_NAME, _key, can_store, set_key, clear_key; services/voice_remote.py :: LOCAL_ACCOUNT, ONLINE_ACCOUNT, _get_secret, _can_store, _set_secret, _delete_secret, local_settings, online_status; services/providers.py (new); routers/assistant.py (new); services/agent_extra.py (new) :: TITLES, register; services/claude_code.py :: OVERRIDES; services/agent_programs.py :: PROGRAMS, OWN_FOLDER, status, _ollama, _ollama_argv, _tab_entry, _table_key, _servers; core/config.py :: ANDROID, ANDROID_NOTE, notices_path; services/terminal.py :: open_session; services/ffmpeg.py :: find_ffmpeg; services/ffmpeg_fetch.py :: available, start; services/voice_runtime.py :: start_setup; routers/system.py :: outbox, inbox; routers/terminal.py :: open_terminal; formmorpheus_android.py (new); formmorpheus_engine.py :: mcp; requirements.txt; requirements_android.txt (new)

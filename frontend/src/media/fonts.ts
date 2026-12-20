@@ -1,5 +1,6 @@
 // Fonts that travel with the movie: every font asset is loaded into document.fonts so Text can use its family.
-import type { Movie } from '../engine/types';
+import type { VNode } from '@formai/vector/engine/types';
+import type { Content, Movie } from '../engine/types';
 import { bumpFontEpoch } from '../engine/text-layout';
 import { libraryFamilies } from '../io/fonts-library';
 import { BUNDLED_EXTRA, extraFaces, isExtraFamily, loadExtraFace, scriptFamilies } from './font-bundle';
@@ -162,11 +163,42 @@ export async function ensureTextFont(s: { font: string; weight: number; italic?:
 export function previewFont(family: string): void { if (isExtraFamily(family)) void loadExtraFace(family, 400, false); }
 
 /** Loads the faces of every Text in the movie (used before an export and on open). */
+const STYLE_WEIGHTS: Record<string, number> = { Thin: 100, 'Extra Light': 200, Light: 300, Regular: 400, Medium: 500, Semibold: 600, Bold: 700, 'Extra Bold': 800, Black: 900 };
+
+interface TextFace { font: string; weight: number; italic: boolean; size: number; text: string }
+
+/**
+ * The faces the text of a Vector drawing uses, one per font and style with the words set in it. A library text
+ * span names its style as the Studio lists it ('Bold Italic', 'Regular', or a number such as '450').
+ */
+export function vectorTextFaces(c: Content): TextFace[] {
+  if (c.kind !== 'vector' || !c.vec) return [];
+  const faces = new Map<string, TextFace>();
+  const walk = (list: readonly VNode[]): void => {
+    for (const n of list) {
+      if (n.kind === 'text') {
+        for (const s of n.spans) {
+          const key = `${s.style.font}|${s.style.style}`;
+          const have = faces.get(key);
+          if (have) { if (have.text.length < 2000) have.text += s.text; continue; }
+          const name = s.style.style.replace(/\s*Italic$/i, '').trim() || 'Regular';
+          const weight = STYLE_WEIGHTS[name] ?? (Number.parseInt(name, 10) || 400);
+          faces.set(key, { font: s.style.font, weight, italic: /Italic$/i.test(s.style.style), size: 32, text: s.text });
+        }
+      } else if ('children' in n && Array.isArray(n.children)) walk(n.children as VNode[]);
+    }
+  };
+  for (const f of c.vec.frames) walk(f.layers);
+  return [...faces.values()];
+}
+
 export async function loadTextFonts(movie: Movie): Promise<void> {
   const jobs: Promise<void>[] = [];
   const walk = (tracks: Movie['tracks']): void => {
     for (const t of tracks) for (const c of t.content) {
       if (c.kind === 'text' && c.text) jobs.push(ensureTextFont(c.text));
+      // text inside Vector drawings, so a reopened movie draws it in its own face rather than the fallback
+      for (const f of vectorTextFaces(c)) jobs.push(ensureTextFont(f));
       if (c.kind === 'group') walk(c.tracks);
     }
   };

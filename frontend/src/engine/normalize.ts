@@ -9,6 +9,8 @@ import { tidySceneFx } from './scene-fx';
 import { tidyScenes } from './scene-marks';
 import { tidyFolderFile } from './folder-ops';
 import { tidySchematicFile } from './schematic-ops';
+import { baseLayer, newVectorDoc } from './vector-doc';
+import { migrateSketch, migrateVector } from './vector-migrate';
 import './fx/index'; // registers the effect lane kinds before lanes are checked
 
 type Obj = Record<string, unknown>;
@@ -136,6 +138,7 @@ function content(c: unknown): Obj | null {
 function vectorDef(c: Obj, kind: string): void {
   if (kind !== 'vector') { delete c.vec; return; }
   const v = isObj(c.vec) ? c.vec : {};
+  if (v.v === 2) { c.vec = vectorDoc2(v); return; }
   const color = (x: unknown): string => (typeof x === 'string' && /^#[0-9a-f]{3,8}$/i.test(x) ? x : '#000000');
   const alpha = (o: Obj): void => { if (o.alpha === undefined) return; const a = num(o.alpha, 1); if (a >= 1) delete o.alpha; else o.alpha = Math.max(0, a); };
   // palette links (0.89.0): a whole number of a style; anything else falls back to the item's own color
@@ -232,7 +235,26 @@ function vectorDef(c: Obj, kind: string): void {
     return o;
   });
   if (palette.length && !seen.has(0)) palette.unshift({ n: 0, name: '', color: '#ffffff', alpha: 0 });
-  c.vec = { frames: frames.length ? frames : [{ id: 'vf-0', hold: 1, fills: [], strokes: [] }], ...(layers.length ? { layers } : {}), ...(Object.keys(base).length ? { base } : {}), ...(palette.length ? { palette } : {}) };
+  c.vec = migrateVector({ frames: frames.length ? frames : [{ id: 'vf-0', hold: 1, fills: [], strokes: [] }], ...(layers.length ? { layers } : {}), ...(Object.keys(base).length ? { base } : {}), ...(palette.length ? { palette } : {}) });
+}
+
+/** A format 2 Vector block (formvector nodes): drawings with a hold and layers, the block's swatches, patterns and styles. */
+function vectorDoc2(v: Obj): Obj {
+  const frames = arr(v.frames).filter(isObj).map((f) => {
+    fillId(f, 'vf');
+    f.hold = Math.max(1, Math.round(num(f.hold, 1)));
+    f.layers = arr(f.layers).filter((l) => isObj(l) && l.kind === 'layer' && typeof l.id === 'string' && Array.isArray(l.children));
+    if (!(f.layers as Obj[]).length) f.layers = [baseLayer()];
+    return f;
+  });
+  const fresh = newVectorDoc();
+  return {
+    v: 2,
+    frames: frames.length ? frames : fresh.frames,
+    swatches: arr(v.swatches).filter((s) => isObj(s) && typeof s.id === 'string' && isObj(s.paint)),
+    patterns: arr(v.patterns).filter((p) => isObj(p) && typeof p.id === 'string'),
+    styles: arr(v.styles).filter((s) => isObj(s) && typeof s.id === 'string' && typeof s.kind === 'string'),
+  };
 }
 
 /** A character's own fields are checked; fields a newer build added stay as they are and are written back. */
@@ -345,7 +367,8 @@ function trackList(v: unknown): Obj[] {
 export function normalizeMovie(raw: unknown): Movie {
   const m: Obj = isObj(raw) ? raw : {};
   fillId(m, 'm');
-  m.format = num(m.format, FORMAT_VERSION);
+  // every older shape is brought up to this format below, so the movie in memory is this format whatever the file was
+  m.format = FORMAT_VERSION;
   m.name = str(m.name, 'Untitled Movie');
   m.width = Math.max(1, num(m.width, 1920));
   m.height = Math.max(1, num(m.height, 1080));
@@ -393,7 +416,12 @@ export function normalizeMovie(raw: unknown): Movie {
     const strokes = arr(sk.strokes).filter(isObj).filter((s) => Array.isArray(s.pts) && (s.pts as unknown[]).length >= 3 && (s.pts as unknown[]).length % 3 === 0 && (s.pts as unknown[]).every((v) => typeof v === 'number' && Number.isFinite(v)))
       .map((s) => ({ ...s, id: str(s.id, fresh('vs')), color: str(s.color, '#111111'), size: Math.max(0.5, num(s.size, 6)) }));
     const fills = arr(sk.fills).filter(isObj).filter((f) => typeof f.d === 'string').map((f) => ({ ...f, id: str(f.id, fresh('vp')), color: str(f.color, '#111111') }));
-    const out: Obj = { id: p.id, sketch: { id: str(sk.id, fresh('vf')), hold: 1, fills, strokes }, note: str(p.note, ''), dialogue: str(p.dialogue, ''), frames: Math.max(1, Math.round(num(p.frames, 48))) };
+    const paths = arr(sk.paths).filter(isObj).filter((h) => Array.isArray(h.pts) && (h.pts as unknown[]).length > 0);
+    const sketch = Array.isArray(sk.layers)
+      ? { id: str(sk.id, fresh('vf')), hold: 1, layers: arr(sk.layers).filter((l) => isObj(l) && l.kind === 'layer' && Array.isArray(l.children)) }
+      : migrateSketch({ id: str(sk.id, fresh('vf')), hold: 1, fills, strokes, ...(paths.length ? { paths } : {}) });
+    if (!sketch.layers.length) sketch.layers = [baseLayer()];
+    const out: Obj = { id: p.id, sketch, note: str(p.note, ''), dialogue: str(p.dialogue, ''), frames: Math.max(1, Math.round(num(p.frames, 48))) };
     if (typeof p.image === 'string' && p.image) out.image = p.image;
     const snd = boardSound(p.sound);
     if (snd) out.sound = snd;

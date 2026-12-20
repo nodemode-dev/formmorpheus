@@ -23,7 +23,7 @@ def test_the_committed_notices_cover_everything_that_ships(notices):
 
 def test_every_section_has_a_licence_and_a_source(notices):
     sections = notices.parse(NOTICES.read_text(encoding="utf-8"))
-    assert {s.kind for s in sections} == {"runtime", "python", "npm", "crate", "binary"}
+    assert {s.kind for s in sections} == {"runtime", "python", "npm", "library", "crate", "binary"}
     for section in sections:
         assert section.licence and section.source, f"{section.kind} {section.name}"
         assert section.files or section.note, f"{section.kind} {section.name} has neither a text nor a note"
