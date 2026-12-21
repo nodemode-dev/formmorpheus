@@ -7,6 +7,17 @@ Last updated: 2026-12-15 · the key store, providers and the Assistant, the engi
 
 ---
 
+## v0.98.0 · the engine asks Windows nothing at its start, and answers MCP without a window
+
+- refers-to: engine_start.py :: no_wmi, prepare, check, watch_start; engine_mcp.py :: Session, serve; formmorpheus_engine.py :: app_env, mcp, main; ../setup/agents.py :: _launch
+- kind: decision
+- logged: 2026-12-21
+
+- **WMI:** Python 3.12's `platform` module asks WMI for the machine with no time limit. On a PC whose WMI never answers, the engine hung before it served and the window never opened (FormWav 2.48.5 had the report). `engine_start.prepare()` is the first call in `main()`, before any app import, and makes that question fail at once, so `platform` reads the environment instead. `watch_start` writes one log line after 30 seconds with the place the start stands at.
+- **`run mcp`:** every Form app takes the same words. `prepare()` turns `run mcp`, `mcp` and `--mcp` into the one spelling `main()` reads, and `--check` starts the server once and prints what it answered. `engine_start.py` and `engine_mcp.py` are the family's files, the same bytes in every app.
+- **No window needed:** the packaged engine used to run `setup/mcp_stdio.py`, which opened the app for `initialize`, so a client that only listed tools opened a window, and one with no display got an error. `engine_mcp` asks the running app when there is one, serves the lists from `routers/mcp.py` in its own process when there is none (no lock, nothing written to the data folder), and opens the app only for a tool call. `url()` checks that the address belongs to FormMorpheus, so another program on 9494 never gets the agent key. `mcp --headers` still prints the key's header for Claude Code.
+- `./formmorpheus run mcp` still runs `setup/mcp_stdio.py`, which starts the source copy's engine by itself.
+
 ## v0.93.0 · the recovery socket's 403s and test_guard's IPv6 host were the interpreter, not the engine
 
 - refers-to: ../setup/window_check :: main (the WebSocket library check); ../setup/test :: run_engine; ../setup/test.bat :: :engine

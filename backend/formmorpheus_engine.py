@@ -1,7 +1,11 @@
+import json
 import logging
 import os
 import sys
 from pathlib import Path
+
+import engine_mcp
+import engine_start
 
 if sys.stdin is None:
     sys.stdin = open(os.devnull, encoding="utf-8")
@@ -56,11 +60,15 @@ def free_port() -> int:
     return 0
 
 
-def serve() -> int:
+def app_env() -> None:
     bundled = os.path.join(resource_dir(), "frontend_dist")
     if os.path.isdir(bundled):
         os.environ.setdefault("FORMMORPHEUS_DIST", bundled)
     os.environ.setdefault("FORMMORPHEUS_DESKTOP", "1")
+
+
+def serve() -> int:
+    app_env()
     from app.core import config, runtime, startup
 
     try:
@@ -70,7 +78,8 @@ def serve() -> int:
         print(f"formmorpheus cannot use its data folder: {err}", file=sys.stderr)
         return 5
     startup.keep_errors(logs)
-    log = logging.getLogger("formmorpheus")
+    starting = engine_start.watch_start("formmorpheus")
+    log =logging.getLogger("formmorpheus")
     if startup.alone():
         beside = startup.app_beside(Path(sys.executable))
         if beside is not None and startup.open_app(beside):
@@ -105,6 +114,7 @@ def serve() -> int:
         os._exit(0)
 
     signal.signal(signal.SIGTERM, leave)
+    starting.set()
     try:
         server.run()
     finally:
@@ -113,28 +123,30 @@ def serve() -> int:
 
 
 def mcp(rest: list[str]) -> int:
-    """formmorpheus-engine mcp: the stdio bridge (setup/mcp_stdio.py, bundled beside the engine) in the installed app.
-    It speaks to the running app's engine, and opens the app beside this engine when none answers."""
-    import runpy
+    app_env()
+    bridge = engine_mcp.load_bridge()
+    if "--headers" in rest:
+        print(json.dumps(bridge.agent_headers()))
+        return 0
+    from app.core import startup
 
-    bridge = os.path.join(resource_dir(), "mcp_stdio.py")
-    if not os.path.isfile(bridge):
-        bridge = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "setup", "mcp_stdio.py")
-    if getattr(sys, "frozen", False):
-        from app.core import startup
+    def url() -> str:
+        base = bridge.base()
+        return base + "/mcp" if bridge.ours(base, 1) else ""
 
-        beside = startup.app_beside(Path(sys.executable))
-        if beside is not None:
-            os.environ["FORMMORPHEUS_MCP_APP"] = str(beside)
-    sys.argv = [bridge, *rest]
-    runpy.run_path(bridge, run_name="__main__")
-    return 0
+    def route():
+        from app.routers import mcp
+
+        return mcp.router
+
+    return engine_mcp.serve("FormMorpheus", route, startup, url=url, headers=bridge.agent_headers)
 
 
 def main() -> int:
+    asked = engine_start.prepare()
     if "--selfcheck" in sys.argv:
         return selfcheck()
-    if sys.argv[1:2] == ["mcp"]:
+    if asked:
         return mcp(sys.argv[2:])
     try:
         return serve()
