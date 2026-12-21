@@ -525,6 +525,7 @@ Both are effects now, with Bones: on the **Action** menu in Keyframe mode they a
 - In Perform mode, dragging a node while the movie plays records its keys, and one undo removes the take.
 - The card opens from any Timeline view. In the Sequencer it hangs on the Playhead's pill; in Channels, Graph and Schematic, where that pill is not shown, it opens on the Timeline's tab strip.
 - A bend, a skew or a posed bone draws the picture in one piece. Before 0.96.0, a strong squeeze left thin white lines along the mesh.
+- **Mesh lines** on the card draws a square grid on the picture, only where it is drawn, before the bend, so the lines follow the Warp or Distort like contour lines. The swatch beside it sets their colour, and 16, 32 or 64 sets how many cells fit across the box's longer side. The lines are part of the picture: the Stage, the preview and every export show them. Turn the button off to remove them; undo works too.
 - The **Bones** card has a **Bone color** swatch for the skeleton on the Stage, for a drawing in the same colour as the accent. **Accent** goes back to the theme's colour. The choice is kept for the next session and is never part of the movie.
 
 ## Camera
