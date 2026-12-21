@@ -18,7 +18,6 @@ SecretsError = form_secrets.SecretsError
 log = logging.getLogger("formmorpheus")
 _lock = threading.Lock()
 _moved = {"done": False}
-_listed = {"done": False}
 
 
 def _configured() -> bool:
@@ -96,14 +95,17 @@ def drop(name: str) -> None:
 
 def summary(name: str) -> tuple[bool, str]:
     """Whether a key is saved, and its last four characters, without opening the keychain."""
-    if not _listed["done"]:
-        _listed["done"] = True
-        try:
-            ready()
-            key_index.adopt()
-        except (form_secrets.SecretsError, OSError) as err:
-            log.warning("the keys saved before could not be listed: %s", err)
+    ready()
     return key_index.summary(name)
+
+
+def adopt() -> None:
+    """For Preferences: asks again for the names of the keys saved before, when the keychain refused at first."""
+    try:
+        ready()
+        key_index.adopt()
+    except (form_secrets.SecretsError, OSError) as err:
+        log.warning("the keys saved before could not be listed: %s", err)
 
 
 def where() -> dict:

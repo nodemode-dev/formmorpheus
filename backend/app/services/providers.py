@@ -164,6 +164,7 @@ def _key(pid: str) -> str | None:
 
 
 def key_views(data: dict) -> list[dict]:
+    keys.adopt()
     out = []
     for p in data["list"]:
         present, last4 = keys.summary(key_ref(p["id"]))
