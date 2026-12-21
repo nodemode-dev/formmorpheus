@@ -1137,7 +1137,7 @@ Every export is also kept in the engine's **Exports**, in the data folder, never
 
 ![The Home screen, Theater, with its list on the left and the movie library as thumbnails.](img/home-theater.webp)
 
-Theater is the name of the Home screen, where your movies are kept. The Theater button in the Timeline bar (a back chevron, named "Theater: back to your movies") takes you back to it from the movie you are working on, after saving it to the library. You can also open it with Shift+Ctrl+H or View · Theater. The left list has:
+Theater is the name of the Home screen, where your movies are kept. The Theater button in the Timeline bar (a back chevron, named "Theater: back to your movies") takes you back to it from the movie you are working on, after saving it to the library. You can also open it with Shift+Ctrl+H or View · Theater. The panel at the left can be as wide as you like: drag its edge (double-click puts the width back, and the arrow keys move it when the edge has the focus). The small arrow on the edge hides the panel, and the arrow at the window's side brings it back. Both are remembered. At its foot are Back to Movie, the library and cloud folders, Help and Preferences, and **Agents** opens the settings that connect Claude Code and the others. The panel lists:
 
 - **Start**: New movie, New flipbook, Open, and a short guide.
 - **Recent**: the movies you opened lately.
@@ -1151,7 +1151,7 @@ Theater is the name of the Home screen, where your movies are kept. The Theater 
 Open with Ctrl+, (File or Edit menu). The pages:
 
 - **General**: show Home at launch and when the last movie closes, What's New, Autosave, the settings and library folders, Add to the applications menu (only in the Linux AppImage), and Reset All Preferences.
-- **Interface**: theme (26 themes, light and dark, or match the system; FORM-DARK is the first, and new for this version along with Paper, Mist, Sage and Blossom), accent color and intensity, language, text size, interface size (75% to 150%, or your own from 50% to 200%, also in View · Interface Size), animations, notice time. Text on the accent color turns black or white, whichever reads better.
+- **Interface**: theme (the Form family's 26 themes, then 13 more looks, light and dark, or match the system; FORM-DARK is the first), accent color and intensity, language, text size, interface size (75% to 150%, or your own from 50% to 200%, also in View · Interface Size), animations, notice time. Text on the accent color turns black or white, whichever reads better.
 - **Timeline**: undo steps, scrub speed (Precise, Medium or Fast, which also sets how fast scrubbing the frame strip moves), two and three-finger tap for undo and redo, and ask before deleting.
 - **Pen and Tablet**: the test pad, the pressure curve and what the pen's eraser end and buttons do (see Pen tablets).
 - **Video Tools** (desktop only): which ffmpeg FormMorpheus uses and what it can encode, and Download ffmpeg and Remove for the family's build (see Engine formats).
@@ -1227,7 +1227,7 @@ A tool call with an argument the tool does not take, or of the wrong type, is re
 1. Start FormMorpheus: the app, or `./formmorpheus` from source. An export or an import needs the window to be open.
 2. Open Preferences and choose **Agents**. **Connect a Client** shows two ways in.
 3. A client that connects by address takes the **MCP address**, `http://127.0.0.1:<port>/mcp`. The engine listens on this computer only. The desktop app shows its own port there (it tries 9496 first). From source the engine's port is 9494, so the address is `http://127.0.0.1:9494/mcp`.
-4. A client that starts its own server takes **Standard input and output**: the command `./formmorpheus mcp` (`formmorpheus.bat mcp` on Windows), run in the FormMorpheus folder. It passes each message on to the running engine, which it finds at `FORMMORPHEUS_MCP_URL` or `FORMMORPHEUS_PORT` when you set one, and otherwise on port 9494 or 9496. When no engine answers, it starts the engine of that FormMorpheus folder once; `FORMMORPHEUS_MCP_AUTOSTART=0` turns that off. With the installed app the command is the engine program inside it with `mcp` after it (`formmorpheus-engine mcp`); when the app is not open, it opens it and waits for its engine.
+4. A client that starts its own server takes **Standard input and output**: the command `./formmorpheus run mcp` (`formmorpheus.bat run mcp` on Windows), run in the FormMorpheus folder. It passes each message on to the running engine, which it finds at `FORMMORPHEUS_MCP_URL` or `FORMMORPHEUS_PORT` when you set one, and otherwise on port 9494 or 9496. When no engine answers, it starts the engine of that FormMorpheus folder once; `FORMMORPHEUS_MCP_AUTOSTART=0` turns that off. With the installed app the command is the engine program inside it with `mcp` after it (`formmorpheus-engine mcp`); when the app is not open, it opens it and waits for its engine.
 
 `./formmorpheus agents` sets up clients for you:
 
