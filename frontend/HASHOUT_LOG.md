@@ -7,6 +7,29 @@ Last updated: 2026-12-21 · v0.98.1: Boil Start and Stop beside Line boil, Remov
 
 ---
 
+## 0.99.0 · Home's side panel stands beside the Theater, resizes and folds away
+
+- refers-to: ui/home.ts :: sidePanel, wireTop, NAV_MIN, NAV_MAX, NAV_DEFAULT, NAV_COLLAPSE; styles/theater-wall.css; styles/shell.css; app/app.ts :: agent-settings
+- kind: feature (owner's request: every app's home arranged like FormDeck's)
+- logged: 2026-12-21
+
+The Theater stays as the page's content; the arrangement around it is the family's. The panel was a drawer over the wall in Gallery and a fixed 232 px column in Library; it is now one column in both, 180 to 420 px, dragged or moved with the keys, hidden under 120 px or by the arrow on the seam. Order: Start, Recent, Movies, Exports, Recently Deleted; Create; Agents; at the foot Back to Movie, the library and cloud folders, Help, Preferences. Width and state are read in the constructor, while Home is still hidden, so its first frame is right. Keys: `formmorpheus.homeNav`, `formmorpheus.homeNavHidden`; `formmorpheus.theaterNav` is no longer read. Under 720 px the drawer and its button remain, since the panel holds commands the row of pages does not. Removed comments: "The Theater as a poster wall (G06, G17, FV-208): a gradient ground, a top bar with the wordmark and the sidebar toggle on the left and Select and + on the right, 16:9 borderless posters with the name centred under each, the filter, sort and view controls in a quiet row behind the ... button"; "Library layout: the tools row shows, cards are 4:3 with kind and age, as a file manager lays them out". The wordmark shows only while the panel is hidden, since the panel has the brand.
+
+## 0.99.0 · the agent dock's tour shows once
+
+- refers-to: dock-tour.ts :: DockTour; dock-adapter.ts :: dockTourStore, strings.tourClose; app/app.ts :: firstRun, settings.dockTour; ui/settings-dialog.ts :: Agent Dock group
+- kind: fix (owner's request)
+- logged: 2026-12-21
+
+`src/dock/` changes only as a whole new version, so this stands beside it. The module sets its own `seen` mark in localStorage on Skip, Esc and Done, not when the dock is closed half way, and that storage goes with the engine's port. `DockTour` watches the tour's card: whenever it goes away the flag is saved in the engine's settings, and the module's mark is taken out of localStorage. A mark left by an earlier version is moved the same way. `firstRun` asks it last, after Home and dialogs. If the engine cannot be asked, the tour waits for the next opening. "Show agent dock tour again" clears the flag, then starts the tour at once when the dock is open.
+
+## 0.99.0 · all 26 family themes, the gear last in the title bar, arrow keys in Preferences
+
+- refers-to: ui/themes.ts :: THEMES, FIRST_OWN_LOOK, themeSwatchesHtml; index.html :: PROFILES; ui/titlebar-tools.ts; ui/settings-dialog.ts :: open, close, expandGears, the rail's keydown; styles/dialogs.css :: nm-theme-more
+- kind: feature
+- logged: 2026-12-21
+
+Graphite, Dusk, Fjord, Aurora and Cocoa are new here, and the eight that were kept only for people who had chosen them are offered again; this replaces the rule of exactly 26 per app. FormMorpheus's own 13 looks follow under More looks. Swatches have their theme's border colour, so High Contrast and FORM-DARK can be told from a black page. The gear is the last button of the title bar, after the light and search buttons, as in FormDeck. Up and Down move through the tabs of Preferences; Home, End and the sideways arrows were there. Theater layout's note no longer says that Library adds the sidebar. Every new string is in `ui/i18n/fm99/` for the 27 languages.
 ## 0.98.1 · Boil Start and Boil Stop where Line boil is, and two Style Palette buttons
 
 - refers-to: ui/vec-studio/style-panel.ts :: studioStylePanel, boilRow; ui/vec-studio/studio.ts :: panels, boilWas, the fm-vs-boil group; engine/vector-boil.ts :: anyBoils; styles/vec-studio-layout.css :: .fm-vs-boil; ui/i18n/fm981/*
