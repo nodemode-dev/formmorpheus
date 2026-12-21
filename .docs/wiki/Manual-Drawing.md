@@ -38,6 +38,8 @@ Add one with Content, **Vector Drawing**, or the Brush in the Frames tools colum
 
 **Stamp settings**, after Moho's Stroke Brushes: Stamp size, Size variation and Variation scale, Spacing, Follow the line, Scatter, Angle jitter, Angle drift, Hue drift, Brightness drift, Pressure sets opacity, Merge overlaps, One shape per stamp, Random order, and Line boil with Boil every (frames), which moves the stamps every few frames. A custom style on a fill (Apply to Fill) covers the shape with its stamps.
 
+**Line boil on the Timeline (v0.98.0).** The boil plays in the open Vector Studio. **Boil Start** in the animation bar sets a key at the Playhead that keeps the whole Style Palette as it is now; the drawing boils with that look until the next key. **Boil Stop** holds it still. Change the palette and press Boil Start further along for a different boil. All keys sit on one **Line boil** channel of the drawing: a filled square is a Start, a hollow one a Stop.
+
 **The color picker (v0.89.0).** Every color swatch outside the Vector Studio opens the app's own picker: **Wheel**, **Field** and **Sliders**, alpha, Hex, an eyedropper, **Recent colors** and **Saved colors**. On Linux it replaces the desktop's color dialog.
 
 Fixed in v0.87.1: a Fill (K) inside shapes drawn with the Line tool now reaches every corner (issue #99), and with Large gaps a thin area between two lines fills.

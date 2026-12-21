@@ -281,7 +281,13 @@ The custom styles of the Style Palette are these kinds; a style's settings show 
   - **Hue drift** and **Brightness drift** (each stamp's color moves from the line's), and **Pressure sets opacity**.
   - **Merge overlaps**: on, see-through stamps blend into one shape; off, each darkens where it crosses another.
   - **One shape per stamp** and **Random order**, for a stamp of several shapes.
-  - **Line boil** and **Boil every (frames)**: the stamps move every few frames, as a hand-drawn line boils. Without it a stamp stays put from frame to frame.
+  - **Line boil** and **Boil every (frames)**: the stamps move every few frames, as a hand-drawn line boils. Without it a stamp stays put from frame to frame. The boil plays in the open Vector Studio too, and a change to the Style Palette shows while the movie plays.
+- **Boil Start** and **Boil Stop**, in the animation bar beside Animate Points, time the boil on the Timeline.
+  - **Boil Start** sets a key at the Playhead that keeps the whole Style Palette as it is now, every setting of every style. The drawing boils with that look until the next key. The styles with **Line boil** ticked boil; when none is ticked, every style with stamps does.
+  - **Boil Stop** sets a key where the boil stops. The look stays, still. Before the first key nothing boils.
+  - Change the palette, move the Playhead and press Boil Start again for a different boil from there. Pressing it on a Start key replaces the look that key keeps.
+  - All of them sit on one **Line boil** channel of the drawing: a filled square is a Start, a hollow one a Stop. Keys move, copy, paste and delete like any others, and a Start takes its look along.
+  - With the Playhead on a keyed stretch the canvas shows what the key keeps. While you change the palette it shows the palette you are editing; the change is kept for the Timeline when you press Boil Start.
 
 What each item takes: a brush line takes every kind (a fill kind paints its body, a brush reshapes it, a custom style stamps along it). A fill takes the fill kinds, and a custom style covers it with stamps in its color (**Apply to Fill**); with a brush style it paints the style's plain color. A path's line takes a color or a gradient, and a brush or stamp style draws it as an even brush line along the path; a path's fill takes every fill kind. Styles look the same on the Stage, in PNG and video exports and in Drawing as SVG.
 
