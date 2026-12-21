@@ -4,7 +4,7 @@
 import type { Content, Ease, Key, KeyKind, KeyLane } from './types';
 import { boilSeed } from '../paint/boil';
 import { pathAt, type Pt } from './path';
-import { DISTORT_IDS, WARP_DEFAULT, WARP_MAX, WARP_MIN, laneBox, warpId } from './warp-draw';
+import { DISTORT_IDS, WARP_DEFAULT, WARP_MAX, WARP_MIN, laneBox, meshLinesOf, warpId, type MeshLines } from './warp-draw';
 import { SHAPE_CHANNELS, relevantChannels, shapeBase } from './shape';
 
 export interface ChannelSpec {
@@ -602,6 +602,8 @@ export interface Animated {
   bilinear?: boolean;
   /** Warp / Distort lane option: how the flat picture is resampled (absent: smooth, the default). */
   resample?: 'nearest' | 'high';
+  /** Warp / Distort lane option Mesh lines: a square grid over the lane's box, drawn on the picture before it is bent, so it follows the bend. */
+  lines?: MeshLines;
   /** The box (content-space px) the Warp mesh or the Distort corners cover, from the lane; absent: the content's whole rectangle (warp-draw.ts contentRect). */
   wbox?: { x: number; y: number; w: number; h: number };
   /** Bone rotations by bone id (degrees from rest) when the content has a rig and any bone is turned, else null. */
@@ -702,12 +704,14 @@ function animateRaw(c: Content, local: number): Animated {
             if (dx[r * n + k] || dy[r * n + k]) moved = true;
           }
         }
-        if (moved) { a.warp = rows === n ? { n, dx, dy } : { n, rows, dx, dy }; if (lane.options.bilinear === true) a.bilinear = true; const rs = lane.options.resample; if (rs === 'nearest' || rs === 'high') a.resample = rs; const b = laneBox(lane); if (b) a.wbox = b; }
+        const wl = meshLinesOf(lane);
+        if (moved || wl) { a.warp = rows === n ? { n, dx, dy } : { n, rows, dx, dy }; if (lane.options.bilinear === true) a.bilinear = true; const rs = lane.options.resample; if (rs === 'nearest' || rs === 'high') a.resample = rs; const b = laneBox(lane); if (b) a.wbox = b; if (wl) a.lines = wl; }
         break;
       }
       case 'distort': {
         const o = DISTORT_IDS.map((id) => chv(lane, id, local, 0));
-        if (o.some((v) => v !== 0)) { a.distort = o; if (lane.options.bilinear === true) a.bilinear = true; const rs = lane.options.resample; if (rs === 'nearest' || rs === 'high') a.resample = rs; const b = laneBox(lane); if (b) a.wbox = b; else delete a.wbox; }
+        const dl = meshLinesOf(lane);
+        if (o.some((v) => v !== 0) || dl) { a.distort = o; if (lane.options.bilinear === true) a.bilinear = true; const rs = lane.options.resample; if (rs === 'nearest' || rs === 'high') a.resample = rs; const b = laneBox(lane); if (b) a.wbox = b; else delete a.wbox; if (dl) a.lines = dl; }
         break;
       }
       case 'bones': {
