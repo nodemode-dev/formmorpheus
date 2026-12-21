@@ -2,6 +2,14 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.96.0 · 2026-12-21
+
+Fixes for two more reports from the tester.
+
+- **Warp and Distort from every Timeline view.** Add Effect, the right-click menus and the Build panel's Layer FX open their card and Stage handles in Channels, Graph and Schematic too. There the card opens on the Timeline's tab strip, since the Sequencer's Playhead pill is not shown.
+- **No white lines.** A warped, distorted or posed picture draws in one piece; a strong squeeze left thin white lines along the mesh before.
+- **Bone color.** The Bones card has a swatch for the skeleton's colour on the Stage, for drawings in the accent's colour. Accent goes back to the theme's. It is kept for the next session and is not part of the movie.
+
 ## 0.95.0 · 2026-12-21
 
 Fixes for the five reports from the 0.94.0 testing round.
