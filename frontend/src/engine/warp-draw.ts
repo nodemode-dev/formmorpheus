@@ -382,8 +382,18 @@ function drawTris(ctx: Ctx, src: CanvasImageSource, t: Float32Array, view: WarpV
     };
     const m0 = miter(n20x, n20y, g20, n01x, n01y, g01), m1 = miter(n01x, n01y, g01, n12x, n12y, g12), m2 = miter(n12x, n12y, g12, n20x, n20y, g20);
     const g0x = d0x + m0[0], g0y = d0y + m0[1], g1x = d1x + m1[0], g1y = d1y + m1[1], g2x = d2x + m2[0], g2y = d2y + m2[1];
-    const minX = Math.max(0, Math.floor(Math.min(s0x, s1x, s2x) - 1)), minY = Math.max(0, Math.floor(Math.min(s0y, s1y, s2y) - 1));
-    const maxX = Math.ceil(Math.max(s0x, s1x, s2x) + 1), maxY = Math.ceil(Math.max(s0y, s1y, s2y) + 1);
+    // the source rectangle covers the grown triangle mapped back, not only the triangle: where the mesh squeezes the
+    // picture a grown pixel reaches several source pixels, and with 'copy' an unsampled strip would write transparent
+    // over the neighbour, a white hairline along every shared edge
+    const inv = A * D - B * C;
+    const ux = (gx: number, gy: number): number => (D * (gx - E) - C * (gy - F)) / inv;
+    const uy = (gx: number, gy: number): number => (A * (gy - F) - B * (gx - E)) / inv;
+    const lo = (a: number, b: number): number => Math.max(a - 64, Math.min(a, b)), hi = (a: number, b: number): number => Math.min(a + 64, Math.max(a, b));
+    const sx0 = Math.min(s0x, s1x, s2x), sy0 = Math.min(s0y, s1y, s2y), sx1 = Math.max(s0x, s1x, s2x), sy1 = Math.max(s0y, s1y, s2y);
+    const gxs = Math.abs(inv) > 1e-12 ? [ux(g0x, g0y), ux(g1x, g1y), ux(g2x, g2y)] : [sx0, sx1];
+    const gys = Math.abs(inv) > 1e-12 ? [uy(g0x, g0y), uy(g1x, g1y), uy(g2x, g2y)] : [sy0, sy1];
+    const minX = Math.max(0, Math.floor(lo(sx0, Math.min(...gxs)) - 1)), minY = Math.max(0, Math.floor(lo(sy0, Math.min(...gys)) - 1));
+    const maxX = Math.ceil(hi(sx1, Math.max(...gxs)) + 1), maxY = Math.ceil(hi(sy1, Math.max(...gys)) + 1);
     ctx.save();
     if (copy) ctx.setTransform(1, 0, 0, 1, -ox, -oy);
     ctx.beginPath();
