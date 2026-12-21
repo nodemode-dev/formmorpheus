@@ -79,7 +79,7 @@ def serve() -> int:
         return 5
     startup.keep_errors(logs)
     starting = engine_start.watch_start("formmorpheus")
-    log =logging.getLogger("formmorpheus")
+    log = logging.getLogger("formmorpheus")
     if startup.alone():
         beside = startup.app_beside(Path(sys.executable))
         if beside is not None and startup.open_app(beside):
