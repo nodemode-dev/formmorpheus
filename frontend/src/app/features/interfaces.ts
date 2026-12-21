@@ -313,7 +313,13 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     };
     for (const b of Array.from(shapeBar.querySelectorAll<HTMLButtonElement>('[data-op]'))) {
       const op = b.dataset.op ?? '';
-      if (op === 'edit') { setHidden(b, editing || picked?.kind !== 'vector'); continue; }
+      if (op === 'edit') {
+        setHidden(b, editing || picked?.kind !== 'vector');
+        const why = picked?.kind === 'vector' ? ed.blocked(picked.id) : null;
+        if (b.disabled !== !!why) b.disabled = !!why;
+        setTitle(b, why ?? '');
+        continue;
+      }
       const off = !on[op];
       if (b.disabled !== off) b.disabled = off;
     }
@@ -598,7 +604,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => commands.run('enter-content'),
     },
     {
-      id: 'frames-edit-drawing', label: 'Edit Drawing', enabled: () => engine.selected[0]?.kind === 'vector' && !groupCtx.picked, group: 'Animate',
+      id: 'frames-edit-drawing', label: 'Edit Drawing', enabled: () => engine.selected[0]?.kind === 'vector' && !groupCtx.picked && !vector.editor.blocked(engine.selected[0].id), group: 'Animate',
       run: () => { const c = engine.selected[0]; if (c) vector.editor.open(c.id, 'select'); },
     },
     {

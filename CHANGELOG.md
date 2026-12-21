@@ -2,6 +2,17 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.95.0 · 2026-12-21
+
+Fixes for the five reports from the 0.94.0 testing round.
+
+- **Clipping masks work as in Rive.** The bottom object clips the objects above it: they show only inside it, over its fill and under its stroke. Ctrl+7, the canvas menu, the shape bar's Clip and the Objects panel's clipping mask button all make the same clip now.
+- **Release gives everything back.** The clipping object keeps its own fill and stroke, so after Alt+Ctrl+7 it shows again. Before, Ctrl+7 took its paint away and it stayed invisible after Release. A clip made in 0.94.0 or earlier keeps its old look.
+- **Canvas Only leaves the drawing panels alone.** The Vector Studio's drawing panels stay open or closed as you left them when you switch to Canvas Only, Default or a saved workspace; their own button opens and closes them.
+- **Close Movie closes the Vector Studio.** Ctrl+W with a drawing open, then a new movie, no longer brings back the old drawing's objects in an open Studio.
+- **Hidden and locked layers.** A vector drawing on a layer hidden or locked in Layers & Properties does not open: Edit Drawing and Edit Objects are greyed out, and a double-click tells you to show or unlock the layer. Hiding or locking the layer of an open drawing closes the Studio.
+- formvector 0.3.5.
+
 ## 0.94.0 · 2026-12-20
 
 Fixes for every report from the 0.93.0 testing round, one Objects panel for vector drawings, the Style Palette, and a Canvas Only workspace.

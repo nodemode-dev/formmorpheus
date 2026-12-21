@@ -1,7 +1,8 @@
 // Window, Workspace (0.94.0): Default, Canvas Only and the person's own saved layouts. A layout is which of the big
-// areas show (the Timeline and its divider, the Build panel, the right column, the Vector Studio's panel column),
-// whether the Studio's tools float, and where the divider between the Stage and the Timeline sits. Canvas Only (Tab
-// on the Stage) gives the Stage the whole window but the tools; Tab again brings back what was there before.
+// areas show (the Timeline and its divider, the Build panel, the right column), whether the Studio's tools float, and
+// where the divider between the Stage and the Timeline sits. Canvas Only (Tab on the Stage) gives the Stage the whole
+// window but the tools; Tab again brings back what was there before. The Vector Studio's drawing panels are not part of
+// a layout (0.95.0): they stay open or closed as the person left them.
 import type { FeatureKit } from '../feature-kit';
 import type { MenuItem } from '../../ui/menu';
 import type { VecStudio } from '../../ui/vec-studio/studio';
@@ -11,13 +12,13 @@ import { t } from '../../ui/i18n';
 import { toast } from '../../ui/toast';
 import '../../styles/workspaces.css';
 
-interface Layout { canvas: boolean; build: boolean; dock: boolean; studio: boolean; tools?: boolean; share?: string }
+interface Layout { canvas: boolean; build: boolean; dock: boolean; tools?: boolean; share?: string }
 interface Saved extends Layout { id: string; name: string }
 
 const STORE = 'formmorpheus.workspaces';
 const CURRENT = 'formmorpheus.workspace';
-const DEFAULT: Layout = { canvas: false, build: true, dock: true, studio: true, share: '' };
-const CANVAS: Layout = { canvas: true, build: false, dock: false, studio: false };
+const DEFAULT: Layout = { canvas: false, build: true, dock: true, share: '' };
+const CANVAS: Layout = { canvas: true, build: false, dock: false };
 
 const read = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k: string, v: string): void => { try { localStorage.setItem(k, v); } catch { /* this session only */ } };
@@ -40,14 +41,13 @@ export function installWorkspaces(kit: FeatureKit, studio: VecStudio): void {
   let before: Layout | null = null, beforeId = 'default';
   const on = (id: string): boolean => !!commands.get(id)?.checked?.();
   const capture = (): Layout => ({
-    canvas: main.classList.contains('is-canvas'), build: on('build-panel'), dock: on('studio-panels'), studio: studio.panelsOpen,
+    canvas: main.classList.contains('is-canvas'), build: on('build-panel'), dock: on('studio-panels'),
     tools: studio.toolsFloating, share: document.documentElement.style.getPropertyValue('--fm-stage-share') || undefined,
   });
   const apply = (l: Layout): void => {
     setClass(main, 'is-canvas', l.canvas);
     if (on('build-panel') !== l.build) commands.run('build-panel');
     if (commands.get('studio-panels')?.enabled?.() !== false && on('studio-panels') !== l.dock) commands.run('studio-panels');
-    studio.showPanels(l.studio);
     if (l.tools !== undefined && studio.toolsFloating !== l.tools) studio.floatTools(l.tools);
     if (l.share) document.documentElement.style.setProperty('--fm-stage-share', l.share);
     else if (l.share === '') document.documentElement.style.removeProperty('--fm-stage-share');
@@ -67,12 +67,12 @@ export function installWorkspaces(kit: FeatureKit, studio: VecStudio): void {
   commands.add(
     {
       id: 'workspace-default', label: 'Default', group: 'Window', checked: () => current === 'default',
-      description: 'Shows the Timeline, the Build panel, the right column and the Vector Studio\'s panels as the app starts.',
+      description: 'Shows the Timeline, the Build panel and the right column as the app starts.',
       run: () => choose('default', DEFAULT),
     },
     {
       id: 'workspace-canvas', label: 'Canvas Only', keys: ['Tab'], group: 'Window', checked: () => current === 'canvas',
-      description: 'Gives the Stage the whole window: the Timeline, the Build panel and the right column go away, and the Vector Studio\'s panels sit on its thin icon column as popups. Again, or Tab, brings back what was there.',
+      description: 'Gives the Stage the whole window: the Timeline, the Build panel and the right column go away. The Vector Studio\'s drawing panels stay as they are. Again, or Tab, brings back what was there.',
       run: () => { if (current === 'canvas') choose(before ? beforeId : 'default', before ?? DEFAULT); else choose('canvas', CANVAS); },
     },
     {

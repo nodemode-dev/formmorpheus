@@ -2,6 +2,7 @@ import { Engine as VEngine, extras, getTool, kindsOf, type Doc, type Mat, type T
 import { defaultGradient, solid, NONE } from '@formai/vector/engine/paint';
 import { renderDocument } from '@formai/vector/engine/render';
 import type { Engine } from '../../engine/engine';
+import { findContent, rootTrackOf } from '../../engine/transform';
 import type { View } from '../../engine/render';
 import { formatKeys } from '../commands';
 import { anyDialogOpen } from '../dialogs';
@@ -83,6 +84,7 @@ export class VecStudio {
   private readonly picker = new ColorPicker();
   private readonly watchers: Array<() => void> = [];
   private id: string | null = null;
+  private movieId: string | null = null;
   private unbind: (() => void) | null = null;
   private loop = 0;
   private onion = true;
@@ -95,6 +97,7 @@ export class VecStudio {
     const space = stageRoot.querySelector<HTMLElement>('.fm-stage-space') ?? stageRoot;
     movieHistory.undo = () => fm.undo();
     movieHistory.redo = () => fm.redo();
+    this.lib.clipStyle = 'under';
     this.stageEl = el('<div class="fm-vs-stage cv-kit cv-kit-stage" hidden></div>');
     space.appendChild(this.stageEl);
     this.root = el(`<div class="fm-vs cv-kit" hidden>
@@ -171,6 +174,7 @@ export class VecStudio {
     window.addEventListener('keydown', (e) => this.key(e), true);
     window.addEventListener('keyup', (e) => { if (e.code === 'Space') this.stage.setSpace(false); if (e.key.toLowerCase() === 'q') this.stopFlip(); });
     window.addEventListener('blur', () => { this.stage.setSpace(false); this.stopFlip(); });
+    for (const ev of ['movie', 'projects'] as const) fm.on(ev, () => this.follow());
     for (const ev of ['movie', 'time', 'selection', 'projects'] as const) fm.on(ev, () => this.sync());
     for (const k of ['tool', 'selection', 'doc'] as const) this.lib.on(k, () => this.changed());
     this.lib.on('doc', () => loadFaces(this.lib.doc));
@@ -302,9 +306,6 @@ export class VecStudio {
   }
 
   /** The tool rail floating in its own panel, or docked at the Stage's left edge (Window > Float Tools, Dock Tools). */
-  /** Whether the Studio's panel column is open; closed, its panels sit on the thin icon column and open as popups. */
-  get panelsOpen(): boolean { return this.dock.isOpen; }
-  showPanels(on: boolean): void { if (this.dock.isOpen !== on) this.dock.toggle(on); }
   get toolsFloating(): boolean { return this.railDock.floating; }
   floatTools(on: boolean): void { this.railDock.setFloating(on); }
   get editing(): string | null { return this.id; }
@@ -312,7 +313,29 @@ export class VecStudio {
   /** Runs `fn` whenever the Studio opens, closes, or its selection or tool change. */
   onChange(fn: () => void): void { this.watchers.push(fn); }
 
+  /** Why the drawing cannot be edited now: its layer in the Layers panel is hidden or locked. Null when it can. */
+  blocked(id: string): string | null {
+    const m = this.fm.movie, layer = m ? rootTrackOf(m, id) : null;
+    if (!layer) return null;
+    if (layer.hidden) return tf('{name} is hidden. Show the layer to edit its drawing.', { name: layer.name });
+    if (layer.locked) return tf('{name} is locked. Unlock the layer to edit its drawing.', { name: layer.name });
+    return null;
+  }
+
+  /** The Studio belongs to one movie's drawing: it closes when that movie closes or another opens, when the drawing is
+   *  gone, and when the drawing's layer is hidden or locked. */
+  private follow(): void {
+    if (!this.id) return;
+    const m = this.fm.movie;
+    if (!m || m.id !== this.movieId || findContent(m, this.id)?.kind !== 'vector') { this.close(); return; }
+    const why = this.blocked(this.id);
+    if (why) { this.close(); toast(why, 'info', { ms: 2600 }); }
+  }
+
   open(id: string, tool?: VecTool): void {
+    const why = this.blocked(id);
+    if (why) { toast(why, 'info', { ms: 2600 }); return; }
+    this.movieId = this.fm.movie?.id ?? null;
     if (this.id !== id) {
       this.unbind?.();
       if (this.id) this.host.skip(null);
