@@ -345,9 +345,12 @@ export class TimelineView {
       // the block's row and the Playhead come into view and the pill is placed now, so the card opens on it
       this.revealSelected();
       this.draw();
-      if (this.keyPill.hidden) { this.engine.notice('Show the Timeline with the Playhead on the block to set this effect.'); return; }
-      if (d.add) this.actionMenu.openFor(this.keyPill, d.kind);
-      else this.actionMenu.editKey(this.keyPill, d.kind);
+      // Channels, Graph and Schematic hide the Sequencer and its pill: the card opens on the tab strip on screen instead
+      const anchor = !this.keyPill.hidden && this.keyPill.offsetParent ? this.keyPill
+        : [...document.querySelectorAll<HTMLElement>('.fm-tlx-tabs')].find((s) => s.offsetParent) ?? null;
+      if (!anchor) { this.engine.notice('Show the Timeline with the Playhead on the block to set this effect.'); return; }
+      if (d.add) this.actionMenu.openFor(anchor, d.kind);
+      else this.actionMenu.editKey(anchor, d.kind);
     });
     perform.onChange(() => this.schedule());
     // the pill sits on the key at the Playhead: a right-click on it opens that key's menu
@@ -1306,7 +1309,7 @@ export class TimelineView {
     const spot = this.keySpot(m);
     if (!spot || spot.x < 0 || spot.x > this.width || spot.y < -20 || spot.y > this.height + 20) {
       setHidden(this.keyPill, true);
-      this.actionMenu.hide();
+      this.actionMenu.hideOn(this.keyPill);
       return;
     }
     const local = this.engine.frame - spot.c.start;

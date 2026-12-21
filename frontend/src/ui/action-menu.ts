@@ -207,6 +207,9 @@ export class ActionMenu {
 
   hide(): void { this.pop.hide(); }
 
+  /** Closes the menu only when it hangs on `anchor`: a card opened on the tab strip outlives the Sequencer's pill. */
+  hideOn(anchor: HTMLElement): void { if (this.anchor === anchor) this.pop.hide(); }
+
   /** Open the Action menu on the Playhead pill. */
   open(anchor: HTMLElement): void {
     const t = targetOf(this.engine);
