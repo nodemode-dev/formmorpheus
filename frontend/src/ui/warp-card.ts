@@ -4,7 +4,8 @@ import type { Engine } from '../engine/engine';
 import * as keyOps from '../engine/key-ops';
 import * as ops from '../engine/ops';
 import { evalLane, laneChannels, laneOf, warpRows, warpSize } from '../engine/keys';
-import { DISTORT_IDS, WARP_MAX, WARP_MIN, warpId } from '../engine/warp-draw';
+import { DISTORT_IDS, MESH_LINES_DEFAULT, WARP_MAX, WARP_MIN, meshLinesOf, warpId } from '../engine/warp-draw';
+import { colourSwatch, type ColourSwatch } from './colour/swatch';
 import type { Content, KeyLane } from '../engine/types';
 import { el, setClass, setText, setValue } from './dom';
 
@@ -27,6 +28,9 @@ export class WarpCard {
   private readonly fy = document.createElement('input');
   private bilinear!: HTMLButtonElement;
   private readonly quality = new Map<string, HTMLButtonElement>();
+  private linesBtn!: HTMLButtonElement;
+  private lineColor!: ColourSwatch;
+  private readonly lineCounts = new Map<number, HTMLButtonElement>();
   private last: { c: Content; lane: KeyLane | null } | null = null;
 
   constructor(private readonly engine: Engine, private readonly kind: WarpKind, private readonly onDone: () => void) {
@@ -93,6 +97,24 @@ export class WarpCard {
       qs.appendChild(b);
     }
     this.root.append(ql, qs);
+    // Mesh lines: a grid drawn on the picture before the bend, so it shows the bend as contour lines
+    const ml = el('<div class="fm-wc-lines"></div>');
+    const mlOn = el<HTMLButtonElement>('<button class="fm-wc-btn fm-wc-toggle" type="button" aria-pressed="false"></button>');
+    setText(mlOn, 'Mesh lines');
+    mlOn.title = 'Lines on the picture that follow the bend, on the Stage and in exports';
+    mlOn.addEventListener('click', () => this.setLines(this.last?.lane?.options.lines ? null : this.lineColor.value));
+    this.linesBtn = mlOn;
+    this.lineColor = colourSwatch({ value: '#ffffff', label: 'Mesh line color', onChange: (v) => this.setLines(v.slice(0, 7)) });
+    ml.append(mlOn, this.lineColor.el);
+    const ds = el('<div class="fm-kc-seg" role="group" aria-label="Mesh line count"></div>');
+    for (const n of [16, MESH_LINES_DEFAULT, 64]) {
+      const b = el<HTMLButtonElement>('<button class="fm-kc-segbtn" type="button"></button>');
+      setText(b, String(n));
+      b.addEventListener('click', () => this.setLineCount(n));
+      this.lineCounts.set(n, b);
+      ds.appendChild(b);
+    }
+    this.root.append(ml, ds);
     const actions = el('<div class="fm-wc-actions"></div>');
     const reset = el<HTMLButtonElement>('<button class="fm-wc-btn" type="button"></button>');
     const done = el<HTMLButtonElement>('<button class="fm-wc-btn" type="button"></button>');
@@ -116,7 +138,26 @@ export class WarpCard {
     this.bilinear.setAttribute('aria-pressed', String(lane?.options.bilinear === true));
     const rs = lane?.options.resample === 'nearest' || lane?.options.resample === 'high' ? lane.options.resample : 'smooth';
     for (const [id, b] of this.quality) setClass(b, 'is-active', id === rs);
+    const ml = meshLinesOf(lane);
+    setClass(this.linesBtn, 'is-active', !!ml);
+    this.linesBtn.setAttribute('aria-pressed', String(!!ml));
+    if (ml && this.lineColor.value.slice(0, 7) !== ml.color) this.lineColor.set(ml.color, true);
+    for (const [n, b] of this.lineCounts) { setClass(b, 'is-active', !!ml && n === ml.count); b.disabled = !ml; }
     this.fill();
+  }
+
+  /** Mesh lines on in `color`, or off with null; one undo step. */
+  private setLines(color: string | null): void {
+    const t = this.target();
+    if (!t || !laneOf(t.c, this.kind)) return;
+    this.engine.run('Mesh lines', (m) => ops.updateContent(m, t.c.id, (cc) => (color ? keyOps.setLaneOption(cc, this.kind, 'lines', color) : keyOps.clearLaneOption(cc, this.kind, 'lines'))));
+  }
+
+  /** The default count leaves no field in the file. */
+  private setLineCount(n: number): void {
+    const t = this.target();
+    if (!t || !laneOf(t.c, this.kind)) return;
+    this.engine.run('Mesh lines', (m) => ops.updateContent(m, t.c.id, (cc) => (n === MESH_LINES_DEFAULT ? keyOps.clearLaneOption(cc, this.kind, 'lineCount') : keyOps.setLaneOption(cc, this.kind, 'lineCount', n))));
   }
 
   /** Smooth is the default and leaves no field in the file; the other two are written on the lane. */

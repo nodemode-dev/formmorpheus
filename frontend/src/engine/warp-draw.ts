@@ -22,6 +22,19 @@ export function warpActive(a: Animated): boolean {
   return !!a.warp || !!a.distort;
 }
 
+/** Mesh lines on a Warp or Distort: their colour ('#rrggbb') and how many cells fit across the box's longer side. */
+export interface MeshLines { color: string; count: number }
+
+export const MESH_LINES_DEFAULT = 32;
+
+/** A lane's Mesh lines (options `lines`, the colour, and `lineCount`), or null when they are off. */
+export function meshLinesOf(lane: { options: Record<string, string | number | boolean> } | null | undefined): MeshLines | null {
+  const c = lane?.options.lines;
+  if (typeof c !== 'string' || !/^#[0-9a-f]{6}$/i.test(c)) return null;
+  const n = lane?.options.lineCount;
+  return { color: c, count: typeof n === 'number' && n >= 4 && n <= 128 ? Math.round(n) : MESH_LINES_DEFAULT };
+}
+
 /** The box a Warp or Distort lane was made on (options bx, by, bw, bh, content-space px); null for an older lane, which covers the whole rectangle. */
 export function laneBox(lane: { options: Record<string, string | number | boolean> } | null | undefined): Rect | null {
   const o = lane?.options;
@@ -278,7 +291,38 @@ export interface WarpView { scale: number; ox: number; oy: number; srcScale?: nu
  * onto `ctx`. Each triangle is clipped a half pixel wider than itself so neighbours do not leave hairlines.
  */
 export function drawWarped(ctx: Ctx, src: CanvasImageSource, a: Animated, view: WarpView, w: number, h: number, rect?: Rect): void {
-  drawTriangles(ctx, src, warpQuads(a, w, h, rect), a.resample && !view.resample ? { ...view, resample: a.resample } : view);
+  const lined = a.lines ? withMeshLines(src, a, view.srcScale ?? view.scale, rect ?? { x: 0, y: 0, w, h }) : src;
+  drawTriangles(ctx, lined, warpQuads(a, w, h, rect), a.resample && !view.resample ? { ...view, resample: a.resample } : view);
+}
+
+let linesCv: OffscreenCanvas | null = null;
+
+/** The flat picture with the Mesh lines' square grid over the lane's box, kept to the picture's own pixels
+ *  ('source-atop'), so the bend that follows carries the lines with it, on the Stage and in every export alike. */
+function withMeshLines(src: CanvasImageSource, a: Animated, ks: number, outer: Rect): CanvasImageSource {
+  const ml = a.lines;
+  const sw = (src as { width?: number }).width ?? 0, sh = (src as { height?: number }).height ?? 0;
+  if (!ml || typeof OffscreenCanvas === 'undefined' || sw <= 0 || sh <= 0) return src;
+  if (!linesCv) linesCv = new OffscreenCanvas(sw, sh);
+  if (linesCv.width !== sw || linesCv.height !== sh) { linesCv.width = sw; linesCv.height = sh; }
+  const lc = linesCv.getContext('2d') as OffscreenCanvasRenderingContext2D;
+  lc.setTransform(1, 0, 0, 1, 0, 0);
+  lc.globalAlpha = 1;
+  lc.globalCompositeOperation = 'copy';
+  lc.drawImage(src, 0, 0);
+  const b = bentRect(a, outer);
+  const step = Math.max(b.w, b.h) / ml.count;
+  if (!(step > 0)) return linesCv;
+  lc.globalCompositeOperation = 'source-atop';
+  lc.strokeStyle = ml.color;
+  lc.lineWidth = Math.max(1, 1.5 * ks);
+  lc.beginPath();
+  const x0 = b.x * ks, y0 = b.y * ks, x1 = (b.x + b.w) * ks, y1 = (b.y + b.h) * ks;
+  for (let x = b.x; x <= b.x + b.w + 1e-6; x += step) { lc.moveTo(x * ks, y0); lc.lineTo(x * ks, y1); }
+  for (let y = b.y; y <= b.y + b.h + 1e-6; y += step) { lc.moveTo(x0, y * ks); lc.lineTo(x1, y * ks); }
+  lc.stroke();
+  lc.globalCompositeOperation = 'source-over';
+  return linesCv;
 }
 
 /** How far (pixels) each triangle edge is pushed out when drawn. */

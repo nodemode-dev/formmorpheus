@@ -2,6 +2,10 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.97.0 · 2026-12-21
+
+- **Mesh lines** on the Warp and Distort cards, from the tester's idea to keep the white-line look as an effect. A grid in the colour you pick is drawn on the picture, only where it is drawn, before the bend, so the lines follow the Warp or Distort like contour lines. 16, 32 or 64 sets the number of cells across. The Stage, the preview and every export show it.
+
 ## 0.96.0 · 2026-12-21
 
 Fixes for two more reports from the tester.
