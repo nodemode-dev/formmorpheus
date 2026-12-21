@@ -23,6 +23,7 @@ mod ui_scale;
 #[cfg(windows)]
 mod win_job;
 mod window_state;
+mod window_store;
 
 const FALLBACK_SIZE: (f64, f64) = (1323.0, 860.0);
 const MIN_SIZE: (f64, f64) = (980.0, 640.0);
@@ -284,6 +285,7 @@ fn build_main(handle: &tauri::AppHandle, url: &str, key_script: &str) -> bool {
     };
     let builder = WebviewWindowBuilder::new(handle, "main", WebviewUrl::External(parsed))
         .title(TITLE)
+        .initialization_script(window_store::script(handle, &origin_of(url)))
         .initialization_script(key_script)
         .initialization_script(titlebar::script(handle))
         .decorations(titlebar::decorated(handle))
@@ -395,7 +397,8 @@ fn main() {
             ui_scale::ui_scale_get,
             ui_scale::ui_scale_set,
             titlebar::titlebar_get,
-            titlebar::titlebar_set
+            titlebar::titlebar_set,
+            window_store::window_store_set
         ])
         .on_page_load(|webview, _payload| {
             if webview.label() != "splash" {
