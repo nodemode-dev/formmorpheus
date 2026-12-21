@@ -20,6 +20,7 @@ if /i "%CMD%"=="lint" goto :lint
 if /i "%CMD%"=="test" goto :test
 if /i "%CMD%"=="agents" goto :agents
 if /i "%CMD%"=="mcp" goto :mcp
+if /i "%CMD% %~2"=="run mcp" ( shift & goto :mcp )
 if /i "%CMD%"=="clean" goto :clean
 if /i "%CMD%"=="version" goto :version
 if /i "%CMD%"=="--version" goto :version
@@ -107,8 +108,14 @@ call setup\find_python.bat || exit /b 1
 exit /b %errorlevel%
 
 :mcp
+if /i "%~2"=="--check" goto :mcp_check
 call setup\find_python.bat >nul || exit /b 1
 %FM_PY% setup\mcp_stdio.py %2 %3 %4 %5 %6 %7 %8 %9
+exit /b %errorlevel%
+
+:mcp_check
+if not exist backend\venv\Scripts\python.exe ( echo [formmorpheus] error: backend venv missing, run formmorpheus.bat install 1>&2 & exit /b 1 )
+backend\venv\Scripts\python.exe backend\formmorpheus_engine.py mcp --check
 exit /b %errorlevel%
 
 :clean
@@ -153,7 +160,8 @@ echo   lint                text lint: no em dash, emoji, attribution trailers or
 echo   test [layer]        run the tests: interface (vitest), engine (pytest), or both when no layer is given
 echo   agents install      set up Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity for FormMorpheus (--dry-run shows what)
 echo   agents sync         mirror the skill pack and write agents\manifest.json (--check: exit 1 when stale)
-echo   mcp                 FormMorpheus as an MCP server on standard input and output (for clients that start one)
+echo   run mcp             FormMorpheus as an MCP server on standard input and output (for clients that start one); mcp does the same
+echo   run mcp --check     one line that says the MCP server answers, with its version and number of tools
 echo   version             the version and build
 echo   clean [--all]       remove build output (--all also venv and node_modules)
 echo   help                this text

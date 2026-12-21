@@ -21,7 +21,9 @@ SKILLS = ["formmorpheus"]
 REGISTRY_NAME = "formmorpheus"
 MANIFEST = ROOT / "agents" / "manifest.json"
 SERVER = ROOT / "backend" / "app" / "routers" / "mcp.py"
-AGENTS_ROUTER = ROOT / "backend" / "app" / "routers" / "agents.py"
+ENTRY = ROOT / "backend" / "formmorpheus_engine.py"
+STARTER = ROOT / "backend" / "engine_start.py"
+AGENTS_ROUTER =ROOT / "backend" / "app" / "routers" / "agents.py"
 DOCK_MODULE = ROOT / "frontend" / "src" / "dock"
 LOOKUP = ROOT / "backend" / "app" / "services" / "agent_lookup.py"
 LOOKUP_HASHES = {"1.0.0": "252ea9bb9419d4990f174f91914f09800497bc69e98f849f5643bbf4217cc3f3", "1.0.1": "62667f9b68b7d101e1896ce617240424e33b7e498c560bc79d45f0ab26c77d51",
@@ -188,6 +190,16 @@ def _names(folder: Path) -> list:
     return sorted(p.name for p in folder.iterdir() if p.is_dir()) if folder.is_dir() else []
 
 
+def _launch() -> dict:
+    """How an installed FormMorpheus starts this server: the engine Tauri carries, with the words its entry file takes."""
+    bundled = json.loads((ROOT / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))["bundle"]["externalBin"]
+    engine = next((Path(b).name for b in bundled if Path(b).name.endswith("-engine")), None)
+    words = next(iter(ast.literal_eval(_assigned(ast.parse(STARTER.read_text(encoding="utf-8")), "MCP_WORDS"))), None)
+    if not engine or not words or "engine_start.prepare()" not in ENTRY.read_text(encoding="utf-8"):
+        raise SystemExit("agents: the packaged engine or its MCP words were not found, so the manifest cannot say how to start the server")
+    return {"binary": engine, "args": words}
+
+
 def manifest_data() -> dict:
     tree = ast.parse(SERVER.read_text(encoding="utf-8"))
     tools = _calls(tree, "TOOLS", "_tool")
@@ -211,6 +223,7 @@ def manifest_data() -> dict:
             "commands": [{"id": n, "kind": k} for n, k in commands],
             "versions": [e.value for e in _assigned(tree, "VERSIONS").elts],
             "transports": (["stdio"] if (ROOT / "setup" / "mcp_stdio.py").is_file() else []) + (["http"] if http else []),
+            "launch": _launch(),
         },
         "skills": [{"name": n, "sub_skills": _names(folder / n / "sub-skills")} for n in _names(folder) if (folder / n / "SKILL.md").is_file()],
         "dock": {"present": True, "contract": _assigned(dock, "CONTRACT").value, "tabs": [e.value for e in _assigned(dock, "TABS").elts]},

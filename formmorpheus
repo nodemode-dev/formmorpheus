@@ -25,14 +25,17 @@ usage: ./formmorpheus [command]
   test [layer]        run the tests: interface (vitest), engine (pytest), or both when no layer is given
   agents install     set up Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity for FormMorpheus (--dry-run shows what)
   agents sync         mirror the skill pack and write agents/manifest.json (--check: exit 1 when stale)
-  mcp                 FormMorpheus as an MCP server on standard input and output (for clients that start one)
-  version             the version and build
+  run mcp             FormMorpheus as an MCP server on standard input and output (for clients that start one); mcp does the same
+  run mcp --check     one line that says the MCP server answers, with its version and number of tools
+  version            the version and build
   clean [--all]       remove build output (--all also venv and node_modules)
   help                this text
 EOF2
 }
 cmd="${1:-boot}"
 [ $# -gt 0 ] && shift
+if [ "$cmd" = run ] && [ "${1:-}" = mcp ]; then cmd=mcp; shift; fi
+if [ "$cmd" = mcp ] && [ "${1:-}" = --check ]; then fm_venv && exec python backend/formmorpheus_engine.py mcp --check; fi
 case "$cmd" in
   boot|dev) exec setup/boot_all "$@" ;;
   install) exec setup/install_all "$@" ;;
