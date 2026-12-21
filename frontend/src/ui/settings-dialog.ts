@@ -220,7 +220,7 @@ export class SettingsDialog extends Dialog {
     if (platform.kind === 'ipad') terminalRow.hidden = true;
     if (platform.kind !== 'ipad') add('Agents',
       grp('Outside Agents', this.agentsRow.el, this.agentsChanged, this.agentsNoKeyring, nt('Off by default. Ask: an outside agent such as Claude Code, Codex, OpenCode, Grok Build, Cursor or Antigravity asks you in this window before it changes a movie. Allowed: it works without asking. Blocked: every agent is refused, the ones in the terminal panel included.')),
-      grp('Connect a Client', mcpRow('MCP address', `http://127.0.0.1:${mcpPort}/mcp`), mcpRow('Standard input and output', './formmorpheus mcp'), nt('Give an MCP client the address, or, for a client that starts its own server, the command, run in the FormMorpheus folder.')),
+      grp('Connect a Client', mcpRow('MCP address', `http://127.0.0.1:${mcpPort}/mcp`), mcpRow('Standard input and output', './formmorpheus run mcp'), nt('Give an MCP client the address, or, for a client that starts its own server, the command, run in the FormMorpheus folder.')),
       grp('Terminal', terminalRow, nt('The terminal panel runs a shell, Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama beside the Stage and the Timeline, and the Assistant.')));
     for (const name of SECTION_ORDER) {
       const tab = this.nav.querySelector<HTMLElement>(`[data-section="${name}"]`), card = this.sections.get(name);

@@ -41,7 +41,7 @@ The choice is kept in `settings.json` beside the library setting. It is sealed w
 2. Open Preferences, Agents. Connect a Client shows the MCP address, `http://127.0.0.1:<port>/mcp`, and the command `./formmorpheus mcp`. The desktop app's engine tries port 9496 first; `./formmorpheus` serves it on 9494 (or `FORMMORPHEUS_PORT`).
 3. Give a client that connects by address the MCP address. Give a client that starts its own server the command, run in the FormMorpheus folder. Or let `./formmorpheus agents install` write the entries (below).
 
-`./formmorpheus mcp` (`formmorpheus.bat mcp` on Windows) runs `setup/mcp_stdio.py`. It sends each line from the client to the running engine's `/mcp` and each answer back; anything that is not protocol goes to stderr. It looks for the engine at `FORMMORPHEUS_MCP_URL`, else `FORMMORPHEUS_PORT`, else 9494 and 9496. When none answers, it starts the engine of its own source folder once (log: `formmorpheus-engine.log` in the system's temporary folder), unless `FORMMORPHEUS_MCP_AUTOSTART=0`.
+`./formmorpheus run mcp` (`formmorpheus.bat run mcp` on Windows) runs `setup/mcp_stdio.py`. It sends each line from the client to the running engine's `/mcp` and each answer back; anything that is not protocol goes to stderr. It looks for the engine at `FORMMORPHEUS_MCP_URL`, else `FORMMORPHEUS_PORT`, else 9494 and 9496. When none answers, it starts the engine of its own source folder once (log: `formmorpheus-engine.log` in the system's temporary folder), unless `FORMMORPHEUS_MCP_AUTOSTART=0`.
 
 `./formmorpheus agents install [--dry-run]` writes these entries. In the FormMorpheus folder they find the script relative to the project; in the folder you ran it from, when that is another, they point at this copy.
 
@@ -53,7 +53,7 @@ The choice is kept in `settings.json` beside the library setting. It is sealed w
 | Antigravity | `~/.gemini/config/mcp_config.json` | `formmorpheus` running `setup/mcp_stdio.py` |
 | OpenCode | `~/.config/opencode/opencode.json` | `formmorpheus` under `mcp`, a local server running `setup/mcp_stdio.py` |
 
-The installed app answers the same over stdio with `formmorpheus-engine mcp` (the bridge is frozen beside the engine and opens the app when no engine answers).
+The installed app answers the same over stdio with `formmorpheus-engine run mcp`. With no app open the engine program still answers `initialize` and the tool list by itself, and a tool call opens the app. `run mcp`, `mcp` and `--mcp` do the same, there and in `./formmorpheus`; `run mcp --check` prints one JSON line with the version, the number of tools and the transports.
 
 It also copies the `formmorpheus` skill to `~/.claude/skills`, `~/.agents/skills`, `.agents/skills` here and the same two inside the folder you ran it from. Other servers in those files are kept, and a file it changes is first copied to a `.bak-` file with the date. `./formmorpheus agents sync [--check]` mirrors `.claude/skills` to `.agents/skills`, writes `agents/manifest.json`, and checks that `frontend/src/dock/` and `backend/app/services/agent_lookup.py` are the family's files; `--check` changes nothing and exits 1 when anything is stale.
 
