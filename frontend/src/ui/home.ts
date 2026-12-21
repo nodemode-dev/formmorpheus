@@ -1,6 +1,7 @@
 import type { ShellModel } from './shell-model';
 import { modifierLabel } from './commands';
-import { el, setClass, setHidden, setText } from './dom';
+import { platform } from '../platform';
+import { el, q, setClass, setHidden, setText } from './dom';
 import { HomeFiles } from './home-files';
 import { HomeTrash } from './home-trash';
 import { icon } from './icons';
@@ -10,6 +11,8 @@ import { Popover, popRow } from './popover';
 import { theaterLayout } from './shell-opts';
 import { FPS_PRESETS } from '../engine/time';
 import '../styles/theater-wall.css';
+
+const NAV_MIN = 180, NAV_MAX = 420, NAV_DEFAULT = 232, NAV_COLLAPSE = 120;
 
 export interface HomeDeps {
   engine: ShellModel;
@@ -56,16 +59,24 @@ export class HomeScreen {
     </header>
     <nav class="cv-home-nav" aria-label="Home">
       <button class="cv-home-brand" type="button" data-brand aria-haspopup="menu" title="About, What's New, Help"><img class="cv-home-brand-mark" src="/mark.png" width="26" height="26" alt="" draggable="false"><span class="cv-home-brand-text" translate="no"><b>FormMorpheus</b><span>by nodemode.ai</span></span></button>
-      <button class="cv-home-nav-item cv-home-storage" type="button" data-storage>${icon('folder', 16)}<span>Library folder</span></button>
-      <button class="cv-home-nav-item cv-home-storage" type="button" data-cloud>${icon('upload', 16)}<span>Cloud folder</span></button>
-      ${navItem('projects', 'folder', 'Movies')}${navItem('recent', 'history', 'Recent')}${navItem('start', 'film', 'Start')}${navItem('outputs', 'download', 'Exports')}${navItem('trash', 'delete', 'Recently Deleted')}
+      ${navItem('start', 'film', 'Start')}${navItem('recent', 'history', 'Recent')}${navItem('projects', 'folder', 'Movies')}${navItem('outputs', 'download', 'Exports')}${navItem('trash', 'delete', 'Recently Deleted')}
       <div class="cv-home-nav-sep"></div>
       <div class="cv-home-nav-title">Create</div>
       ${cmdItem('new', 'newFile', 'New movie')}${cmdItem('new-flipbook', 'flipbook', 'New flipbook')}${cmdItem('open', 'folderOpen', 'Open')}
-      <div class="cv-home-nav-foot"><button class="cv-home-nav-item cv-home-back" type="button" data-back hidden>${icon('chevronLeft', 16)}<span>Back to Movie</span></button>${cmdItem('settings', 'settings', 'Preferences')}${cmdItem('help', 'info', 'Help')}</div>
+      ${platform.kind === 'ipad' ? '' : `<div class="cv-home-nav-sep"></div>
+      <div class="cv-home-nav-title">Agents</div>
+      <button class="cv-home-nav-item cv-home-nav-agents" type="button" data-cmd="agent-settings">${icon('agent', 16)}<span translate="no">Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity</span></button>`}
+      <div class="cv-home-nav-foot"><button class="cv-home-nav-item cv-home-back" type="button" data-back hidden>${icon('chevronLeft', 16)}<span>Back to Movie</span></button>
+        <button class="cv-home-nav-item cv-home-storage" type="button" data-storage>${icon('folder', 16)}<span>Library folder</span></button>
+        <button class="cv-home-nav-item cv-home-storage" type="button" data-cloud>${icon('upload', 16)}<span>Cloud folder</span></button>
+        ${cmdItem('help', 'info', 'Help')}
+        <button class="cv-home-nav-item" type="button" data-cmd="settings" data-prefs-open aria-haspopup="dialog" aria-expanded="false">${icon('settings', 16)}<span>Preferences</span></button></div>
     </nav>
+    <div class="cv-home-resizer" role="separator" aria-orientation="vertical" aria-label="Resize the side panel" tabindex="0" aria-valuemin="${NAV_MIN}" aria-valuemax="${NAV_MAX}" aria-valuenow="${NAV_DEFAULT}" title="Drag to resize, double-click to reset"></div>
+    <button class="cv-home-nav-hide" type="button" title="Hide the side panel" aria-label="Hide the side panel">${icon('chevronLeft', 14)}</button>
+    <button class="cv-home-nav-show" type="button" title="Show the side panel" aria-label="Show the side panel">${icon('chevronRight', 14)}</button>
     <div class="cv-home-main">
-      <div class="cv-home-narrow">${navItem('projects', 'folder', 'Movies')}${navItem('recent', 'history', 'Recent')}${navItem('start', 'film', 'Start')}${navItem('outputs', 'download', 'Exports')}${navItem('trash', 'delete', 'Recently Deleted')}</div>
+      <div class="cv-home-narrow">${navItem('start', 'film', 'Start')}${navItem('recent', 'history', 'Recent')}${navItem('projects', 'folder', 'Movies')}${navItem('outputs', 'download', 'Exports')}${navItem('trash', 'delete', 'Recently Deleted')}</div>
       <div class="cv-home-page" data-page="start">
         <div class="cv-home-head"><div><h1 class="cv-home-title"></h1><p class="cv-home-sub">Open a movie, or start a new movie or flipbook.</p></div></div>
         <div class="cv-home-hero">
@@ -120,6 +131,7 @@ export class HomeScreen {
     }
     for (const brandBtn of Array.from(this.root.querySelectorAll<HTMLElement>('[data-brand]'))) brandBtn.addEventListener('click', () => brandPop.showFor(brandBtn, 'below'));
     this.wireTop();
+    this.sidePanel();
     // G06: Gallery (the poster wall) or Library (the file manager look: a standing sidebar, filter and sort, kind and age)
     const applyLayout = (): void => { setClass(this.root, 'is-library', theaterLayout() === 'library'); };
     applyLayout();
@@ -134,19 +146,69 @@ export class HomeScreen {
     this.sync();
   }
 
-  /** The top bar: the sidebar toggle (closed at first, remembered), the quiet tools row, and Select, which is the Theater's own Select button. */
+  private sidePanel(): void {
+    const root = this.root, bar = q<HTMLElement>(root, '.cv-home-resizer'), nav = q<HTMLElement>(root, '.cv-home-nav');
+    const toggle = q<HTMLElement>(root, '[data-toggle]'), hideBtn = q<HTMLElement>(root, '.cv-home-nav-hide'), showBtn = q<HTMLElement>(root, '.cv-home-nav-show');
+    let width = NAV_DEFAULT;
+    const paint = (w: number): void => {
+      width = Math.round(Math.max(NAV_MIN, Math.min(NAV_MAX, w)));
+      const px = `${width}px`;
+      if (root.style.getPropertyValue('--cv-home-nav-w') === px) return;
+      root.style.setProperty('--cv-home-nav-w', px);
+      bar.setAttribute('aria-valuenow', String(width));
+    };
+    const over = (on: boolean): void => { setClass(root, 'is-nav-over', on); toggle.setAttribute('aria-expanded', String(on)); };
+    const save = (): void => {
+      try {
+        localStorage.setItem('formmorpheus.homeNav', `${width}px`);
+        localStorage.setItem('formmorpheus.homeNavHidden', root.classList.contains('is-nav-hidden') ? '1' : '0');
+      } catch { return; }
+    };
+    const hide = (on: boolean): void => { setClass(root, 'is-nav-hidden', on); save(); };
+    let kept = NaN, hidden = false;
+    try { kept = parseFloat(localStorage.getItem('formmorpheus.homeNav') ?? ''); hidden = localStorage.getItem('formmorpheus.homeNavHidden') === '1'; } catch { kept = NaN; }
+    paint(Number.isFinite(kept) ? kept : NAV_DEFAULT);
+    setClass(root, 'is-nav-hidden', hidden);
+    toggle.addEventListener('click', () => over(!root.classList.contains('is-nav-over')));
+    nav.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-v], [data-cmd], [data-storage], [data-cloud], [data-back]')) over(false); });
+    hideBtn.addEventListener('click', () => { hide(true); showBtn.focus({ preventScroll: true }); });
+    showBtn.addEventListener('click', () => { hide(false); hideBtn.focus({ preventScroll: true }); });
+    bar.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      bar.setPointerCapture(e.pointerId);
+      const x0 = e.clientX, start = nav.getBoundingClientRect().width || width, way = getComputedStyle(root).direction === 'rtl' ? -1 : 1;
+      setClass(bar, 'is-dragging', true);
+      const end = (): void => {
+        setClass(bar, 'is-dragging', false);
+        bar.removeEventListener('pointermove', move);
+        bar.removeEventListener('pointerup', end);
+        bar.removeEventListener('pointercancel', end);
+        save();
+      };
+      const move = (ev: PointerEvent): void => {
+        const raw = start + (ev.clientX - x0) * way;
+        if (raw < NAV_COLLAPSE) { paint(start); end(); hide(true); return; }
+        paint(raw);
+      };
+      bar.addEventListener('pointermove', move);
+      bar.addEventListener('pointerup', end);
+      bar.addEventListener('pointercancel', end);
+    });
+    bar.addEventListener('dblclick', () => { paint(NAV_DEFAULT); save(); });
+    bar.addEventListener('keydown', (e) => {
+      const step = (e.shiftKey ? 32 : 8) * (getComputedStyle(root).direction === 'rtl' ? -1 : 1);
+      const to = e.key === 'ArrowRight' ? width + step : e.key === 'ArrowLeft' ? width - step : e.key === 'Home' ? NAV_MIN : e.key === 'End' ? NAV_MAX : e.key === 'Enter' ? NAV_DEFAULT : NaN;
+      if (Number.isNaN(to)) return;
+      e.preventDefault();
+      paint(to);
+      save();
+    });
+  }
+
   private wireTop(): void {
-    const NAV = 'formmorpheus.theaterNav';
-    const get = (k: string): boolean => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
-    const put = (k: string, v: boolean): void => { try { localStorage.setItem(k, v ? '1' : '0'); } catch { /* this session only */ } };
-    const toggle = this.root.querySelector('[data-toggle]') as HTMLElement;
     const tools = this.root.querySelector('[data-tools]') as HTMLElement;
     const pick = this.root.querySelector('[data-select]') as HTMLElement;
-    const nav = (on: boolean): void => { setClass(this.root, 'is-nav-open', on); toggle.setAttribute('aria-expanded', String(on)); put(NAV, on); };
-    nav(get(NAV));
-    toggle.addEventListener('click', () => nav(!this.root.classList.contains('is-nav-open')));
-    // choosing a page or a command from the sidebar puts it away again, so the wall stays a wall
-    this.root.querySelector('.cv-home-nav')?.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-v], [data-cmd], [data-storage], [data-cloud], [data-back]')) nav(false); });
     tools.addEventListener('click', () => { const on = !this.root.classList.contains('show-tools'); setClass(this.root, 'show-tools', on); tools.setAttribute('aria-pressed', String(on)); });
     const inner = this.root.querySelector('[data-page="projects"] .cv-th-select') as HTMLElement | null;
     if (!inner) return;

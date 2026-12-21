@@ -1,0 +1,15 @@
+export const table: Record<string, string> = {
+  "Skip": "ข้าม",
+  "Hide the side panel": "ซ่อนแผงด้านข้าง",
+  "Show the side panel": "แสดงแผงด้านข้าง",
+  "Resize the side panel": "ปรับความกว้างของแผงด้านข้าง",
+  "Drag to resize, double-click to reset": "ลากเพื่อปรับความกว้าง ดับเบิลคลิกเพื่อรีเซ็ต",
+  "Connect Agents...": "เชื่อมต่อเอเจนต์...",
+  "Agent Dock": "แผงเอเจนต์",
+  "Agent dock tour": "ทัวร์แผงเอเจนต์",
+  "Show agent dock tour again": "แสดงทัวร์แผงเอเจนต์อีกครั้ง",
+  "The tour starts the next time you open the agent dock with a movie open.": "ทัวร์จะเริ่มเมื่อคุณเปิดแผงเอเจนต์ครั้งถัดไปขณะที่มีภาพยนตร์เปิดอยู่",
+  "The engine did not keep this choice. Try again in a moment.": "เอนจินไม่ได้บันทึกตัวเลือกนี้ ลองอีกครั้งในอีกสักครู่",
+  "More looks": "รูปลักษณ์เพิ่มเติม",
+  "Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie's kind and age.": "แกลเลอรีแสดงหนังของคุณเป็นผนังโปสเตอร์พร้อมชื่อ ไลบรารีเพิ่มตัวกรองและการเรียง รวมถึงชนิดและอายุของหนังแต่ละเรื่อง",
+};

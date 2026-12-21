@@ -1,0 +1,15 @@
+export const table: Record<string, string> = {
+  "Skip": "Kihagyás",
+  "Hide the side panel": "Oldalsó panel elrejtése",
+  "Show the side panel": "Oldalsó panel megjelenítése",
+  "Resize the side panel": "Oldalsó panel szélességének módosítása",
+  "Drag to resize, double-click to reset": "Húzással átméretezhető, dupla kattintás visszaállítja",
+  "Connect Agents...": "Ügynökök csatlakoztatása...",
+  "Agent Dock": "Ügynökpanel",
+  "Agent dock tour": "Az ügynökpanel bemutatója",
+  "Show agent dock tour again": "Az ügynökpanel bemutatójának ismételt megjelenítése",
+  "The tour starts the next time you open the agent dock with a movie open.": "A bemutató akkor indul, amikor legközelebb megnyitott film mellett nyitja meg az ügynökpanelt.",
+  "The engine did not keep this choice. Try again in a moment.": "A motor nem mentette ezt a beállítást. Próbálja újra egy pillanat múlva.",
+  "More looks": "További megjelenések",
+  "Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie's kind and age.": "A Galéria a filmeket plakátfalként mutatja a nevükkel. A Könyvtár szűrőt és rendezést, valamint minden film fajtáját és korát adja hozzá.",
+};

@@ -1,0 +1,15 @@
+export const table: Record<string, string> = {
+  "Skip": "تخطٍّ",
+  "Hide the side panel": "إخفاء اللوحة الجانبية",
+  "Show the side panel": "إظهار اللوحة الجانبية",
+  "Resize the side panel": "تغيير حجم اللوحة الجانبية",
+  "Drag to resize, double-click to reset": "اسحب لتغيير الحجم، وانقر نقرًا مزدوجًا لإعادة الضبط",
+  "Connect Agents...": "ربط الوكلاء...",
+  "Agent Dock": "لوحة الوكلاء",
+  "Agent dock tour": "جولة لوحة الوكلاء",
+  "Show agent dock tour again": "عرض جولة لوحة الوكلاء مجددًا",
+  "The tour starts the next time you open the agent dock with a movie open.": "تبدأ الجولة في المرة التالية التي تفتح فيها لوحة الوكلاء وهناك فيلم مفتوح.",
+  "The engine did not keep this choice. Try again in a moment.": "لم يحفظ المحرّك هذا الاختيار. حاول مجددًا بعد لحظات.",
+  "More looks": "مظاهر أخرى",
+  "Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie's kind and age.": "يعرض المعرض أفلامك كجدار ملصقات بأسمائها. تضيف المكتبة تصفية وفرزًا ونوع كل فيلم وعمره.",
+};

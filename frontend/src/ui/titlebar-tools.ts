@@ -39,7 +39,8 @@ export class TitleTools {
     });
     document.addEventListener('pointerdown', (e) => { if (!this.pop.hidden && !this.pop.contains(e.target as Node) && !search.contains(e.target as Node)) this.close(); });
     this.root.append(theme, search, this.pop);
-    host.appendChild(this.root);
+    const gear = host.querySelector('.cv-zoom > [data-cmd="settings"]');
+    if (gear) gear.before(this.root); else host.append(this.root);
   }
 
   open(): void {

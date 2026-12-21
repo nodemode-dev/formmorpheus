@@ -136,7 +136,8 @@ import { gestures } from '../ui/gestures';
 import { TrackMenu } from '../ui/track-menu';
 import { VERSION } from '../version';
 import { Dock } from '../dock/dock';
-import { formmorpheusDock, outsideAgents, reserveDock, type OwnKind } from '../dock-adapter';
+import { DOCK_KEY, dockTourStore, formmorpheusDock, outsideAgents, reserveDock, type OwnKind } from '../dock-adapter';
+import { DockTour } from '../dock-tour';
 import { announceEntry } from '../ui/desktop-entry';
 import { UI_SCALE_MAX, UI_SCALE_MIN, readScale, zoomIn, zoomOut, zoomReset } from '../ui/ui-scale';
 import { startAgentBridge } from './agent-bridge';
@@ -147,7 +148,7 @@ const SHELL = `<div class="cv-app fm-app">
 <div class="cv-tb-doc"></div>
 <div class="cv-tb-app">formmorpheus</div>
 <div class="cv-zoom">
-<button class="cv-tt-btn" type="button" data-cmd="settings">${icon('settings', 16)}</button>
+<button class="cv-tt-btn" type="button" data-cmd="settings" data-prefs-open title="Preferences" aria-label="Preferences" aria-haspopup="dialog" aria-expanded="false">${icon('settings', 16)}</button>
 </div>
 </header>
 <div class="cv-main fm-main">
@@ -776,6 +777,7 @@ export function startApp(): void {
     { id: 'close', label: 'Close Movie', keys: ['Mod+W'], enabled: has, run: () => { void askToKeep().then((ok) => { if (ok) engine.close(); }); } },
     { id: 'home', label: 'Theater', keys: ['Shift+Mod+H'], run: () => { void toTheater(); } },
     { id: 'settings', label: 'Preferences...', keys: ['Mod+,'], run: () => settings.show() },
+    ...(platform.kind === 'ipad' ? [] : [{ id: 'agent-settings', label: 'Connect Agents...', icon: 'agent', group: 'Edit', run: () => settings.show('Agents') }]),
     { id: 'search', label: 'Search Commands...', keys: ['Mod+K'], run: () => palette.show() },
     { id: 'undo', label: () => (engine.history.canUndo ? `${t('Undo')} ${historyLabel(engine.history.undoLabel ?? '')}` : 'Undo'), keys: ['Mod+Z'], enabled: () => engine.history.canUndo, run: () => engine.undo() },
     { id: 'redo', label: () => (engine.history.canRedo ? `${t('Redo')} ${historyLabel(engine.history.redoLabel ?? '')}` : 'Redo'), keys: ['Shift+Mod+Z', 'Mod+Y'], enabled: () => engine.history.canRedo, run: () => engine.redo() },
@@ -943,9 +945,17 @@ export function startApp(): void {
     own: () => ownTabs,
     openSettings: () => settings.show('Agents'),
     layerOpen: () => anyDialogOpen(),
-    firstRun: () => !home.isShown && !anyDialogOpen(),
+    firstRun: () => !home.isShown && !anyDialogOpen() && !!dockTour?.first(),
   }));
-  if (dock) {
+  const dockTour: DockTour | null = dock ? new DockTour(DOCK_KEY, dockTourStore) : null;
+  if (dock && dockTour) {
+    settings.dockTour = async () => {
+      await dockTour.set(false);
+      if (!dock.isOpen()) return false;
+      settings.close();
+      void dock.guide();
+      return true;
+    };
     dock.mount(root, q(root, '.cv-status'));
     document.addEventListener('fm:dock-open', () => { if (dock.isOpen()) dock.focus(); else dock.toggle(true); });
     commands.add(

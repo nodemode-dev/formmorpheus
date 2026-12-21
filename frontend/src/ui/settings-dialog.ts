@@ -3,6 +3,7 @@ import { outsideAgents } from '../dock-adapter';
 import type { StoredChoice } from '../dock/adapter';
 import { toast } from './toast';
 import { platform } from '../platform';
+import { onAndroid } from '../platform/android';
 import { Dialog, confirmAction } from './dialogs';
 import { el, q, setClass, setHidden, setText, setValue } from './dom';
 import { gesturePrefs, setFingerPaints } from './gestures';
@@ -35,6 +36,7 @@ export class SettingsDialog extends Dialog {
   private readonly dataPath = el<HTMLInputElement>('<input class="cv-input" type="text" dir="ltr" readonly spellcheck="false" aria-label="Settings folder">');
   private readonly libraryPath = el<HTMLInputElement>('<input class="cv-input" type="text" dir="ltr" readonly spellcheck="false" aria-label="Library folder">');
   private readonly libraryBtn = el<HTMLButtonElement>('<button class="cv-btn" type="button">Change Library Folder...</button>');
+  dockTour: (() => Promise<boolean>) | null = null;
   private libraryDialog: LibraryFolderDialog | null = null;
   private pagesEl: HTMLElement | null = null;
   private shell: { frame: HTMLElement; rail: HTMLElement; port: HTMLElement; shade: SVGPathElement; line: SVGPathElement } | null = null;
@@ -171,7 +173,7 @@ export class SettingsDialog extends Dialog {
     onEntryStatus((s) => { setHidden(entryGroup, !s?.appimage); this.entryRow.set(s?.enabled === true); });
     add('General',
       grp('Startup', this.homeRow.el, this.homeCloseRow.el, this.whatsNewRow.el, nt('The Theater, your wall of movies, covers the stage while no movie is open. What\'s New lists the recent additions and opens once after an update when the third choice is on.')),
-      grp('Theater', this.layoutRow.el, nt('Gallery shows your movies as a wall of posters with their names. Library adds a standing sidebar, filter and sort, and each movie\'s kind and age.')),
+      grp('Theater', this.layoutRow.el, nt('Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie\'s kind and age.')),
       grp('New movies', this.newLayoutRow.el, nt('Dream puts the Stage over the Timeline of blocks. Frames adds a frame grid, a tools column, Properties and the Library. Each movie remembers the interface it was last open in.')),
       grp('Symbols', this.buttonsRow.el, nt('Adds Button to the symbol types. A button has Up, Over, Down and Hit frames; the HTML export makes it answer the pointer, and elsewhere it shows its Up frame.')),
       grp('Saving', this.autosaveRow.el, nt('A movie is in the Theater from the moment you make it, and every step you take is written to it within a moment. There is nothing to save. This interval is a safety net: it writes the open movie again if a write was ever missed.')),
@@ -218,10 +220,19 @@ export class SettingsDialog extends Dialog {
     const terminalRow = el('<div class="cv-prefs-agents-row"></div>');
     terminalRow.append(terminalBtn);
     if (platform.kind === 'ipad') terminalRow.hidden = true;
+    const tourRow = el('<div class="cv-dialog-row"><span>Agent dock tour</span><button type="button" class="cv-btn">Show agent dock tour again</button></div>');
+    const tourNote = el('<p class="cv-note" role="status" style="min-height: 2.8em"></p>');
+    let tourSaid = '';
+    onLanguage(() => setText(tourNote, tourSaid && t(tourSaid)));
+    q(tourRow, 'button').addEventListener('click', () => {
+      const say = (english: string): void => { tourSaid = english; setText(tourNote, t(english)); };
+      this.dockTour?.().then((started) => say(started ? '' : 'The tour starts the next time you open the agent dock with a movie open.'), () => say('The engine did not keep this choice. Try again in a moment.'));
+    });
     if (platform.kind !== 'ipad') add('Agents',
       grp('Outside Agents', this.agentsRow.el, this.agentsChanged, this.agentsNoKeyring, nt('Off by default. Ask: an outside agent such as Claude Code, Codex, OpenCode, Grok Build, Cursor or Antigravity asks you in this window before it changes a movie. Allowed: it works without asking. Blocked: every agent is refused, the ones in the terminal panel included.')),
       grp('Connect a Client', mcpRow('MCP address', `http://127.0.0.1:${mcpPort}/mcp`), mcpRow('Standard input and output', './formmorpheus run mcp'), nt('Give an MCP client the address, or, for a client that starts its own server, the command, run in the FormMorpheus folder.')),
-      grp('Terminal', terminalRow, nt('The terminal panel runs a shell, Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama beside the Stage and the Timeline, and the Assistant.')));
+      grp('Terminal', terminalRow, nt('The terminal panel runs a shell, Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama beside the Stage and the Timeline, and the Assistant.')),
+      ...(onAndroid() ? [] : [grp('Agent Dock', tourRow, tourNote)]));
     for (const name of SECTION_ORDER) {
       const tab = this.nav.querySelector<HTMLElement>(`[data-section="${name}"]`), card = this.sections.get(name);
       if (tab?.parentElement) tab.parentElement.appendChild(tab);
@@ -251,6 +262,16 @@ export class SettingsDialog extends Dialog {
     });
     paintRail();
     onLanguage(paintRail);
+    this.nav.setAttribute('aria-orientation', 'vertical');
+    this.nav.addEventListener('keydown', (e) => {
+      const tabs = Array.from(this.nav.children) as HTMLElement[], at = tabs.findIndex((n) => n.dataset.section === this.current);
+      const to = e.key === 'ArrowDown' ? Math.min(at + 1, tabs.length - 1) : e.key === 'ArrowUp' ? Math.max(at - 1, 0) : -1;
+      const next = tabs[to];
+      if (!next?.dataset.section || e.altKey || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      this.showSection(next.dataset.section, 'smooth');
+      next.focus();
+    });
     const rail = el('<div class="cv-prefs-rail"></div>');
     rail.append(this.nav, fold);
     const wire = el<HTMLElement>('<svg class="cv-prefs-wire" aria-hidden="true"><path class="cv-prefs-wire-shade"></path><path class="cv-prefs-wire-line"></path></svg>') as unknown as SVGSVGElement;
@@ -287,6 +308,20 @@ export class SettingsDialog extends Dialog {
     this.scaleRow.set(preset === undefined ? 'custom' : String(preset));
     const pct = String(Math.round(scale * 100));
     if (this.scaleCustom.value !== pct) this.scaleCustom.value = pct;
+  }
+
+  open(focus?: HTMLElement | null): void {
+    super.open(focus);
+    this.expandGears(true);
+  }
+
+  close(): void {
+    super.close();
+    this.expandGears(false);
+  }
+
+  private expandGears(on: boolean): void {
+    for (const b of Array.from(document.querySelectorAll<HTMLElement>('[data-prefs-open]'))) if (b.getAttribute('aria-expanded') !== String(on)) b.setAttribute('aria-expanded', String(on));
   }
 
   show(section?: string): void {

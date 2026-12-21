@@ -1,0 +1,15 @@
+export const table: Record<string, string> = {
+  "Skip": "Пропустити",
+  "Hide the side panel": "Сховати бічну панель",
+  "Show the side panel": "Показати бічну панель",
+  "Resize the side panel": "Змінити ширину бічної панелі",
+  "Drag to resize, double-click to reset": "Перетягніть, щоб змінити ширину, двічі клацніть, щоб скинути",
+  "Connect Agents...": "Під'єднати агентів...",
+  "Agent Dock": "Панель агентів",
+  "Agent dock tour": "Огляд панелі агентів",
+  "Show agent dock tour again": "Показати огляд панелі агентів ще раз",
+  "The tour starts the next time you open the agent dock with a movie open.": "Огляд почнеться, коли ви наступного разу відкриєте панель агентів із відкритим фільмом.",
+  "The engine did not keep this choice. Try again in a moment.": "Рушій не зберіг цей вибір. Спробуйте ще раз за мить.",
+  "More looks": "Інші вигляди",
+  "Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie's kind and age.": "«Галерея» показує фільми як стіну постерів з назвами. «Бібліотека» додає фільтр і сортування, а також тип і вік кожного фільму.",
+};

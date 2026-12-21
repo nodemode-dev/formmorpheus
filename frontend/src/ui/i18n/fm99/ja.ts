@@ -1,0 +1,15 @@
+export const table: Record<string, string> = {
+  "Skip": "スキップ",
+  "Hide the side panel": "サイドパネルを隠す",
+  "Show the side panel": "サイドパネルを表示",
+  "Resize the side panel": "サイドパネルの幅を変更",
+  "Drag to resize, double-click to reset": "ドラッグで幅を変更、ダブルクリックで元に戻す",
+  "Connect Agents...": "エージェントを接続...",
+  "Agent Dock": "エージェントパネル",
+  "Agent dock tour": "エージェントパネルのツアー",
+  "Show agent dock tour again": "エージェントパネルのツアーをもう一度表示",
+  "The tour starts the next time you open the agent dock with a movie open.": "次にムービーを開いた状態でエージェントパネルを開くと、ツアーが始まります。",
+  "The engine did not keep this choice. Try again in a moment.": "エンジンがこの選択を保存できませんでした。しばらくしてからもう一度お試しください。",
+  "More looks": "その他の外観",
+  "Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie's kind and age.": "ギャラリーはムービーを名前付きのポスターの壁として表示します。ライブラリは絞り込みと並べ替え、各ムービーの種類と経過期間を加えます。",
+};

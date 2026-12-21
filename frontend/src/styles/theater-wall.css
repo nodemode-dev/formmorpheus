@@ -1,24 +1,36 @@
-/* The Theater as a poster wall (G06, G17, FV-208): a gradient ground, a top bar with the wordmark and the sidebar
-   toggle on the left and Select and "+" on the right, 16:9 borderless posters with the name centred under each,
-   the sidebar closed until asked for, and the filter, sort and view controls in a quiet row behind the "..." button. */
-.cv-home { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); background: linear-gradient(180deg, color-mix(in srgb, var(--surface-0) 82%, var(--shadow-color)) 0%, color-mix(in srgb, var(--surface-0) 70%, var(--surface-2)) 100%); }
-.cv-home-top { grid-row: 1; display: flex; align-items: center; gap: var(--space-3); height: 64px; padding: 0 28px; }
+.cv-home { grid-template-columns: var(--cv-home-nav-w, 232px) 6px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); background: linear-gradient(180deg, color-mix(in srgb, var(--surface-0) 82%, var(--shadow-color)) 0%, color-mix(in srgb, var(--surface-0) 70%, var(--surface-2)) 100%); }
+.cv-home-top { grid-row: 1; grid-column: -2 / -1; min-width: 0; display: flex; align-items: center; gap: var(--space-3); height: 64px; padding: 0 28px; }
 .cv-home-top-gap { flex: 1; }
 .cv-home-toggle { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--text-secondary); cursor: pointer; }
 .cv-home-toggle:hover, .cv-home-toggle[aria-pressed="true"], .cv-home-toggle[aria-expanded="true"] { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 10%, transparent); }
 .cv-home-toggle[hidden], .cv-home-pill[hidden] { display: none; }
 .cv-home-word { border: 0; background: transparent; padding: 0 var(--space-2); color: var(--text-primary); font: inherit; font-size: 26px; font-weight: 300; letter-spacing: -0.01em; cursor: pointer; }
 .cv-home-word b { font-weight: 700; }
+.cv-home:not(.is-nav-hidden) .cv-home-word, .cv-home-toggle[data-toggle] { display: none; }
 .cv-home-pill { height: 40px; padding: 0 var(--space-5); border: 1.5px solid var(--text-secondary); border-radius: var(--radius-pill); background: transparent; color: var(--text-primary); font: inherit; font-size: var(--fs-14); font-weight: 600; cursor: pointer; }
 .cv-home-pill:hover { border-color: var(--text-primary); }
 .cv-home-pill.is-active { background: var(--accent-color); border-color: var(--accent-color); color: var(--text-on-accent); }
 .cv-home-plus { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--text-primary); color: var(--surface-0); cursor: pointer; }
 .cv-home-plus:hover { filter: brightness(0.92); }
 
-/* the sidebar is a panel over the wall, not a column of it */
-.cv-home-nav { position: absolute; top: 64px; left: 0; bottom: 0; width: 232px; z-index: var(--z-raised); transform: translateX(-100%); visibility: hidden; transition: transform 0.18s ease, visibility 0s linear 0.18s; box-shadow: var(--shadow-lg); }
-.cv-home.is-nav-open .cv-home-nav { transform: none; visibility: visible; transition: transform 0.18s ease; }
-.cv-home-main { grid-row: 2; padding: 12px 40px 56px; }
+.cv-home-nav { grid-row: 1 / -1; grid-column: 1; }
+.cv-home-brand { white-space: nowrap; }
+.cv-home-nav-agents { height: auto; min-height: 34px; padding-block: 7px; }
+.cv-home-nav-agents > span:not(.cv-home-count):not(.icon) { white-space: normal; line-height: 1.35; }
+.cv-home-resizer { position: relative; grid-row: 1 / -1; grid-column: 2; min-width: 0; background: var(--surface-0); cursor: col-resize; touch-action: none; }
+.cv-home-resizer:focus-visible { outline: none; }
+.cv-home-resizer::after { content: ''; position: absolute; top: 0; bottom: 0; inset-inline-end: 0; width: 1px; background: var(--line-0); transform-origin: right center; transition: background-color 0.12s ease, transform 0.12s ease; }
+.cv-home-resizer:hover::after, .cv-home-resizer.is-dragging::after, .cv-home-resizer:focus-visible::after { background: var(--accent-color); transform: scaleX(2); }
+.cv-home-nav-hide, .cv-home-nav-show { position: absolute; top: 50%; z-index: var(--z-raised); display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 56px; margin-top: -28px; padding: 0; border: 1px solid var(--line-2); border-inline-start: 0; border-start-end-radius: var(--radius-md); border-end-end-radius: var(--radius-md); background: var(--surface-1); color: var(--text-secondary); cursor: pointer; }
+.cv-home-nav-hide { inset-inline-start: calc(var(--cv-home-nav-w, 232px) + 6px); }
+.cv-home-nav-show { inset-inline-start: 0; display: none; }
+.cv-home-nav-hide:hover, .cv-home-nav-show:hover { background: var(--surface-raised); color: var(--text-primary); }
+.cv-home-nav-hide:focus-visible, .cv-home-nav-show:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
+html[dir='rtl'] :is(.cv-home-nav-hide, .cv-home-nav-show) svg { transform: scaleX(-1); }
+.cv-home.is-nav-hidden { grid-template-columns: minmax(0, 1fr); }
+.cv-home.is-nav-hidden :is(.cv-home-nav, .cv-home-resizer, .cv-home-nav-hide) { display: none; }
+.cv-home.is-nav-hidden .cv-home-nav-show { display: inline-flex; }
+.cv-home-main { grid-row: 2; grid-column: -2 / -1; padding: 12px 40px 56px; }
 .cv-home-main > * { max-width: 1480px; }
 .cv-home-page[data-page="projects"] .cv-home-head, .cv-home-page[data-page="recent"] .cv-home-head, .cv-home-page[data-page="outputs"] .cv-home-head { display: none; }
 
@@ -50,16 +62,9 @@
 .cv-home .cv-hf:not(.is-list) .cv-hf-item:not(:hover) .cv-hf-remove { transition-delay: 0s; }
 .cv-home .cv-hf-item.is-stack .cv-hf-thumb::after { border-radius: var(--radius-md); }
 
-/* Library layout (G06, a choice in Preferences > Interface): the sidebar stands, the tools row shows, cards are 4:3
-   with kind and age, as a file manager lays them out. Same markup; only these rules differ from the wall. */
-.cv-home.is-library { grid-template-columns: 232px minmax(0, 1fr); background: var(--group-head); }
-.cv-home.is-library .cv-home-top { grid-column: 2; grid-row: 1; height: 52px; padding: 0 20px; border-bottom: 1px solid var(--line-0); }
-.cv-home.is-library .cv-home-top .cv-home-toggle[data-toggle] { display: none; }
-.cv-home.is-library .cv-home-word { display: none; }
-.cv-home:not(.is-library) .cv-home-brand { display: none; }
-.cv-home-brand { white-space: nowrap; }
-.cv-home.is-library .cv-home-nav { position: static; grid-row: 1 / -1; grid-column: 1; width: auto; transform: none; visibility: visible; box-shadow: none; transition: none; }
-.cv-home.is-library .cv-home-main { grid-row: 2; grid-column: 2; padding: 24px 32px 56px; }
+.cv-home.is-library { background: var(--group-head); }
+.cv-home.is-library .cv-home-top { height: 52px; padding: 0 20px; border-bottom: 1px solid var(--line-0); }
+.cv-home.is-library .cv-home-main { padding: 24px 32px 56px; }
 .cv-home.is-library .cv-home-main > * { max-width: 1180px; }
 .cv-home.is-library .cv-home-page[data-page="projects"] .cv-home-head, .cv-home.is-library .cv-home-page[data-page="recent"] .cv-home-head, .cv-home.is-library .cv-home-page[data-page="outputs"] .cv-home-head { display: block; }
 .cv-home.is-library .cv-home-top [data-tools] { display: none; }
@@ -73,4 +78,13 @@
 .cv-home.is-library .cv-hf:not(.is-list) .cv-hf-kind, .cv-home.is-library .cv-hf:not(.is-list) .cv-hf-when { display: block; }
 .cv-home.is-library .cv-hf-item.is-selected .cv-hf-thumb { outline: 0; }
 .cv-home.is-library .cv-hf-item.is-selected .cv-hf-open { border-color: var(--accent-color); }
-@media (max-width: 900px) { .cv-home-top { padding: 0 16px; } .cv-home-main { padding: 8px 16px 40px; } .cv-home-nav { display: flex; } }
+@media (max-width: 900px) { .cv-home-top { padding: 0 16px; } .cv-home-main { padding: 8px 16px 40px; } }
+@media (max-width: 719px) {
+  .cv-home, .cv-home.is-nav-hidden { grid-template-columns: minmax(0, 1fr); }
+  .cv-home .cv-home-resizer, .cv-home .cv-home-nav-hide, .cv-home.is-nav-hidden .cv-home-nav-show, .cv-home .cv-home-nav { display: none; }
+  .cv-home.is-nav-over .cv-home-nav { position: absolute; top: 64px; inset-inline-start: 0; bottom: 0; width: 232px; z-index: var(--z-raised); display: flex; box-shadow: var(--shadow-lg); }
+  .cv-home.is-library.is-nav-over .cv-home-nav { top: 52px; }
+  .cv-home .cv-home-word { display: inline-block; }
+  .cv-home-toggle[data-toggle] { display: inline-grid; }
+  .cv-home-narrow { display: flex; gap: 4px; margin: 0 0 16px; overflow-x: auto; }
+}

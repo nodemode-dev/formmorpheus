@@ -1,0 +1,15 @@
+export const table: Record<string, string> = {
+  "Skip": "Pular",
+  "Hide the side panel": "Ocultar o painel lateral",
+  "Show the side panel": "Mostrar o painel lateral",
+  "Resize the side panel": "Alterar a largura do painel lateral",
+  "Drag to resize, double-click to reset": "Arraste para alterar a largura, clique duas vezes para restaurar",
+  "Connect Agents...": "Conectar agentes...",
+  "Agent Dock": "Painel de agentes",
+  "Agent dock tour": "Tour do painel de agentes",
+  "Show agent dock tour again": "Mostrar o tour do painel de agentes novamente",
+  "The tour starts the next time you open the agent dock with a movie open.": "O tour começa na próxima vez que você abrir o painel de agentes com um filme aberto.",
+  "The engine did not keep this choice. Try again in a moment.": "O mecanismo não guardou essa escolha. Tente de novo em instantes.",
+  "More looks": "Mais aparências",
+  "Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie's kind and age.": "Galeria mostra seus filmes como uma parede de pôsteres com seus nomes. Biblioteca adiciona filtro e ordenação, além do tipo e da idade de cada filme.",
+};

@@ -1,0 +1,15 @@
+export const table: Record<string, string> = {
+  "Skip": "Hoppa över",
+  "Hide the side panel": "Dölj sidopanelen",
+  "Show the side panel": "Visa sidopanelen",
+  "Resize the side panel": "Ändra sidopanelens bredd",
+  "Drag to resize, double-click to reset": "Dra för att ändra bredden, dubbelklicka för att återställa",
+  "Connect Agents...": "Anslut agenter...",
+  "Agent Dock": "Agentpanel",
+  "Agent dock tour": "Rundtur i agentpanelen",
+  "Show agent dock tour again": "Visa rundturen i agentpanelen igen",
+  "The tour starts the next time you open the agent dock with a movie open.": "Rundturen börjar nästa gång du öppnar agentpanelen med en film öppen.",
+  "The engine did not keep this choice. Try again in a moment.": "Motorn sparade inte valet. Försök igen om en stund.",
+  "More looks": "Fler utseenden",
+  "Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie's kind and age.": "Galleri visar dina filmer som en vägg av affischer med deras namn. Bibliotek lägger till filter och sortering samt varje films typ och ålder.",
+};

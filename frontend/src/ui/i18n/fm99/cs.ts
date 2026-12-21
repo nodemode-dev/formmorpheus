@@ -1,0 +1,15 @@
+export const table: Record<string, string> = {
+  "Skip": "Přeskočit",
+  "Hide the side panel": "Skrýt postranní panel",
+  "Show the side panel": "Zobrazit postranní panel",
+  "Resize the side panel": "Změnit šířku postranního panelu",
+  "Drag to resize, double-click to reset": "Tažením změníte šířku, dvojitým kliknutím ji vrátíte",
+  "Connect Agents...": "Připojit agenty...",
+  "Agent Dock": "Panel agentů",
+  "Agent dock tour": "Prohlídka panelu agentů",
+  "Show agent dock tour again": "Znovu ukázat prohlídku panelu agentů",
+  "The tour starts the next time you open the agent dock with a movie open.": "Prohlídka začne, až příště otevřete panel agentů s otevřeným filmem.",
+  "The engine did not keep this choice. Try again in a moment.": "Engine tuto volbu neuložil. Zkuste to za chvíli znovu.",
+  "More looks": "Další vzhledy",
+  "Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie's kind and age.": "Galerie zobrazuje filmy jako zeď plakátů s názvy. Knihovna přidává filtr a řazení a druh a stáří každého filmu.",
+};

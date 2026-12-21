@@ -1,0 +1,15 @@
+export const table: Record<string, string> = {
+  "Skip": "Παράλειψη",
+  "Hide the side panel": "Απόκρυψη πλαϊνού πίνακα",
+  "Show the side panel": "Εμφάνιση πλαϊνού πίνακα",
+  "Resize the side panel": "Αλλαγή πλάτους πλαϊνού πίνακα",
+  "Drag to resize, double-click to reset": "Σύρετε για αλλαγή πλάτους, διπλό κλικ για επαναφορά",
+  "Connect Agents...": "Σύνδεση πρακτόρων...",
+  "Agent Dock": "Πίνακας πρακτόρων",
+  "Agent dock tour": "Ξενάγηση στον πίνακα πρακτόρων",
+  "Show agent dock tour again": "Εμφάνιση ξανά της ξενάγησης στον πίνακα πρακτόρων",
+  "The tour starts the next time you open the agent dock with a movie open.": "Η ξενάγηση ξεκινά την επόμενη φορά που θα ανοίξετε τον πίνακα πρακτόρων με ανοιχτή ταινία.",
+  "The engine did not keep this choice. Try again in a moment.": "Η μηχανή δεν κράτησε αυτή την επιλογή. Δοκιμάστε ξανά σε λίγο.",
+  "More looks": "Περισσότερες εμφανίσεις",
+  "Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie's kind and age.": "Η Συλλογή δείχνει τις ταινίες σας ως τοίχο αφισών με τα ονόματά τους. Η Βιβλιοθήκη προσθέτει φίλτρο και ταξινόμηση, καθώς και το είδος και την ηλικία κάθε ταινίας.",
+};

@@ -1,0 +1,15 @@
+export const table: Record<string, string> = {
+  "Skip": "Ohita",
+  "Hide the side panel": "Piilota sivupaneeli",
+  "Show the side panel": "Näytä sivupaneeli",
+  "Resize the side panel": "Muuta sivupaneelin leveyttä",
+  "Drag to resize, double-click to reset": "Muuta leveyttä vetämällä, palauta kaksoisnapsauttamalla",
+  "Connect Agents...": "Yhdistä agentteja...",
+  "Agent Dock": "Agenttipaneeli",
+  "Agent dock tour": "Agenttipaneelin esittely",
+  "Show agent dock tour again": "Näytä agenttipaneelin esittely uudelleen",
+  "The tour starts the next time you open the agent dock with a movie open.": "Esittely alkaa, kun seuraavan kerran avaat agenttipaneelin elokuvan ollessa auki.",
+  "The engine did not keep this choice. Try again in a moment.": "Moottori ei tallentanut valintaa. Yritä hetken kuluttua uudelleen.",
+  "More looks": "Lisää ulkoasuja",
+  "Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie's kind and age.": "Galleria näyttää elokuvasi julistemuurina nimineen. Kirjasto lisää suodattimen ja lajittelun sekä kunkin elokuvan lajin ja iän.",
+};
