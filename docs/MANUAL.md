@@ -57,8 +57,8 @@ The Build panel sits beside the Stage, not over it. Choose View · Build Panel t
 
 Window, **Workspace** sets how much of the window the Stage gets.
 
-- **Canvas Only** (Tab, with nothing but the Stage in focus) gives the Stage the whole window: the Timeline, the Build panel and the right column go away, and the tools stay. In the Vector Studio its panels sit on the thin icon column at the right edge, each opening as a popup. Tab again, or Canvas Only again, brings back exactly what was there. Tab on a button still moves the keyboard focus.
-- **Default** shows the Timeline, the Build panel, the right column and the Vector Studio's panels, with the Stage and the Timeline divider where it starts.
+- **Canvas Only** (Tab, with nothing but the Stage in focus) gives the Stage the whole window: the Timeline, the Build panel and the right column go away, and the tools stay. The Vector Studio's drawing panels stay open or closed as you left them; their own button closes them to the thin icon column. Tab again, or Canvas Only again, brings back exactly what was there. Tab on a button still moves the keyboard focus.
+- **Default** shows the Timeline, the Build panel and the right column, with the Stage and the Timeline divider where it starts.
 - **Save Workspace...** keeps the layout as it is now under a name of your own: which areas show, whether the Studio's tools float, and where the divider sits. Its name then shows in the list; **Delete Workspace** takes the one in use out.
 
 ## Modes
@@ -132,6 +132,8 @@ The tabs at the start of the Timeline's bar change what it shows; each bar has i
 
 ### Frame by frame
 
+A drawing on a hidden or locked layer does not open: Edit Drawing and Edit Objects are greyed out, and a double-click says why. Hiding or locking the layer of an open drawing, or closing its movie, closes the Vector Studio.
+
 While a Vector drawing is open for drawing (double-click it, press Edit Drawing, or make a **New Frame-by-Frame Layer**), the Timeline's bar shows which drawing is under the Playhead and four controls:
 
 - **New Frame** (Alt+F7) starts an empty drawing one interval after the Playhead and moves the Playhead there; **Duplicate Frame** (Alt+F6) does the same with a copy of the drawing showing. When the drawing is too short for it, it is lengthened so the new drawing holds a full interval.
@@ -148,7 +150,7 @@ The person button at the foot of the tools column opens the Build panel (charact
 
 While a block of the current layer is picked, a bar sits over the top of the Stage. With a Vector drawing open (double-click it, or press **Edit Drawing**) and shapes selected with the Selection tool, it combines them with the Vector Studio's shared operations:
 
-- **Add** joins them into one (Pathfinder Unite). **Subtract** cuts the upper ones out of the lowest one. **Clip** makes the top one a clipping mask for the others.
+- **Add** joins them into one (Pathfinder Unite). **Subtract** cuts the upper ones out of the lowest one. **Clip** makes the lowest one a clipping mask for the ones above it, as Rive does: they show only inside it, over its fill and under its stroke.
 - **Blend** makes a blend between them, as the Blend tool does.
 - **Merge** is Pathfinder Merge. **Weld** joins two selected brush strokes into one line at their nearest ends, and **Split** cuts a selected stroke in two, as the Brush Strokes panel's buttons do.
 - **Raise** and **Lower** move the picked shapes one step up or down in the drawing. With no drawing open they move the picked block's layer up or down, so it draws over or under the others.
@@ -264,7 +266,7 @@ While a Vector drawing is open, its panels dock in a column on the right of the 
 - **Linked Palette**: palettes from the shared library. **Palette from Selection** makes a palette of the selection's colors, linked, so changing an entry recolors everything linked to it.
 - **Style Palette**: the drawing's custom styles (brushes, stamps, tiles) as thumbnails, as 0.90.0's Palette showed them. A click on a kind under **New Style** makes a style and gives it to the selection: a stamp goes along the line of a brush stroke or a stroked path, and over the fill of a shape with no line. **Apply to Stroke**, **Apply to Fill** and **Remove from Fill** choose where; a click on a style shows its settings, and editing them repaints everything that uses it. The Vector Brush's Brush Style draws with these styles too.
 - **Brush Strokes**: for the selected brush strokes, Smoothing with **Smooth Lines**, **Thicker** (a quarter wider), **Thinner** (a fifth narrower), **Weld**, **Split**, **Convert to Path**, and **Convert to Stroke** for selected paths.
-- **Objects**: the drawing's object layers and what is on them, with each one's eye and lock, as FormPath's Layers panel. Click a layer to make it the one new things go on; drag rows to restack or move them; the buttons at its foot locate the selection, make a clipping mask, a new sublayer or layer, and delete. Right-click a row for FormPath's layer menu: Undo and Redo (the movie's own), Cut, Copy and Paste, Group and Ungroup, Transform, Arrange and Select, clipping masks, compound paths, Outline Stroke, Expand Appearance and Collect in New Layer. The same menu opens on a right-click on the Studio's canvas, and its keys work there: Ctrl+G and Shift+Ctrl+G group and ungroup, Ctrl+7 makes a clipping mask of the selection (the top object clips the rest) and Alt+Ctrl+7 releases it, Ctrl+8 makes a compound path, and Ctrl+] and Ctrl+[ with Shift arrange. The clipping mask button at the foot clips the active layer, a sublayer included, to its top object.
+- **Objects**: the drawing's object layers and what is on them, with each one's eye and lock, as FormPath's Layers panel. Click a layer to make it the one new things go on; drag rows to restack or move them; the buttons at its foot locate the selection, make a clipping mask, a new sublayer or layer, and delete. Right-click a row for FormPath's layer menu: Undo and Redo (the movie's own), Cut, Copy and Paste, Group and Ungroup, Transform, Arrange and Select, clipping masks, compound paths, Outline Stroke, Expand Appearance and Collect in New Layer. The same menu opens on a right-click on the Studio's canvas, and its keys work there: Ctrl+G and Shift+Ctrl+G group and ungroup, Ctrl+7 makes a clipping mask of the selection and Alt+Ctrl+7 releases it, Ctrl+8 makes a compound path, and Ctrl+] and Ctrl+[ with Shift arrange. The clipping mask button at the foot clips the active layer, a sublayer included, the same way. Clipping works as in Rive: the bottom object clips the ones above it, which show between its fill and its stroke, and it keeps its own paint, so Release gives every object back as it was. A clip group from 0.94.0 or earlier keeps the old look, with the top object as the clip.
 
 ### Style kinds
 

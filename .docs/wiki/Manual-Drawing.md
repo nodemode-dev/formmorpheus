@@ -48,7 +48,7 @@ Fixed in v0.87.1: a Fill (K) inside shapes drawn with the Line tool now reaches 
 
 **Object layers.** The Objects panel groups, drags, folds and hides a drawing's strokes, fills and paths. See [[Manual-Screen-and-Panels]].
 
-**The shape bar on the Stage.** With one Vector drawing picked (no need to open it, since v0.87.1), Add, Subtract, Clip, Merge, Blend, Weld and Split act on all its shapes at the Playhead through the shared operations (Pathfinder, the clipping mask, Blend and the Brush Strokes actions). Several separate drawings picked together leave these grey: they would have to be merged into one drawing first.
+**The shape bar on the Stage.** With one Vector drawing picked (no need to open it, since v0.87.1), Add, Subtract, Clip, Merge, Blend, Weld and Split act on all its shapes at the Playhead through the shared operations (Pathfinder, the clipping mask, Blend and the Brush Strokes actions). Since v0.95.0 Clip clips as Rive does: the lowest shape clips the ones above it and keeps its fill and stroke. Several separate drawings picked together leave these grey: they would have to be merged into one drawing first.
 
 **SVG.** File, **SVG as Vector Drawing...** brings an SVG in as strokes and fills; File, **Drawing as SVG...** saves the drawing at the Playhead.
 

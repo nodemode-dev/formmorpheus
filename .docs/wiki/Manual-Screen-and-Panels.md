@@ -49,6 +49,9 @@ Objects lists what is on one layer in time order. As of v0.94.0 a Vector drawing
 - In the Studio's Objects panel: drag rows to restack or nest them, use the eye and lock (a locked group locks what is in it), and right-click for the object menu (Group, Ungroup, Arrange, Make and Release Clipping Mask, compound paths and more).
 - The same object menu opens on a right-click on the Studio's canvas, and its keys work there: Ctrl+G, Shift+Ctrl+G, Ctrl+7, Alt+Ctrl+7, Ctrl+8, Ctrl+] and Ctrl+[.
 - A double-click on a Vector drawing on the Stage opens it in the Studio at once, also when it sits inside a group.
+- Clipping masks work as in Rive (v0.95.0): Ctrl+7 and the clipping mask button at the panel's foot both make the bottom object clip the ones above it, which show between its fill and its stroke. It keeps its paint, so Release gives every object back as it was.
+- A drawing on a hidden or locked layer does not open (v0.95.0): Edit Drawing and Edit Objects are greyed out and a double-click says why. Hiding or locking the layer of an open drawing, or closing its movie, closes the Studio.
+- Canvas Only and the other workspaces leave the Studio's drawing panels open or closed as you left them (v0.95.0).
 - **Fold.** Each layer and group has an arrow (**Collapse**, **Expand**).
 - **Double-click** a layer or group to pick everything in it on the Stage. On a layer of the frame grid, a double-click picks all its blocks.
 - **The base layer** has its own Eye and Lock (**Hide Base Layer**, **Show Base Layer**, **Lock Base Layer**, **Unlock Base Layer**), obeyed by the Stage, the editor and SVG export. Its Mask shows but stays off: "The base layer is at the bottom, so there is nothing under it to clip to".
