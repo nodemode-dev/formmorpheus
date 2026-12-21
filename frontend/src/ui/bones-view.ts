@@ -23,15 +23,30 @@ import { stageLocal } from './stage-nav';
 export type BonesTool = 'rig' | 'pose';
 type Listener = () => void;
 
+const BONE_COLOR = 'formmorpheus.bones.color';
+
+function readBoneColor(): string | null {
+  try { const v = localStorage.getItem(BONE_COLOR); return v && /^#[0-9a-f]{6}$/i.test(v) ? v : null; } catch { return null; }
+}
+
 /** The Stage's bones state: null `id` when no block is being rigged. */
 class BonesMode {
   id: string | null = null;
   tool: BonesTool = 'pose';
   selected: string | null = null;
   weights = false;
+  /** The skeleton's colour on the Stage ('#rrggbb'), or null for the theme's accent; kept for the next session. */
+  color: string | null = readBoneColor();
   private readonly subs = new Set<Listener>();
 
   private fire(): void { for (const fn of this.subs) fn(); }
+
+  setColor(c: string | null): void {
+    if (c === this.color) return;
+    this.color = c;
+    try { if (c) localStorage.setItem(BONE_COLOR, c); else localStorage.removeItem(BONE_COLOR); } catch { /* this session only */ }
+    this.fire();
+  }
 
   open(id: string | null): void {
     if (id === this.id) return;
@@ -130,6 +145,15 @@ export class BonesOverlay {
     // capture lost w/o a pointerup (the window lost focus): end the drag or take like a lift
     this.svg.addEventListener('lostpointercapture', (e) => this.up(e));
     window.addEventListener('keydown', (e) => this.key(e), true);
+    // the skeleton's colour, for a drawing in the accent's own colour (the Bones card sets it)
+    const tint = (): void => {
+      const want = bonesMode.color ?? '';
+      if (this.root.style.getPropertyValue('--fm-bone') !== want) {
+        if (want) this.root.style.setProperty('--fm-bone', want); else this.root.style.removeProperty('--fm-bone');
+      }
+    };
+    tint();
+    bonesMode.onChange(tint);
     engine.on('selection', () => {
       const sel = engine.selected;
       if (bonesMode.id && !(sel.length === 1 && sel[0].id === bonesMode.id)) bonesMode.open(null);
