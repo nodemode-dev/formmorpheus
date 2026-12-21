@@ -69,6 +69,7 @@ const ICONS: Record<KeyKind, string> = {
   shape: svg('<rect x="3.5" y="9.5" width="9" height="9" rx="1.5"/><circle cx="15.5" cy="8.5" r="5"/>'),
   time: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/><path d="M3.5 19.5l3-2M20.5 19.5l-3-2" opacity=".6"/>'),
   textanim: svg('<path d="M4.5 18.5l4-12 4 12M6 14.5h5"/><path d="M15.5 8.5h4M15.5 12.5h4M15.5 16.5h2.5" opacity=".7"/>'),
+  lineboil: svg('<path d="M3.5 12c1.8-3 3.2 3 5 0s3.2 3 5 0 3.2 3 5 0"/><path d="M5 6.5v3M19 14.5v3"/>'),
   palette: svg('<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.3-1.6-1.3-2.8 0-1 .8-1.6 1.8-1.6h2.2a4 4 0 0 0 4-4C20.5 6.6 16.7 3.5 12 3.5z"/><circle cx="7.8" cy="11" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7.3" r="1.2" fill="currentColor"/><circle cx="15" cy="7.8" r="1.2" fill="currentColor"/>'),
 };
 
@@ -272,6 +273,14 @@ export const KEY_KINDS: KindSpec[] = [
     group: 'shape',
     icon: ICONS.palette,
     channels: [],
+  },
+  {
+    // Vector only: Line boil's Start and Stop keys, each Start with a snapshot of the Style Palette (engine/vector-boil.ts)
+    kind: 'lineboil',
+    label: 'Line boil',
+    group: 'shape',
+    icon: ICONS.lineboil,
+    channels: [ch('state', 'Line boil', 'Boil', 0, 1, 1, '', 1, 0)],
   },
   {
     // Shape, Solid and an Adjustment's mask: its card is the Shape panel (ui/shape-panel.ts)

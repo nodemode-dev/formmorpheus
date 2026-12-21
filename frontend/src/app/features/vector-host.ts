@@ -9,6 +9,8 @@ import { editDrawing, reverseDrawings, setHold, updateItem, vecStarts, withDoc }
 import { insertInbetweens, type TweenEase } from '../../engine/vector-inbetween';
 import { isAnimated, poseLayers, removeKey } from '../../engine/vector-keys';
 import { docFor, drawingAt } from '../../engine/vector-render';
+import { boilKeyAt, setBoilKey } from '../../engine/vector-boil';
+import { updateAny } from '../../engine/group-inner-ops';
 import type { StageView } from '../../ui/stage-view';
 import type { StudioHost } from '../../ui/vec-studio/studio';
 
@@ -65,6 +67,12 @@ export function studioHost(engine: Engine, stage: StageView, drawing: (copy: boo
       if (!a || !nodeIds.length) return;
       engine.run('Remove Point Key', (m) => editDrawing(m, id, a.d.index, (f) => nodeIds.reduce((acc, nid) => updateItem(acc, nid, (n) => (isAnimated(n) ? removeKey(n, a.d.t) : n)), f)));
     },
+    boilKey: (id, start) => {
+      const a = at(id);
+      if (!a) return;
+      engine.run(start ? 'Line boil Start' : 'Line boil Stop', (m) => updateAny(m, id, (c) => setBoilKey(c, a.local, start)));
+    },
+    boilAt: (id) => { const a = at(id); return a ? boilKeyAt(a.c, a.local) : null; },
     zoomAt: (factor, sx, sy) => stage.nav.zoomAt(factor, sx, sy),
     panBy: (dx, dy) => stage.nav.panBy(dx, dy),
     rotateBy: (rad) => stage.nav.rotateBy(rad),

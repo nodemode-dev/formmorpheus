@@ -5,7 +5,9 @@ import { visualBounds } from '@formai/vector/engine/bounds';
 import { isEmptyRect } from '@formai/vector/engine/geometry';
 import { hitTest } from '@formai/vector/engine/hit';
 import { renderNodes, type RenderContext } from '@formai/vector/engine/render';
-import { enableLineBoil, setBoilFrame } from '@formai/vector/extras/styles/kinds';
+import { enableLineBoil, setBoilFrame, type BrushStyle } from '@formai/vector/extras/styles/kinds';
+import { setDrawStyles } from '@formai/vector/extras/styles/list';
+import { boilStylesAt, draftStyles } from './vector-boil';
 import type { Doc, LayerNode, VNode } from '@formai/vector/engine/types';
 import { srcFrame } from './retime';
 import type { Content, Movie } from './types';
@@ -85,12 +87,23 @@ export function drawLayers(ctx: Ctx, vec: VectorDoc, layers: LayerNode[], opts: 
   blit(ctx, s);
 }
 
+/** The boil frame and draw styles the Vector Studio keeps for its own canvas; a block drawn on the Stage puts them back after. */
+let held: { frame: number; styles: BrushStyle[] | null } = { frame: 0, styles: null };
+
+/** The Vector Studio's block at its own frame: its Line boil step and keyed styles for the Studio's canvas, or with `draft` the palette being edited (0.98.0). */
+export function holdBoil(c: Content | null, local: number, draft = false): void {
+  held = { frame: Math.max(0, Math.floor(local)), styles: !c ? null : draft ? draftStyles(c) : boilStylesAt(c, local) };
+  setBoilFrame(held.frame);
+  setDrawStyles(held.styles);
+}
+
 /** Draws what block `c` shows at its own local frame `local`. */
 export function drawVector(ctx: Ctx, c: Content, local: number, movie?: Movie): void {
   const at = drawingAt(c, local);
   if (!at) return;
   setBoilFrame(local);
-  drawLayers(ctx, at.vec, at.layers, { movie });
+  setDrawStyles(boilStylesAt(c, local));
+  try { drawLayers(ctx, at.vec, at.layers, { movie }); } finally { setBoilFrame(held.frame); setDrawStyles(held.styles); }
 }
 
 const boxes = new WeakMap<LayerNode[], Box4 | null>();
