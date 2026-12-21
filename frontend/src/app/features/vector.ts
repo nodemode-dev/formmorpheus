@@ -68,7 +68,7 @@ export function installVector(kit: FeatureKit): VectorKit {
       run: () => { const id = engine.insert('vector'); if (id) editor.open(id, 'brush'); return id; },
     },
     {
-      id: 'vector-edit', label: 'Draw on Vector Drawing', enabled: () => engine.selected.some((c) => c.kind === 'vector'), group: 'Edit',
+      id: 'vector-edit', label: 'Draw on Vector Drawing', enabled: () => engine.selected.some((c) => c.kind === 'vector' && !editor.blocked(c.id)), group: 'Edit',
       run: () => { const c = engine.selected.find((x) => x.kind === 'vector'); if (c) editor.open(c.id); },
     },
     {
@@ -104,7 +104,7 @@ export function installVector(kit: FeatureKit): VectorKit {
   );
   // a Vector drawing's layers, groups and objects live in the Vector Studio's Objects panel, the library's own
   commands.add({
-    id: 'vector-objects', label: 'Edit Objects in the Vector Studio', group: 'Edit', enabled: () => !!target(),
+    id: 'vector-objects', label: 'Edit Objects in the Vector Studio', group: 'Edit', enabled: () => { const c = target(); return !!c && !editor.blocked(c.id); },
     description: 'Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.',
     run: () => { const c = target(); if (c) editor.openObjects(c.id); },
   });

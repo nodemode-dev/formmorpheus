@@ -279,6 +279,11 @@ export function findContent(movie: Movie, id: string): Content | null {
   return indexOf(movie).byId.get(id)?.c ?? null;
 }
 
+/** The movie's own layer (in the Layers panel) that holds `id`, also when it sits inside groups. */
+export function rootTrackOf(movie: Movie, id: string): Track | null {
+  return indexOf(movie).byId.get(id)?.root ?? null;
+}
+
 /** Every content of the movie with the groups it sits in (outermost first), for pickers. */
 export function allContents(movie: Movie): { c: Content; depth: number }[] {
   const out: { c: Content; depth: number }[] = [];
