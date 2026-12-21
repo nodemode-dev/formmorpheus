@@ -6,7 +6,8 @@ import * as ops from '../engine/ops';
 import { laneOf } from '../engine/keys';
 import { MESH_DEFAULT, meshSize, setMesh } from '../engine/bones';
 import type { Content, KeyLane } from '../engine/types';
-import { el, setClass, setDisabled, setText } from './dom';
+import { el, q, setClass, setDisabled, setText } from './dom';
+import { colourSwatch, type ColourSwatch } from './colour/swatch';
 import { bonesMode, removeSelectedBone, type BonesTool } from './bones-view';
 
 const HINT: Record<BonesTool, string> = {
@@ -28,6 +29,7 @@ export class BonesCard {
   private readonly weights = el<HTMLButtonElement>('<button class="fm-bc-btn" type="button" aria-pressed="false"></button>');
   private readonly del = el<HTMLButtonElement>('<button class="fm-bc-btn" type="button"></button>');
   private readonly reset = el<HTMLButtonElement>('<button class="fm-bc-btn" type="button"></button>');
+  private readonly tone: ColourSwatch;
 
   constructor(private readonly engine: Engine, private readonly onDone: () => void) {
     const seg = el('<div class="fm-kc-seg" role="group" aria-label="Bones mode"></div>');
@@ -63,7 +65,20 @@ export class BonesCard {
     row.append(this.del, this.reset);
     const last = el('<div class="fm-bc-actions"></div>');
     last.append(this.weights, done);
-    this.root.append(this.note, seg, label, dseg, row, last);
+    // the skeleton's colour, so bones stay visible on a drawing in the accent's colour; Accent goes back to the theme's
+    const tone = el('<div class="fm-bc-color"><span></span></div>');
+    setText(q(tone, 'span'), 'Bone color');
+    const accent = (): string => {
+      const v = getComputedStyle(document.documentElement).getPropertyValue('--accent-color').trim();
+      return /^#[0-9a-f]{6}$/i.test(v) ? v : '#8b7cf6';
+    };
+    this.tone = colourSwatch({ value: bonesMode.color ?? accent(), label: 'Bone color', onInput: (v) => bonesMode.setColor(v.slice(0, 7)), onChange: (v) => bonesMode.setColor(v.slice(0, 7)) });
+    const theme = el<HTMLButtonElement>('<button class="fm-bc-btn fm-bc-accent" type="button"></button>');
+    setText(theme, 'Accent');
+    theme.title = 'Bones in the theme’s accent color';
+    theme.addEventListener('click', () => { bonesMode.setColor(null); this.tone.set(accent(), true); });
+    tone.append(this.tone.el, theme);
+    this.root.append(this.note, seg, label, dseg, tone, row, last);
     bonesMode.onChange(() => this.paint());
     this.paint();
   }
