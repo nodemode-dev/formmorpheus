@@ -49,7 +49,7 @@
 
 ## Keys
 
-Distort is a projective map of the content's own rectangle. Warp is a Catmull-Rom surface through a 2x2 to 6x6 mesh of nodes. Both apply before move, scale and rotation. A lane made by this version or later covers the box of what its block draws over all its frames, kept on the lane (`bx`, `by`, `bw`, `bh`); the rest of the rectangle is drawn unbent. A lane without a box (an older movie's) covers the whole rectangle.
+Distort is a projective map of the content's own rectangle. Warp is a Catmull-Rom surface through a 2x2 to 6x6 mesh of nodes. Both apply before move, scale and rotation. A lane made by this version or later covers the box of what its block draws over all its frames, kept on the lane (`bx`, `by`, `bw`, `bh`); the rest of the rectangle is drawn unbent. A lane without a box (an older movie's) covers the whole rectangle. The processor draws each triangle with its shared edges pushed out 0.75 px onto a scratch canvas in `copy` mode; since v0.96.0 each triangle samples the source over its grown outline mapped back (not only its own corners), so a squeezed triangle never writes a transparent strip over its neighbour. Bones uses the same drawing.
 
 ## The GPU compositor
 

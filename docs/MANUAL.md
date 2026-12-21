@@ -523,6 +523,9 @@ Both are effects now, with Bones: on the **Action** menu in Keyframe mode they a
 - The offsets are in the picture's own pixels and apply before move, scale and rotation.
 - The mesh and the corners sit on the block's box, the area its drawing covers, as the Warp and Distort of Draw & Paint and Flipbook Edit do. For a Flipbook or a Vector drawing that changes size from frame to frame, the box covers every frame, so a bend keeps its place. Anything drawn outside the box later is not bent. Warp and Distort keyed in earlier versions keep the whole canvas, so older movies look the same.
 - In Perform mode, dragging a node while the movie plays records its keys, and one undo removes the take.
+- The card opens from any Timeline view. In the Sequencer it hangs on the Playhead's pill; in Channels, Graph and Schematic, where that pill is not shown, it opens on the Timeline's tab strip.
+- A bend, a skew or a posed bone draws the picture in one piece. Before 0.96.0, a strong squeeze left thin white lines along the mesh.
+- The **Bones** card has a **Bone color** swatch for the skeleton on the Stage, for a drawing in the same colour as the accent. **Accent** goes back to the theme's colour. The choice is kept for the next session and is never part of the movie.
 
 ## Camera
 
