@@ -7,6 +7,15 @@ Last updated: 2026-12-15 · the key store, providers and the Assistant, the engi
 
 ---
 
+## v0.98.0 · asking whether a key is saved no longer opens the keychain, and the dock tour's flag
+
+- refers-to: app/core/key_index.py (new, the family's file); app/core/keys.py :: summary, _set_up, where, get, put, drop; app/services/providers.py :: key_views; app/services/voice_remote.py :: local_settings, online_status; app/services/comfy_bridge.py :: has_key, save_url; app/routers/comfy.py; app/routers/agents.py :: dock_tour, set_dock_tour
+- kind: decision
+- logged: 2026-12-21
+
+- **Keys:** Preferences read every provider's key from the system keychain only to say which are saved. On a Mac whose engine is unsigned or newly signed, each read is a password prompt. `keys.json` in the data folder now lists the names and last four characters, never a key, and every status answers from it; the keychain is opened when a feature uses a key. Keys saved before get their entry once per data folder, without their last four until they are next used. The store itself (`form_secrets.py`) and its names are unchanged. Removed: `keyError` in the voice states and `error` in the providers' list, since a status no longer reads a key and so cannot fail.
+- **The tour's flag:** `dockTourSeen` in settings.json, read and written by the window at `/api/agents/dock-tour`. The window's own storage is lost when the engine's port changes, and the tour came back with it.
+
 ## v0.98.0 · the engine asks Windows nothing at its start, and answers MCP without a window
 
 - refers-to: engine_start.py :: no_wmi, prepare, check, watch_start; engine_mcp.py :: Session, serve; formmorpheus_engine.py :: app_env, mcp, main; ../setup/agents.py :: _launch
