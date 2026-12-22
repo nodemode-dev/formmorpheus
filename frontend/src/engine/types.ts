@@ -1,3 +1,5 @@
+import type { BrushStyle } from '@formai/vector/extras/styles/kinds';
+
 export const FORMAT_VERSION = 2;
 
 export type BlendMode =
@@ -161,6 +163,8 @@ export interface Key {
   in?: EaseHandle;
   /** Move keys only (on the x channel): the curve of the motion path through this key. */
   sp?: SpatialTangents;
+  /** Line boil Start keys only: the block's whole Style Palette when the key was set (engine/vector-boil.ts). */
+  styles?: BrushStyle[];
 }
 
 /**
@@ -175,7 +179,7 @@ export interface SpatialTangents {
   linear?: boolean;
 }
 
-export type KeyKind = 'camera' | 'move' | 'warp' | 'distort' | 'bones' | 'opacity' | 'blur' | 'sharpen' | 'noise' | 'hsb' | 'lensblur' | 'boil' | 'volume' | 'shape' | 'textanim' | 'time' | 'palette' | `fx:${string}`;
+export type KeyKind = 'camera' | 'move' | 'warp' | 'distort' | 'bones' | 'opacity' | 'blur' | 'sharpen' | 'noise' | 'hsb' | 'lensblur' | 'boil' | 'volume' | 'shape' | 'textanim' | 'time' | 'palette' | 'lineboil' | `fx:${string}`;
 
 /** One lane under a content: a set of channels keyed together (Move & Scale has x, y, scaleX, scaleY, rotation). */
 export interface KeyLane {

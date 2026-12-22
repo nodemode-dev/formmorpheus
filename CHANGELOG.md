@@ -2,6 +2,15 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.98.0 · 2026-12-21
+
+Line boil on the Timeline, from the tester's two requests.
+
+- **Line boil plays in the open Vector Studio.** Press play with a drawing open and it boils there, as on the Stage. A change to the Style Palette shows at once, also while the movie plays.
+- **Boil Start and Boil Stop** in the Vector Studio's animation bar set keys at the Playhead. A Start keeps the whole Style Palette as it is at that moment, every setting of every style, and the drawing boils with that look until the next key. Change the palette, press Boil Start further along, and the same drawing boils in a different way from there.
+- **One channel.** All of it sits on one Line boil channel of the drawing: a filled square is a Start, a hollow one a Stop. Keys move, copy, paste and delete like any others, and a Start takes its look along. The Stage and the exports show it.
+- formvector 0.3.6.
+
 ## 0.97.0 · 2026-12-21
 
 - **Mesh lines** on the Warp and Distort cards, from the tester's idea to keep the white-line look as an effect. A grid in the colour you pick is drawn on the picture, only where it is drawn, before the bend, so the lines follow the Warp or Distort like contour lines. 16, 32 or 64 sets the number of cells across. The Stage, the preview and every export show it.

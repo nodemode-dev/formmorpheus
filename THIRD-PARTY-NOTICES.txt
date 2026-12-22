@@ -5686,9 +5686,9 @@ THE SOFTWARE.
 [[ end file LICENSE.txt ]]
 
 ==============================================================================
-library: formvector 0.3.5
+library: formvector 0.3.6
 Licence: Apache-2.0
-Source: https://github.com/nodemode-dev/formai-binaries/releases/tag/formvector-0.3.5
+Source: https://github.com/nodemode-dev/formai-binaries/releases/tag/formvector-0.3.6
 Note: Fetched by setup/formvector.py, checked against the sha256 in frontend/formvector.json, unpacked into frontend/vendor/formvector and built into the window. Apache-2.0 by the same owner, the same licence text as FormMorpheus's own LICENSE; the archive's own THIRD-PARTY-NOTICES lists the works it carries.
 
 ==============================================================================

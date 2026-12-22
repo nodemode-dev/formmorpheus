@@ -24,6 +24,7 @@ import { icon } from './icons';
 import { wheelAlong, wheelPixels } from './wheel-delta';
 import { movePointKeysBy, pointRows, samePoint, type PointKeyRef, type PointRow } from './frames-points';
 import { tf } from './i18n-fill';
+import { boilKeyAt } from '../engine/vector-boil';
 
 /** Width of one frame cell, in CSS pixels (the canvas draws at the device ratio). Ctrl or Cmd and the wheel change it
  *  between CELL_MIN and CELL_MAX; one Frames grid shows at a time, so the width is the module's. */
@@ -1546,7 +1547,9 @@ export class FrameGrid {
             const r = on ? KEY_R + 1 : KEY_R;
             // the key's mark says its easing: a diamond for linear, a square for hold, a circle for a smooth one
             const ease = keyEase(c, row.lane, f) ?? 'linear';
-            if (ease === 'hold') { b.fillStyle = fill; b.fillRect(xs[i] - r + 1, cy - r + 1, 2 * r - 2, 2 * r - 2); }
+            // Line boil: a filled square starts the boil, a hollow one stops it (0.98.0)
+            if (row.lane === 'lineboil' && boilKeyAt(c, f) === 'stop') { b.strokeStyle = fill; b.lineWidth = 1.5; b.strokeRect(xs[i] - r + 1.75, cy - r + 1.75, 2 * r - 3.5, 2 * r - 3.5); }
+            else if (ease === 'hold' || row.lane === 'lineboil') { b.fillStyle = fill; b.fillRect(xs[i] - r + 1, cy - r + 1, 2 * r - 2, 2 * r - 2); }
             else if (ease === 'linear') diamond(xs[i], cy, r, fill);
             else { b.beginPath(); b.arc(xs[i], cy, r - 0.5, 0, Math.PI * 2); b.fillStyle = fill; b.fill(); }
             if (on) { b.strokeStyle = ink; b.lineWidth = 1; b.beginPath(); b.arc(xs[i], cy, r + 2, 0, Math.PI * 2); b.stroke(); }
