@@ -303,14 +303,21 @@ export function registerKind(spec: KindSpec): void {
   SPEC_BY_KIND.set(spec.kind, spec);
 }
 
+/** The registered kind behind a lane kind: an object's Line boil lane ('lineboil:<tag>', engine/vector-boil.ts) is a 'lineboil' of its own. */
+const baseKind = (kind: string): KeyKind => (kind.startsWith('lineboil:') ? 'lineboil' : (kind as KeyKind));
+/** Whether a lane kind is a Line boil lane, the whole drawing's or an object's. */
+export const isBoilLane = (kind: string): boolean => baseKind(kind) === 'lineboil';
+/** Whether the key of a Line boil lane at `frame` is a Stop, for its mark in the Timeline. */
+export const isBoilStop = (c: Content, kind: KeyKind, frame: number): boolean => (laneOf(c, kind)?.channels.state?.find((k) => k.frame === frame)?.value ?? 1) < 0.5;
+
 /** Whether this build knows a lane kind (a newer file may carry kinds it does not). */
 export function hasKind(kind: unknown): kind is KeyKind {
-  return typeof kind === 'string' && SPEC_BY_KIND.has(kind as KeyKind);
+  return typeof kind === 'string' && SPEC_BY_KIND.has(baseKind(kind));
 }
 
 /** Position of a kind in KEY_KINDS (lanes keep this order); kinds added later come after the built-in ones. */
 export function kindOrder(kind: KeyKind): number {
-  return ORDER_OF.get(kind) ?? 0;
+  return ORDER_OF.get(baseKind(kind)) ?? 0;
 }
 
 /** Sort rank of a lane: built-in kinds by KEY_KINDS position; every registry effect shares one rank after them, so effects keep the order the person gave them (a stable sort leaves them where they are). */
@@ -322,7 +329,7 @@ const UNKNOWN_SPEC: KindSpec = { kind: 'move', label: 'Unknown', icon: '', group
 
 /** The spec of a lane kind; a kind this build lacks (never kept past load) gets an empty spec instead of undefined. */
 export function kindSpec(kind: KeyKind): KindSpec {
-  return SPEC_BY_KIND.get(kind) ?? UNKNOWN_SPEC;
+  return SPEC_BY_KIND.get(baseKind(kind)) ?? UNKNOWN_SPEC;
 }
 
 /** Spec of a bone's rotation channel (degrees relative to rest); the id is the bone's id ("b3" reads "Bone 3"). */

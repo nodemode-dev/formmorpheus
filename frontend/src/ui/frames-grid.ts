@@ -1,7 +1,7 @@
 import type { Engine } from '../engine/engine';
 import * as ops from '../engine/ops';
 import { setTrackLocked } from '../engine/lock-ops';
-import { easeCurve, kindSpec, laneFrames, laneRank } from '../engine/keys';
+import { easeCurve, isBoilLane, isBoilStop, kindSpec, laneFrames, laneRank } from '../engine/keys';
 import { layerPick } from './layer-pick';
 import { followPick } from './follow-pick';
 import { blockOfLayer } from '../engine/span';
@@ -24,7 +24,7 @@ import { icon } from './icons';
 import { wheelAlong, wheelPixels } from './wheel-delta';
 import { movePointKeysBy, pointRows, samePoint, type PointKeyRef, type PointRow } from './frames-points';
 import { tf } from './i18n-fill';
-import { boilKeyAt } from '../engine/vector-boil';
+import { vectorHooks } from '../engine/vector-hooks';
 
 /** Width of one frame cell, in CSS pixels (the canvas draws at the device ratio). Ctrl or Cmd and the wheel change it
  *  between CELL_MIN and CELL_MAX; one Frames grid shows at a time, so the width is the module's. */
@@ -1320,7 +1320,10 @@ export class FrameGrid {
       // the row that is current is the one the Stage's pick is on: a layer inside a group when a part is picked
       const onTrack = pickedTrack ? pickedTrack.id === track.id : !line.inner && track.id === current;
       if (line.kind === 'lane') {
-        setText(q(row, '.fm-fr-name'), t(kindSpec(line.lane).label));
+        // an object's Line boil row says whose it is, first, since the column is narrow
+        const label = t(kindSpec(line.lane).label), whose = isBoilLane(line.lane) ? vectorHooks.whose?.(line.owner, line.lane) ?? '' : '';
+        setText(q(row, '.fm-fr-name'), whose ? `${whose} · ${label}` : label);
+        setTitle(q(row, '.fm-fr-name'), whose ? `${whose} · ${label}` : '');
         row.classList.toggle('is-current', onTrack);
         continue;
       }
@@ -1548,8 +1551,8 @@ export class FrameGrid {
             // the key's mark says its easing: a diamond for linear, a square for hold, a circle for a smooth one
             const ease = keyEase(c, row.lane, f) ?? 'linear';
             // Line boil: a filled square starts the boil, a hollow one stops it (0.98.0)
-            if (row.lane === 'lineboil' && boilKeyAt(c, f) === 'stop') { b.strokeStyle = fill; b.lineWidth = 1.5; b.strokeRect(xs[i] - r + 1.75, cy - r + 1.75, 2 * r - 3.5, 2 * r - 3.5); }
-            else if (ease === 'hold' || row.lane === 'lineboil') { b.fillStyle = fill; b.fillRect(xs[i] - r + 1, cy - r + 1, 2 * r - 2, 2 * r - 2); }
+            if (isBoilLane(row.lane) && isBoilStop(c, row.lane, f)) { b.strokeStyle = fill; b.lineWidth = 1.5; b.strokeRect(xs[i] - r + 1.75, cy - r + 1.75, 2 * r - 3.5, 2 * r - 3.5); }
+            else if (ease === 'hold' || isBoilLane(row.lane)) { b.fillStyle = fill; b.fillRect(xs[i] - r + 1, cy - r + 1, 2 * r - 2, 2 * r - 2); }
             else if (ease === 'linear') diamond(xs[i], cy, r, fill);
             else { b.beginPath(); b.arc(xs[i], cy, r - 0.5, 0, Math.PI * 2); b.fillStyle = fill; b.fill(); }
             if (on) { b.strokeStyle = ink; b.lineWidth = 1; b.beginPath(); b.arc(xs[i], cy, r + 2, 0, Math.PI * 2); b.stroke(); }

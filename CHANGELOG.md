@@ -2,6 +2,14 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.99.1 · 2026-12-22
+
+- **Line boil is keyed for each object.** Boil Start and Boil Stop act on the selected objects, so in one drawing each object starts and stops at its own time, with its own styles, as points are animated. Each keyed object has its own channel with its name, such as Mouth · Line boil. With nothing selected the buttons act on the whole drawing, as before, and movies with such keys play as they did.
+- An object whose first key is a Stop boils up to it when its style has Line boil ticked. Before, it was still from the start.
+- **Clicking a clipping mask picks the mask.** With a tongue clipped inside a mouth, a click anywhere on the mouth's lip now picks the mouth. Before, the inner half of the lip picked the hidden tongue and the outer half picked nothing. The tongue is still picked where it shows.
+- A line more than 80 pt wide can be picked out to its edge.
+- formvector 0.3.7.
+
 ## 0.99.0 · 2026-12-21
 
 - **A safer start on Windows.** Two ways a start could hang are closed. The engine no longer asks a Windows service (WMI) that may never answer, and nothing it loads or starts can wait on the pipe to its window, which stopped FormWav on one PC. Neither was reported for FormMorpheus.
