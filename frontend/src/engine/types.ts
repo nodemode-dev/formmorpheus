@@ -165,6 +165,8 @@ export interface Key {
   sp?: SpatialTangents;
   /** Line boil Start keys only: the block's whole Style Palette when the key was set (engine/vector-boil.ts). */
   styles?: BrushStyle[];
+  /** With `styles`, on an object's own lane: the ids of the styles the object used on its line, its fill and as a brush. */
+  uses?: { line?: string; fill?: string; brush?: string };
 }
 
 /**
@@ -179,7 +181,7 @@ export interface SpatialTangents {
   linear?: boolean;
 }
 
-export type KeyKind = 'camera' | 'move' | 'warp' | 'distort' | 'bones' | 'opacity' | 'blur' | 'sharpen' | 'noise' | 'hsb' | 'lensblur' | 'boil' | 'volume' | 'shape' | 'textanim' | 'time' | 'palette' | 'lineboil' | `fx:${string}`;
+export type KeyKind = 'camera' | 'move' | 'warp' | 'distort' | 'bones' | 'opacity' | 'blur' | 'sharpen' | 'noise' | 'hsb' | 'lensblur' | 'boil' | 'volume' | 'shape' | 'textanim' | 'time' | 'palette' | 'lineboil' | `lineboil:${string}` | `fx:${string}`;
 
 /** One lane under a content: a set of channels keyed together (Move & Scale has x, y, scaleX, scaleY, rotation). */
 export interface KeyLane {

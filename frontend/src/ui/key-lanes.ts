@@ -1,6 +1,7 @@
 // Keyframe lane layout, drawing and hit-testing for the Timeline canvas. No DOM besides the glyph images.
 import { channelSpec, easeAt, easeCurve, evalLane, kindSpec, laneChannels, laneFrames, shownOf, warpChannelIds, warpRows, warpSize } from '../engine/keys';
 import { EASES, type Content, type KeyKind, type KeyLane } from '../engine/types';
+import { vectorHooks } from '../engine/vector-hooks';
 import { t as tt } from './i18n';
 
 export const LANE_H = 28;
@@ -11,7 +12,9 @@ export const LANES_GAP = 4;
 const GLYPH = 16;
 const KEY_HIT = 9;
 
-export interface LaneRow { channel: string | null; label: string; y: number; h: number }
+/** `whose`: the object an object's Line boil lane is for. */
+export interface LaneRow { channel: string | null; label: string; whose?: string; y: number; h: number }
+const rowName = (row: LaneRow): string => (row.whose ? `${row.whose} · ${tt(row.label)}` : tt(row.label));
 export interface LaneSlot { lane: KeyLane; y: number; h: number; rows: LaneRow[] }
 
 const slotCache = new WeakMap<Content, LaneSlot[]>();
@@ -26,7 +29,7 @@ export function laneSlots(c: Content): LaneSlot[] {
     const spec = kindSpec(lane.kind);
     const rows: LaneRow[] = lane.expanded
       ? laneChannels(lane).map((ch, i) => ({ channel: ch.id, label: ch.short, y: i * ROW_H, h: ROW_H }))
-      : [{ channel: null, label: spec.label, y: 0, h: LANE_H }];
+      : [{ channel: null, label: spec.label, whose: vectorHooks.whose?.(c, lane.kind), y: 0, h: LANE_H }];
     const h = lane.expanded ? rows.length * ROW_H : LANE_H;
     out.push({ lane, y, h, rows });
     y += h + LANE_SPACING;
@@ -195,7 +198,7 @@ export function drawLanes(c: CanvasRenderingContext2D, item: Content, top: numbe
       }
       // a collapsed lane names the easing of each stretch wide enough to hold it
       if (!row.channel && frames.length > 1) {
-        const nameW = nameAt !== null ? c.measureText(tt(row.label)).width + 12 : 0;
+        const nameW = nameAt !== null ? c.measureText(rowName(row)).width + 12 : 0;
         for (let i = 0; i + 1 < frames.length; i++) {
           const xa = g.x(frames[i]), xb = g.x(frames[i + 1]);
           if (xb < 0 || xa > g.width || xb - xa < 70) continue;
@@ -334,7 +337,7 @@ export function drawLanes(c: CanvasRenderingContext2D, item: Content, top: numbe
         }
       }
       if (nameAt !== null) {
-        const tw = c.measureText(tt(row.label)).width;
+        const tw = c.measureText(rowName(row)).width;
         c.fillStyle = p.bar;
         c.globalAlpha = 0.92;
         round(c, nameAt - 4, cy - 9, tw + 8, 18, 6);
@@ -342,14 +345,14 @@ export function drawLanes(c: CanvasRenderingContext2D, item: Content, top: numbe
         c.globalAlpha = 1;
         c.fillStyle = p.text;
         c.textAlign = 'left';
-        c.fillText(tt(row.label), nameAt, cy);
+        c.fillText(rowName(row), nameAt, cy);
       }
       if (row.channel) {
         const lx = Math.max(g.x0, 0) + 12;
         const overBar = frames.length > 1 && g.x(frames[0]) - g.x0 < 36;
         c.fillStyle = overBar ? p.onAccent : p.accent;
         c.textAlign = 'left';
-        c.fillText(tt(row.label), lx, cy);
+        c.fillText(rowName(row), lx, cy);
         if (hasGraphPill(slot, row, g)) {
           const px = graphPillX(g);
           c.fillStyle = p.text;

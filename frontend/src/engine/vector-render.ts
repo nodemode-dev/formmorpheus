@@ -5,9 +5,9 @@ import { visualBounds } from '@formai/vector/engine/bounds';
 import { isEmptyRect } from '@formai/vector/engine/geometry';
 import { hitTest } from '@formai/vector/engine/hit';
 import { renderNodes, type RenderContext } from '@formai/vector/engine/render';
-import { enableLineBoil, setBoilFrame, type BrushStyle } from '@formai/vector/extras/styles/kinds';
-import { setDrawStyles } from '@formai/vector/extras/styles/list';
-import { boilStylesAt, draftStyles } from './vector-boil';
+import { enableLineBoil, setBoilFrame } from '@formai/vector/extras/styles/kinds';
+import { setDrawStyles, type DrawStyleOf } from '@formai/vector/extras/styles/list';
+import { boilName, boilStylesAt, type BoilDraft } from './vector-boil';
 import type { Doc, LayerNode, VNode } from '@formai/vector/engine/types';
 import { srcFrame } from './retime';
 import type { Content, Movie } from './types';
@@ -88,11 +88,12 @@ export function drawLayers(ctx: Ctx, vec: VectorDoc, layers: LayerNode[], opts: 
 }
 
 /** The boil frame and draw styles the Vector Studio keeps for its own canvas; a block drawn on the Stage puts them back after. */
-let held: { frame: number; styles: BrushStyle[] | null } = { frame: 0, styles: null };
+let held: { frame: number; styles: DrawStyleOf | null } = { frame: 0, styles: null };
 
-/** The Vector Studio's block at its own frame: its Line boil step and keyed styles for the Studio's canvas, or with `draft` the palette being edited (0.98.0). */
-export function holdBoil(c: Content | null, local: number, draft = false): void {
-  held = { frame: Math.max(0, Math.floor(local)), styles: !c ? null : draft ? draftStyles(c) : boilStylesAt(c, local) };
+/** The Vector Studio's block at its own frame: its Line boil step and keyed styles for the Studio's canvas, with `draft` the palette being edited on the objects it is for (0.98.0, 0.99.1). */
+export function holdBoil(c: Content | null, local: number, draft: BoilDraft | null = null): void {
+  const at = c ? drawingAt(c, local) : null;
+  held = { frame: Math.max(0, Math.floor(local)), styles: c && at ? boilStylesAt(c, local, at.vec.frames[at.index].layers, draft) : null };
   setBoilFrame(held.frame);
   setDrawStyles(held.styles);
 }
@@ -102,7 +103,7 @@ export function drawVector(ctx: Ctx, c: Content, local: number, movie?: Movie): 
   const at = drawingAt(c, local);
   if (!at) return;
   setBoilFrame(local);
-  setDrawStyles(boilStylesAt(c, local));
+  setDrawStyles(boilStylesAt(c, local, at.vec.frames[at.index].layers));
   try { drawLayers(ctx, at.vec, at.layers, { movie }); } finally { setBoilFrame(held.frame); setDrawStyles(held.styles); }
 }
 
@@ -148,3 +149,4 @@ export function vectorBox(c: Content, local: number): Box4 | null {
 vectorHooks.draw = drawVector;
 vectorHooks.box = vectorBox;
 vectorHooks.paints = vectorPaints;
+vectorHooks.whose = boilName;

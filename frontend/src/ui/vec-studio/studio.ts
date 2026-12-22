@@ -5,7 +5,7 @@ import type { Engine } from '../../engine/engine';
 import { findContent, rootTrackOf } from '../../engine/transform';
 import { blockLocal } from '../../engine/formvector-adapter';
 import { holdBoil } from '../../engine/vector-render';
-import { boilKeys } from '../../engine/vector-boil';
+import { usesOf } from '../../engine/vector-boil';
 import type { View } from '../../engine/render';
 import { formatKeys } from '../commands';
 import { anyDialogOpen } from '../dialogs';
@@ -46,9 +46,9 @@ export interface StudioHost {
   newDrawing(copy: boolean): void;
   animPoints: boolean;
   unkey(id: string, nodeIds: string[]): void;
-  /** A Line boil Start key (with the Style Palette now) or Stop key at the Playhead. */
-  boilKey(id: string, start: boolean): void;
-  boilAt(id: string): 'start' | 'stop' | null;
+  /** A Line boil Start key (with the Style Palette now) or Stop key at the Playhead for these objects, or for the whole drawing with none. */
+  boilKey(id: string, start: boolean, nodeIds: readonly string[]): void;
+  boilAt(id: string, nodeIds: readonly string[]): 'start' | 'stop' | null;
   zoomAt(factor: number, sx: number, sy: number): void;
   panBy(dx: number, dy: number): void;
   rotateBy(rad: number): void;
@@ -94,7 +94,7 @@ export class VecStudio {
   private movieId: string | null = null;
   private draft = false;
   private boilWas: 'start' | 'stop' | null = null;
-  private seen: { id: string; styles: unknown; keys: unknown; frame: number; playing: boolean } | null = null;
+  private seen: { id: string; styles: unknown; keys: unknown; frame: number; playing: boolean; picked: string; uses: string } | null = null;
   private unbind: (() => void) | null = null;
   private loop = 0;
   private onion = true;
@@ -133,7 +133,7 @@ export class VecStudio {
 <button class="fm-vs-txt" type="button" data-act="animpts" aria-pressed="false" title="${t('Edits of paths make point keys at the Playhead')}">${t('Animate Points')}</button>
 <button class="fm-vs-btn" type="button" data-act="unkey" title="${t('Removes the point keys of the picked paths at the Playhead')}" aria-label="${t('Remove Point Key')}">${icon('remove', 16)}</button>
 </div><button class="fm-vs-edge is-end" type="button" tabindex="-1" aria-label="${t('More settings')}" hidden>${icon('chevronRight', 14)}</button></div>
-<span class="fm-vs-boil"><button class="fm-vs-txt" type="button" data-act="boilstart" aria-pressed="false" title="${t('Line boil Start key at the Playhead: the Style Palette as it is now boils from here')}">${t('Boil Start')}</button><button class="fm-vs-txt" type="button" data-act="boilstop" aria-pressed="false" title="${t('Line boil Stop key at the Playhead: the boil stops here')}">${t('Boil Stop')}</button></span>
+<span class="fm-vs-boil"><button class="fm-vs-txt" type="button" data-act="boilstart" aria-pressed="false" title="${t('Line boil Start key at the Playhead for the selected objects, or for the whole drawing when none is selected: they boil from here with their styles as they are now')}">${t('Boil Start')}</button><button class="fm-vs-txt" type="button" data-act="boilstop" aria-pressed="false" title="${t('Line boil Stop key at the Playhead for the selected objects, or for the whole drawing when none is selected: they stop boiling here')}">${t('Boil Stop')}</button></span>
 <button class="fm-vs-btn fm-vs-docktg" type="button" data-act="dock" aria-pressed="true" title="${t('Show or hide the drawing panels')}" aria-label="${t('Drawing panels')}">${icon('panelProps', 16)}</button>
 <button class="fm-vs-done" type="button" data-act="done">${t('Done')}</button>
 </div></div>
@@ -188,6 +188,7 @@ export class VecStudio {
     for (const ev of ['movie', 'projects'] as const) fm.on(ev, () => this.follow());
     for (const ev of ['movie', 'time', 'selection', 'projects', 'playing'] as const) fm.on(ev, () => this.sync());
     for (const k of ['tool', 'selection', 'doc'] as const) this.lib.on(k, () => this.changed());
+    this.lib.on('selection', () => this.sync());
     this.lib.on('doc', () => loadFaces(this.lib.doc));
     window.addEventListener('fm:fonts', () => { if (this.isOpen) this.lib.reflowAll(); });
     this.lib.on('notice', (n) => toast(t(n.text), n.kind === 'error' ? 'error' : 'info', { ms: 2400 }));
@@ -266,8 +267,8 @@ export class VecStudio {
     hostToolCommands(this.lib, { 'panel-pattern-options': showPattern });
     panel('vs-gradient', 'Gradient', 'paintGradient').appendChild(new GradientPanel(this.lib, pick).body);
     const boil: BoilKeys = {
-      at: () => (this.id ? this.host.boilAt(this.id) : null),
-      set: (start) => { if (this.id) { this.host.boilKey(this.id, start); this.sync(); } },
+      at: () => (this.id ? this.host.boilAt(this.id, this.lib.targetIds()) : null),
+      set: (start) => { if (this.id) { this.host.boilKey(this.id, start, this.lib.targetIds()); this.sync(); } },
     };
     for (const p of panelList().map((m) => ({ ...m, body: registeredPanel(this.lib, this.options, m.id === 'styles' ? studioStylePanel(m, boil) : m) }))) panel(`vs-${p.id}`, p.label, p.icon).appendChild(p.body);
     panel('vs-objects', 'Objects', 'layers').appendChild(new LayersPanel(this.lib).body);
@@ -451,7 +452,7 @@ export class VecStudio {
     setText(q(this.anim, '.fm-vs-holdn'), d ? tf('{n} fr', { n: d.hold }) : '');
     const mo = this.fm.movie?.onion;
     if (mo) { setValue(q<HTMLSelectElement>(this.anim, '[data-v="oback"]'), String(Math.min(5, mo.backFrames))); setValue(q<HTMLSelectElement>(this.anim, '[data-v="ofore"]'), String(Math.min(5, mo.foreFrames))); }
-    const bk = this.host.boilAt(this.id);
+    const bk = this.host.boilAt(this.id, this.lib.targetIds());
     if (bk !== this.boilWas) { this.boilWas = bk; this.lib.emit('options', null); }
     for (const [act, on] of [['onion', this.onion], ['light', this.light], ['animpts', this.host.animPoints], ['dock', this.dock.isOpen], ['boilstart', bk === 'start'], ['boilstop', bk === 'stop']] as const) {
       const b = q(this.anim, `[data-act="${act}"]`);
@@ -463,17 +464,19 @@ export class VecStudio {
     this.queueScene();
   }
 
-  /** Line boil on the Studio's canvas at the block's own frame, so it boils as the movie plays. With keys on the Line
-   *  boil lane the canvas shows what is keyed there; a change to the Style Palette shows at once, also while the movie
-   *  plays, until a Start or Stop is set, playback starts or stops, or the Playhead is moved by hand. */
+  /** Line boil on the Studio's canvas at the block's own frame, so it boils as the movie plays. With Line boil keys the
+   *  canvas shows what is keyed; a change to the Style Palette, or to which style the picked objects use, shows at once
+   *  on those objects (on all with none picked), also while the movie plays, until a Start or Stop is set, playback
+   *  starts or stops, the Playhead is moved by hand or something else is picked. */
   private boil(): void {
     const m = this.fm.movie, c = this.id && m ? findContent(m, this.id) : null;
     if (!m || !c?.vec) { this.seen = null; holdBoil(null, 0); return; }
-    const now = { id: c.id, styles: c.vec.styles, keys: boilKeys(c), frame: this.fm.frame, playing: this.fm.playing }, was = this.seen;
-    if (!was || was.id !== now.id || was.keys !== now.keys || was.playing !== now.playing || (!now.playing && was.frame !== now.frame)) this.draft = false;
-    else if (was.styles !== now.styles) this.draft = true;
+    const ids = this.lib.targetIds(), nodes = ids.map((x) => this.lib.nodeById(x));
+    const now = { id: c.id, styles: c.vec.styles, keys: c.keys, frame: this.fm.frame, playing: this.fm.playing, picked: ids.join(' '), uses: JSON.stringify(nodes.map((n) => n && usesOf(n))) }, was = this.seen;
+    if (!was || was.id !== now.id || was.keys !== now.keys || was.playing !== now.playing || was.picked !== now.picked || (!now.playing && was.frame !== now.frame)) this.draft = false;
+    else if (was.styles !== now.styles || was.uses !== now.uses) this.draft = true;
     this.seen = now;
-    holdBoil(c, blockLocal(m, c.id, now.frame), this.draft);
+    holdBoil(c, blockLocal(m, c.id, now.frame), this.draft ? { ids: ids.length ? new Set(ids) : null } : null);
   }
 
   private animClick(e: MouseEvent): void {
@@ -489,7 +492,7 @@ export class VecStudio {
     else if (act === 'light') this.light = !this.light;
     else if (act === 'animpts') h.animPoints = !h.animPoints;
     else if (act === 'unkey') h.unkey(id, this.lib.selectedIds());
-    else if (act === 'boilstart' || act === 'boilstop') h.boilKey(id, act === 'boilstart');
+    else if (act === 'boilstart' || act === 'boilstop') h.boilKey(id, act === 'boilstart', this.lib.targetIds());
     else if (act === 'dock') this.dock.toggle();
     else if (act === 'done') { this.close(); return; }
     this.sync();
