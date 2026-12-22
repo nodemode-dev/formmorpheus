@@ -7,6 +7,14 @@ Last updated: 2026-11-22 · the release builds for macOS and Linux finish
 
 ---
 
+## v0.99.0 · the window's own storage is kept on disk
+
+- refers-to: src/window_store.rs (new, FormCel's) :: script, window_store_set; src/main.rs :: build_main, invoke_handler; build.rs :: APP_COMMANDS; capabilities/default.json :: allow-window-store-set
+- kind: decision
+- logged: 2026-12-21
+
+- **Why:** a web view keeps localStorage per address, port included. The engine takes 9496 when it is free and another port when it is not, and on another port the theme, the panel widths and every other choice of the window were gone. The shell keeps a copy in `window-store.json` in the app's config folder and puts it back before any page script runs, so the first paint is right too. It covers only the main window's own address. No key or token is in that storage; keys are in the system's keychain or the sealed file.
+
 ## v0.81.0 · the window's own titlebar decided when the window is built
 
 - refers-to: src/titlebar.rs (new) :: FILE, desktop_titlebar, decorated, script, titlebar_get, titlebar_set; src/main.rs :: mod titlebar, build_main (initialization_script, decorations), invoke_handler; build.rs :: APP_COMMANDS; capabilities/default.json :: allow-titlebar-get, allow-titlebar-set, core:window:allow-start-resize-dragging

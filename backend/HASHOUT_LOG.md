@@ -7,6 +7,27 @@ Last updated: 2026-12-15 · the key store, providers and the Assistant, the engi
 
 ---
 
+## v0.99.0 · asking whether a key is saved no longer opens the keychain, and the dock tour's flag
+
+- refers-to: app/core/key_index.py (new, the family's file); app/core/keys.py :: summary, _set_up, where, get, put, drop; app/services/providers.py :: key_views; app/services/voice_remote.py :: local_settings, online_status; app/services/comfy_bridge.py :: has_key, save_url; app/routers/comfy.py; app/routers/agents.py :: dock_tour, set_dock_tour
+- kind: decision
+- logged: 2026-12-21
+
+- **Keys:** Preferences read every provider's key from the system keychain only to say which are saved. On a Mac whose engine is unsigned or newly signed, each read is a password prompt. `keys.json` in the data folder now lists the names and last four characters, never a key, and every status answers from it; the keychain is opened when a feature uses a key. Keys saved before get their entry once per data folder, without their last four until they are next used. The store itself (`form_secrets.py`) and its names are unchanged. Removed: `keyError` in the voice states and `error` in the providers' list, since a status no longer reads a key and so cannot fail.
+- **The tour's flag:** `dockTourSeen` in settings.json, read and written by the window at `/api/agents/dock-tour`. The window's own storage is lost when the engine's port changes, and the tour came back with it.
+
+## v0.99.0 · the engine asks Windows nothing at its start, and answers MCP without a window
+
+- refers-to: engine_start.py :: no_wmi, prepare, check, watch_start; engine_mcp.py :: Session, serve; formmorpheus_engine.py :: app_env, mcp, main; ../setup/agents.py :: _launch
+- kind: decision
+- logged: 2026-12-21
+
+- **The pipe from the window (2026-12-21):** `own_stdin()`, called by `prepare()`, moves stdin to a private descriptor and gives 0 the null device before anything loads. On Windows the C runtime locks descriptor 0 while a read waits; NumPy's OpenBLAS (its Fortran runtime looks at stdin as it loads), or a program that inherits the pipe, then waits for ever. This, not WMI, is what stopped FormWav 2.48.5: no report has shown the WMI hang described below, so that part is a precaution. GFORTRAN_STDIN_UNIT=-1 is set with `os.putenv`, so programs given a copy of `os.environ` do not get it. Checked on Linux with a shim that adds Windows' lock; not run on Windows.
+- **WMI:** Python 3.12's `platform` module asks WMI for the machine with no time limit. On a PC whose WMI never answers, the engine hung before it served and the window never opened (FormWav 2.48.5 had the report). `engine_start.prepare()` is the first call in `main()`, before any app import, and makes that question fail at once, so `platform` reads the environment instead. `watch_start` writes one log line after 30 seconds with the place the start stands at.
+- **`run mcp`:** every Form app takes the same words. `prepare()` turns `run mcp`, `mcp` and `--mcp` into the one spelling `main()` reads, and `--check` starts the server once and prints what it answered. `engine_start.py` and `engine_mcp.py` are the family's files, the same bytes in every app.
+- **No window needed:** the packaged engine used to run `setup/mcp_stdio.py`, which opened the app for `initialize`, so a client that only listed tools opened a window, and one with no display got an error. `engine_mcp` asks the running app when there is one, serves the lists from `routers/mcp.py` in its own process when there is none (no lock, nothing written to the data folder), and opens the app only for a tool call. `url()` checks that the address belongs to FormMorpheus, so another program on 9494 never gets the agent key. `mcp --headers` still prints the key's header for Claude Code. From an AppImage the app opened is the AppImage file itself (`beside`): a window started from inside the mount would lose its files when the MCP server leaves.
+- `./formmorpheus run mcp` still runs `setup/mcp_stdio.py`, which starts the source copy's engine by itself.
+
 ## v0.93.0 · the recovery socket's 403s and test_guard's IPv6 host were the interpreter, not the engine
 
 - refers-to: ../setup/window_check :: main (the WebSocket library check); ../setup/test :: run_engine; ../setup/test.bat :: :engine

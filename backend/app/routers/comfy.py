@@ -48,7 +48,7 @@ async def _run(fn, *args):
 
 def _status() -> dict:
     url = cb.current_url()
-    return {"url": url, "source": cb.url_source(), "default": cb.DEFAULT_URL, "hasKey": cb._key() is not None,
+    return {"url": url, "source": cb.url_source(), "default": cb.DEFAULT_URL, "hasKey": cb.has_key(),
             "canStore": cb.can_store(), "client": cb.CLIENT, "handshake": cb.handshake(url)}
 
 

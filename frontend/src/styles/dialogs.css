@@ -108,7 +108,9 @@
 .cv-keys-row .cv-list-name, .cv-keys-row .cv-list-meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cv-keys-row .cv-list-meta { text-align: right; }
 .nm-theme-grid { display: grid; grid-template-columns: repeat(7, 28px); gap: var(--space-2); }
-.nm-theme-swatch { position: relative; width: 28px; height: 28px; padding: 0; border: 2px solid transparent; border-radius: var(--radius); cursor: pointer; }
+.nm-theme-swatch { position: relative; width: 28px; height: 28px; padding: 0; border: 2px solid var(--border-color); border-radius: var(--radius); cursor: pointer; }
+.nm-theme-swatch.is-active { border-color: var(--accent-color); }
+.nm-theme-more { grid-column: 1 / -1; color: var(--text-muted); font-size: 11px; }
 .nm-theme-swatch.is-fav::after { content: ''; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-color); box-shadow: 0 0 0 1px var(--bg-secondary); }
 .cv-panel-section { display: grid; gap: var(--space-3); }
 .cv-panel-section[hidden] { display: none; }

@@ -1,0 +1,15 @@
+export const table: Record<string, string> = {
+  "Skip": "Atla",
+  "Hide the side panel": "Yan paneli gizle",
+  "Show the side panel": "Yan paneli göster",
+  "Resize the side panel": "Yan panelin genişliğini değiştir",
+  "Drag to resize, double-click to reset": "Genişliği değiştirmek için sürükleyin, sıfırlamak için çift tıklayın",
+  "Connect Agents...": "Ajanları Bağla...",
+  "Agent Dock": "Ajan Paneli",
+  "Agent dock tour": "Ajan paneli turu",
+  "Show agent dock tour again": "Ajan paneli turunu yeniden göster",
+  "The tour starts the next time you open the agent dock with a movie open.": "Tur, bir film açıkken ajan panelini bir sonraki açışınızda başlar.",
+  "The engine did not keep this choice. Try again in a moment.": "Motor bu seçimi saklamadı. Birazdan yeniden deneyin.",
+  "More looks": "Diğer görünümler",
+  "Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie's kind and age.": "Galeri filmlerinizi adlarıyla bir afiş duvarı olarak gösterir. Kitaplık süzgeç ve sıralama ile her filmin türünü ve yaşını ekler.",
+};

@@ -51,7 +51,7 @@ formmorpheus.bat
 | `./formmorpheus lint` | `setup/lint_text`: no em dash, emoji, trailers or other vendors' names |
 | `./formmorpheus test` | runs the interface and engine tests |
 | `./formmorpheus agents install` | writes the MCP entries for the agent clients (see [[Agents]]) |
-| `./formmorpheus mcp` | the MCP bridge over standard input and output |
+| `./formmorpheus run mcp` | the MCP bridge over standard input and output (`mcp` does the same; `run mcp --check` says whether it answers) |
 | `./formmorpheus ios` | builds the iPad app on a Mac with Xcode |
 | `./formmorpheus clean` | removes build output (`--all` adds the venv and node_modules) |
 | `setup/build_android` | builds the Android APK (Linux or macOS; see [[Android]]) |

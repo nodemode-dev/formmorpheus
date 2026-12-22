@@ -1,0 +1,15 @@
+export const table: Record<string, string> = {
+  "Skip": "Overslaan",
+  "Hide the side panel": "Zijpaneel verbergen",
+  "Show the side panel": "Zijpaneel tonen",
+  "Resize the side panel": "Breedte van het zijpaneel wijzigen",
+  "Drag to resize, double-click to reset": "Sleep om de breedte te wijzigen, dubbelklik om te herstellen",
+  "Connect Agents...": "Agents verbinden...",
+  "Agent Dock": "Agentpaneel",
+  "Agent dock tour": "Rondleiding door het agentpaneel",
+  "Show agent dock tour again": "Rondleiding door het agentpaneel opnieuw tonen",
+  "The tour starts the next time you open the agent dock with a movie open.": "De rondleiding begint de volgende keer dat je het agentpaneel opent met een film open.",
+  "The engine did not keep this choice. Try again in a moment.": "De engine heeft deze keuze niet bewaard. Probeer het zo nog eens.",
+  "More looks": "Meer uiterlijken",
+  "Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie's kind and age.": "Galerij toont je films als een muur van posters met hun namen. Bibliotheek voegt filter en sortering toe, plus soort en leeftijd van elke film.",
+};

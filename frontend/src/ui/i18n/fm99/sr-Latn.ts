@@ -1,0 +1,15 @@
+export const table: Record<string, string> = {
+  "Skip": "Preskoči",
+  "Hide the side panel": "Sakrij bočni panel",
+  "Show the side panel": "Prikaži bočni panel",
+  "Resize the side panel": "Promeni širinu bočnog panela",
+  "Drag to resize, double-click to reset": "Prevuci za promenu širine, dvaput klikni za vraćanje",
+  "Connect Agents...": "Poveži agente...",
+  "Agent Dock": "Panel agenata",
+  "Agent dock tour": "Obilazak panela agenata",
+  "Show agent dock tour again": "Ponovo prikaži obilazak panela agenata",
+  "The tour starts the next time you open the agent dock with a movie open.": "Obilazak počinje kada sledeći put otvoriš panel agenata dok je film otvoren.",
+  "The engine did not keep this choice. Try again in a moment.": "Mehanizam nije sačuvao ovaj izbor. Pokušaj ponovo za trenutak.",
+  "More looks": "Još izgleda",
+  "Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie's kind and age.": "Galerija prikazuje filmove kao zid postera sa imenima. Biblioteka dodaje filter i sortiranje, kao i vrstu i starost svakog filma.",
+};

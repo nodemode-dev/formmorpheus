@@ -7,7 +7,7 @@ Open Preferences with Ctrl+, (Edit, **Preferences...**). The pages sit in a rail
 | Group | Settings |
 |---|---|
 | Startup | Show Home screen at launch · Show Home screen when the last movie closes · Show What's New |
-| Theater | Theater layout: Gallery (a wall of posters) or Library (a sidebar, filter and sort) |
+| Theater | Theater layout: Gallery (a wall of posters) or Library (filter and sort, and each movie's kind and age) |
 | New movies | New movies open in: Dream or Frames |
 | Symbols | Button symbols (adds Button to the symbol types) |
 | Saving | Autosave every: a safety interval. Every step is written to the movie in the Theater within a moment; this writes it again in case a write was missed. |
@@ -19,7 +19,7 @@ Open Preferences with Ctrl+, (Edit, **Preferences...**). The pages sit in a rail
 
 | Group | Settings |
 |---|---|
-| Theme | 26 themes (right-click one to favorite it), Accent, Accent intensity (%), Match System Appearance, Light theme, Dark theme. Theme and accent are shared with the other Form apps on the device. |
+| Theme | The Form family's 26 themes, then 13 more looks (right-click one to favorite it), Accent, Accent intensity (%), Match System Appearance, Light theme, Dark theme. Theme and accent are shared with the other Form apps on the device. |
 | Language, Text and Scale | Language (30 languages), Text size, Interface size (50% to 200%; also View, Interface Size) |
 | Motion and Notices | Animations · Notice time |
 | Performance | GPU compositing: the Stage and exports are drawn on the graphics card only when it is faster and gives the same picture as the processor. Without WebGL 2 the processor draws everything. |
@@ -55,8 +55,9 @@ The language model the Assistant talks to: OpenCode, OpenCode Go, Anthropic, Ope
 | Group | Settings |
 |---|---|
 | Outside Agents | Outside agents: Ask, Allowed or Blocked (see [[Manual-Assistant-and-Agents]]) |
-| Connect a Client | MCP address `http://127.0.0.1:<port>/mcp` and Standard input and output `./formmorpheus mcp` |
+| Connect a Client | MCP address `http://127.0.0.1:<port>/mcp` and Standard input and output `./formmorpheus run mcp` |
 | Terminal | Open the Terminal Panel |
+| Agent Dock | Show agent dock tour again. The tour shows by itself only the first time the panel is opened with a movie open |
 
 The iPad has no Video Tools, Comfy, Providers or Agents page.
 

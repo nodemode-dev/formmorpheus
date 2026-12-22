@@ -1,0 +1,15 @@
+export const table: Record<string, string> = {
+  "Skip": "略過",
+  "Hide the side panel": "隱藏側邊欄",
+  "Show the side panel": "顯示側邊欄",
+  "Resize the side panel": "調整側邊欄寬度",
+  "Drag to resize, double-click to reset": "拖曳可調整寬度，按兩下可還原",
+  "Connect Agents...": "連接代理程式...",
+  "Agent Dock": "代理程式面板",
+  "Agent dock tour": "代理程式面板導覽",
+  "Show agent dock tour again": "再次顯示代理程式面板導覽",
+  "The tour starts the next time you open the agent dock with a movie open.": "下次在影片開啟時打開代理程式面板，導覽就會開始。",
+  "The engine did not keep this choice. Try again in a moment.": "引擎未保留此選擇，請稍後再試。",
+  "More looks": "更多外觀",
+  "Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie's kind and age.": "圖庫以海報牆的形式顯示你的影片及名稱。資料庫增加篩選和排序，以及每部影片的類型和時間。",
+};

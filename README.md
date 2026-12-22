@@ -11,13 +11,13 @@
 </p>
 
 <p align="center">
-  <img alt="version 0.98.1" src="https://img.shields.io/badge/version-v0.98.1-eef0f4?style=flat-square">
+  <img alt="version 0.99.0" src="https://img.shields.io/badge/version-v0.99.0-eef0f4?style=flat-square">
   <img alt="TypeScript and Vite" src="https://img.shields.io/badge/TypeScript-Vite-3178c6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Python and FastAPI" src="https://img.shields.io/badge/Python-FastAPI-3776ab?style=flat-square">
   <img alt="macOS, Linux and Windows" src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-native-2f7bf5?style=flat-square">
   <img alt="iPad: build it yourself" src="https://img.shields.io/badge/iPad-build%20it%20yourself-6b6b6b?style=flat-square">
   <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: Live - v0.98.1" src="https://img.shields.io/badge/status-Live%20--%20v0.98.1-2ea043?style=flat-square">
+  <img alt="Status: Live - v0.99.0" src="https://img.shields.io/badge/status-Live%20--%20v0.99.0-2ea043?style=flat-square">
 </p>
 
 <p align="center">
@@ -119,7 +119,7 @@
 - **Movies:** `.fmo` files hold the movie, assets and undo history; ProRes and HEVC export use your own ffmpeg, or the family's LGPL build that Preferences, Video Tools downloads on request.
 - **Perform:** drag a block on the Stage while the movie plays and the gesture becomes keys at the movie's frame rate.
 - **Characters:** build one in the Character Builder by choosing a kind, body, face, hair and outfit, start from one of 26 original starter characters, or open an SVG with one group per body part. Every character has named parts, pivots and parenting, and a built one has a part for every joint, from hip and forearm to shin, foot, eyes, brows, hair and tail, with a mouth ready for lip-sync. Save it to the Characters library, apply the 12 starter actions or your own, change a built one again with Edit in Character Builder and keep its animation, and send any character to a vector app and back, where it updates by part name and keeps its animation. A built character turns to the front, three-quarter, side or back view and can walk to a spot. Ten starter scenes and 49 props are included, and you can save your own scenes.
-- **Agents:** an MCP server at `/mcp` with a small core tool list (`formmorpheus-engine mcp` answers over stdio in the installed app), and a terminal panel for Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama, each installed with one click when it is missing. A change waits for your yes in the window unless you allow agents; see [`.docs/wiki/Agents.md`](.docs/wiki/Agents.md).
+- **Agents:** an MCP server at `/mcp` with a small core tool list (`formmorpheus-engine run mcp` answers over stdio in the installed app, with or without its window; add `--check` to see that it does), and a terminal panel for Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama, each installed with one click when it is missing. A change waits for your yes in the window unless you allow agents; see [`.docs/wiki/Agents.md`](.docs/wiki/Agents.md).
 - **Providers and the Assistant:** Preferences, Providers chooses a language model: OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama, LM Studio or your own OpenAI-compatible server, with its address, model and key. Keys go to the system keychain, or, where there is none, to an encrypted file only you can read, and are sent only to their own provider. The Assistant tab in the terminal panel (Window, Assistant) turns your words into FormMorpheus's own menu commands, one at a time, in the open window. It is off until you turn it on.
 - **Menus and titlebar:** on Windows and Linux FormMorpheus draws its own titlebar with the icon, the menus (File, Edit, Movie, Content, View, Window, Help), the movie's name and the window buttons; on Linux View, Use the Desktop's Titlebar keeps the desktop's instead, with the menus in a row under it. On macOS the menus are in the menu bar at the top of the screen only.
 - **AI Voice:** type what to say and the spoken sound lands on the Timeline like any sound, ready for fades, pan, lip-sync and export. A built-in offline voice (Kokoro, 54 voices, set up once from the card), a voice app on this computer for a cloned voice, or an online voice with your own key. On iPad: the online voice, or a speech server on a computer on the same network; the built-in voice needs a computer. Each spoken sound keeps its words and sentence timing, and adds its subtitles by itself. See `docs/MANUAL.md`.
@@ -132,7 +132,7 @@
 - **Board:** plan a movie as story panels, each with a pressure sketch, a note, dialogue and a length, on the desktop and the iPad. Make Scenes turns the board into scenes with the sketches on a Board track, ready to play or export as an animatic, and Contact Sheet saves every panel as one picture. See `docs/MANUAL.md`.
 - **HTML page:** File > HTML Page saves the movie as one self-contained web page that plays in any browser, with Button symbols that light up under the pointer and play, jump to a marker or open a link when clicked. See `docs/MANUAL.md`.
 - **In your language:** the interface ships in 30 languages, right to left included, with a manual on F1.
-- **Your look:** 26 themes, FORM-DARK first and 13 of them light, with a true-black AMOLED Black and an accent color whose text turns black or white to stay readable; the interface size goes from 50% to 200%.
+- **Your look:** the Form family's 26 themes, FORM-DARK first, then 13 more looks, with 13 light ones in all and a true-black AMOLED Black and an accent color whose text turns black or white to stay readable; the interface size goes from 50% to 200%.
 - **iPad:** the iPad app in `ios/` wraps the same interface in a Swift shell with Apple Pencil, Files and AVFoundation export. It is built and runs on an iPad Pro 13-inch (M5) with Apple Pencil Pro on iPadOS 26.3, where drawing, squeeze, barrel roll and hover were checked. Version 0.38.0 added AI Voice, listening for subtitles and My scenes to the iPad app. The iPad app has no built-in voice, no Save to a chosen folder in Export, no outside agents or terminal panel and no Pen Link. You build it yourself on a Mac with Xcode: see [`docs/ios/BUILD.md`](docs/ios/BUILD.md). An App Store version is planned only if the iPad app gets real adoption.
 
 ## Download

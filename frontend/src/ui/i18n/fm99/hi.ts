@@ -1,0 +1,15 @@
+export const table: Record<string, string> = {
+  "Skip": "छोड़ें",
+  "Hide the side panel": "साइड पैनल छिपाएँ",
+  "Show the side panel": "साइड पैनल दिखाएँ",
+  "Resize the side panel": "साइड पैनल की चौड़ाई बदलें",
+  "Drag to resize, double-click to reset": "चौड़ाई बदलने के लिए खींचें, रीसेट करने के लिए डबल-क्लिक करें",
+  "Connect Agents...": "एजेंट जोड़ें...",
+  "Agent Dock": "एजेंट पैनल",
+  "Agent dock tour": "एजेंट पैनल का परिचय",
+  "Show agent dock tour again": "एजेंट पैनल का परिचय फिर दिखाएँ",
+  "The tour starts the next time you open the agent dock with a movie open.": "अगली बार जब कोई मूवी खुली हो और आप एजेंट पैनल खोलेंगे, तब परिचय शुरू होगा।",
+  "The engine did not keep this choice. Try again in a moment.": "इंजन ने यह चुनाव नहीं रखा। थोड़ी देर में फिर कोशिश करें।",
+  "More looks": "और रूप",
+  "Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie's kind and age.": "गैलरी आपकी फ़िल्मों को नामों सहित पोस्टरों की दीवार की तरह दिखाती है। लाइब्रेरी फ़िल्टर और क्रम, और हर फ़िल्म का प्रकार और उम्र जोड़ती है।",
+};

@@ -62,6 +62,10 @@ def _key() -> str | None:
     return _cache["key"]
 
 
+def has_key() -> bool:
+    return bool(_cache.get("key")) or keys.summary(KEY_NAME)[0]
+
+
 def can_store() -> bool:
     try:
         keys.where()
@@ -127,7 +131,7 @@ def save_url(url: str) -> bool:
     before = urllib.parse.urlsplit(current_url()).netloc
     config.update_settings(lambda s: {**s, SETTING: clean})
     moved = urllib.parse.urlsplit(clean).netloc != before
-    if moved and _key() is not None:
+    if moved and has_key():
         clear_key()
         return True
     return False

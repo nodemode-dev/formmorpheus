@@ -1,0 +1,15 @@
+export const table: Record<string, string> = {
+  "Skip": "Lewati",
+  "Hide the side panel": "Sembunyikan panel samping",
+  "Show the side panel": "Tampilkan panel samping",
+  "Resize the side panel": "Ubah lebar panel samping",
+  "Drag to resize, double-click to reset": "Seret untuk mengubah lebar, klik dua kali untuk mengembalikan",
+  "Connect Agents...": "Hubungkan Agen...",
+  "Agent Dock": "Panel Agen",
+  "Agent dock tour": "Tur panel agen",
+  "Show agent dock tour again": "Tampilkan lagi tur panel agen",
+  "The tour starts the next time you open the agent dock with a movie open.": "Tur dimulai saat Anda membuka panel agen berikutnya dengan film terbuka.",
+  "The engine did not keep this choice. Try again in a moment.": "Mesin tidak menyimpan pilihan ini. Coba lagi sebentar lagi.",
+  "More looks": "Tampilan lainnya",
+  "Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie's kind and age.": "Galeri menampilkan film Anda sebagai dinding poster beserta namanya. Pustaka menambahkan penyaring dan pengurutan, serta jenis dan usia tiap film.",
+};

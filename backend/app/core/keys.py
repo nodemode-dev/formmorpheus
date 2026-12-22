@@ -8,7 +8,7 @@ callers report in their own words; it is never read as "no key"."""
 import logging
 import threading
 
-from app.core import config, form_secrets
+from app.core import config, form_secrets, key_index
 
 APP_ID = "formmorpheus"
 LEGACY_SERVICE = "FormMorpheus"
@@ -63,11 +63,16 @@ def _move_legacy() -> None:
             log.warning("a key kept before 0.81.0 (%s) was moved, and its old copy could not be removed", name)
 
 
-def ready() -> None:
-    """Configures the store for this engine (unless the Android start already did) and moves the old keys, once."""
+def _set_up() -> None:
     with _lock:
         if not _configured():
             form_secrets.configure(APP_ID, config.data_dir())
+
+
+def ready() -> None:
+    """Configures the store for this engine (unless the Android start already did) and moves the old keys, once."""
+    _set_up()
+    with _lock:
         if not _moved["done"]:
             _moved["done"] = True
             _move_legacy()
@@ -75,19 +80,34 @@ def ready() -> None:
 
 def get(name: str) -> str | None:
     ready()
-    return form_secrets.get(name)
+    return key_index.get(name)
 
 
 def put(name: str, value: str) -> None:
     ready()
-    form_secrets.set(name, value)
+    key_index.put(name, value)
 
 
 def drop(name: str) -> None:
     ready()
-    form_secrets.delete(name)
+    key_index.delete(name)
+
+
+def summary(name: str) -> tuple[bool, str]:
+    """Whether a key is saved, and its last four characters, without opening the keychain."""
+    ready()
+    return key_index.summary(name)
+
+
+def adopt() -> None:
+    """For Preferences: asks again for the names of the keys saved before, when the keychain refused at first."""
+    try:
+        ready()
+        key_index.adopt()
+    except (form_secrets.SecretsError, OSError) as err:
+        log.warning("the keys saved before could not be listed: %s", err)
 
 
 def where() -> dict:
-    ready()
-    return form_secrets.where()
+    _set_up()
+    return {"store": "system"} if key_index.store() == "system" else form_secrets.where()

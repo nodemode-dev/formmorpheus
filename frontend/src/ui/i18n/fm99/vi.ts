@@ -1,0 +1,15 @@
+export const table: Record<string, string> = {
+  "Skip": "Bỏ qua",
+  "Hide the side panel": "Ẩn bảng bên",
+  "Show the side panel": "Hiện bảng bên",
+  "Resize the side panel": "Đổi độ rộng bảng bên",
+  "Drag to resize, double-click to reset": "Kéo để đổi độ rộng, nhấp đúp để đặt lại",
+  "Connect Agents...": "Kết nối tác nhân...",
+  "Agent Dock": "Bảng tác nhân",
+  "Agent dock tour": "Giới thiệu bảng tác nhân",
+  "Show agent dock tour again": "Hiện lại phần giới thiệu bảng tác nhân",
+  "The tour starts the next time you open the agent dock with a movie open.": "Phần giới thiệu sẽ bắt đầu vào lần tới bạn mở bảng tác nhân khi đang mở một phim.",
+  "The engine did not keep this choice. Try again in a moment.": "Bộ máy chưa lưu lựa chọn này. Hãy thử lại sau giây lát.",
+  "More looks": "Giao diện khác",
+  "Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie's kind and age.": "Thư viện ảnh hiển thị phim của bạn như bức tường áp phích kèm tên. Thư viện thêm bộ lọc và sắp xếp, cùng loại và độ tuổi của mỗi phim.",
+};

@@ -3,7 +3,7 @@
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from app.core import window_key
+from app.core import config, window_key
 from app.services import agent_access, bridge, terminal
 
 router = APIRouter(prefix="/api/agents", tags=["agents"])
@@ -17,6 +17,14 @@ class ChoiceBody(BaseModel):
 
 class AnswerBody(BaseModel):
     choice: str
+
+
+class TourBody(BaseModel):
+    seen: bool
+
+
+def _tour() -> dict:
+    return {"seen": config.read_settings().get("dockTourSeen") is True}
 
 
 def _state(request: Request) -> dict:
@@ -41,6 +49,19 @@ def set_choice(body: ChoiceBody, request: Request) -> dict:
     if body.value == "blocked":
         bridge.refuse_all("The person blocked agents in FormMorpheus.")
     return _state(request)
+
+
+@router.get("/dock-tour")
+def dock_tour(request: Request) -> dict:
+    window_key.require(request)
+    return _tour()
+
+
+@router.post("/dock-tour")
+def set_dock_tour(body: TourBody, request: Request) -> dict:
+    window_key.require(request)
+    config.update_settings(lambda settings: {**settings, "dockTourSeen": body.seen})
+    return _tour()
 
 
 @router.get("/consent")

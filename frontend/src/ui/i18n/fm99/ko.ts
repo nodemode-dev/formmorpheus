@@ -1,0 +1,15 @@
+export const table: Record<string, string> = {
+  "Skip": "건너뛰기",
+  "Hide the side panel": "사이드 패널 숨기기",
+  "Show the side panel": "사이드 패널 표시",
+  "Resize the side panel": "사이드 패널 너비 조절",
+  "Drag to resize, double-click to reset": "드래그하여 너비 조절, 두 번 클릭하여 초기화",
+  "Connect Agents...": "에이전트 연결...",
+  "Agent Dock": "에이전트 패널",
+  "Agent dock tour": "에이전트 패널 둘러보기",
+  "Show agent dock tour again": "에이전트 패널 둘러보기 다시 표시",
+  "The tour starts the next time you open the agent dock with a movie open.": "다음에 무비를 연 상태에서 에이전트 패널을 열면 둘러보기가 시작됩니다.",
+  "The engine did not keep this choice. Try again in a moment.": "엔진이 이 선택을 저장하지 못했습니다. 잠시 후 다시 시도하세요.",
+  "More looks": "다른 모양",
+  "Gallery shows your movies as a wall of posters with their names. Library adds filter and sort, and each movie's kind and age.": "갤러리는 영화를 이름이 붙은 포스터 벽으로 보여 줍니다. 라이브러리는 필터와 정렬, 각 영화의 종류와 경과 기간을 더합니다.",
+};

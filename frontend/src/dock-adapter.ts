@@ -37,6 +37,11 @@ async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T>
   return r.json() as Promise<T>;
 }
 
+export const dockTourStore = {
+  load: async (): Promise<boolean> => (await call<{ seen?: unknown }>('/api/agents/dock-tour')).seen === true,
+  save: async (seen: boolean): Promise<void> => { await call('/api/agents/dock-tour', 'POST', { seen }); },
+};
+
 export function reserveDock(none: boolean): void {
   const html = document.documentElement;
   let s: Partial<DockState> = {};
@@ -156,6 +161,7 @@ export function formmorpheusDock(host: DockHost): DockAdapter<OwnKind> {
   return {
     words: { app: 'FormMorpheus', noun: t('movie'), example: t('make the title fade in over the first second'), start: './formmorpheus', lead: 'Ask Claude Code about this movie' },
     strings: {
+      tourClose: 'Skip',
       tourPanelBody: 'This panel runs a terminal, and Claude Code and other AI programs that can work on your {noun} for you. It stays out of the way until you open it.',
       empty: 'No terminal is open. Start a shell with the plus button, or Claude Code with the agent button.',
       tourChatBody: 'Type what you want in this line, for example "{example}", and press Enter. Claude Code opens in a new tab and does it in {app}.',

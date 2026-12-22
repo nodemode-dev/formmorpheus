@@ -84,10 +84,7 @@ def _stored_local() -> dict:
 def local_settings() -> dict:
     stored = _stored_local()
     out = {"base": stored["base"] or DEFAULT_BASE, "model": stored["model"], "voice": stored["voice"]}
-    try:
-        return out | {"hasKey": bool(_get_secret(LOCAL_ACCOUNT))}
-    except VoiceError as exc:
-        return out | {"hasKey": False, "keyError": str(exc)}
+    return out | {"hasKey": keys.summary(LOCAL_ACCOUNT)[0]}
 
 
 def normalize_base(base: str) -> str:
@@ -258,10 +255,7 @@ def speak_local(text: str, voice: str, model: str, speed: float) -> dict:
 # ---- online ----
 
 def online_status() -> dict:
-    try:
-        return {"hasKey": bool(_online_key()), "canStore": _can_store()}
-    except VoiceError as exc:
-        return {"hasKey": False, "canStore": False, "keyError": str(exc)}
+    return {"hasKey": keys.summary(ONLINE_ACCOUNT)[0] or bool(os.environ.get(ONLINE_ENV, "").strip()), "canStore": _can_store()}
 
 
 def set_online_key(key: str) -> None:
