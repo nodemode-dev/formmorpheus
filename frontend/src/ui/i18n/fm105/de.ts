@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "Die gewählten Ebenen liegen in verschiedenen Gruppen. Wähle Ebenen einer Gruppe, um sie zu gruppieren.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Zeigt die Zeichnung mit Effekten, Deckkraft, Mischmodus und Maske. Beim Zeichnen ist das reine Bild zu sehen.",
+  "Show the rest of the movie under and over the picture while you paint": "Beim Malen den Rest des Films unter und über dem Bild zeigen",
+  "Keep the Timeline under the picture, or paint on the whole window": "Die Zeitleiste unter dem Bild behalten oder auf dem ganzen Fenster malen",
+  "Stage Studio": "Bühnenstudio",
+  "Vector Studio": "Vektorstudio",
+  "Raster Studio": "Rasterstudio",
+  "Vector": "Vektor",
+  "Raster": "Raster",
+  "Rasterize": "Rastern",
+  "Rasterize...": "Rastern...",
+  "Shows the Stage, to place and animate blocks.": "Zeigt die Bühne, um Blöcke zu platzieren und zu animieren.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Öffnet die gewählte Vektorzeichnung mit den Vektorwerkzeugen oder beginnt eine neue.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Öffnet die gewählte Zeichnung oder das Daumenkino zum Malen. Jeder andere Block wird nach Rückfrage zuerst gerastert.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Macht den gewählten Block zu Pixeln: zu einer Zeichnung oder, wenn er sich mit der Zeit ändert, zu einem Daumenkino.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} wird zu Pixeln, auf denen gemalt werden kann. Formen oder Text lassen sich nur mit Rückgängig wieder bearbeiten.",
+  "Preserve Layer FX: its effects stay live, with their keys": "Ebeneneffekte erhalten: Sie bleiben mit ihren Keys lebendig",
+  "Rasterizing frame {done} of {total}": "Bild {done} von {total} wird gerastert",
+  "The block changed while it was being rasterized. Try again.": "Der Block wurde beim Rastern geändert. Versuche es noch einmal.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "Dieser Block hat kein Bild zum Malen. Wähle eine Zeichnung oder einen Block mit Bild.",
+};

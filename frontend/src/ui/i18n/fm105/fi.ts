@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "Valitut tasot ovat eri ryhmissä. Valitse saman ryhmän tasoja ryhmitelläksesi ne.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Näyttää piirroksen tehosteineen, peittävyyksineen, sekoitustiloineen ja maskeineen. Piirtäessä näkyy pelkkä kuva.",
+  "Show the rest of the movie under and over the picture while you paint": "Näytä muu elokuva kuvan alla ja päällä maalatessa",
+  "Keep the Timeline under the picture, or paint on the whole window": "Pidä aikajana kuvan alla tai maalaa koko ikkunassa",
+  "Stage Studio": "Näyttämöstudio",
+  "Vector Studio": "Vektoristudio",
+  "Raster Studio": "Rasteristudio",
+  "Vector": "Vektori",
+  "Raster": "Rasteri",
+  "Rasterize": "Rasteroi",
+  "Rasterize...": "Rasteroi...",
+  "Shows the Stage, to place and animate blocks.": "Näyttää näyttämön lohkojen sijoittamista ja animointia varten.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Avaa valitun vektoripiirroksen vektorityökaluilla tai aloittaa uuden.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Avaa valitun piirroksen tai flipbookin maalattavaksi. Muu lohko rasteroidaan ensin, kysymyksen jälkeen.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Muuttaa valitun lohkon pikseleiksi: piirrokseksi tai flipbookiksi, jos se muuttuu ajan myötä.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} muuttuu maalattaviksi pikseleiksi. Muotoja tai tekstiä voi muokata uudelleen vain kumoamalla.",
+  "Preserve Layer FX: its effects stay live, with their keys": "Säilytä tason tehosteet: ne pysyvät muokattavina avaimineen",
+  "Rasterizing frame {done} of {total}": "Rasteroidaan kuvaa {done}/{total}",
+  "The block changed while it was being rasterized. Try again.": "Lohko muuttui rasteroinnin aikana. Yritä uudelleen.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "Tässä lohkossa ei ole kuvaa, jolle maalata. Valitse piirros tai lohko, jossa on kuva.",
+};

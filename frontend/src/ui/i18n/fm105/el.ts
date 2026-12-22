@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "Τα επιλεγμένα επίπεδα είναι σε διαφορετικές ομάδες. Επιλέξτε επίπεδα μίας ομάδας για να τα ομαδοποιήσετε.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Εμφανίζει το σχέδιο με τα εφέ, την αδιαφάνεια, τη λειτουργία μείξης και τη μάσκα του. Όσο σχεδιάζετε φαίνεται η απλή εικόνα.",
+  "Show the rest of the movie under and over the picture while you paint": "Εμφάνιση της υπόλοιπης ταινίας κάτω και πάνω από την εικόνα όσο ζωγραφίζετε",
+  "Keep the Timeline under the picture, or paint on the whole window": "Διατήρηση του χρονολογίου κάτω από την εικόνα ή ζωγραφική σε όλο το παράθυρο",
+  "Stage Studio": "Στούντιο σκηνής",
+  "Vector Studio": "Στούντιο διανυσμάτων",
+  "Raster Studio": "Στούντιο ράστερ",
+  "Vector": "Διάνυσμα",
+  "Raster": "Ράστερ",
+  "Rasterize": "Μετατροπή σε ράστερ",
+  "Rasterize...": "Μετατροπή σε ράστερ...",
+  "Shows the Stage, to place and animate blocks.": "Εμφανίζει τη σκηνή για τοποθέτηση και κίνηση μπλοκ.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Ανοίγει το επιλεγμένο διανυσματικό σχέδιο με τα διανυσματικά εργαλεία ή ξεκινά νέο.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Ανοίγει το επιλεγμένο σχέδιο ή flipbook για ζωγραφική. Κάθε άλλο μπλοκ μετατρέπεται πρώτα σε ράστερ, αφού ερωτηθείτε.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Μετατρέπει το επιλεγμένο μπλοκ σε εικονοστοιχεία: σχέδιο ή flipbook όταν αλλάζει με τον χρόνο.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "Το {name} γίνεται εικονοστοιχεία για ζωγραφική. Τα σχήματα ή το κείμενό του επεξεργάζονται ξανά μόνο με Αναίρεση.",
+  "Preserve Layer FX: its effects stay live, with their keys": "Διατήρηση εφέ επιπέδου: τα εφέ μένουν ενεργά με τα κλειδιά τους",
+  "Rasterizing frame {done} of {total}": "Μετατροπή καρέ {done} από {total} σε ράστερ",
+  "The block changed while it was being rasterized. Try again.": "Το μπλοκ άλλαξε όσο μετατρεπόταν σε ράστερ. Δοκιμάστε ξανά.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "Αυτό το μπλοκ δεν έχει εικόνα για ζωγραφική. Επιλέξτε ένα σχέδιο ή ένα μπλοκ με εικόνα.",
+};

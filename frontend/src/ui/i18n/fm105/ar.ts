@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "الطبقات المحددة في مجموعات مختلفة. اختر طبقات من مجموعة واحدة لتجميعها.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "عرض الرسم بتأثيراته وشفافيته ووضع المزج والقناع. تظهر الصورة المجردة أثناء الرسم.",
+  "Show the rest of the movie under and over the picture while you paint": "إظهار بقية الفيلم تحت الصورة وفوقها أثناء التلوين",
+  "Keep the Timeline under the picture, or paint on the whole window": "إبقاء المخطط الزمني تحت الصورة، أو التلوين على النافذة كلها",
+  "Stage Studio": "استوديو المسرح",
+  "Vector Studio": "استوديو المتجهات",
+  "Raster Studio": "استوديو البكسل",
+  "Vector": "متجهات",
+  "Raster": "بكسل",
+  "Rasterize": "تحويل إلى بكسل",
+  "Rasterize...": "تحويل إلى بكسل...",
+  "Shows the Stage, to place and animate blocks.": "يعرض المسرح لوضع الكتل وتحريكها.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "يفتح الرسم المتجه المحدد بأدوات المتجهات، أو يبدأ رسمًا جديدًا.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "يفتح الرسم أو دفتر التقليب المحدد للتلوين عليه. أي كتلة أخرى تُحوَّل إلى بكسل أولًا بعد السؤال.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "يحوّل الكتلة المحددة إلى بكسل: رسم، أو دفتر تقليب إذا كانت تتغير مع الوقت.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "تصبح {name} بكسلات للتلوين عليها. لا يمكن تحرير أشكالها أو نصها مجددًا إلا بالتراجع.",
+  "Preserve Layer FX: its effects stay live, with their keys": "الاحتفاظ بتأثيرات الطبقة: تبقى حية مع مفاتيحها",
+  "Rasterizing frame {done} of {total}": "تحويل الإطار {done} من {total} إلى بكسل",
+  "The block changed while it was being rasterized. Try again.": "تغيّرت الكتلة أثناء تحويلها إلى بكسل. حاول مرة أخرى.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "لا توجد في هذه الكتلة صورة للتلوين عليها. اختر رسمًا، أو كتلة فيها صورة.",
+};

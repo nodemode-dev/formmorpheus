@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "Выбранные слои находятся в разных группах. Выберите слои одной группы, чтобы сгруппировать их.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Показывает рисунок с эффектами, непрозрачностью, режимом наложения и маской. Во время рисования видно простое изображение.",
+  "Show the rest of the movie under and over the picture while you paint": "Показывать остальной фильм под изображением и над ним во время рисования",
+  "Keep the Timeline under the picture, or paint on the whole window": "Оставить шкалу времени под изображением или рисовать во всём окне",
+  "Stage Studio": "Студия сцены",
+  "Vector Studio": "Векторная студия",
+  "Raster Studio": "Растровая студия",
+  "Vector": "Вектор",
+  "Raster": "Растр",
+  "Rasterize": "Растрировать",
+  "Rasterize...": "Растрировать...",
+  "Shows the Stage, to place and animate blocks.": "Показывает сцену, чтобы размещать и анимировать блоки.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Открывает выбранный векторный рисунок с векторными инструментами или начинает новый.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Открывает выбранный рисунок или флипбук для рисования. Любой другой блок сначала растрируется, после вопроса.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Превращает выбранный блок в пиксели: в рисунок или во флипбук, если он меняется со временем.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} станет пикселями для рисования. Фигуры или текст можно будет снова изменить только через «Отменить».",
+  "Preserve Layer FX: its effects stay live, with their keys": "Сохранить эффекты слоя: они остаются живыми, со своими ключами",
+  "Rasterizing frame {done} of {total}": "Растрирование кадра {done} из {total}",
+  "The block changed while it was being rasterized. Try again.": "Блок изменился во время растрирования. Попробуйте ещё раз.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "В этом блоке нет изображения для рисования. Выберите рисунок или блок с изображением.",
+};

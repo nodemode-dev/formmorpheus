@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "Вибрані шари належать до різних груп. Виберіть шари однієї групи, щоб згрупувати їх.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Показує малюнок з ефектами, непрозорістю, режимом змішування та маскою. Під час малювання видно просте зображення.",
+  "Show the rest of the movie under and over the picture while you paint": "Показувати решту фільму під зображенням і над ним під час малювання",
+  "Keep the Timeline under the picture, or paint on the whole window": "Залишити шкалу часу під зображенням або малювати на все вікно",
+  "Stage Studio": "Студія сцени",
+  "Vector Studio": "Векторна студія",
+  "Raster Studio": "Растрова студія",
+  "Vector": "Вектор",
+  "Raster": "Растр",
+  "Rasterize": "Раструвати",
+  "Rasterize...": "Раструвати...",
+  "Shows the Stage, to place and animate blocks.": "Показує сцену, щоб розміщувати й анімувати блоки.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Відкриває вибраний векторний малюнок із векторними інструментами або починає новий.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Відкриває вибраний малюнок або фліпбук для малювання. Будь-який інший блок спершу раструється, після запитання.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Перетворює вибраний блок на пікселі: на малюнок або на фліпбук, якщо він змінюється з часом.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} стане пікселями для малювання. Фігури або текст можна буде знову змінити лише через «Скасувати».",
+  "Preserve Layer FX: its effects stay live, with their keys": "Зберегти ефекти шару: вони лишаються живими, зі своїми ключами",
+  "Rasterizing frame {done} of {total}": "Растрування кадру {done} з {total}",
+  "The block changed while it was being rasterized. Try again.": "Блок змінився під час растрування. Спробуйте ще раз.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "У цьому блоці немає зображення для малювання. Виберіть малюнок або блок із зображенням.",
+};

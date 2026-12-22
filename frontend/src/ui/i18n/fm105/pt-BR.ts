@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "As camadas escolhidas estão em grupos diferentes. Escolha camadas de um só grupo para agrupá-las.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Mostra o desenho com efeitos, opacidade, modo de mesclagem e máscara. A imagem simples aparece enquanto você desenha.",
+  "Show the rest of the movie under and over the picture while you paint": "Mostrar o resto do filme abaixo e acima da imagem enquanto você pinta",
+  "Keep the Timeline under the picture, or paint on the whole window": "Manter a linha do tempo abaixo da imagem, ou pintar na janela inteira",
+  "Stage Studio": "Estúdio do palco",
+  "Vector Studio": "Estúdio vetorial",
+  "Raster Studio": "Estúdio raster",
+  "Vector": "Vetor",
+  "Raster": "Raster",
+  "Rasterize": "Rasterizar",
+  "Rasterize...": "Rasterizar...",
+  "Shows the Stage, to place and animate blocks.": "Mostra o palco para posicionar e animar blocos.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Abre o desenho vetorial escolhido com as ferramentas vetoriais, ou começa um novo.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Abre o desenho ou flipbook escolhido para pintar. Qualquer outro bloco é rasterizado antes, após perguntar.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Transforma o bloco escolhido em pixels: um desenho, ou um flipbook quando muda com o tempo.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} vira pixels para pintar. As formas ou o texto só poderão ser editados de novo com Desfazer.",
+  "Preserve Layer FX: its effects stay live, with their keys": "Preservar efeitos da camada: continuam ativos, com suas chaves",
+  "Rasterizing frame {done} of {total}": "Rasterizando o quadro {done} de {total}",
+  "The block changed while it was being rasterized. Try again.": "O bloco mudou enquanto era rasterizado. Tente de novo.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "Este bloco não tem imagem para pintar. Escolha um desenho, ou um bloco que tenha uma.",
+};

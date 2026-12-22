@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "所选图层位于不同的组中。请选择同一组中的图层进行编组。",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "显示绘图的效果、不透明度、混合模式和蒙版。绘制时显示原图。",
+  "Show the rest of the movie under and over the picture while you paint": "绘画时在图片下方和上方显示影片的其余部分",
+  "Keep the Timeline under the picture, or paint on the whole window": "将时间轴保留在图片下方，或在整个窗口中绘画",
+  "Stage Studio": "舞台工作室",
+  "Vector Studio": "矢量工作室",
+  "Raster Studio": "位图工作室",
+  "Vector": "矢量",
+  "Raster": "位图",
+  "Rasterize": "栅格化",
+  "Rasterize...": "栅格化...",
+  "Shows the Stage, to place and animate blocks.": "显示舞台，用于放置块并制作动画。",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "用矢量工具打开所选的矢量绘图，或新建一个。",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "打开所选的绘图或翻页动画进行绘画。其他块会在询问后先栅格化。",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "将所选块变为像素：绘图，若随时间变化则为翻页动画。",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} 将变为可绘画的像素。只有还原后才能再次编辑其形状或文本。",
+  "Preserve Layer FX: its effects stay live, with their keys": "保留图层效果：效果及其关键帧仍可编辑",
+  "Rasterizing frame {done} of {total}": "正在栅格化第 {done} 帧，共 {total} 帧",
+  "The block changed while it was being rasterized. Try again.": "块在栅格化时发生了变化。请重试。",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "此块没有可绘画的图片。请选择绘图或带有图片的块。",
+};

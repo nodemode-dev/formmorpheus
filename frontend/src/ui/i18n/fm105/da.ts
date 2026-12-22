@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "De valgte lag er i forskellige grupper. Vælg lag fra én gruppe for at gruppere dem.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Vis tegningen med effekter, opacitet, blandingstilstand og maske. Det rene billede vises, mens du tegner.",
+  "Show the rest of the movie under and over the picture while you paint": "Vis resten af filmen under og over billedet, mens du maler",
+  "Keep the Timeline under the picture, or paint on the whole window": "Behold tidslinjen under billedet, eller mal på hele vinduet",
+  "Stage Studio": "Scenestudie",
+  "Vector Studio": "Vektorstudie",
+  "Raster Studio": "Rasterstudie",
+  "Vector": "Vektor",
+  "Raster": "Raster",
+  "Rasterize": "Rasterér",
+  "Rasterize...": "Rasterér...",
+  "Shows the Stage, to place and animate blocks.": "Viser scenen til at placere og animere blokke.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Åbner den valgte vektortegning med vektorværktøjerne, eller starter en ny.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Åbner den valgte tegning eller flipbook til at male på. Andre blokke rasteres først efter et spørgsmål.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Gør den valgte blok til pixels: en tegning, eller en flipbook når den ændrer sig over tid.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} bliver til pixels at male på. Former eller tekst kan kun redigeres igen med Fortryd.",
+  "Preserve Layer FX: its effects stay live, with their keys": "Bevar lageffekter: effekterne forbliver levende med deres nøgler",
+  "Rasterizing frame {done} of {total}": "Rasterer billede {done} af {total}",
+  "The block changed while it was being rasterized. Try again.": "Blokken blev ændret under rasteringen. Prøv igen.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "Denne blok har intet billede at male på. Vælg en tegning eller en blok med et billede.",
+};

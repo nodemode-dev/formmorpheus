@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "De valda lagren ligger i olika grupper. Välj lager från en grupp för att gruppera dem.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Visar teckningen med effekter, opacitet, blandningsläge och mask. Den rena bilden visas medan du ritar.",
+  "Show the rest of the movie under and over the picture while you paint": "Visa resten av filmen under och över bilden medan du målar",
+  "Keep the Timeline under the picture, or paint on the whole window": "Behåll tidslinjen under bilden, eller måla på hela fönstret",
+  "Stage Studio": "Scenstudio",
+  "Vector Studio": "Vektorstudio",
+  "Raster Studio": "Rasterstudio",
+  "Vector": "Vektor",
+  "Raster": "Raster",
+  "Rasterize": "Rastrera",
+  "Rasterize...": "Rastrera...",
+  "Shows the Stage, to place and animate blocks.": "Visar scenen för att placera och animera block.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Öppnar den valda vektorteckningen med vektorverktygen, eller börjar en ny.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Öppnar den valda teckningen eller flipbooken att måla på. Andra block rastreras först, efter en fråga.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Gör det valda blocket till pixlar: en teckning, eller en flipbook om det ändras över tid.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} blir pixlar att måla på. Former eller text kan bara redigeras igen med Ångra.",
+  "Preserve Layer FX: its effects stay live, with their keys": "Behåll lagereffekter: de förblir levande, med sina nycklar",
+  "Rasterizing frame {done} of {total}": "Rastrerar bildruta {done} av {total}",
+  "The block changed while it was being rasterized. Try again.": "Blocket ändrades under rastreringen. Försök igen.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "Det här blocket har ingen bild att måla på. Välj en teckning, eller ett block med en bild.",
+};

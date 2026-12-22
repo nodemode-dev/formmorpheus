@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "所選圖層位於不同的群組中。請選擇同一群組的圖層進行群組。",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "顯示繪圖的效果、不透明度、混合模式和遮罩。繪製時顯示原圖。",
+  "Show the rest of the movie under and over the picture while you paint": "繪畫時在圖片下方和上方顯示影片的其餘部分",
+  "Keep the Timeline under the picture, or paint on the whole window": "將時間軸保留在圖片下方，或在整個視窗中繪畫",
+  "Stage Studio": "舞台工作室",
+  "Vector Studio": "向量工作室",
+  "Raster Studio": "點陣工作室",
+  "Vector": "向量",
+  "Raster": "點陣",
+  "Rasterize": "點陣化",
+  "Rasterize...": "點陣化...",
+  "Shows the Stage, to place and animate blocks.": "顯示舞台，用於放置區塊並製作動畫。",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "用向量工具開啟所選的向量繪圖，或新增一個。",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "開啟所選的繪圖或翻頁動畫進行繪畫。其他區塊會在詢問後先點陣化。",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "將所選區塊變為像素：繪圖，若隨時間變化則為翻頁動畫。",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} 將變為可繪畫的像素。只有還原後才能再次編輯其形狀或文字。",
+  "Preserve Layer FX: its effects stay live, with their keys": "保留圖層效果：效果及其關鍵影格仍可編輯",
+  "Rasterizing frame {done} of {total}": "正在點陣化第 {done} 格，共 {total} 格",
+  "The block changed while it was being rasterized. Try again.": "區塊在點陣化時發生了變化。請再試一次。",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "此區塊沒有可繪畫的圖片。請選擇繪圖或帶有圖片的區塊。",
+};

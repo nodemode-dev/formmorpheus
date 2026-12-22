@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "A kiválasztott rétegek különböző csoportokban vannak. A csoportosításhoz egy csoport rétegeit válaszd ki.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "A rajz megjelenítése effektusaival, átlátszatlanságával, keverési módjával és maszkjával. Rajzolás közben az egyszerű kép látszik.",
+  "Show the rest of the movie under and over the picture while you paint": "A film többi részének megjelenítése a kép alatt és fölött festés közben",
+  "Keep the Timeline under the picture, or paint on the whole window": "Az idővonal maradjon a kép alatt, vagy festés a teljes ablakban",
+  "Stage Studio": "Színpadstúdió",
+  "Vector Studio": "Vektorstúdió",
+  "Raster Studio": "Raszterstúdió",
+  "Vector": "Vektor",
+  "Raster": "Raszter",
+  "Rasterize": "Raszterizálás",
+  "Rasterize...": "Raszterizálás...",
+  "Shows the Stage, to place and animate blocks.": "Megmutatja a színpadot a blokkok elhelyezéséhez és animálásához.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Megnyitja a kiválasztott vektorrajzot a vektoros eszközökkel, vagy újat kezd.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Megnyitja a kiválasztott rajzot vagy flipbookot festéshez. Minden más blokkot kérdés után előbb raszterizál.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Képpontokká alakítja a kiválasztott blokkot: rajzzá, vagy flipbookká, ha időben változik.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "A(z) {name} festhető képpontokká válik. Az alakzatai vagy a szövege csak visszavonással szerkeszthetők újra.",
+  "Preserve Layer FX: its effects stay live, with their keys": "Réteghatások megőrzése: élők maradnak a kulcsaikkal együtt",
+  "Rasterizing frame {done} of {total}": "{done}/{total}. képkocka raszterizálása",
+  "The block changed while it was being rasterized. Try again.": "A blokk megváltozott raszterizálás közben. Próbáld újra.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "Ezen a blokkon nincs festhető kép. Válassz egy rajzot vagy egy képet tartalmazó blokkot.",
+};

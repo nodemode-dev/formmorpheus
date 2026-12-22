@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "चुनी गई लेयर अलग-अलग समूहों में हैं। समूह बनाने के लिए एक ही समूह की लेयर चुनें।",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "ड्रॉइंग को उसके इफ़ेक्ट, अपारदर्शिता, ब्लेंड मोड और मास्क के साथ दिखाएँ। बनाते समय सादी तस्वीर दिखती है।",
+  "Show the rest of the movie under and over the picture while you paint": "पेंट करते समय तस्वीर के नीचे और ऊपर बाकी मूवी दिखाएँ",
+  "Keep the Timeline under the picture, or paint on the whole window": "टाइमलाइन को तस्वीर के नीचे रखें, या पूरी विंडो पर पेंट करें",
+  "Stage Studio": "स्टेज स्टूडियो",
+  "Vector Studio": "वेक्टर स्टूडियो",
+  "Raster Studio": "रास्टर स्टूडियो",
+  "Vector": "वेक्टर",
+  "Raster": "रास्टर",
+  "Rasterize": "रास्टराइज़ करें",
+  "Rasterize...": "रास्टराइज़ करें...",
+  "Shows the Stage, to place and animate blocks.": "ब्लॉक रखने और ऐनिमेट करने के लिए स्टेज दिखाता है।",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "चुनी गई वेक्टर ड्रॉइंग को वेक्टर टूल के साथ खोलता है, या नई शुरू करता है।",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "चुनी गई ड्रॉइंग या फ़्लिपबुक को पेंट करने के लिए खोलता है। कोई और ब्लॉक पूछने के बाद पहले रास्टराइज़ होता है।",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "चुने गए ब्लॉक को पिक्सेल में बदलता है: ड्रॉइंग, या समय के साथ बदलने पर फ़्लिपबुक।",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} पेंट करने के लिए पिक्सेल बन जाता है। उसके आकार या टेक्स्ट केवल पूर्ववत करने पर फिर बदले जा सकते हैं।",
+  "Preserve Layer FX: its effects stay live, with their keys": "लेयर इफ़ेक्ट बनाए रखें: वे अपनी कुंजियों के साथ लाइव रहते हैं",
+  "Rasterizing frame {done} of {total}": "फ़्रेम {done} / {total} रास्टराइज़ हो रहा है",
+  "The block changed while it was being rasterized. Try again.": "रास्टराइज़ होते समय ब्लॉक बदल गया। फिर कोशिश करें।",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "इस ब्लॉक में पेंट करने के लिए कोई तस्वीर नहीं है। कोई ड्रॉइंग, या तस्वीर वाला ब्लॉक चुनें।",
+};

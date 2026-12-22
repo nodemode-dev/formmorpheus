@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "Vybrané vrstvy jsou v různých skupinách. Vyberte vrstvy z jedné skupiny.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Zobrazí kresbu s efekty, krytím, režimem prolnutí a maskou. Při kreslení je vidět samotný obraz.",
+  "Show the rest of the movie under and over the picture while you paint": "Při malování zobrazit zbytek filmu pod obrazem a nad ním",
+  "Keep the Timeline under the picture, or paint on the whole window": "Nechat časovou osu pod obrazem, nebo malovat na celé okno",
+  "Stage Studio": "Studio scény",
+  "Vector Studio": "Vektorové studio",
+  "Raster Studio": "Rastrové studio",
+  "Vector": "Vektor",
+  "Raster": "Rastr",
+  "Rasterize": "Rastrovat",
+  "Rasterize...": "Rastrovat...",
+  "Shows the Stage, to place and animate blocks.": "Zobrazí scénu pro umístění a animaci bloků.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Otevře vybranou vektorovou kresbu s vektorovými nástroji, nebo začne novou.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Otevře vybranou kresbu nebo flipbook k malování. Jiný blok se po dotazu nejdřív rastruje.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Změní vybraný blok na pixely: na kresbu, nebo na flipbook, pokud se v čase mění.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} se změní na pixely k malování. Tvary nebo text půjde znovu upravit jen pomocí Zpět.",
+  "Preserve Layer FX: its effects stay live, with their keys": "Zachovat efekty vrstvy: zůstanou živé i se svými klíči",
+  "Rasterizing frame {done} of {total}": "Rastrování snímku {done} z {total}",
+  "The block changed while it was being rasterized. Try again.": "Blok se během rastrování změnil. Zkuste to znovu.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "Tento blok nemá obraz, na který by šlo malovat. Vyberte kresbu nebo blok s obrazem.",
+};

@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "I livelli scelti sono in gruppi diversi. Scegli livelli di uno stesso gruppo per raggrupparli.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Mostra il disegno con effetti, opacità, metodo di fusione e maschera. Mentre disegni si vede l’immagine semplice.",
+  "Show the rest of the movie under and over the picture while you paint": "Mostra il resto del filmato sotto e sopra l’immagine mentre dipingi",
+  "Keep the Timeline under the picture, or paint on the whole window": "Tieni la timeline sotto l’immagine, o dipingi su tutta la finestra",
+  "Stage Studio": "Studio scena",
+  "Vector Studio": "Studio vettoriale",
+  "Raster Studio": "Studio raster",
+  "Vector": "Vettoriale",
+  "Raster": "Raster",
+  "Rasterize": "Rasterizza",
+  "Rasterize...": "Rasterizza...",
+  "Shows the Stage, to place and animate blocks.": "Mostra la scena per posizionare e animare i blocchi.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Apre il disegno vettoriale scelto con gli strumenti vettoriali, o ne inizia uno nuovo.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Apre il disegno o il flipbook scelto per dipingerci sopra. Ogni altro blocco viene prima rasterizzato, dopo una domanda.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Trasforma il blocco scelto in pixel: un disegno, o un flipbook se cambia nel tempo.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} diventa pixel su cui dipingere. Le forme o il testo si potranno modificare di nuovo solo con Annulla.",
+  "Preserve Layer FX: its effects stay live, with their keys": "Conserva effetti livello: restano attivi, con le loro chiavi",
+  "Rasterizing frame {done} of {total}": "Rasterizzazione del fotogramma {done} di {total}",
+  "The block changed while it was being rasterized. Try again.": "Il blocco è cambiato durante la rasterizzazione. Riprova.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "Questo blocco non ha un’immagine su cui dipingere. Scegli un disegno o un blocco che ne abbia una.",
+};

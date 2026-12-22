@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "Las capas elegidas están en grupos distintos. Elige capas de un mismo grupo para agruparlas.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Muestra el dibujo con sus efectos, opacidad, modo de fusión y máscara. Mientras dibujas se ve la imagen simple.",
+  "Show the rest of the movie under and over the picture while you paint": "Mostrar el resto de la película debajo y encima de la imagen mientras pintas",
+  "Keep the Timeline under the picture, or paint on the whole window": "Mantener la línea de tiempo bajo la imagen, o pintar en toda la ventana",
+  "Stage Studio": "Estudio de escenario",
+  "Vector Studio": "Estudio vectorial",
+  "Raster Studio": "Estudio ráster",
+  "Vector": "Vector",
+  "Raster": "Ráster",
+  "Rasterize": "Rasterizar",
+  "Rasterize...": "Rasterizar...",
+  "Shows the Stage, to place and animate blocks.": "Muestra el escenario para colocar y animar bloques.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Abre el dibujo vectorial elegido con las herramientas vectoriales, o empieza uno nuevo.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Abre el dibujo o flipbook elegido para pintar en él. Cualquier otro bloque se rasteriza antes, tras preguntar.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Convierte el bloque elegido en píxeles: un dibujo, o un flipbook si cambia con el tiempo.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} se convierte en píxeles para pintar. Sus formas o texto solo se podrán editar de nuevo con Deshacer.",
+  "Preserve Layer FX: its effects stay live, with their keys": "Conservar efectos de capa: siguen activos, con sus claves",
+  "Rasterizing frame {done} of {total}": "Rasterizando el fotograma {done} de {total}",
+  "The block changed while it was being rasterized. Try again.": "El bloque cambió mientras se rasterizaba. Inténtalo de nuevo.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "Este bloque no tiene imagen en la que pintar. Elige un dibujo o un bloque con imagen.",
+};

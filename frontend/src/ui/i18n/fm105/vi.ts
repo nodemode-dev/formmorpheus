@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "Các lớp đã chọn nằm ở những nhóm khác nhau. Hãy chọn các lớp trong cùng một nhóm để nhóm chúng.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Hiển thị hình vẽ với hiệu ứng, độ mờ đục, chế độ hòa trộn và mặt nạ. Khi bạn vẽ, hình gốc sẽ hiện ra.",
+  "Show the rest of the movie under and over the picture while you paint": "Hiện phần còn lại của phim bên dưới và bên trên hình khi bạn tô",
+  "Keep the Timeline under the picture, or paint on the whole window": "Giữ dòng thời gian bên dưới hình, hoặc tô trên cả cửa sổ",
+  "Stage Studio": "Studio Sân khấu",
+  "Vector Studio": "Studio Vector",
+  "Raster Studio": "Studio Raster",
+  "Vector": "Vector",
+  "Raster": "Raster",
+  "Rasterize": "Chuyển thành raster",
+  "Rasterize...": "Chuyển thành raster...",
+  "Shows the Stage, to place and animate blocks.": "Hiện sân khấu để đặt và tạo chuyển động cho các khối.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Mở hình vẽ vector đã chọn với các công cụ vector, hoặc bắt đầu hình mới.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Mở hình vẽ hoặc flipbook đã chọn để tô. Khối khác sẽ được chuyển thành raster trước, sau khi hỏi.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Biến khối đã chọn thành pixel: một hình vẽ, hoặc một flipbook nếu nó thay đổi theo thời gian.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} trở thành pixel để tô. Hình dạng hoặc văn bản chỉ có thể sửa lại bằng Hoàn tác.",
+  "Preserve Layer FX: its effects stay live, with their keys": "Giữ hiệu ứng lớp: hiệu ứng vẫn chỉnh được, cùng các khóa",
+  "Rasterizing frame {done} of {total}": "Đang chuyển khung hình {done}/{total} thành raster",
+  "The block changed while it was being rasterized. Try again.": "Khối đã thay đổi khi đang chuyển thành raster. Hãy thử lại.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "Khối này không có hình để tô. Hãy chọn một hình vẽ, hoặc một khối có hình.",
+};
