@@ -7,7 +7,7 @@ Last updated: 2026-11-22 · the release builds for macOS and Linux finish
 
 ---
 
-## v0.98.0 · the window's own storage is kept on disk
+## v0.99.0 · the window's own storage is kept on disk
 
 - refers-to: src/window_store.rs (new, FormCel's) :: script, window_store_set; src/main.rs :: build_main, invoke_handler; build.rs :: APP_COMMANDS; capabilities/default.json :: allow-window-store-set
 - kind: decision

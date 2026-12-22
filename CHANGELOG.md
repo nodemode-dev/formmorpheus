@@ -2,6 +2,18 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.99.0 · 2026-12-21
+
+- **A safer start on Windows.** Two ways a start could hang are closed. The engine no longer asks a Windows service (WMI) that may never answer, and nothing it loads or starts can wait on the pipe to its window, which stopped FormWav on one PC. Neither was reported for FormMorpheus.
+- **`run mcp`.** `./formmorpheus run mcp` starts FormMorpheus's MCP server for Claude Code and other agents, from the source or the installed app, also while the window is closed; a tool that needs the window opens it. `run mcp --check` says whether it works.
+- **FormMorpheus opens on Start:** a new movie, Open, your recent movies and the examples. Movies, in the panel at the left, is the wall of all your movies, and leaving a movie still takes you there.
+- **Home's side panel stands beside the Theater.** Drag its edge to resize it, double-click the edge for the usual width, or hide it with the arrow button. It has Claude Code, Chat and Terminal, and Preferences at its foot.
+- **The agent dock's tour shows once.** It opens with the dock the first time and not again, whether you finish it, skip it or close the dock. **Show agent dock tour again** in Preferences brings it back.
+- **All 26 family themes** are in Preferences, Graphite, Dusk, Fjord, Aurora and Cocoa among them, with FormMorpheus's own 13 looks under More looks.
+- **Settings stay.** The desktop window keeps its theme, panel sizes and other choices between starts.
+- **Fewer password questions.** Preferences shows which keys are saved without opening the system's password store. A key is read only when something uses it.
+- The gear is the last button of the title bar, and the arrow keys move through the sections of Preferences.
+
 ## 0.98.1 · 2026-12-21
 
 Three reports from the tester.
