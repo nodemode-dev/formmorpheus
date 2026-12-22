@@ -19,6 +19,8 @@ export function boilKeys(c: Content): Key[] {
 
 const isStart = (k: Key): boolean => k.value >= 0.5;
 const canBoil = (s: BrushStyle): boolean => !!styleKind(s.kind)?.params.some((p) => p.id === 'boil');
+/** Whether any of the styles can boil. */
+export const anyBoils = (list: readonly BrushStyle[]): boolean => list.some(canBoil);
 const ticked = (s: BrushStyle): boolean => Number(s.p?.boil ?? 0) > 0;
 const withBoil = (s: BrushStyle, boil: number): BrushStyle => (canBoil(s) ? { ...s, p: { ...(s.p ?? {}), boil } } : s);
 

@@ -46,7 +46,7 @@ import type { SpeakRequest } from '../io/voice-api';
 import { speakToTimeline } from './voice-commands';
 import { SoundCard, loadScrubPref } from '../ui/sound-card';
 import { anyDialogOpen, confirmAction, promptName } from '../ui/dialogs';
-import { el, mountOnce, q, revealApp, setDisabled, setText, setTitle } from '../ui/dom';
+import { el, mountOnce, q, revealApp, setClass, setDisabled, setText, setTitle } from '../ui/dom';
 import { enhanceAllSelects } from '../ui/dropdown';
 import { HelpView } from '../ui/help-view';
 import { AboutDialog } from '../ui/about-dialog';
@@ -905,10 +905,20 @@ export function startApp(): void {
     addScene: (entry) => addStarterSceneToMovie(engine, renderer, entry),
     onCharactersChanged: (listener) => { charactersPanel.onLibrary = listener; },
   });
+  // Frames keeps its own open or closed (class fr-build), so closing the panel there leaves Dream's as it was
+  const mainArea = q(root, '.fm-main');
+  const inFrames = (): boolean => mainArea.classList.contains('is-frames');
+  const buildOpen = (): boolean => buildPanel.isOpen && (!inFrames() || mainArea.classList.contains('fr-build'));
+  const framesBuild = (on: boolean): void => {
+    setClass(mainArea, 'fr-build', on);
+    try { localStorage.setItem('formmorpheus.frames.build', on ? '1' : '0'); } catch { /* not kept */ }
+    window.dispatchEvent(new Event('resize'));
+  };
+  const showBuild = (tab?: string): void => { buildPanel.show(tab); if (inFrames()) framesBuild(true); };
   commands.add({
-    id: 'build-panel', label: 'Build Panel', icon: 'character', checked: () => buildPanel.isOpen,
+    id: 'build-panel', label: 'Build Panel', icon: 'character', checked: buildOpen,
     group: 'View', description: 'Shows or hides the Build panel beside the Stage: characters, actions, starter scenes, Create and Camera.',
-    run: () => buildPanel.toggle(),
+    run: () => { if (!buildOpen()) showBuild(); else if (inFrames()) framesBuild(false); else buildPanel.hide(); },
   });
   reserveDock(platform.kind === 'ipad');
   const ownTabs: DockAppTab[] = [
@@ -994,7 +1004,7 @@ export function startApp(): void {
   const kit: FeatureKit = {
     root, engine, renderer, commands, stage: stage as StageView,
     buildSection: (tab, node, patch) => buildPanel.addSection(tab, node, patch),
-    showBuild: (tab) => buildPanel.show(tab),
+    showBuild,
     menu: (label, items) => {
       const def = menus.find((m) => m.label === label);
       if (!def) return;

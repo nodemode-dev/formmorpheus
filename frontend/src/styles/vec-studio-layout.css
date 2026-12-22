@@ -46,6 +46,8 @@ html[dir='rtl'] .fm-vs-edge .icon { transform: scaleX(-1); }
 .fm-vs-hold { display: inline-flex; align-items: center; flex: none; }
 .fm-vs-num { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; color: var(--text-muted); font-size: var(--fs-11); }
 .fm-vs-sep { display: inline-block; flex: none; width: 1px; height: 18px; margin: 0 var(--space-1); background: var(--line-2); }
+.fm-vs-boil { display: inline-flex; align-items: center; gap: var(--space-1); padding-inline: var(--space-1); border-inline: 1px solid var(--line-2); }
+@media (max-width: 900px) { .fm-vs-boil { display: none; } }
 .fm-vs-docktg { margin-inline-start: auto; }
 .fm-vs-done { flex: none; height: 26px; padding: 0 var(--space-3); border: 0; border-radius: 7px; background: var(--cta-bg); color: var(--cta-text); font: inherit; font-size: var(--fs-12); font-weight: 600; cursor: pointer; }
 .fm-vs-done:hover { background: var(--cta-bg-hover); }
