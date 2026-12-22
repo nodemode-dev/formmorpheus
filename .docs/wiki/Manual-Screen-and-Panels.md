@@ -25,7 +25,7 @@ Theater is the Home screen. The Theater button at the start of the Timeline bar 
 
 ## The Build panel
 
-A column beside the Stage, shown with View, **Build Panel**, only while a movie is open. Seven tabs in two rows: **Characters**, **Actions**, **Scenes**, **Props**, **Effects**, **Create** and **Camera**. The arrow keys move between tabs. It starts closed on a window narrower than 1100 px. In Frames, the person button at the foot of the tools column opens it between the tools and the Stage.
+A column beside the Stage, shown and hidden with the person button in the title bar (v0.98.1: in Dream, in Frames and with the Vector Studio open) or with View, **Build Panel**, only while a movie is open. Seven tabs in two rows: **Characters**, **Actions**, **Scenes**, **Props**, **Effects**, **Create** and **Camera**. The arrow keys move between tabs. It starts closed on a window narrower than 1100 px. In Frames, the person button at the foot of the tools column opens it between the tools and the Stage.
 
 ## The Layers panel
 
