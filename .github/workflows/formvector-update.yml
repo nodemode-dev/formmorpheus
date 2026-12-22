@@ -84,7 +84,8 @@ jobs:
           tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$base" --jq .tree.sha)
           entries=""
           for path in frontend/formvector.json NOTICE.md THIRD-PARTY-NOTICES.txt; do
-            blob=$(gh api "repos/$GITHUB_REPOSITORY/git/blobs" -f encoding=base64 -f content="$(base64 -w0 "$path")" --jq .sha)
+            # on stdin: the notices file is over a megabyte, and Linux takes at most 128 KB in one argument
+            blob=$(base64 -w0 "$path" | jq -Rs '{encoding: "base64", content: .}' | gh api "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq .sha)
             entries="$entries{\"path\":\"$path\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"$blob\"},"
           done
           newtree=$(printf '{"base_tree":"%s","tree":[%s]}' "$tree" "${entries%,}" | gh api "repos/$GITHUB_REPOSITORY/git/trees" --input - --jq .sha)
