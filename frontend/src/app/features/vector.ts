@@ -5,6 +5,9 @@ import { docSvg, lowerDoc } from '@formai/vector';
 import { docForFrame, drawingIndexAt } from '../../engine/formvector-adapter';
 import { insertDrawing, newVectorDoc, withDoc } from '../../engine/vector-doc';
 import { srcFrame } from '../../engine/retime';
+import { groupCtx } from '../../engine/group-ctx';
+import { localFrame } from '../../engine/span';
+import { findContent } from '../../engine/transform';
 import type { Content } from '../../engine/types';
 import { studioHost } from './vector-host';
 import { svgToVectorFrame } from '../../io/vector-svg';
@@ -28,14 +31,22 @@ export function installVector(kit: FeatureKit): VectorKit {
   stage.onEditVector = (id) => editor.open(id);
 
   const has = (): boolean => !!engine.movie;
+  /** The picked Vector drawing, in a group or not, wherever the Playhead is. */
+  const chosen = (): Content | null => {
+    const m = engine.movie, part = groupCtx.picked;
+    const c = m && part ? findContent(m, part) : engine.selected.find((x) => x.kind === 'vector');
+    return c?.kind === 'vector' ? c : null;
+  };
+  /** The Playhead in the frames `c` starts in: its group's when it is in one. */
+  const frameOf = (c: Content): number => (engine.movie ? localFrame(engine.movie, c.id, engine.frame) : engine.frame);
   const target = (): Content | null => {
-    const c = engine.selected.find((x) => x.kind === 'vector' && engine.frame >= x.start && engine.frame < x.start + x.duration);
-    return c ?? null;
+    const c = chosen(), f = c ? frameOf(c) : 0;
+    return c && f >= c.start && f < c.start + c.duration ? c : null;
   };
   const drawing = (copy: boolean): void => {
     const c = target();
     if (!c || !c.vec) return;
-    const res = insertDrawing(c.vec, srcFrame(c, engine.frame - c.start), copy);
+    const res = insertDrawing(c.vec, srcFrame(c, frameOf(c) - c.start), copy);
     if (!res) { toast(t('A drawing already starts here. Move the Playhead to where the new one should begin.'), 'info', { ms: 2400 }); return; }
     engine.run(copy ? 'Copy Drawing' : 'New Drawing', (m) => withDoc(m, c.id, () => res.doc));
   };
@@ -68,8 +79,8 @@ export function installVector(kit: FeatureKit): VectorKit {
       run: () => { const id = engine.insert('vector'); if (id) editor.open(id, 'brush'); return id; },
     },
     {
-      id: 'vector-edit', label: 'Draw on Vector Drawing', enabled: () => engine.selected.some((c) => c.kind === 'vector' && !editor.blocked(c.id)), group: 'Edit',
-      run: () => { const c = engine.selected.find((x) => x.kind === 'vector'); if (c) editor.open(c.id); },
+      id: 'vector-edit', label: 'Draw on Vector Drawing', enabled: () => !!chosen(), group: 'Edit',
+      run: () => { const c = chosen(); if (c) editor.open(c.id); },
     },
     {
       id: 'vector-blank', label: 'New Blank Drawing', enabled: () => !!target(), mutates: true, group: 'Animate',
@@ -104,9 +115,9 @@ export function installVector(kit: FeatureKit): VectorKit {
   );
   // a Vector drawing's layers, groups and objects live in the Vector Studio's Objects panel, the library's own
   commands.add({
-    id: 'vector-objects', label: 'Edit Objects in the Vector Studio', group: 'Edit', enabled: () => { const c = target(); return !!c && !editor.blocked(c.id); },
+    id: 'vector-objects', label: 'Edit Objects in the Vector Studio', group: 'Edit', enabled: () => !!chosen(),
     description: 'Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.',
-    run: () => { const c = target(); if (c) editor.openObjects(c.id); },
+    run: () => { const c = chosen(); if (c) editor.openObjects(c.id); },
   });
   kit.menu('Content', ['-', 'add-vector', 'vector-edit', 'vector-blank', 'vector-copy']);
   kit.menu('File', ['-', 'import-svg-vector', 'vector-export-svg']);

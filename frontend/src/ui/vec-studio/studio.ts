@@ -2,7 +2,13 @@ import { Engine as VEngine, extras, getTool, kindsOf, panelList, type Doc, type 
 import { defaultGradient, solid, NONE } from '@formai/vector/engine/paint';
 import { renderDocument } from '@formai/vector/engine/render';
 import type { Engine } from '../../engine/engine';
-import { findContent, rootTrackOf } from '../../engine/transform';
+import { findContent } from '../../engine/transform';
+import { heldBack, pathTo } from '../../engine/split-around';
+import { groupCtx } from '../../engine/group-ctx';
+import { updateAny } from '../../engine/group-inner-ops';
+import { setLayerHidden, setLayerLocked } from '../../engine/layer-ops';
+import { isBoilLane } from '../../engine/keys';
+import type { Content } from '../../engine/types';
 import { blockLocal } from '../../engine/formvector-adapter';
 import { holdBoil } from '../../engine/vector-render';
 import { usesOf } from '../../engine/vector-boil';
@@ -36,7 +42,10 @@ export interface VectorEditorHooks {
 export interface StudioHost {
   matrix(id: string): Mat | null;
   bind(lib: VEngine, id: string): () => void;
-  skip(id: string | null): void;
+  /** Leaves the block out of the Stage's picture (null: none); what stacks over it is drawn on `over`. */
+  skip(id: string | null, over?: HTMLCanvasElement | null): void;
+  /** The block drawn under a pointer event, inside a group when it is in one. */
+  blockAt(e: { clientX: number; clientY: number }): string | null;
   drawings(id: string): { index: number; count: number; hold: number } | null;
   docAt(id: string, offset: number): Doc | null;
   step(id: string, dir: -1 | 1): void;
@@ -55,7 +64,7 @@ export interface StudioHost {
 }
 
 const IDLE: StudioHost = {
-  matrix: () => null, bind: () => () => undefined, skip: () => undefined, drawings: () => null, docAt: () => null,
+  matrix: () => null, bind: () => () => undefined, skip: () => undefined, blockAt: () => null, drawings: () => null, docAt: () => null,
   step: () => undefined, hold: () => undefined, reverse: () => undefined, inbetween: () => undefined, newDrawing: () => undefined,
   animPoints: false, unkey: () => undefined, boilKey: () => undefined, boilAt: () => null, zoomAt: () => undefined, panBy: () => undefined, rotateBy: () => undefined,
 };
@@ -67,6 +76,11 @@ const TOOL_OF: Record<string, ToolId> = {
   convert: 'anchorPoint', pencil: 'pencil', smooth: 'smooth', join: 'join', scissors: 'scissors', knife: 'knife',
   patherase: 'pathEraser', rect: 'rectangle', ellipse: 'ellipse', polygon: 'polygon', star: 'star', line: 'line', lasso: 'lasso',
 };
+
+/** Whether the block has a look the Studio's own picture leaves out: effects, opacity, a blend mode or a mask. */
+const hasLook = (c: Content): boolean => c.opacity < 1 || c.blend !== 'normal' || c.mask !== 'none' || c.keys.some((l) => l.kind !== 'move' && l.kind !== 'time' && !isBoilLane(l.kind));
+/** Lanes that bend the picture: with these on show, the points would not lie on it, so the look starts off. */
+const BENDS = new Set<string>(['warp', 'distort', 'bones']);
 
 const strokeLike = (n: VNode): boolean => extras.isVStroke(n) || (kindsOf(n) as string[]).includes('stroke');
 
@@ -99,6 +113,13 @@ export class VecStudio {
   private loop = 0;
   private onion = true;
   private light = false;
+  /** What stacks over the open drawing, laid between its picture and its handles. */
+  private readonly over = el<HTMLCanvasElement>('<canvas class="fm-vs-over" aria-hidden="true"></canvas>');
+  private readonly held = el<HTMLElement>('<div class="fm-vs-held" role="status" hidden><span></span><button class="fm-vs-txt" type="button" data-act="unhold"></button></div>');
+  /** The drawing shown with its effects, as the movie draws it; while the pointer works, its plain picture shows. */
+  private look = false;
+  private lookLanes = 0;
+  private working = false;
   private flip: { timer: number; home: number } | null = null;
   private skins = new Map<Doc, { key: string; bmp: HTMLCanvasElement }>();
 
@@ -134,6 +155,7 @@ export class VecStudio {
 <button class="fm-vs-btn" type="button" data-act="unkey" title="${t('Removes the point keys of the picked paths at the Playhead')}" aria-label="${t('Remove Point Key')}">${icon('remove', 16)}</button>
 </div><button class="fm-vs-edge is-end" type="button" tabindex="-1" aria-label="${t('More settings')}" hidden>${icon('chevronRight', 14)}</button></div>
 <span class="fm-vs-boil"><button class="fm-vs-txt" type="button" data-act="boilstart" aria-pressed="false" title="${t('Line boil Start key at the Playhead for the selected objects, or for the whole drawing when none is selected: they boil from here with their styles as they are now')}">${t('Boil Start')}</button><button class="fm-vs-txt" type="button" data-act="boilstop" aria-pressed="false" title="${t('Line boil Stop key at the Playhead for the selected objects, or for the whole drawing when none is selected: they stop boiling here')}">${t('Boil Stop')}</button></span>
+<button class="fm-vs-txt" type="button" data-act="look" aria-pressed="false" hidden title="${t('Show the drawing with its Layer FX, opacity, blend mode and mask, as the movie draws it. Its plain picture shows while you draw.')}">${t('Effects')}</button>
 <button class="fm-vs-btn fm-vs-docktg" type="button" data-act="dock" aria-pressed="true" title="${t('Show or hide the drawing panels')}" aria-label="${t('Drawing panels')}">${icon('panelProps', 16)}</button>
 <button class="fm-vs-done" type="button" data-act="done">${t('Done')}</button>
 </div></div>
@@ -146,6 +168,18 @@ export class VecStudio {
     this.scrollEdges(q(this.anim, '.fm-vs-scroll'));
     this.lib.setView({ rulers: false, guides: false, artboards: false, grid: false });
     this.stage = new Stage(this.stageEl, this.lib, this.stageHost());
+    q(this.stageEl, '.cv-scene').after(this.over);
+    q(this.root, '.fm-vs-top').appendChild(this.held);
+    this.held.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-act="unhold"]')) this.unhold(); });
+    // while the pointer works on the drawing its plain picture follows it; the look comes back on release
+    this.stageEl.addEventListener('pointerdown', () => { this.working = true; this.layer(); }, true);
+    for (const ev of ['pointerup', 'pointercancel'] as const) window.addEventListener(ev, () => { if (this.working) { this.working = false; requestAnimationFrame(() => this.layer()); } });
+    // a double-click on another drawing goes on to that one, where nothing of the open one is under the pointer
+    this.stageEl.addEventListener('dblclick', (e) => {
+      if (this.lib.hasSelection || (this.lib.tool !== 'selection' && this.lib.tool !== 'direct')) return;
+      const id = this.host.blockAt(e), m = this.fm.movie;
+      if (id && id !== this.id && m && findContent(m, id)) this.fm.select([id]);
+    });
     this.stageEl.addEventListener('contextmenu', (ev) => {
       if (this.stage.busy) return;
       ev.preventDefault();
@@ -186,6 +220,7 @@ export class VecStudio {
     window.addEventListener('keyup', (e) => { if (e.code === 'Space') this.stage.setSpace(false); if (e.key.toLowerCase() === 'q') this.stopFlip(); });
     window.addEventListener('blur', () => { this.stage.setSpace(false); this.stopFlip(); });
     for (const ev of ['movie', 'projects'] as const) fm.on(ev, () => this.follow());
+    fm.on('selection', () => this.goTo());
     for (const ev of ['movie', 'time', 'selection', 'projects', 'playing'] as const) fm.on(ev, () => this.sync());
     for (const k of ['tool', 'selection', 'doc'] as const) this.lib.on(k, () => this.changed());
     this.lib.on('selection', () => this.sync());
@@ -329,37 +364,80 @@ export class VecStudio {
   /** Runs `fn` whenever the Studio opens, closes, or its selection or tool change. */
   onChange(fn: () => void): void { this.watchers.push(fn); }
 
-  /** Why the drawing cannot be edited now: its layer in the Layers panel is hidden or locked. Null when it can. */
-  blocked(id: string): string | null {
-    const m = this.fm.movie, layer = m ? rootTrackOf(m, id) : null;
-    if (!layer) return null;
-    if (layer.hidden) return tf('{name} is hidden. Show the layer to edit its drawing.', { name: layer.name });
-    if (layer.locked) return tf('{name} is locked. Unlock the layer to edit its drawing.', { name: layer.name });
-    return null;
+  /** What keeps the open drawing from being edited: it, or a layer around it at any depth, is hidden or locked. */
+  private heldBy(): ReturnType<typeof heldBack> {
+    const m = this.fm.movie;
+    return m && this.id ? heldBack(m, this.id) : null;
   }
 
-  /** The Studio belongs to one movie's drawing: it closes when that movie closes or another opens, when the drawing is
-   *  gone, and when the drawing's layer is hidden or locked. */
+  /** Hidden or locked in the Layers panel, the drawing stays open, in a group or not: it leaves the Stage or cannot be
+   *  changed, and the note over the Stage says why and undoes it. */
+  private hold(): void {
+    const h = this.heldBy();
+    setHidden(this.held, !h);
+    setClass(this.wrap, 'is-vs-held', !!h);
+    setClass(this.wrap, 'is-vs-gone', h?.why === 'hidden');
+    for (const n of [q<HTMLElement>(this.root, '.fm-vs-opts'), q<HTMLElement>(this.anim, '.fm-vs-strip'), q<HTMLElement>(this.anim, '.fm-vs-boil'), this.dock.root, q<HTMLElement>(this.side, '.fm-vs-rail')]) if (n.inert !== !!h) n.inert = !!h;
+    if (!h) return;
+    setText(q(this.held, 'span'), tf(h.why === 'hidden' ? '{name} is hidden. Show the layer to edit its drawing.' : '{name} is locked. Unlock the layer to edit its drawing.', { name: h.name }));
+    setText(q(this.held, 'button'), t(h.why === 'hidden' ? 'Show Layer' : 'Unlock Layer'));
+  }
+
+  private unhold(): void {
+    const h = this.heldBy();
+    if (!h) return;
+    if (h.block) { const id = h.block; this.fm.run('Show Content', (m) => updateAny(m, id, (c) => { const n = { ...c }; delete n.hidden; return n; })); return; }
+    const tr = h.track as string;
+    this.fm.run(h.why === 'hidden' ? 'Show Layer' : 'Unlock Layer', (m) => (h.why === 'hidden' ? setLayerHidden(m, tr, false) : setLayerLocked(m, tr, false)));
+  }
+
+  /** The Studio belongs to one movie: it closes when that movie closes or another opens, and when the drawing is gone. */
   private follow(): void {
     if (!this.id) return;
     const m = this.fm.movie;
     if (!m || m.id !== this.movieId || findContent(m, this.id)?.kind !== 'vector') { this.close(); return; }
-    const why = this.blocked(this.id);
-    if (why) { this.close(); toast(why, 'info', { ms: 2600 }); }
+    this.hold();
+  }
+
+  /** The Studio goes where the pick goes: another Vector drawing opens in place, and any other block shows the Stage. */
+  private goTo(): void {
+    const m = this.fm.movie;
+    if (!this.id || !m || m.id !== this.movieId || this.fm.selection.content.length !== 1) return;
+    const id = groupCtx.picked ?? this.fm.selection.content[0];
+    if (id === this.id) return;
+    const c = findContent(m, id);
+    if (c?.kind === 'vector') this.open(id);
+    // the group around the open drawing is not another block: a click on its bar keeps the drawing open
+    else if (c && !pathTo(m.tracks, this.id).some((p) => p.c.id === id)) this.close();
+  }
+
+  /** Lays the pictures: the Studio's own with the rest of the movie under and over it, or, with the look on, the Stage's
+   *  whole picture under the handles. */
+  private layer(): void {
+    if (!this.id) return;
+    const whole = this.look && !this.working && !this.light;
+    setClass(this.wrap, 'is-vs-look', whole);
+    this.host.skip(whole ? null : this.id, whole ? null : this.over);
   }
 
   open(id: string, tool?: VecTool): void {
-    const why = this.blocked(id);
-    if (why) { toast(why, 'info', { ms: 2600 }); return; }
-    this.movieId = this.fm.movie?.id ?? null;
+    const m = this.fm.movie, block = m ? findContent(m, id) : null;
+    if (!m || block?.kind !== 'vector') return;
+    this.movieId = m.id;
     if (this.id !== id) {
+      if (this.id) { typing.editor?.end(); this.stage.cancelTool(); this.stopFlip(); }
       this.unbind?.();
-      if (this.id) this.host.skip(null);
       this.id = id;
       this.skins.clear();
       this.unbind = this.host.bind(this.lib, id);
-      this.host.skip(id);
+      this.lookLanes = block.keys.length;
+      const count = this.host.drawings(id)?.count ?? 1;
+      this.look = hasLook(block) && !block.keys.some((l) => BENDS.has(l.kind)) && !(this.onion && count > 1);
+      this.layer();
+      // the drawing on show is the one picked, so the Timeline, Layers and Properties follow it
+      if ((groupCtx.picked ?? this.fm.selection.content[0]) !== id) this.fm.select([id]);
     }
+    this.hold();
     if (tool) this.setTool(tool);
     followLanguage();
     setHidden(this.root, false);
@@ -381,6 +459,8 @@ export class VecStudio {
     this.unbind?.();
     this.unbind = null;
     this.id = null;
+    this.look = false;
+    for (const k of ['is-vs-held', 'is-vs-gone', 'is-vs-look']) setClass(this.wrap, k, false);
     holdBoil(null, 0);
     this.host.skip(null);
     this.skins.clear();
@@ -452,9 +532,15 @@ export class VecStudio {
     setText(q(this.anim, '.fm-vs-holdn'), d ? tf('{n} fr', { n: d.hold }) : '');
     const mo = this.fm.movie?.onion;
     if (mo) { setValue(q<HTMLSelectElement>(this.anim, '[data-v="oback"]'), String(Math.min(5, mo.backFrames))); setValue(q<HTMLSelectElement>(this.anim, '[data-v="ofore"]'), String(Math.min(5, mo.foreFrames))); }
+    const open = this.fm.movie ? findContent(this.fm.movie, this.id) : null;
+    const looks = !!open && hasLook(open), lanes = open?.keys.length ?? 0;
+    // an effect just added shows at once; with none left there is nothing to show
+    if (looks !== this.look && (!looks || lanes > this.lookLanes)) { this.look = looks; this.layer(); }
+    this.lookLanes = lanes;
+    setHidden(q(this.anim, '[data-act="look"]'), !looks);
     const bk = this.host.boilAt(this.id, this.lib.targetIds());
     if (bk !== this.boilWas) { this.boilWas = bk; this.lib.emit('options', null); }
-    for (const [act, on] of [['onion', this.onion], ['light', this.light], ['animpts', this.host.animPoints], ['dock', this.dock.isOpen], ['boilstart', bk === 'start'], ['boilstop', bk === 'stop']] as const) {
+    for (const [act, on] of [['onion', this.onion], ['light', this.light], ['look', this.look], ['animpts', this.host.animPoints], ['dock', this.dock.isOpen], ['boilstart', bk === 'start'], ['boilstop', bk === 'stop']] as const) {
       const b = q(this.anim, `[data-act="${act}"]`);
       setClass(b, 'is-on', on);
       if (b.getAttribute('aria-pressed') !== String(on)) b.setAttribute('aria-pressed', String(on));
@@ -489,7 +575,8 @@ export class VecStudio {
     else if (act === 'reverse') h.reverse(id);
     else if (act === 'tween') h.inbetween(id, Number(q<HTMLSelectElement>(this.anim, '[data-v="tweens"]').value), q<HTMLSelectElement>(this.anim, '[data-v="tease"]').value);
     else if (act === 'onion') { this.onion = !this.onion; this.skins.clear(); }
-    else if (act === 'light') this.light = !this.light;
+    else if (act === 'light') { this.light = !this.light; this.layer(); }
+    else if (act === 'look') { this.look = !this.look; if (this.look) this.light = false; this.layer(); }
     else if (act === 'animpts') h.animPoints = !h.animPoints;
     else if (act === 'unkey') h.unkey(id, this.lib.selectedIds());
     else if (act === 'boilstart' || act === 'boilstop') h.boilKey(id, act === 'boilstart', this.lib.targetIds());
@@ -589,6 +676,8 @@ export class VecStudio {
     if (target?.closest('.cv-timeline, .fm-timeline, .fm-tl, [data-scope="timeline"]')) return;
     const stop = (): void => { e.preventDefault(); e.stopPropagation(); };
     const mod = e.ctrlKey || e.metaKey, ed = typing.editor;
+    // hidden or locked: only leaving works on the drawing; the app keeps its own keys (Undo, Play, the frames)
+    if (this.heldBy()) { if (e.key === 'Escape' || e.key === 'Enter') { stop(); this.close(); } return; }
     if (ed?.active && !mod) { stop(); (ed as TextEditor).take(e); return; }
     if (e.code === 'Space' && !mod) { stop(); if (!e.repeat) this.stage.setSpace(true); return; }
     if (this.stage.toolKeydown(e)) { stop(); return; }

@@ -2,7 +2,7 @@ import type { Engine } from '../engine/engine';
 import { end, locate } from '../engine/model';
 import { canvasCentreOffset, canvasOf } from '../engine/canvas';
 import * as ops from '../engine/ops';
-import type { Renderer, View } from '../engine/render';
+import { BACKSTAGE_DEFAULT, type Renderer, type View } from '../engine/render';
 import { FrameStore } from '../engine/frame-cache';
 import { boardRef } from './board-ref';
 import { onBoardImage } from './board-images';
@@ -24,6 +24,7 @@ import { hugBox, inkIndex, mapPt, screenMat, stageMovie, unmapPt } from './stage
 import { CameraOverlay, cameraMode } from './camera-view';
 import { FxStageTools } from './fx-stage-tools';
 import { findContent, type Mat } from '../engine/transform';
+import { splitAround } from '../engine/split-around';
 import * as tops from '../engine/transform-ops';
 import { icon } from './icons';
 import { StageBoxMenu } from './stage-box-menu';
@@ -350,11 +351,48 @@ export class StageView {
   /** The Stage's current zoom and scroll, for tools drawn over it (the Vector editor). */
   get currentView(): View | null { return this.view; }
 
-  /** Leaves block `id` out of the Stage while the Vector studio draws it itself (null: draw everything). */
-  skipContent(id: string | null): void {
-    if (this.renderer.skipContent === id) return;
+  /** Leaves block `id` out of the Stage while the Vector studio draws it itself (null: draw everything). With `over`,
+   *  what stacks over the block goes on that canvas, which the Studio lays above its own picture, so the order holds. */
+  skipContent(id: string | null, over: HTMLCanvasElement | null = null): void {
+    if (this.renderer.skipContent === id && this.over === over) return;
+    if (this.over && this.over !== over) this.over.width = this.over.height = 0;
     this.renderer.skipContent = id;
+    this.over = over;
     this.schedule();
+  }
+
+  private over: HTMLCanvasElement | null = null;
+  private overScratch: OffscreenCanvas | null = null;
+
+  /** The movie the Stage's own canvas shows: all of it, or what stacks under the block the Studio draws. */
+  private underMovie(m: Movie): Movie {
+    const id = this.renderer.skipContent;
+    return id && this.over ? splitAround(m, id).under : m;
+  }
+
+  /** Draws what stacks over the Studio's block on its canvas, dimmed outside the frame as the backstage is. */
+  private paintOver(m: Movie, view: View, preview: boolean): void {
+    const c = this.over, id = this.renderer.skipContent;
+    if (!c || !id) return;
+    const w = this.canvas.width, h = this.canvas.height, top = splitAround(m, id).over;
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext('2d') as CanvasRenderingContext2D;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, w, h);
+    if (!top) return;
+    const s = this.overScratch && this.overScratch.width === w && this.overScratch.height === h ? this.overScratch : (this.overScratch = new OffscreenCanvas(w, h));
+    const sc = s.getContext('2d') as OffscreenCanvasRenderingContext2D;
+    sc.setTransform(1, 0, 0, 1, 0, 0);
+    sc.clearRect(0, 0, w, h);
+    this.renderer.composeLayer(sc, cameraMode.on ? { ...top, camera: undefined } : top, this.engine.frame, view);
+    const back = preview ? 0 : m.backstage ?? BACKSTAGE_DEFAULT;
+    if (back > 0) { g.globalAlpha = back; g.drawImage(s, 0, 0); g.globalAlpha = 1; }
+    g.save();
+    g.beginPath();
+    g.rect(view.ox, view.oy, m.width * view.scale, m.height * view.scale);
+    g.clip();
+    g.drawImage(s, 0, 0);
+    g.restore();
   }
 
   schedule(): void {
@@ -387,11 +425,12 @@ export class StageView {
     const reuse = !this.stale && this.gesture.reuse(m, this.engine.frame, view, this.canvas.width, this.canvas.height, preview, this.dpr);
     if (!reuse) {
       this.stale = false;
-      this.renderPicture(ctx, m, view, preview);
+      this.renderPicture(ctx, this.underMovie(m), view, preview);
       this.lastSig = pictureSig(m, this.engine.frame);
       this.gesture.store(m, this.engine.frame, view, this.canvas.width, this.canvas.height, preview, this.dpr);
       this.fringe.queue((fc, cw, ch, k) => this.drawFringe(fc, m, this.engine.frame, view, preview, cw, ch, k));
     }
+    if (this.over) this.paintOver(m, view, preview);
     this.view = { scale: view.scale / this.dpr, ox: view.ox / this.dpr, oy: view.oy / this.dpr, width: this.width, height: this.height };
     this.ring.sync(preview ? null : this.view, m.width, m.height);
     if (reuse) {
@@ -930,6 +969,14 @@ export class StageView {
     this.endRec(g);
     this.grab = null;
     this.engine.endGesture();
+  }
+
+  /** The block drawn under a pointer event, inside a group when it is in one: what the Vector Studio goes to next. */
+  blockAt(e: { clientX: number; clientY: number }): string | null {
+    const m = this.engine.movie;
+    if (!m || !this.view) return null;
+    const [x, y] = this.nav.local(e), id = this.pick(m, x, y), c = id ? findContent(m, id) : null;
+    return c?.kind === 'group' ? partAt(stageMovie(m, cameraMode.on), c, this.engine.frame, this.view, x, y) ?? id : id;
   }
 
   private pick(m: Movie, x: number, y: number): string | null {

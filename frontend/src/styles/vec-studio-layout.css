@@ -20,6 +20,18 @@
 .fm-vs .fm-vec-dock { inset-block-start: var(--fm-vs-top-h); }
 .fm-vs-stage { position: absolute; inset: 0; z-index: var(--z-raised); overflow: hidden; touch-action: none; }
 
+/* what stacks over the open drawing, between its picture and its handles */
+.fm-vs-over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* the look on: the Stage under it draws the whole movie, and only the handles stay over it */
+.is-vs-look .fm-vs-stage > .cv-scene, .is-vs-look .fm-vs-over { visibility: hidden; }
+/* hidden or locked in the Layers panel: the Stage takes the pointer; hidden, the drawing leaves it too */
+.is-vs-held .fm-vs-stage { pointer-events: none; }
+.is-vs-gone .fm-vs-stage > .cv-scene { visibility: hidden; }
+.is-vs-held .fm-vs-stage > .cv-overlay-canvas { visibility: hidden; }
+.fm-vs-held { position: absolute; inset-block-start: calc(100% + var(--space-2)); inset-inline: 0; width: fit-content; max-width: 90%; margin-inline: auto; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); border-radius: var(--radius-lg); background: var(--surface-raised); box-shadow: 0 0 0 1px var(--border-color); color: var(--text-primary); font-size: var(--fs-12); }
+.fm-vs-held[hidden] { display: none; }
+.fm-vs-held > .fm-vs-txt { background: var(--cta-bg); color: var(--cta-text); }
+
 .fm-vs-top { position: absolute; inset-block-start: 0; inset-inline: 0; display: flex; flex-direction: column; background: var(--surface-0); box-shadow: inset 0 -1px 0 var(--line-0); }
 .fm-vs-opts { position: relative; height: var(--fm-vec-row-h); min-width: 0; }
 .fm-vs-opts > .cv-options { height: 100%; background: transparent; border-bottom: 1px solid var(--line-0); }

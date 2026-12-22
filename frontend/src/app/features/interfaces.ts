@@ -17,6 +17,7 @@ import { copyRefs, pasteClips, reverseRefs } from '../../engine/key-sel-ops';
 import type { KeyClip } from '../../engine/key-ops';
 import { layerPick } from '../../ui/layer-pick';
 import { findContent } from '../../engine/transform';
+import { pathTo } from '../../engine/split-around';
 import type { PathEase } from '../../engine/vector-keys';
 import { copyPointKeys, deletePointKeys, easePointKeys, pastePointKeys, pointEase, pointMovieFrame, type PointClip } from '../../ui/frames-points';
 import { applyLibAction, deleteLibItem, DRAWING_KINDS, dropLibItem, placeDrawing, renameLibItem, saveAction, saveClip, saveDrawing } from '../../engine/library-ops';
@@ -32,7 +33,7 @@ import { installSchematic } from './schematic';
 import { TimelineTabs } from '../../ui/timeline-tabs';
 import { vecIndexAt, vecStarts } from '../../engine/vector-doc';
 import { trimInner } from '../../engine/group-inner-ops';
-import { addLayerAt, deleteLayer, renameLayer, dropLength, dropOnLayer, ensureLayer, layerBase, listOf, parseLibDrop, setLayerColor, setLayerPinned, trackById, withListOf, type LayerColor, type LibDrop } from '../../engine/layer-ops';
+import { addLayerAt, deleteLayer, renameLayer, dropLength, dropOnLayer, ensureLayer, layerBase, listOf, moveLayer, parseLibDrop, setLayerColor, setLayerPinned, trackById, withListOf, type LayerColor, type LibDrop } from '../../engine/layer-ops';
 import { trackName } from '../../engine/model';
 import { addTrack } from '../../engine/ops';
 import '../../styles/layers-tree.css';
@@ -299,9 +300,10 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   };
 
   /** The shape bar shows in Frames while a drawing is open or a block is picked; each button is on only where it can act. */
+  const pickedOne = (): Content | null => (groupCtx.picked && engine.movie ? findContent(engine.movie, groupCtx.picked) : null) ?? engine.selected[0] ?? null;
   const patchShapes = (): void => {
     const ed = vector.editor;
-    const picked = engine.selected[0] ?? null;
+    const picked = pickedOne();
     const editing = ed.isOpen;
     const show = shown() === 'frames' && !!engine.movie && (editing || !!picked);
     setHidden(shapeBar, !show);
@@ -323,9 +325,6 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       const op = b.dataset.op ?? '';
       if (op === 'edit') {
         setHidden(b, editing || picked?.kind !== 'vector');
-        const why = picked?.kind === 'vector' ? ed.blocked(picked.id) : null;
-        if (b.disabled !== !!why) b.disabled = !!why;
-        setTitle(b, why ?? '');
         continue;
       }
       const off = !on[op];
@@ -339,19 +338,19 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-op]');
     if (!b || b.disabled) return;
     const op = b.dataset.op as ShapeOp | 'edit';
-    const picked = engine.selected[0];
+    const picked = pickedOne();
     if (op === 'edit') { if (picked?.kind === 'vector') vector.editor.open(picked.id, 'select'); return; }
     if (vector.editor.isOpen) { vector.editor.shapeOp(op); return; }
     if (picked?.kind === 'vector' && op === 'split') { vector.editor.open(picked.id, 'points'); toast(t('In Edit Points, press a point inside a stroke, then Split.'), 'info', { ms: 2400 }); return; }
     if (picked?.kind === 'vector' && op !== 'raise' && op !== 'lower') { vector.editor.opOnAll(picked.id, op); return; }
     if ((op === 'raise' || op === 'lower') && picked) {
-      // a block's stacking is its layer's place: the top layer draws over the ones under it
-      const m = engine.movie;
-      const ti = m ? m.tracks.findIndex((x) => x.content.some((c) => c.id === picked.id)) : -1;
-      if (ti < 0) return;
-      const to = op === 'raise' ? ti - 1 : ti + 1;
-      if (to < 0 || !m || to >= m.tracks.length) return;
-      engine.run(op === 'raise' ? 'Raise Layer' : 'Lower Layer', (mv) => ops.moveTrack(mv, mv.tracks[ti].id, to));
+      // a block's stacking is its layer's place among the layers it sits with: the top layer draws over the ones under it
+      const m = engine.movie, at = m ? pathTo(m.tracks, picked.id).pop() : undefined;
+      const list = m && at ? listOf(m.tracks, at.track.id)?.list : undefined;
+      if (!at || !list) return;
+      const ti = list.findIndex((x) => x.id === at.track.id), to = op === 'raise' ? ti - 1 : ti + 1;
+      if (to < 0 || to >= list.length) return;
+      engine.run(op === 'raise' ? 'Raise Layer' : 'Lower Layer', (mv) => moveLayer(mv, at.track.id, to));
     }
   });
 
@@ -613,8 +612,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => commands.run('enter-content'),
     },
     {
-      id: 'frames-edit-drawing', label: 'Edit Drawing', enabled: () => engine.selected[0]?.kind === 'vector' && !groupCtx.picked && !vector.editor.blocked(engine.selected[0].id), group: 'Animate',
-      run: () => { const c = engine.selected[0]; if (c) vector.editor.open(c.id, 'select'); },
+      id: 'frames-edit-drawing', label: 'Edit Drawing', enabled: () => pickedOne()?.kind === 'vector', group: 'Animate',
+      run: () => { const c = pickedOne(); if (c?.kind === 'vector') vector.editor.open(c.id, 'select'); },
     },
     {
       id: 'frames-show-inside', label: 'Show Its Layers', enabled: () => engine.selected[0]?.kind === 'group', checked: () => { const g = engine.selected[0]; return !!g && grid.isTreeOpen(g.id); }, group: 'View',
@@ -976,7 +975,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     layerMenu: (id, x, y, inner) => {
       // what is picked decides the first items: a Flipbook or a Vector drawing opens for editing, a group shows its layers
       const c = engine.selected[0];
-      const head: MenuItem[] = groupCtx.picked ? [] : c?.kind === 'flipbook' ? ['frames-edit-flipbook', '-'] : c?.kind === 'vector' ? ['frames-edit-drawing', '-'] : c?.kind === 'group' ? ['frames-show-inside', '-'] : [];
+      const head: MenuItem[] = pickedOne()?.kind === 'vector' ? ['frames-edit-drawing', '-'] : groupCtx.picked ? [] : c?.kind === 'flipbook' ? ['frames-edit-flipbook', '-'] : c?.kind === 'group' ? ['frames-show-inside', '-'] : [];
       // a picked block, or a part picked inside a group, can be split at the Playhead from here (Mod+B); a part has
       // the Sequencer's part items too
       if (groupCtx.picked) head.push('split', 'part-hide', 'part-move-out', 'part-delete', '-');
@@ -1033,7 +1032,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   layers.hooks = {
     layerMenu: (id, x, y, inner) => {
       const c = engine.selected[0];
-      const head: MenuItem[] = groupCtx.picked ? [] : c?.kind === 'flipbook' ? ['frames-edit-flipbook', '-'] : c?.kind === 'vector' ? ['frames-edit-drawing', '-'] : [];
+      const head: MenuItem[] = pickedOne()?.kind === 'vector' ? ['frames-edit-drawing', '-'] : groupCtx.picked ? [] : c?.kind === 'flipbook' ? ['frames-edit-flipbook', '-'] : [];
       if (groupCtx.picked) head.push('split', 'part-hide', 'part-move-out', 'part-delete', '-');
       else if (c) head.push('split', '-');
       // Group and Ungroup make and undo the Timeline's groups of the picked blocks; a folder is the panel's own sorting
