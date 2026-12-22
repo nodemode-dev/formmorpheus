@@ -1,4 +1,4 @@
-import { Engine as VEngine, extras, getTool, kindsOf, type Doc, type Mat, type ToolId, type VNode } from '@formai/vector';
+import { Engine as VEngine, extras, getTool, kindsOf, panelList, type Doc, type Mat, type ToolId, type VNode } from '@formai/vector';
 import { defaultGradient, solid, NONE } from '@formai/vector/engine/paint';
 import { renderDocument } from '@formai/vector/engine/render';
 import type { Engine } from '../../engine/engine';
@@ -15,11 +15,12 @@ import { tf } from '../i18n-fill';
 import { toast } from '../toast';
 import { VecDock } from '../vector-dock';
 import {
-  ColorPanel, ColorPicker, comboOfTool, fitOf, GradientPanel, hostToolCommands, LayerMenu, layerMenuItems, LayersPanel, OptionsBar, PatternOptionsPanel, PropertiesPanel, Rail, RailDock, registeredPanels,
+  ColorPanel, ColorPicker, comboOfTool, fitOf, GradientPanel, hostToolCommands, LayerMenu, layerMenuItems, LayersPanel, OptionsBar, PatternOptionsPanel, PropertiesPanel, Rail, RailDock, registeredPanel,
   Stage, StrokePanel, SwatchesPanel, swatchInfo, SwatchLibraryMenu, SwatchLibraryPanel, TextEditor, toolForCombo, typing, type KitStageHost,
 } from '@formai/vector/ui/kit';
 import { followLanguage, movieHistory } from './kit-host';
 import { loadFaces, vicon as icon } from './lib';
+import { studioStylePanel, type BoilKeys } from './style-panel';
 import '../../styles/vec-studio-layout.css';
 
 export type ShapeOp = 'union' | 'subtract' | 'intersect' | 'exclude' | 'clip' | 'merge' | 'blend' | 'weld' | 'split' | 'raise' | 'lower';
@@ -92,6 +93,7 @@ export class VecStudio {
   private id: string | null = null;
   private movieId: string | null = null;
   private draft = false;
+  private boilWas: 'start' | 'stop' | null = null;
   private seen: { id: string; styles: unknown; keys: unknown; frame: number; playing: boolean } | null = null;
   private unbind: (() => void) | null = null;
   private loop = 0;
@@ -130,10 +132,8 @@ export class VecStudio {
 <span class="fm-vs-sep" aria-hidden="true"></span>
 <button class="fm-vs-txt" type="button" data-act="animpts" aria-pressed="false" title="${t('Edits of paths make point keys at the Playhead')}">${t('Animate Points')}</button>
 <button class="fm-vs-btn" type="button" data-act="unkey" title="${t('Removes the point keys of the picked paths at the Playhead')}" aria-label="${t('Remove Point Key')}">${icon('remove', 16)}</button>
-<span class="fm-vs-sep" aria-hidden="true"></span>
-<button class="fm-vs-txt" type="button" data-act="boilstart" aria-pressed="false" title="${t('Line boil Start key at the Playhead: the Style Palette as it is now boils from here')}">${t('Boil Start')}</button>
-<button class="fm-vs-txt" type="button" data-act="boilstop" aria-pressed="false" title="${t('Line boil Stop key at the Playhead: the boil stops here')}">${t('Boil Stop')}</button>
 </div><button class="fm-vs-edge is-end" type="button" tabindex="-1" aria-label="${t('More settings')}" hidden>${icon('chevronRight', 14)}</button></div>
+<span class="fm-vs-boil"><button class="fm-vs-txt" type="button" data-act="boilstart" aria-pressed="false" title="${t('Line boil Start key at the Playhead: the Style Palette as it is now boils from here')}">${t('Boil Start')}</button><button class="fm-vs-txt" type="button" data-act="boilstop" aria-pressed="false" title="${t('Line boil Stop key at the Playhead: the boil stops here')}">${t('Boil Stop')}</button></span>
 <button class="fm-vs-btn fm-vs-docktg" type="button" data-act="dock" aria-pressed="true" title="${t('Show or hide the drawing panels')}" aria-label="${t('Drawing panels')}">${icon('panelProps', 16)}</button>
 <button class="fm-vs-done" type="button" data-act="done">${t('Done')}</button>
 </div></div>
@@ -265,7 +265,11 @@ export class VecStudio {
     panel('vs-pattern', 'Pattern Options', 'swatchGrid').appendChild(new PatternOptionsPanel(this.lib, (c) => patternRun[c]?.()).body);
     hostToolCommands(this.lib, { 'panel-pattern-options': showPattern });
     panel('vs-gradient', 'Gradient', 'paintGradient').appendChild(new GradientPanel(this.lib, pick).body);
-    for (const p of registeredPanels(this.lib, this.options)) panel(`vs-${p.id}`, p.label, p.icon).appendChild(p.body);
+    const boil: BoilKeys = {
+      at: () => (this.id ? this.host.boilAt(this.id) : null),
+      set: (start) => { if (this.id) { this.host.boilKey(this.id, start); this.sync(); } },
+    };
+    for (const p of panelList().map((m) => ({ ...m, body: registeredPanel(this.lib, this.options, m.id === 'styles' ? studioStylePanel(m, boil) : m) }))) panel(`vs-${p.id}`, p.label, p.icon).appendChild(p.body);
     panel('vs-objects', 'Objects', 'layers').appendChild(new LayersPanel(this.lib).body);
   }
 
@@ -448,6 +452,7 @@ export class VecStudio {
     const mo = this.fm.movie?.onion;
     if (mo) { setValue(q<HTMLSelectElement>(this.anim, '[data-v="oback"]'), String(Math.min(5, mo.backFrames))); setValue(q<HTMLSelectElement>(this.anim, '[data-v="ofore"]'), String(Math.min(5, mo.foreFrames))); }
     const bk = this.host.boilAt(this.id);
+    if (bk !== this.boilWas) { this.boilWas = bk; this.lib.emit('options', null); }
     for (const [act, on] of [['onion', this.onion], ['light', this.light], ['animpts', this.host.animPoints], ['dock', this.dock.isOpen], ['boilstart', bk === 'start'], ['boilstop', bk === 'stop']] as const) {
       const b = q(this.anim, `[data-act="${act}"]`);
       setClass(b, 'is-on', on);
