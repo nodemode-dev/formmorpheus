@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "Lapisan yang dipilih ada di grup yang berbeda. Pilih lapisan dari satu grup untuk mengelompokkannya.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Tampilkan gambar dengan efek, opasitas, mode campuran, dan maskernya. Gambar polos tampil saat Anda menggambar.",
+  "Show the rest of the movie under and over the picture while you paint": "Tampilkan sisa film di bawah dan di atas gambar saat Anda melukis",
+  "Keep the Timeline under the picture, or paint on the whole window": "Biarkan linimasa di bawah gambar, atau melukis di seluruh jendela",
+  "Stage Studio": "Studio Panggung",
+  "Vector Studio": "Studio Vektor",
+  "Raster Studio": "Studio Raster",
+  "Vector": "Vektor",
+  "Raster": "Raster",
+  "Rasterize": "Rasterkan",
+  "Rasterize...": "Rasterkan...",
+  "Shows the Stage, to place and animate blocks.": "Menampilkan panggung untuk menempatkan dan menganimasikan blok.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Membuka gambar vektor yang dipilih dengan alat vektor, atau memulai yang baru.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Membuka gambar atau flipbook yang dipilih untuk dilukis. Blok lain dirasterkan dulu setelah ditanyakan.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Mengubah blok yang dipilih menjadi piksel: gambar, atau flipbook jika berubah seiring waktu.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} menjadi piksel untuk dilukis. Bentuk atau teksnya hanya bisa diedit lagi dengan Urungkan.",
+  "Preserve Layer FX: its effects stay live, with their keys": "Pertahankan efek lapisan: efek tetap aktif beserta kuncinya",
+  "Rasterizing frame {done} of {total}": "Merasterkan bingkai {done} dari {total}",
+  "The block changed while it was being rasterized. Try again.": "Blok berubah saat dirasterkan. Coba lagi.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "Blok ini tidak punya gambar untuk dilukis. Pilih gambar, atau blok yang memilikinya.",
+};

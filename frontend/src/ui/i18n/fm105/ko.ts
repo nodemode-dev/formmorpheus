@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "선택한 레이어가 서로 다른 그룹에 있습니다. 한 그룹의 레이어를 선택해 그룹으로 묶으세요.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "드로잉을 효과, 불투명도, 혼합 모드, 마스크와 함께 표시합니다. 그리는 동안에는 원래 그림이 보입니다.",
+  "Show the rest of the movie under and over the picture while you paint": "칠하는 동안 그림 아래와 위에 나머지 무비 표시",
+  "Keep the Timeline under the picture, or paint on the whole window": "타임라인을 그림 아래에 두거나 창 전체에서 칠하기",
+  "Stage Studio": "스테이지 스튜디오",
+  "Vector Studio": "벡터 스튜디오",
+  "Raster Studio": "래스터 스튜디오",
+  "Vector": "벡터",
+  "Raster": "래스터",
+  "Rasterize": "래스터화",
+  "Rasterize...": "래스터화...",
+  "Shows the Stage, to place and animate blocks.": "블록을 배치하고 애니메이션하는 스테이지를 표시합니다.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "선택한 벡터 드로잉을 벡터 도구로 열거나 새로 시작합니다.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "선택한 드로잉이나 플립북을 칠할 수 있게 엽니다. 다른 블록은 확인 후 먼저 래스터화합니다.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "선택한 블록을 픽셀로 바꿉니다. 드로잉이 되고, 시간에 따라 변하면 플립북이 됩니다.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name}이(가) 칠할 수 있는 픽셀이 됩니다. 도형이나 텍스트는 실행 취소로만 다시 편집할 수 있습니다.",
+  "Preserve Layer FX: its effects stay live, with their keys": "레이어 효과 유지: 키와 함께 계속 편집할 수 있습니다",
+  "Rasterizing frame {done} of {total}": "{total}개 중 {done}번째 프레임 래스터화 중",
+  "The block changed while it was being rasterized. Try again.": "래스터화하는 동안 블록이 바뀌었습니다. 다시 시도하세요.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "이 블록에는 칠할 그림이 없습니다. 드로잉이나 그림이 있는 블록을 선택하세요.",
+};

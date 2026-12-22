@@ -10,6 +10,17 @@ formvector is the vector library FormMorpheus shares with FormPath and the other
 | `frontend/vite.config.ts`, `frontend/vitest.config.ts`, `frontend/tsconfig.json` | Resolve `@formai/vector` and `@formai/vector/<path>` into the vendor folder |
 | `frontend/package.json` | `predev`, `prebuild`, `pretypecheck` and `pretest` run the script; `paper` 0.12.18 is the library's one dependency |
 
+## Motion and effects (0.4.0)
+
+Two parts of the library draw no vectors and can be used by any app of the suite without the rest. FormMorpheus runs on both since v1.0.5.
+
+| Import | What it holds | What uses it here |
+| --- | --- | --- |
+| `@formai/vector/motion` | easing curves, the value of a keyed channel, the playback clock, the timeline's zoom and numbering | `engine/keys.ts`, `engine/types.ts`, `engine/engine.ts`, `ui/frames-grid.ts`, `ui/timeline.ts` |
+| `@formai/vector/fx` | the effect registry, 21 effects (CPU maths and GPU passes) and the pixel filters | `engine/fx/`, `paint/filters.ts` |
+
+`engine/fx/registry.ts` gives every effect a keyframe lane, `fx:<id>`. A new effect that other apps could use goes in the library; one that needs FormMorpheus's renderer, as Motion Blur does, stays in `engine/fx/`.
+
 ## How it installs
 
 `npm run dev`, `npm run build`, `npm test` and `npm run typecheck` run `setup/formvector.py` first, so `./formmorpheus`, `setup/build_frontend`, `setup/build_android`, `setup/ios`, `./build_app` and a fresh clone need nothing extra. CI also runs it as a step in the frontend, window and tests jobs, before `npm ci`.

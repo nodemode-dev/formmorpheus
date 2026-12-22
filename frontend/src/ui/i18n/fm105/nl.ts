@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "De gekozen lagen zitten in verschillende groepen. Kies lagen van één groep om ze te groeperen.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Toont de tekening met effecten, dekking, overvloeimodus en masker. Tijdens het tekenen zie je het gewone beeld.",
+  "Show the rest of the movie under and over the picture while you paint": "De rest van de film onder en boven het beeld tonen terwijl je schildert",
+  "Keep the Timeline under the picture, or paint on the whole window": "De tijdlijn onder het beeld houden, of op het hele venster schilderen",
+  "Stage Studio": "Podiumstudio",
+  "Vector Studio": "Vectorstudio",
+  "Raster Studio": "Rasterstudio",
+  "Vector": "Vector",
+  "Raster": "Raster",
+  "Rasterize": "Rasteren",
+  "Rasterize...": "Rasteren...",
+  "Shows the Stage, to place and animate blocks.": "Toont het podium om blokken te plaatsen en te animeren.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Opent de gekozen vectortekening met het vectorgereedschap, of begint een nieuwe.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Opent de gekozen tekening of het flipboek om op te schilderen. Elk ander blok wordt na een vraag eerst gerasterd.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Maakt pixels van het gekozen blok: een tekening, of een flipboek als het in de tijd verandert.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} wordt pixels om op te schilderen. Vormen of tekst kun je alleen met Ongedaan maken weer bewerken.",
+  "Preserve Layer FX: its effects stay live, with their keys": "Laageffecten behouden: ze blijven actief, met hun sleutels",
+  "Rasterizing frame {done} of {total}": "Beeld {done} van {total} rasteren",
+  "The block changed while it was being rasterized. Try again.": "Het blok veranderde tijdens het rasteren. Probeer het opnieuw.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "Dit blok heeft geen beeld om op te schilderen. Kies een tekening, of een blok met een beeld.",
+};

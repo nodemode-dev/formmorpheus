@@ -225,6 +225,8 @@ export class LayersTree {
 
   /** The blocks at the Playhead of the active layer and every picked one, selected together on the Stage. */
   private selectPicked(): void {
+    // inside a group the active part stays the selection; Group takes it with the layers picked beside it (group-picked.ts)
+    if (groupCtx.picked) return;
     const ids: string[] = [];
     for (const id of [this.activeId(), ...layerPick.ids()]) {
       const n = id ? this.nodes.get(id) : null;

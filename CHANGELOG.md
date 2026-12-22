@@ -2,6 +2,20 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.0.5 · 2026-12-22
+
+One workspace for drawing, painting and animating, and three reports from the tester.
+
+- **Stage, Vector and Raster studios.** A switch in the title bar (Alt+Shift+1, 2 and 3) changes the tools and leaves the Timeline, the Layers panel and Properties in place. Pick another drawing and the studio goes on to it; there is nothing to finish first.
+- **Paint over the Timeline.** Draw & Paint now sits over the Timeline instead of covering it. The Playhead moves a Flipbook from frame to frame while you paint, Play plays the movie with what you painted, and the rest of the movie shows under and over the picture. **Timeline** and **Movie** in its bar turn these off. Drawings and Flipbooks inside a group can be painted too.
+- **Layer FX show in the Vector Studio** while the drawing is open, with its opacity, blend mode and mask. The **Effects** button beside Done turns them off and on.
+- **Rasterize...** turns a Vector drawing, text, shape, picture or group into a Drawing, or a Flipbook when it changes over time. **Preserve Layer FX** keeps the effects live, with their keys.
+- **Groups inside groups.** Group takes only the layers you picked, and inside a group it makes a group in the group, which moves and is keyed on its own. Before, it wrapped the whole outer group, and layers you had not picked went along.
+- **Channels zooms out to the whole movie**, with zoom and fit buttons, and playback loops in the frames you see, as in the Sequencer.
+- **Drawings in a group open from every menu.** Edit Drawing and Edit Objects in the Vector Studio work on them, also when every object is hidden. The layers above the drawing stay above it while it is open.
+- **Hiding or locking the layer of an open drawing** works the same in a group and out of one: the Vector Studio stays open and says which layer it is, with a button that undoes it.
+- formvector 0.4.0, which holds the easing, keyframe, playback and effects code as parts other Form apps can use.
+
 ## 0.99.1 · 2026-12-22
 
 - **Line boil is keyed for each object.** Boil Start and Boil Stop act on the selected objects, so in one drawing each object starts and stops at its own time, with its own styles, as points are animated. Each keyed object has its own channel with its name, such as Mouth · Line boil. With nothing selected the buttons act on the whole drawing, as before, and movies with such keys play as they did.

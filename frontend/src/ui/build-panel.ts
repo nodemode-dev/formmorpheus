@@ -276,7 +276,10 @@ export class BuildPanel {
     if (!this.engine.movie) return false;
     const home = this.host.querySelector<HTMLElement>('.cv-home');
     if (home && !home.hidden) return false;
-    if (this.host.closest('.cv-app')?.classList.contains('is-painting')) return false;
+    const app = this.host.closest('.cv-app')?.classList;
+    // the Raster Studio with the Timeline leaves the panel its place: Layer FX go on a picture while it is painted
+    if (app?.contains('has-paint-tl')) return true;
+    if (app?.contains('is-painting')) return false;
     const paint = this.host.querySelector<HTMLElement>('.fm-paint');
     if (paint && !paint.hidden) return false;
     return !this.host.querySelector('.fm-stage-wrap')?.classList.contains('is-preview');

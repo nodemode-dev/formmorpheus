@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "Seçili katmanlar farklı gruplarda. Gruplamak için tek bir grubun katmanlarını seçin.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Çizimi efektleri, opaklığı, karışım modu ve maskesiyle gösterir. Çizerken yalın resim görünür.",
+  "Show the rest of the movie under and over the picture while you paint": "Boyarken filmin geri kalanını resmin altında ve üstünde göster",
+  "Keep the Timeline under the picture, or paint on the whole window": "Zaman çizelgesini resmin altında tut veya tüm pencerede boya",
+  "Stage Studio": "Sahne Stüdyosu",
+  "Vector Studio": "Vektör Stüdyosu",
+  "Raster Studio": "Raster Stüdyosu",
+  "Vector": "Vektör",
+  "Raster": "Raster",
+  "Rasterize": "Rasterleştir",
+  "Rasterize...": "Rasterleştir...",
+  "Shows the Stage, to place and animate blocks.": "Blokları yerleştirip canlandırmak için sahneyi gösterir.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Seçili vektör çizimini vektör araçlarıyla açar veya yenisini başlatır.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Seçili çizimi veya flipbook’u boyamak için açar. Diğer bloklar sorulduktan sonra önce rasterleştirilir.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Seçili bloğu piksele dönüştürür: bir çizime, zamanla değişiyorsa bir flipbook’a.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} boyanabilecek piksellere dönüşür. Şekilleri veya metni yalnızca Geri Al ile yeniden düzenlenebilir.",
+  "Preserve Layer FX: its effects stay live, with their keys": "Katman efektlerini koru: anahtarlarıyla birlikte canlı kalırlar",
+  "Rasterizing frame {done} of {total}": "Kare rasterleştiriliyor: {done}/{total}",
+  "The block changed while it was being rasterized. Try again.": "Blok rasterleştirilirken değişti. Yeniden deneyin.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "Bu blokta boyanacak bir resim yok. Bir çizim veya resmi olan bir blok seçin.",
+};

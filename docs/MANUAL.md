@@ -82,6 +82,22 @@ The switch at the right of the title bar, or View > Interface, changes how the w
 
 Both use the same Layers panel and the same Timeline; each remembers its own Timeline tab.
 
+### The studios: Stage, Vector and Raster
+
+The switch beside it, or View > Studio, changes what you do to the picture. The Timeline, the Layers panel and Properties stay where they are, so you can key anything without leaving what you are drawing.
+
+| Studio | Key | What you do there |
+| --- | --- | --- |
+| Stage | Alt+Shift+1 | place, move and animate blocks |
+| Vector | Alt+Shift+2 | draw and edit the picked Vector drawing: paths, points, shapes, brushes. With no block picked it opens the top Vector drawing at the Playhead; otherwise it starts a new one |
+| Raster | Alt+Shift+3 | paint on the picked Drawing or Flipbook. Any other block with a picture is rasterized first, after asking |
+
+- There is nothing to finish first. Pick another Vector drawing in the Layers panel, on the Timeline or with a double-click on the Stage, and the Vector Studio goes on to it; pick a Drawing or Flipbook while painting, and the Raster Studio does the same. Picking any other block takes you to the Stage. What you drew or painted is kept.
+- **Layer FX in the studios.** The Build panel's Effects tab works in all three. A Vector drawing with effects, an opacity, a blend mode or a mask shows them while it is open; its plain picture shows while you draw. The **Effects** button beside Done turns that off and on. With Warp, Distort or Bones it starts off, because the points would not lie on the bent picture, and with several drawings and the onion skin on it starts off too.
+- **Rasterize...** on the Content menu and a block's right-click menu turns a Vector drawing, text, shape, picture or group into a Drawing, or into a Flipbook when it changes over its length. **Preserve Layer FX** keeps its effects live on the new block, with their keys; without it they are drawn into the pixels. Its place, size, turn and opacity stay on the block with their keys either way. A block longer than 120 frames is sampled every second frame or less often, and never becomes more than 240 drawings. Undo brings the shapes back.
+
+A window narrower than 1240 pixels has no studio switch; the View menu and the keys still work.
+
 ### The Layers panel
 
 The Layers panel heads the right column, over Properties, Objects and the Library. It lists the movie's layers top to bottom; the top layer draws over the ones under it. A new movie starts with one layer, Layer 1, so there is always somewhere to draw and to drop.
@@ -106,7 +122,8 @@ The frame grid is the Timeline of the layers you picked: the active layer, every
 
 - The bar holds the same three modes as the Dream Timeline: **Compose**, **Perform** and **Keyframe** (Ctrl+1, Ctrl+2, Ctrl+3). Switching to Frames from Compose starts you in Keyframe, so what you change on the Stage is keyed; click Compose to go back to arranging.
 - Click a cell to move the Playhead there and pick the block under it; drag a picked block to move it in time. Click or drag in the numbers to scrub. Double-click a block to open it.
-- The wheel scrolls the layers; Shift with the wheel, or a sideways swipe, scrolls along the frames; Ctrl with the wheel (Cmd on a Mac) widens or narrows the frame cells about the frame under the pointer; Alt with the wheel makes the rows taller or shorter.
+- The wheel scrolls the layers; Shift with the wheel, or a sideways swipe, scrolls along the frames; Ctrl with the wheel (Cmd on a Mac) widens or narrows the frame cells about the frame under the pointer, out to the whole movie; Alt with the wheel makes the rows taller or shorter. The three zoom buttons in the bar, and Ctrl+-, Ctrl+= and Ctrl+0 with the pointer off the Stage, zoom out, zoom in and fit the whole movie.
+- Playback loops in the frames you see, as in the Sequencer. To play the whole movie, fit it, or turn off **Loop only the visible region** in Movie settings.
 - Every block is a clip with its own span. A new drawing made in Frames starts on the current layer at the Playhead and runs 10 frames, or 5 or 1 when the layer has less room before its next block. Drag a block's right edge (the pointer turns to a double arrow) to lengthen or shorten it; hold **Alt** while you drag to retime it instead, so its keys and drawings stretch or squeeze in proportion. A retime stops before two keys or drawings would meet and at the next block on the layer.
 - Click a layer's name to make it the current layer and pick its block at the Playhead (or its first block), so the layer, the block and Properties always agree. Double-click the name to rename it.
 - A layer with keyed blocks has an arrow before its eye: click it (or right-click the layer, Show Key Channels) to open each block's row and one row per animated lane of that block, such as Move and Scale or Opacity. Each channel is one continuous track: a band across its keyed stretch, and between two keys the shape of the easing, rising from the left key to the right one (flat and dashed for Hold). A key's mark says its easing too: a diamond for Linear, a circle for a smooth ease, a square for Hold.
@@ -115,6 +132,7 @@ The frame grid is the Timeline of the layers you picked: the active layer, every
 - The easing buttons in the bar (Linear, Ease in, Ease out, Ease in and out, Hold) set the easing of every picked key and light up when the picked keys share one. Right-click a key for the same easings and Delete Key; Delete removes every picked key.
 - The plus button in the Layers panel adds a layer and the bin button deletes the active one with everything on it (Undo brings it back). Right-click a layer for **Select All Keys on Layer**, **Paste Keys**, Rename, Duplicate, Layer Color, the **Timeline** menu (Show in Timeline, Show Only This Layer in Timeline, Show Key Channels, All Layers in the Timeline), Save Clip, New Layer, New Frame-by-Frame Layer and Delete Layer. Right-click a channel's name for **Select Channel Keys**, Easing, Copy Keys, Paste Keys, Save Action, Hide Channel and Show All Channels. Right-click picked keys for Easing, **Copy Keys**, **Paste Keys**, **Reverse Keys**, Save Action and Delete Key. Pasted keys land at the Playhead on the picked block. When the block under the pointer is a Flipbook the menu starts with **Edit Flipbook**, a Vector drawing with **Edit Drawing**, and a group or character with **Show Its Layers**.
 - With a part inside a group picked, in Channels or the Layers panel, the right-click menu starts with **Split at Playhead** (Ctrl+B, Cmd+B on a Mac), **Hide Part**, **Move out of group** and **Delete Part**. Split at Playhead cuts the part's own block in two at the Playhead, at any depth of group; with no part picked, it cuts the picked block. Clicking a group's row or block after one of its parts picks the group again, and its row stays in Channels.
+- **Groups inside groups.** Pick a layer inside a group, Ctrl-click or Shift-click the others beside it, and choose **Group** (Ctrl+G) from the right-click menu. Only the picked layers move into the new group, which stays inside the first one and is moved and keyed on its own: eyes and a mouth that turn together inside a head. The Sequencer does the same with the blocks and layer names of an open group. **Ungroup** takes an inner group apart. On the Stage, a double-click goes one group deeper each time.
 - **Remove Keyframe** (Shift+F6) takes out the key you last clicked in a key channel; with none clicked, every key of the block at the Playhead, and in a Vector drawing or a Flipbook the drawing that starts there (the one before holds over its frames). The block keeps its span.
 - **Insert Keyframe** (F6) sets a key at the Playhead for the block there: its place, size and turn (a Move and Scale lane when it has none) and every other lane it has. Then move, scale or turn the block on the Stage to change that key. In a Vector drawing it starts a new drawing copied from the one showing. On an empty cell it starts a new Vector drawing there, as a short clip, and opens it with the brush.
 - **Blank Keyframe** (F7) starts an empty drawing at the Playhead in a Vector drawing or a Flipbook.
@@ -132,7 +150,7 @@ The tabs at the start of the Timeline's bar change what it shows; each bar has i
 
 ### Frame by frame
 
-A drawing on a hidden or locked layer does not open: Edit Drawing and Edit Objects are greyed out, and a double-click says why. Hiding or locking the layer of an open drawing, or closing its movie, closes the Vector Studio.
+Edit Drawing and Edit Objects open any Vector drawing, in a group or not, and also one on a hidden or locked layer. Hiding or locking the layer of an open drawing does not close the Vector Studio: a hidden drawing leaves the Stage, a locked one cannot be changed, and a note over the Stage says which layer it is, with **Show Layer** or **Unlock Layer**. The layers above the drawing stay above it while it is open.
 
 While a Vector drawing is open for drawing (double-click it, press Edit Drawing, or make a **New Frame-by-Frame Layer**), the Timeline's bar shows which drawing is under the Playhead and four controls:
 
@@ -439,7 +457,9 @@ A movie is one timeline with one set of tracks. **Scenes** cut that timeline int
 
 ## Draw and Paint
 
-Add a **Drawing** and open it (double-click it, or use the Edit pill that appears on the Timeline) to enter the full-area canvas. Press Enter or Escape to finish and return to the Stage.
+Add a **Drawing** and open it (double-click it, or use the Edit pill that appears on the Timeline) to enter the canvas, or press **Raster** in the title bar. Press Enter or Escape to finish and return to the Stage.
+
+Two words in the bar set what is round the picture. **Timeline** keeps the Timeline, the Layers panel and Properties in view and in use, or gives the canvas the whole window; drag the line between them for more room. With the Timeline there, moving the Playhead goes to the Flipbook frame under it, and Play plays the movie on the Stage with what you painted, then comes back. **Movie** shows the rest of the movie under and over the picture, at the Playhead. A picture inside a group opens too.
 
 ### Brushes
 

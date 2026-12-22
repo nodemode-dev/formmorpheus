@@ -25,9 +25,12 @@ import { wheelAlong, wheelPixels } from './wheel-delta';
 import { movePointKeysBy, pointRows, samePoint, type PointKeyRef, type PointRow } from './frames-points';
 import { tf } from './i18n-fill';
 import { vectorHooks } from '../engine/vector-hooks';
+import { channelsView, type ZoomAct } from './channels-view';
+import { fitScale, framesInView, markStep, scaleFloor, zoomScroll } from '@formai/vector/motion/timescale';
 
 /** Width of one frame cell, in CSS pixels (the canvas draws at the device ratio). Ctrl or Cmd and the wheel change it
- *  between CELL_MIN and CELL_MAX; one Frames grid shows at a time, so the width is the module's. */
+ *  up to CELL_MAX and down to CELL_MIN, or further until the whole movie is in view; one Frames grid shows at a time,
+ *  so the width is the module's. Below CELL_MIN a row is one strip with marks at the numbers, not a cell a frame. */
 let CELL = 12;
 const CELL_MIN = 4;
 const CELL_MAX = 48;
@@ -223,6 +226,9 @@ export class FrameGrid {
 <button class="fm-fr-btn" type="button" data-run="frames-all-layers" title="${t('All Layers: show every layer here, not only the active and pinned ones')}">${icon('layers', 15)}</button>
 <span class="fm-fr-crumb" hidden><button class="fm-fr-txt" type="button" data-act="out">${icon('chevronLeft', 13)}${t('Movie')}</button><span class="fm-fr-scope"></span></span>
 <span class="fm-fr-gap"></span>
+<button class="fm-fr-btn" type="button" data-run="timeline-out" title="${t('Zoom Timeline Out')}">${icon('zoomOut', 15)}</button>
+<button class="fm-fr-btn" type="button" data-run="timeline-in" title="${t('Zoom Timeline In')}">${icon('zoomIn', 15)}</button>
+<button class="fm-fr-btn" type="button" data-run="timeline-fit" title="${t('Fit Timeline')}">${icon('fitView', 15)}</button>
 <button class="fm-fr-btn" type="button" data-run="split" title="${t('Split at the Playhead: the picked block becomes two')} (${formatKeys('Mod+B')})">${icon('split', 15)}</button>
 <span class="fm-fr-frameops">
 <button class="fm-fr-txt" type="button" data-run="frames-key" aria-label="${t('Insert Keyframe')}" title="${t('Sets a key at the Playhead for the picked block (place, size, turn and its other lanes); a Vector drawing gets a new drawing copied from the one showing.')} (F6)">${FRAME_GLYPH.key}<span>${t('Insert Keyframe')}</span></button>
@@ -259,6 +265,8 @@ export class FrameGrid {
       if (b.dataset.mode) this.engine.setMode(b.dataset.mode as Mode);
       else if (b.dataset.run) this.run(b.dataset.run);
     });
+    channelsView.range = () => this.range();
+    channelsView.zoom = (act) => this.zoomAct(act);
     for (const ev of ['movie', 'selection', 'time', 'projects', 'mode'] as const) engine.on(ev, () => this.schedule());
     layerPick.on(() => this.schedule());
     folderFold.on(() => this.schedule());
@@ -1118,6 +1126,34 @@ export class FrameGrid {
     this.edgeLoop = 0;
   }
 
+  /** Sets the cell width, keeping the frame `px` pixels into the grid where it is. */
+  private setCell(want: number, px: number): void {
+    const m = this.engine.movie, vw = this.scroller.clientWidth;
+    if (!m || vw <= 0) return;
+    const next = Math.min(CELL_MAX, Math.max(scaleFloor(m.duration, vw, CELL_MIN), want >= CELL_MIN ? Math.round(want * 4) / 4 : want));
+    if (next === CELL) return;
+    const scroll = zoomScroll(this.scroller.scrollLeft, px, CELL, next);
+    CELL = next;
+    this.spacer.style.width = `${m.duration * CELL}px`;
+    this.scroller.scrollLeft = scroll;
+    this.schedule();
+  }
+
+  /** The zoom commands, taken while Channels is the Timeline on show: about the Playhead when it is in view. */
+  private zoomAct(act: ZoomAct): boolean {
+    const m = this.engine.movie, vw = this.scroller.clientWidth;
+    if (!m || vw <= 0 || this.root.offsetParent === null) return false;
+    const x = (this.engine.frame + 0.5) * CELL - this.scroller.scrollLeft;
+    if (act === 'fit') this.setCell(fitScale(m.duration, vw, CELL_MAX), 0);
+    else this.setCell(CELL * (act === 'in' ? 1.4 : 1 / 1.4), x >= 0 && x <= vw ? x : vw / 2);
+    return true;
+  }
+
+  /** The frames wholly in view, which playback loops in (Movie Settings: Loop only the visible region). */
+  private range(): { from: number; to: number } | null {
+    return this.root.offsetParent === null ? null : framesInView(this.scroller.scrollLeft, this.scroller.clientWidth, CELL);
+  }
+
   /** Ctrl, Cmd or Alt and the wheel widen or narrow the frame cells about the frame under the pointer; Shift, or a
    *  sideways wheel, scrolls along the frames; a plain wheel scrolls the layers (the cells scroll on their own). */
   private wheel(e: WheelEvent, overNames: boolean): void {
@@ -1141,14 +1177,7 @@ export class FrameGrid {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
       const r = this.scroller.getBoundingClientRect();
-      const px = overNames ? this.scroller.clientWidth / 2 : Math.max(0, Math.min(this.scroller.clientWidth, e.clientX - r.left));
-      const at = (this.scroller.scrollLeft + px) / CELL;
-      const next = Math.min(CELL_MAX, Math.max(CELL_MIN, Math.round(CELL * Math.exp(-along * 0.002) * 4) / 4));
-      if (next === CELL) return;
-      CELL = next;
-      this.spacer.style.width = `${m.duration * CELL}px`;
-      this.scroller.scrollLeft = Math.max(0, at * CELL - px);
-      this.schedule();
+      this.setCell(CELL * Math.exp(-along * 0.002), overNames ? this.scroller.clientWidth / 2 : Math.max(0, Math.min(this.scroller.clientWidth, e.clientX - r.left)));
       return;
     }
     if (e.shiftKey || Math.abs(d.x) > Math.abs(d.y)) {
@@ -1411,6 +1440,9 @@ export class FrameGrid {
     const cs = getComputedStyle(this.root);
     const col = (name: string): string => cs.getPropertyValue(name).trim() || '#888';
     const ink = col('--text-primary'), muted = col('--text-muted'), line = col('--border-color'), accent = col('--accent-color'), lane = col('--bg-tertiary'), alt = col('--bg-secondary'), red = col('--danger'), cel = col('--fm-fr-cel');
+    // a shorter movie, or a wider panel, never leaves the cells narrower than the whole movie in view
+    CELL = Math.max(CELL, scaleFloor(m.duration, this.scroller.clientWidth, CELL_MIN));
+    const narrow = CELL < CELL_MIN;
     const width = m.duration * CELL;
     const height = Math.max(rows.length * ROW, 1);
     const sw = `${width}px`, sh = `${height + HEAD}px`;
@@ -1421,16 +1453,16 @@ export class FrameGrid {
     const x0 = this.scroller.scrollLeft, y0 = this.scroller.scrollTop;
     const first = Math.floor(x0 / CELL), lastVis = Math.min(m.duration - 1, Math.ceil((x0 + vw) / CELL));
     const base = m.fps >= 20 ? 5 : 4;
-    // narrow cells number every second or fourth mark, so the numbers never run into each other
-    const step = CELL * base >= 28 ? base : CELL * base * 2 >= 28 ? base * 2 : base * 4;
+    // narrow cells number fewer marks, whole seconds when they are narrowest, so the numbers never run into each other
+    const step = markStep(base, m.fps, CELL, narrow ? 44 : 28);
 
     const h = this.size(this.head, vw, HEAD);
     h.clearRect(0, 0, vw, HEAD);
     h.fillStyle = alt; h.fillRect(0, 0, vw, HEAD);
     h.font = `10px ${cs.fontFamily}`; h.textBaseline = 'middle';
-    for (let f = first; f <= lastVis; f++) {
+    for (let f = narrow ? Math.max(step, Math.floor(first / step) * step) - 1 : first; f <= lastVis; f += narrow ? step : 1) {
       const x = f * CELL - x0;
-      const major = (f + 1) % step === 0 || f === 0;
+      const major = narrow || (f + 1) % step === 0 || f === 0;
       h.fillStyle = major ? muted : line;
       h.fillRect(Math.round(x + CELL - 1), major ? 14 : 17, 1, major ? HEAD - 14 : HEAD - 17);
       if (major) { h.fillStyle = muted; h.textAlign = 'center'; h.fillText(String(f + 1), x + CELL / 2, 8); h.textAlign = 'start'; }
@@ -1454,7 +1486,13 @@ export class FrameGrid {
       const row = rows[r], track = row.track;
       const y = r * ROW - y0;
       b.globalAlpha = track.hidden && row.kind !== 'folder' ? 0.45 : 1;
-      for (let f = first; f <= lastVis; f++) {
+      if (narrow) {
+        const xb = Math.min(vw, m.duration * CELL - x0);
+        b.fillStyle = row.kind === 'lane' || row.kind === 'points' ? lane : alt;
+        b.fillRect(0, y, xb, ROW - 1);
+        b.fillStyle = lane;
+        for (let f = Math.max(step, Math.floor(first / step) * step) - 1; f <= lastVis; f += step) b.fillRect(Math.round((f + 1) * CELL - x0) - 1, y, 1, ROW - 1);
+      } else for (let f = first; f <= lastVis; f++) {
         const x = f * CELL - x0;
         b.fillStyle = row.kind === 'lane' || row.kind === 'points' ? lane : (f + 1) % step === 0 ? lane : alt;
         b.fillRect(x, y, CELL - 1, ROW - 1);
@@ -1570,7 +1608,7 @@ export class FrameGrid {
         const keyed = c.keys.length > 0;
         b.fillStyle = sel ? accent : keyed ? accent : ink;
         b.globalAlpha = (track.hidden ? 0.45 : 1) * (sel ? 0.55 : keyed ? 0.22 : 0.14);
-        b.fillRect(sx, y + 1, ex - sx - 1, ROW - 3);
+        b.fillRect(sx, y + 1, Math.max(1, ex - sx - 1), ROW - 3);
         const base = track.hidden ? 0.45 : 1;
         b.globalAlpha = base;
         const cy = y + ROW / 2;
@@ -1581,12 +1619,15 @@ export class FrameGrid {
         if (ex2.length) {
           // frame by frame: each drawing is its own cel, edged and shaded every other one, with a square where it
           // starts (filled for a drawing, outlined for an empty one) and a thin bar while it holds; no pictures
+          let mark = -Infinity;
           for (const xp of ex2) {
             if (xp.to < first || xp.from > lastVis) continue;
             const x1 = xp.from * CELL - x0, x2 = (xp.to + 1) * CELL - x0;
-            if (xp.n % 2 === 0) { b.fillStyle = ink; b.globalAlpha = base * 0.08; b.fillRect(x1, y + 1, x2 - x1 - 1, ROW - 3); b.globalAlpha = base; }
+            // narrow cells: a drawing whose square would lie over the last one is left out until zoomed in
+            if (narrow) { if (x1 - mark < 9) continue; mark = x1; }
+            if (xp.n % 2 === 0) { b.fillStyle = ink; b.globalAlpha = base * 0.08; b.fillRect(x1, y + 1, Math.max(0, x2 - x1 - 1), ROW - 3); b.globalAlpha = base; }
             b.fillStyle = ink; b.globalAlpha = base * 0.55; b.fillRect(x1, y + 1, 1, ROW - 3);
-            if (x2 - x1 > CELL) { b.globalAlpha = base * 0.4; b.fillRect(x1 + CELL - 1, cy - 0.5, x2 - x1 - CELL - 2, 1); }
+            if (x2 - x1 > CELL + 2) { b.globalAlpha = base * 0.4; b.fillRect(x1 + CELL - 1, cy - 0.5, x2 - x1 - CELL - 2, 1); }
             b.globalAlpha = base;
             const sq = 7, sxq = x1 + (CELL - sq) / 2, syq = cy - sq / 2;
             b.fillStyle = cel; b.fillRect(sxq, syq, sq, sq);

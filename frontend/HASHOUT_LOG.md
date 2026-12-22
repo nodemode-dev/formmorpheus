@@ -2,10 +2,68 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v0.99.1
-Last updated: 2026-12-22 · v0.99.1: Line boil keys for each object, and clicking a clipping mask picks the mask; 2026-12-21 · v0.99.0: Home's side panel, the dock tour once, all 26 family themes, the gear last in the title bar; 2026-12-21 · v0.98.1: Boil Start and Stop beside Line boil, Remove from Stroke, and the Build panel's button in the title bar; 2026-12-21 · v0.98.0: Line boil plays in the open Vector Studio, and Start and Stop keys time it on one channel, each Start with its own Style Palette; 2026-12-21 · v0.97.0: Mesh lines on Warp and Distort; 2026-12-21 · v0.96.0: Warp and Distort from every Timeline view; no white lines on a warped, distorted or posed picture; a Bone color on the Bones card; 2026-12-21 · v0.95.0: clipping masks as in Rive, the same from Ctrl+7 and the Objects panel, and Release gives every object back; the Vector Studio closes with its movie; a drawing on a hidden or locked layer does not open; workspaces leave the drawing panels alone; 2026-12-20 · v0.94.0: the Style Palette with Moho's Stroke Brush settings, stamps on fills and Line boil; Properties and Stroke in the Vector Studio's drawing panels, the same as FormPath's, Properties first; the panels' icon column, which scrolls a panel to the top or opens it beside the column with the panels hidden; one Objects panel for a Vector drawing; every string in its language, also after a switch; Window, Workspace with Canvas Only; Form Patterns back under Swatch Libraries > Patterns; Done readable in light themes; menus above floating panels; 2026-12-19 · v0.93.0: the Vector Studio is built from formvector 0.3.0's UI kit, shared with FormPath, with the Objects panel's layer menu; Escape never closes it; its rail takes the tools column's spot so nothing moves when it opens; point keys survive edits that add or drop points, the Width tool keys widths, stroke keys paste on any stroke; every language, right to left included; 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the vector library FormMorpheus shares with FormPath (its tools, option bars and panels, Vector drawings stored as its nodes in project format 2, older movies migrated on open, the pin fetched by hash and followed by a daily update workflow); 2026-12-19 · v0.91.0: the Magnet tool in the Vector studio, and Direct Selection grabs the lines between the points (two user requests); 2026-12-18 · v0.90.1: Dream shows the Stage again and the side panels leave it room, the panels button in Frames, a smaller Movie FX and Layer FX switch, grouping picked objects keeps them and Group and Group Picked leave the Objects bar (Discord, Morpheus), and a new movie no longer freezes the window with the engine down; 2026-12-18 · Warp, Distort and Bones under Add Effect, Movie FX and Layer FX, Warp and Distort on the drawing's box, bone weights on the drawing (Discord, Morpheus), and the loose ends of 0.89.0; 2026-12-18 · Palette styles, vector fills and strokes, the docked Vector studio and gradient points, the colour picker from FormVis, Board tools, timeline folders (issue #103) and point keys picked together (Discord Bug 2.2); 2026-12-17 · Ripple keys missing from Channels and Properties (Discord Batch 2, Bug 2.1); 2026-12-17 · The Objects panel and the tablet panels from the second Discord round; 2026-12-17 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
+Current build version: v1.0.5
+Last updated: 2026-12-22 · v1.0.5: Stage, Vector and Raster studios over one Timeline, Rasterize, groups inside groups, Channels zoom and loop, the Vector Studio in groups, motion and effects in formvector; 2026-12-22 · v0.99.1: Line boil keys for each object, and clicking a clipping mask picks the mask; 2026-12-21 · v0.99.0: Home's side panel, the dock tour once, all 26 family themes, the gear last in the title bar; 2026-12-21 · v0.98.1: Boil Start and Stop beside Line boil, Remove from Stroke, and the Build panel's button in the title bar; 2026-12-21 · v0.98.0: Line boil plays in the open Vector Studio, and Start and Stop keys time it on one channel, each Start with its own Style Palette; 2026-12-21 · v0.97.0: Mesh lines on Warp and Distort; 2026-12-21 · v0.96.0: Warp and Distort from every Timeline view; no white lines on a warped, distorted or posed picture; a Bone color on the Bones card; 2026-12-21 · v0.95.0: clipping masks as in Rive, the same from Ctrl+7 and the Objects panel, and Release gives every object back; the Vector Studio closes with its movie; a drawing on a hidden or locked layer does not open; workspaces leave the drawing panels alone; 2026-12-20 · v0.94.0: the Style Palette with Moho's Stroke Brush settings, stamps on fills and Line boil; Properties and Stroke in the Vector Studio's drawing panels, the same as FormPath's, Properties first; the panels' icon column, which scrolls a panel to the top or opens it beside the column with the panels hidden; one Objects panel for a Vector drawing; every string in its language, also after a switch; Window, Workspace with Canvas Only; Form Patterns back under Swatch Libraries > Patterns; Done readable in light themes; menus above floating panels; 2026-12-19 · v0.93.0: the Vector Studio is built from formvector 0.3.0's UI kit, shared with FormPath, with the Objects panel's layer menu; Escape never closes it; its rail takes the tools column's spot so nothing moves when it opens; point keys survive edits that add or drop points, the Width tool keys widths, stroke keys paste on any stroke; every language, right to left included; 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the vector library FormMorpheus shares with FormPath (its tools, option bars and panels, Vector drawings stored as its nodes in project format 2, older movies migrated on open, the pin fetched by hash and followed by a daily update workflow); 2026-12-19 · v0.91.0: the Magnet tool in the Vector studio, and Direct Selection grabs the lines between the points (two user requests); 2026-12-18 · v0.90.1: Dream shows the Stage again and the side panels leave it room, the panels button in Frames, a smaller Movie FX and Layer FX switch, grouping picked objects keeps them and Group and Group Picked leave the Objects bar (Discord, Morpheus), and a new movie no longer freezes the window with the engine down; 2026-12-18 · Warp, Distort and Bones under Add Effect, Movie FX and Layer FX, Warp and Distort on the drawing's box, bone weights on the drawing (Discord, Morpheus), and the loose ends of 0.89.0; 2026-12-18 · Palette styles, vector fills and strokes, the docked Vector studio and gradient points, the colour picker from FormVis, Board tools, timeline folders (issue #103) and point keys picked together (Discord Bug 2.2); 2026-12-17 · Ripple keys missing from Channels and Properties (Discord Batch 2, Bug 2.1); 2026-12-17 · The Objects panel and the tablet panels from the second Discord round; 2026-12-17 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
 
 ---
+
+## 1.0.5 · One workspace, three studios
+
+- refers-to: app/features/studios.ts; ui/vec-studio/studio.ts :: goTo, hold, layer, hasLook, BENDS; ui/paint-view.ts :: goTo, settled, atPlayhead, whilePlaying, besidePaint, round; ui/paint-scene.ts; ui/a11y.ts :: syncInert; ui/build-panel.ts :: allowed; styles/paint.css :: has-paint-tl
+- kind: feature (tester's proposal, Discord)
+- logged: 2026-12-22
+
+The tester asked for Affinity's way of working: change the tools, not the place. The Vector Studio was already over the Timeline but had to be left with Done before another drawing opened, and Draw & Paint covered the whole window. Both now follow the pick (`goTo`), and Paint takes the Stage's grid row only. The three places keep their own code: one canvas for vector points and paint pixels would mean rewriting both editors, and nothing the tester described needs it.
+
+Paint's `goTo` waits (`settled`) because a pick often moves the Playhead too, and the frame it moves to is then still loading. While the Timeline plays, Paint hides and the Stage under it plays the movie, after what was painted is saved, so there is one player and one picture of the movie.
+
+The look in the Vector Studio is the Stage's own drawing of the block, not a second renderer: the Studio stops hiding the block, its own picture hides, and only the handles stay on top. It comes off while the pointer works, because the block is written when a gesture ends and would lag behind the pen. It starts off with Warp, Distort and Bones, where the handles would not lie on the bent picture, and with onion skins on several drawings, which are drawn in the Studio's picture.
+
+`besidePaint` gives keys to the Timeline and the panels only while the focus is in them, and a press on the canvas takes the focus back, so a brush key never lands on the Timeline.
+
+Not done: painting and vector editing on one layer at once, and live effects over the canvas while painting. Paint's own setting, Keyframe effects, still previews opacity, blur and color there.
+
+## 1.0.5 · Rasterize
+
+- refers-to: ui/rasterize.ts
+- kind: feature (tester's proposal, Discord)
+- logged: 2026-12-22
+
+The block is drawn alone in a movie of its own, at the place, size and turn it has by default, so its Move and Opacity keys go on working on the pixels. Line boil, text animation, the shape lane and the time lane are the picture itself and always go in; the other lanes stay live with Preserve Layer FX. Small pictures are drawn first to find the frames that differ, so a still Vector drawing on a ten second block costs one full picture, not 120. It asks first, and Undo is the only way back to shapes, which the dialog says.
+
+## 1.0.5 · Group inside a group
+
+- refers-to: ui/group-picked.ts; ui/layers-tree.ts :: selectPicked; ui/timeline.ts, ui/timeline-heads.ts :: Ctrl-click on inner layers; ui/timeline-inner.ts; ui/stage-view.ts :: pick, dbl, blockAt
+- kind: fix (tester's video, Issue 3)
+- logged: 2026-12-22
+
+The selection knows top-level blocks and one part picked inside a group. Group read the selection, which for a part is the whole outer group, so it wrapped everything. It now reads the picked part and the layers picked beside it, and works on the track list they sit in (`withinOwner`). Layers picked from two groups have no one place for the new group, so it says so and does nothing.
+
+## 1.0.5 · Channels fits the movie and loops what it shows
+
+- refers-to: ui/frames-grid.ts :: setCell, zoomAct, range, draw (narrow); ui/channels-view.ts; app/app.ts :: setRegion, timeline-in, timeline-out, timeline-fit
+- kind: fix (tester report, Issue 4)
+- logged: 2026-12-22
+
+A cell was never under 4 pixels, so 17,000 frames could not fit. The floor is now the width at which the whole movie fits. Under 4 pixels a row is one strip with marks at the numbers, since a cell a frame would be 17,000 rectangles a row. Playback asked the Sequencer for its frames in view even while Channels was on show; Channels answers first when it is the one showing.
+
+## 1.0.5 · The Vector Studio in groups
+
+- refers-to: engine/split-around.ts; ui/stage-view.ts :: skipContent, underMovie, paintOver; ui/vec-studio/studio.ts :: hold; app/features/vector.ts :: chosen, target; app/features/interfaces.ts :: pickedOne
+- kind: fix (tester's videos, Issue 5)
+- logged: 2026-12-22
+
+The Studio draws the open drawing over the Stage, so everything above it in the stack showed behind it. The movie is now cut at the drawing: the Stage draws what is under it, and a canvas between the drawing and its handles what is over it. Layers of the other side are hidden, not removed, so parents, groups and the camera still resolve. A mask right above the drawing is left out while it is open, because without the drawing under it it would show whole; an adjustment above it stays with the lower part.
+
+The menus checked for a selected top-level Vector drawing, which a grouped one never is. Closing the Studio when its layer was hidden or locked (0.95.0) only looked at the outermost layer, so grouped drawings behaved differently. Neither closes it now: the note says why and undoes it.
+
+## 1.0.5 · Motion and effects come from formvector
+
+- refers-to: engine/keys.ts, engine/types.ts, engine/engine.ts :: playSpan, loop; engine/fx/*; paint/filters.ts; ui/frames-grid.ts, ui/timeline.ts; formvector.json
+- kind: decision (tester's proposal: core libraries for the suite)
+- logged: 2026-12-22
+
+The easing curves, keyed values, playback clock, timeline scale and effects moved, unchanged, to formvector 0.4.0 as `motion/` and `fx/`. The files here re-export them, so imports and the unit tests stay as they were and now test the library. Motion Blur stays here because it needs the renderer.
 
 ## 0.99.1 · Line boil keys for each object
 

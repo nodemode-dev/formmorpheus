@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "Wybrane warstwy są w różnych grupach. Wybierz warstwy jednej grupy, aby je zgrupować.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Pokazuje rysunek z efektami, kryciem, trybem mieszania i maską. Podczas rysowania widać sam obraz.",
+  "Show the rest of the movie under and over the picture while you paint": "Pokazuj resztę filmu pod obrazem i nad nim podczas malowania",
+  "Keep the Timeline under the picture, or paint on the whole window": "Zostaw oś czasu pod obrazem albo maluj na całym oknie",
+  "Stage Studio": "Studio sceny",
+  "Vector Studio": "Studio wektorowe",
+  "Raster Studio": "Studio rastrowe",
+  "Vector": "Wektor",
+  "Raster": "Raster",
+  "Rasterize": "Rasteryzuj",
+  "Rasterize...": "Rasteryzuj...",
+  "Shows the Stage, to place and animate blocks.": "Pokazuje scenę, na której umieszczasz i animujesz bloki.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Otwiera wybrany rysunek wektorowy z narzędziami wektorowymi albo zaczyna nowy.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Otwiera wybrany rysunek lub flipbook do malowania. Każdy inny blok jest najpierw rasteryzowany, po pytaniu.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Zamienia wybrany blok w piksele: w rysunek albo we flipbook, jeśli zmienia się w czasie.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} zmieni się w piksele do malowania. Kształty lub tekst można będzie znów edytować tylko przez cofnięcie.",
+  "Preserve Layer FX: its effects stay live, with their keys": "Zachowaj efekty warstwy: pozostają aktywne, z kluczami",
+  "Rasterizing frame {done} of {total}": "Rasteryzowanie klatki {done} z {total}",
+  "The block changed while it was being rasterized. Try again.": "Blok zmienił się podczas rasteryzacji. Spróbuj ponownie.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "Ten blok nie ma obrazu do malowania. Wybierz rysunek albo blok z obrazem.",
+};

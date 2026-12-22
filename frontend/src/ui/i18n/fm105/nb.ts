@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "De valgte lagene er i ulike grupper. Velg lag fra én gruppe for å gruppere dem.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Vis tegningen med effekter, dekkevne, blandingsmodus og maske. Det rene bildet vises mens du tegner.",
+  "Show the rest of the movie under and over the picture while you paint": "Vis resten av filmen under og over bildet mens du maler",
+  "Keep the Timeline under the picture, or paint on the whole window": "Behold tidslinjen under bildet, eller mal på hele vinduet",
+  "Stage Studio": "Scenestudio",
+  "Vector Studio": "Vektorstudio",
+  "Raster Studio": "Rasterstudio",
+  "Vector": "Vektor",
+  "Raster": "Raster",
+  "Rasterize": "Rasteriser",
+  "Rasterize...": "Rasteriser...",
+  "Shows the Stage, to place and animate blocks.": "Viser scenen for å plassere og animere blokker.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Åpner den valgte vektortegningen med vektorverktøyene, eller starter en ny.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Åpner den valgte tegningen eller flipbooken for maling. Andre blokker rasteriseres først, etter et spørsmål.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Gjør den valgte blokken om til piksler: en tegning, eller en flipbook når den endrer seg over tid.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} blir til piksler du kan male på. Former eller tekst kan bare redigeres igjen med Angre.",
+  "Preserve Layer FX: its effects stay live, with their keys": "Behold lageffekter: de forblir levende, med nøklene sine",
+  "Rasterizing frame {done} of {total}": "Rasteriserer bilde {done} av {total}",
+  "The block changed while it was being rasterized. Try again.": "Blokken ble endret under rasteriseringen. Prøv igjen.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "Denne blokken har ikke noe bilde å male på. Velg en tegning, eller en blokk med et bilde.",
+};

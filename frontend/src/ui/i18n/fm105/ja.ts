@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "選択したレイヤーは別々のグループにあります。1つのグループのレイヤーを選んでグループ化してください。",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "描画をエフェクト、不透明度、描画モード、マスク付きで表示します。描いている間は元の絵が表示されます。",
+  "Show the rest of the movie under and over the picture while you paint": "ペイント中、絵の下と上にムービーの残りを表示",
+  "Keep the Timeline under the picture, or paint on the whole window": "タイムラインを絵の下に残すか、ウインドウ全体でペイントするか",
+  "Stage Studio": "ステージスタジオ",
+  "Vector Studio": "ベクタースタジオ",
+  "Raster Studio": "ラスタースタジオ",
+  "Vector": "ベクター",
+  "Raster": "ラスター",
+  "Rasterize": "ラスタライズ",
+  "Rasterize...": "ラスタライズ...",
+  "Shows the Stage, to place and animate blocks.": "ブロックを配置してアニメーションさせるステージを表示します。",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "選択したベクター描画をベクターツールで開くか、新しく始めます。",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "選択した描画またはフリップブックをペイント用に開きます。それ以外のブロックは確認のうえ先にラスタライズします。",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "選択したブロックをピクセルに変換します。描画、または時間で変化する場合はフリップブックになります。",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} はペイントできるピクセルになります。シェイプやテキストを再び編集できるのは取り消しだけです。",
+  "Preserve Layer FX: its effects stay live, with their keys": "レイヤーエフェクトを保持：キーと一緒にそのまま編集できます",
+  "Rasterizing frame {done} of {total}": "フレーム {done}/{total} をラスタライズ中",
+  "The block changed while it was being rasterized. Try again.": "ラスタライズ中にブロックが変更されました。もう一度お試しください。",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "このブロックにはペイントできる絵がありません。描画か、絵のあるブロックを選んでください。",
+};

@@ -1,3 +1,4 @@
+import { playSpan, playStep } from '@formai/vector/motion/clock';
 import { strayPixels, usedAssetIds } from './asset-gc';
 import { Emitter } from './events';
 import { History, type RecoveryPoint } from './history';
@@ -360,16 +361,8 @@ export class Engine extends Emitter<EngineEvents> {
   /** First and last frame playback runs between: the visible region when the movie loops it, else the whole movie. */
   playSpan(): { lo: number; last: number } {
     const m = this.movie;
-    const whole = { lo: 0, last: Math.max(0, (m?.duration ?? 1) - 1) };
-    if (m && m.loopFrom !== undefined && m.loopTo !== undefined && m.loopTo >= m.loopFrom) {
-      const lo = Math.max(0, Math.min(whole.last, Math.floor(m.loopFrom)));
-      return { lo, last: Math.max(lo, Math.min(whole.last, Math.floor(m.loopTo))) };
-    }
-    const r = m?.loopVisible ? this.region?.() : null;
-    if (!r) return whole;
-    const lo = Math.max(0, Math.min(whole.last, Math.floor(r.from)));
-    const last = Math.max(lo, Math.min(whole.last, Math.floor(r.to)));
-    return { lo, last };
+    const loop = m && m.loopFrom !== undefined && m.loopTo !== undefined ? { from: m.loopFrom, to: m.loopTo } : null;
+    return playSpan(m?.duration ?? 1, loop, m?.loopVisible ? this.region?.() ?? null : null);
   }
 
   play(): void {
@@ -404,18 +397,12 @@ export class Engine extends Emitter<EngineEvents> {
     const m = this.movie;
     if (!m || !this.playing) return;
     const elapsed = ((this.ticker.now() - this.playStart) / 1000) * m.fps;
-    const { lo, last } = this.playSpan();
-    let f = this.playFrom + this.direction * Math.floor(elapsed);
-    if (f > last || f < lo) {
-      if (m.playback === 'oneshot') { this.seek(last); this.stop(); return; }
-      if (m.playback === 'pingpong') {
-        this.direction = f > last ? -1 : 1;
-        this.playFrom = f > last ? last : lo;
-      } else {
-        this.playFrom = lo;
-      }
+    const step = playStep({ from: this.playFrom, direction: this.direction }, elapsed, this.playSpan(), m.playback), f = step.frame;
+    if (step.done) { this.seek(f); this.stop(); return; }
+    if (step.restart) {
+      this.playFrom = step.restart.from;
+      this.direction = step.restart.direction;
       this.playStart = this.ticker.now();
-      f = this.playFrom;
       this.lastLoopFrame = -1;
       this.emit('wrap', { frame: f, direction: this.direction });
     }

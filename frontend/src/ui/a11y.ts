@@ -78,12 +78,14 @@ function roles(n: HTMLElement): void {
 }
 
 /** What lies under a full-screen view (Home, Draw & Paint) cannot take focus while that view shows. */
-function syncInert(): void {
+export function syncInert(): void {
   const home = document.querySelector<HTMLElement>('.cv-home'), paint = document.querySelector<HTMLElement>('.fm-paint');
   const homeOn = !!home && !home.hidden, paintOn = !!paint && !paint.hidden;
+  // with the Timeline kept under the picture, only the Stage is covered
+  const covers = paintOn && !document.querySelector('.fm-app.has-paint-tl');
   const set = (sel: string, on: boolean): void => { for (const n of Array.from(document.querySelectorAll<HTMLElement>(sel))) if (n.inert !== on) n.inert = on; };
   // Home sits inside the Stage's wrapper, so under Home only the wrapper's other children and the rest are inert.
-  set('.cv-main > :not(.fm-paint):not(.fm-stage-wrap):not(.cv-drop), .cv-status', homeOn || paintOn);
+  set('.cv-main > :not(.fm-paint):not(.fm-stage-wrap):not(.cv-drop), .cv-status', homeOn || covers);
   set('.cv-main > .fm-stage-wrap', paintOn && !homeOn);
   set('.cv-main > .fm-stage-wrap > :not(.cv-home)', homeOn);
   set('.cv-main > .fm-paint', homeOn);

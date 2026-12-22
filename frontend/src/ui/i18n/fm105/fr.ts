@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "Les calques choisis sont dans des groupes différents. Choisissez des calques d’un même groupe pour les grouper.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Affiche le dessin avec ses effets, son opacité, son mode de fusion et son masque. L’image simple s’affiche pendant que vous dessinez.",
+  "Show the rest of the movie under and over the picture while you paint": "Afficher le reste du film sous et sur l’image pendant que vous peignez",
+  "Keep the Timeline under the picture, or paint on the whole window": "Garder la timeline sous l’image, ou peindre sur toute la fenêtre",
+  "Stage Studio": "Studio Scène",
+  "Vector Studio": "Studio vectoriel",
+  "Raster Studio": "Studio pixels",
+  "Vector": "Vectoriel",
+  "Raster": "Pixels",
+  "Rasterize": "Pixelliser",
+  "Rasterize...": "Pixelliser...",
+  "Shows the Stage, to place and animate blocks.": "Affiche la scène pour placer et animer les blocs.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Ouvre le dessin vectoriel choisi avec les outils vectoriels, ou en commence un nouveau.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Ouvre le dessin ou le flipbook choisi pour peindre dessus. Tout autre bloc est d’abord pixellisé, après confirmation.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Transforme le bloc choisi en pixels : un dessin, ou un flipbook s’il change dans le temps.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} devient des pixels à peindre. Ses formes ou son texte ne pourront être modifiés à nouveau qu’avec Annuler.",
+  "Preserve Layer FX: its effects stay live, with their keys": "Conserver les effets de calque : ils restent actifs, avec leurs clés",
+  "Rasterizing frame {done} of {total}": "Pixellisation de l’image {done} sur {total}",
+  "The block changed while it was being rasterized. Try again.": "Le bloc a changé pendant la pixellisation. Réessayez.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "Ce bloc n’a pas d’image sur laquelle peindre. Choisissez un dessin ou un bloc qui en a une.",
+};

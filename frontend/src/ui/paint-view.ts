@@ -8,8 +8,13 @@ import type { Engine } from '../engine/engine';
 import * as flipOps from '../engine/flip-ops';
 import { hasRowMask as flipHasRowMask, hasRowMix as flipHasRowMix, RowPreview } from '../engine/flip-draw';
 import { blendCanvasOnto, isPixelBlend } from '../engine/blend';
-import { flipIndexAt, flipLength, flipStartOf, locate, uid } from '../engine/model';
-import * as ops from '../engine/ops';
+import { flipIndexAt, flipLength, flipStartOf, uid } from '../engine/model';
+import { groupCtx } from '../engine/group-ctx';
+import { innerBase, updateAny } from '../engine/group-inner-ops';
+import { localFrame } from '../engine/span';
+import { pathTo } from '../engine/split-around';
+import { findContent } from '../engine/transform';
+import { PaintScene } from './paint-scene';
 import { BLEND_OP, type Renderer } from '../engine/render';
 import type { Content, DrawingLayer, Movie, OnionSettings } from '../engine/types';
 import { BRUSHES, DEFAULT_ERASE, DEFAULT_PAINT, DEFAULT_SMUDGE, brushById, stabilizationRope } from '../paint/brushes';
@@ -109,6 +114,8 @@ const TEMPLATE = `<div class="fm-paint" hidden>
     <button class="fm-paint-word" type="button" data-w="filters">Filters</button>
     <button class="fm-paint-word" type="button" data-w="select">Select</button>
     <button class="fm-paint-word" type="button" data-w="transform">Transform</button>
+    <button class="fm-paint-word" type="button" data-w="scene" aria-pressed="true" title="Show the rest of the movie under and over the picture while you paint">Movie</button>
+    <button class="fm-paint-word" type="button" data-w="timeline" aria-pressed="true" title="Keep the Timeline under the picture, or paint on the whole window">Timeline</button>
   </div>
   <div class="fm-paint-frame-label"></div>
   <div class="fm-paint-tools">
@@ -148,7 +155,20 @@ export interface PaintViewDeps {
   engine: Engine;
   renderer: Renderer;
   onOpenChange: (open: boolean) => void;
+  /** The Timeline kept under the picture, or the picture on the whole window. */
+  onTimeline?: (on: boolean) => void;
 }
+
+/** Whether the focus is in the Timeline or a panel that stays in use beside the picture (Raster Studio). */
+export const besidePaint = (t: Element | null): boolean => !!t?.closest('.has-paint-tl .fm-main > :not(.fm-paint):not(.fm-stage-wrap)');
+
+/** What the Raster Studio shows round the picture, kept from one time to the next. */
+const ROUND_KEY = 'formmorpheus.paint.round';
+const loadRound = (): { scene: boolean; timeline: boolean } => {
+  // on a tablet, or a window too low for both, the picture starts on the whole window
+  const had = { scene: true, timeline: window.innerHeight >= 760 && window.innerWidth >= 1100 && !window.matchMedia?.('(pointer: coarse)').matches };
+  try { return { ...had, ...(JSON.parse(localStorage.getItem(ROUND_KEY) ?? '{}') as Partial<typeof had>) }; } catch { return had; }
+};
 
 export class PaintView {
   readonly root: HTMLElement;
@@ -157,6 +177,8 @@ export class PaintView {
   private readonly engine: Engine;
   private readonly renderer: Renderer;
   private readonly deps: PaintViewDeps;
+  private readonly round = loadRound();
+  private readonly scene: PaintScene;
 
   private contentId: string | null = null;
   private row = 0;
@@ -294,6 +316,12 @@ export class PaintView {
     this.deps = deps;
     this.engine = deps.engine;
     this.renderer = deps.renderer;
+    this.scene = new PaintScene(deps.engine, deps.renderer);
+    this.scene.onReady = () => { this.full = true; this.redraw(); };
+    window.addEventListener('pointerdown', (e) => {
+      const a = document.activeElement;
+      if (this.isOpen() && this.root.contains(e.target as Node) && a instanceof HTMLElement && besidePaint(a)) a.blur();
+    }, true);
     this.root = el<HTMLElement>(TEMPLATE);
     host.appendChild(this.root);
     this.canvas = q<HTMLCanvasElement>(this.root, '.fm-paint-canvas');
@@ -354,6 +382,9 @@ export class PaintView {
     this.strip.onScrub = () => { if (this.onion().showWhileScrubbing === false) { this.full = true; this.redraw(); } };
     underlayView.onRedraw = () => { this.full = true; this.redraw(); };
     this.mini = new FlipMini(this.strip, this.stripHost(), this.root);
+    this.engine.on('selection', () => { void this.goTo(); });
+    this.engine.on('time', () => this.atPlayhead());
+    this.engine.on('playing', (on) => { void this.whilePlaying(on); });
     // the movie closed: the paint worker's copy of the last layer and the underlay pictures go with it
     this.engine.on('projects', () => {
       if (this.engine.movie) return;
@@ -364,7 +395,8 @@ export class PaintView {
     this.engine.on('movie', () => {
       if (!this.isOpen() || this.busy || this.ownRun) return;
       const c = this.content();
-      if (!c || (c.kind !== 'flipbook' && c.kind !== 'drawing')) return;
+      // the block went from the Timeline, or an Undo made it what it was before Rasterize
+      if (!c || (c.kind !== 'flipbook' && c.kind !== 'drawing')) { this.discard(); return; }
       if (c.kind === 'flipbook') {
         this.row = Math.max(0, Math.min(this.row, c.flip.length - 1));
         this.index = Math.max(0, Math.min(this.index, (c.flip[this.row]?.frames.length ?? 1) - 1));
@@ -473,11 +505,75 @@ export class PaintView {
     if (s.size !== undefined || s.opacity !== undefined) this.setState(s);
   }
 
+  // ---------------------------------------------------------------- with the Timeline under it
+
+  /** Another block picked on the Timeline or in Layers: another picture opens in place, and anything else shows the
+   *  Stage. What was painted is kept first. */
+  private async goTo(): Promise<void> {
+    const m = this.engine.movie, sel = this.engine.selection.content;
+    if (!this.contentId || this.ownRun || !m || sel.length !== 1) return;
+    const id = groupCtx.picked ?? sel[0];
+    if (id === this.contentId) return;
+    // the pick often moves the Playhead too, and that frame is still loading: the pick waits for it
+    await this.settled();
+    if (!this.contentId || this.engine.movie !== m || (groupCtx.picked ?? this.engine.selection.content[0]) !== id) return;
+    const c = findContent(m, id);
+    if (!c || pathTo(m.tracks, this.contentId).some((p) => p.c.id === id)) return;
+    await this.done(c.kind === 'drawing' || c.kind === 'flipbook');
+    if (c.kind === 'drawing' || c.kind === 'flipbook') await this.open(id);
+    else if (c.kind === 'vector') document.dispatchEvent(new CustomEvent('fm:command', { detail: 'vector-edit' }));
+  }
+
+  /** Resolves once no frame is loading or being saved. */
+  async settled(): Promise<void> {
+    while (this.busy) await new Promise((r) => { setTimeout(r, 20); });
+  }
+
+  /** The Playhead moved on the Timeline: a Flipbook goes to the frame there, and the movie round the picture follows. */
+  private atPlayhead(): void {
+    const c = this.content();
+    if (!c || this.busy || this.playTimer || this.engine.playing) return;
+    const t = c.kind === 'flipbook' ? c.flip[this.row] : undefined, i = t ? flipIndexAt(t, this.localOf(c)) : -1;
+    if (t && i >= 0 && i !== this.index) { void this.gotoFrame(this.row, i); return; }
+    if (this.round.scene) { this.full = true; this.redraw(); }
+  }
+
+  /** The Timeline plays: the Stage plays the movie, with what was painted in it, and the picture comes back at the end. */
+  private async whilePlaying(on: boolean): Promise<void> {
+    if (!this.contentId) return;
+    if (on && !this.busy) { this.busy = true; this.cancelStroke(); this.tools.finish(); await this.commitDoc(); this.busy = false; }
+    setClass(this.root, 'is-movie-playing', this.engine.playing);
+    if (!this.engine.playing) this.atPlayhead();
+  }
+
+  /** The frame of a block's own time under the Playhead, inside a group or not. */
+  private localOf(c: Content): number {
+    const m = this.engine.movie;
+    return (m ? localFrame(m, c.id, this.engine.frame) : this.engine.frame) - c.start + c.offset;
+  }
+
+  /** Movie frame where a block's own time 0 is. */
+  private zeroOf(c: Content): number {
+    const m = this.engine.movie;
+    return c.start - c.offset + (m ? innerBase(m.tracks, c.id) : 0);
+  }
+
+  private setRound(k: 'scene' | 'timeline'): void {
+    this.round[k] = !this.round[k];
+    try { localStorage.setItem(ROUND_KEY, JSON.stringify(this.round)); } catch { /* kept for this window only */ }
+    if (k === 'timeline') { this.deps.onTimeline?.(this.round.timeline); this.resize(); this.fit(); }
+    this.full = true;
+    this.redraw();
+    this.syncChrome();
+  }
+
+  get withTimeline(): boolean { return this.round.timeline; }
+
   // ---------------------------------------------------------------- open / close
 
   async open(contentId: string, row = 0, index?: number): Promise<void> {
     const m = this.engine.movie;
-    const c = m ? locate(m, contentId)?.content : null;
+    const c = m ? findContent(m, contentId) : null;
     if (!m || !c || (c.kind !== 'drawing' && c.kind !== 'flipbook') || this.busy) return;
     if (c.kind === 'flipbook' && !c.flip.length) { toast('This flipbook has no tracks.', 'error'); return; }
     this.busy = true;
@@ -486,7 +582,7 @@ export class PaintView {
     this.row = Math.max(0, Math.min(row, c.flip.length - 1));
     if (c.kind === 'flipbook') {
       const t = c.flip[this.row];
-      this.index = index ?? Math.max(0, flipIndexAt(t, this.engine.frame - c.start + c.offset));
+      this.index = index ?? Math.max(0, flipIndexAt(t, this.localOf(c)));
     } else this.index = 0;
     await this.loadDoc();
     setText(this.modeName, c.kind === 'flipbook' ? 'Flipbook' : 'Drawing');
@@ -597,6 +693,8 @@ export class PaintView {
     // the worker holds a full copy of the last layer: release it with the surface
     paintBridge()?.dispose();
     underlayView.release();
+    this.scene.release();
+    setClass(this.root, 'is-movie-playing', false);
     this.root.hidden = true;
     paintHint(null);
     this.deps.onOpenChange(false);
@@ -604,7 +702,7 @@ export class PaintView {
 
   private content(): Content | null {
     const m = this.engine.movie;
-    return m && this.contentId ? locate(m, this.contentId)?.content ?? null : null;
+    return m && this.contentId ? findContent(m, this.contentId) : null;
   }
 
   private frameLayers(c: Content): DrawingLayer[] {
@@ -680,7 +778,7 @@ export class PaintView {
     for (const { asset, blob } of out.assets) { this.engine.assets.set(asset.id, blob); blobs.set(asset.id, blob); }
     await this.renderer.preload(blobs);
     const m = this.engine.movie;
-    const c = m ? locate(m, contentId)?.content : null;
+    const c = m ? findContent(m, contentId) : null;
     if (!c) return;
     let row = -1, index = -1;
     if (c.kind === 'flipbook') c.flip.forEach((t, r) => { const i = t.frames.findIndex((f) => f.id === key); if (i >= 0) { row = r; index = i; } });
@@ -691,7 +789,7 @@ export class PaintView {
       this.engine.run(label, (mv) => {
         const assets = { ...mv.assets };
         for (const { asset } of out.assets) assets[asset.id] = asset;
-        return ops.updateContent({ ...mv, assets }, contentId, (x) => (x.kind === 'flipbook' ? flipOps.setFrameLayers(x, row, index, out.layers) : { ...x, layers: out.layers }));
+        return updateAny({ ...mv, assets }, contentId, (x) => (x.kind === 'flipbook' ? flipOps.setFrameLayers(x, row, index, out.layers) : { ...x, layers: out.layers }));
       });
     } finally { this.ownRun = false; }
     // the saved layers stand for the picture now open when it is the frame just written
@@ -716,7 +814,8 @@ export class PaintView {
     this.row = Math.max(0, Math.min(row, fresh.flip.length - 1));
     this.index = Math.max(0, Math.min(index, fresh.flip[this.row].frames.length - 1));
     await this.loadDoc();
-    this.engine.seek(fresh.start - fresh.offset + flipStartOf(fresh.flip[this.row], this.index));
+    // the Playhead stays where it is while it is on this frame; otherwise it comes to the frame's start
+    if (flipIndexAt(fresh.flip[this.row], this.localOf(fresh)) !== this.index) this.engine.seek(this.zeroOf(fresh) + flipStartOf(fresh.flip[this.row], this.index));
     this.busy = false;
     this.syncChrome();
     this.strip.refresh();
@@ -743,7 +842,7 @@ export class PaintView {
         // the Timeline moves (and sound is scrubbed) at once; the frame itself loads when the save before it lands
         const c = this.content();
         const t = c?.flip[row];
-        if (c && t && t.frames[index]) this.engine.seek(c.start - c.offset + flipStartOf(t, index));
+        if (c && t && t.frames[index]) this.engine.seek(this.zeroOf(c) + flipStartOf(t, index));
         void this.gotoFrame(row, index);
       },
       run: (label, fn, merge) => { void this.runFlip(label, fn, merge); },
@@ -797,7 +896,7 @@ export class PaintView {
     const before = this.content();
     const openId = before?.flip[this.row]?.frames[this.index]?.id;
     const rowId = before?.flip[this.row]?.id;
-    this.engine.run(label, (m) => ops.updateContent(m, this.contentId as string, fn), merge ?? null);
+    this.engine.run(label, (m) => updateAny(m, this.contentId as string, fn), merge ?? null);
     const after = this.content();
     if (after) {
       const r = Math.max(0, after.flip.findIndex((t) => t.id === rowId));
@@ -916,7 +1015,7 @@ export class PaintView {
   private setOnion(p: Partial<OnionSettings>, merge?: string): void {
     const c = this.content();
     if (!c) return;
-    if (c.onion) this.engine.run('Onion skins', (m) => ops.updateContent(m, c.id, (x) => ({ ...x, onion: { ...(x.onion as OnionSettings), ...p } })), merge ?? null);
+    if (c.onion) this.engine.run('Onion skins', (m) => updateAny(m, c.id, (x) => ({ ...x, onion: { ...(x.onion as OnionSettings), ...p } })), merge ?? null);
     else this.engine.run('Onion skins', (m) => ({ ...m, onion: { ...m.onion, ...p } }), merge ?? null);
     this.settings.refresh();
     this.full = true;
@@ -927,7 +1026,7 @@ export class PaintView {
     const c = this.content();
     const m = this.engine.movie;
     if (!c || !m) return;
-    this.engine.run('Onion skins', (mv) => ops.updateContent(mv, c.id, (x) => ({ ...x, onion: scope === 'flipbook' ? { ...m.onion } : null })));
+    this.engine.run('Onion skins', (mv) => updateAny(mv, c.id, (x) => ({ ...x, onion: scope === 'flipbook' ? { ...m.onion } : null })));
     this.settings.refresh();
     this.full = true;
     this.redraw();
@@ -1020,7 +1119,7 @@ export class PaintView {
     const m = this.engine.movie;
     if (!m || !this.cssW) return;
     // v0.17.0: full bleed, the picture runs under the glass bar and the floating sidebar (L-DP-028)
-    const padX = bare ? 16 : 14, padTop = bare ? 16 : 40, padBottom = bare ? 16 : this.content()?.kind === 'flipbook' ? 190 : 14;
+    const padX = bare ? 16 : 14, padTop = bare ? 16 : 40, padBottom = bare ? 16 : this.content()?.kind === 'flipbook' ? (this.round.timeline ? Math.min(190, this.strip.root.offsetHeight + 24) : 190) : 14;
     // fit the canvas and the Stage together (view pixels are canvas pixels; the Stage sits at -canvas.x, -canvas.y)
     const kv = canvasOf(this.content(), m);
     this.fitKey = `${kv.x},${kv.y},${kv.w},${kv.h}`;
@@ -1098,6 +1197,8 @@ export class PaintView {
     ctx.setTransform(this.rotM());
     ctx.transform(v.scale, 0, 0, v.scale, v.ox, v.oy);
     ctx.imageSmoothingQuality = 'high';
+    const round = this.round.scene && !this.playTimer;
+    if (round) this.scene.draw(ctx, 'under', c.id, kv);
     if (c.kind === 'flipbook' && c.underlay) underlayView.draw(ctx, c, m.fps, kv, this.playTimer ? this.playAt : flipStartOf(c.flip[this.row] ?? c.flip[0], this.index));
     // rows with a blend, clipping or mask draw through surfaces, as the Stage does
     const mixed = c.kind === 'flipbook' && flipHasRowMix(c);
@@ -1115,6 +1216,7 @@ export class PaintView {
       if (c.kind === 'flipbook' && !mixed) this.drawRows(ctx, c, m, 'above');
     }
     this.tail.draw(ctx);
+    if (round) this.scene.draw(ctx, 'over', c.id, kv);
     if (this.maskOverlay && this.prefs.maskVisibility > 0) {
       ctx.globalAlpha = this.prefs.maskVisibility;
       ctx.drawImage(this.maskOverlay, 0, 0);
@@ -1150,7 +1252,7 @@ export class PaintView {
   /** Settings > Canvas > Keyframe effects: the picture shows the opacity, blur and color keys at the Playhead. */
   private compositeEffects(ctx: CanvasRenderingContext2D, c: Content, m: Movie): void {
     const doc = this.doc as PaintDoc;
-    const a = animate(c, Math.max(0, this.engine.frame - c.start + c.offset));
+    const a = animate(c, Math.max(0, this.localOf(c)));
     const parts: string[] = [];
     if (a.blur > 0) parts.push(`blur(${((a.blur * Math.max(m.width, m.height) * 0.05 * this.view.scale) / 2) * this.dpr}px)`);
     if (a.hsb) parts.push(`hue-rotate(${a.hsb.hue}deg) saturate(${Math.max(0, 1 + a.hsb.saturation)}) brightness(${Math.max(0, 1 + a.hsb.brightness)})`);
@@ -1292,7 +1394,9 @@ export class PaintView {
     }
     for (const b of this.root.querySelectorAll<HTMLElement>('.fm-paint-word')) {
       const w = b.dataset.w;
-      setClass(b, 'is-active', (w === 'settings' && this.settings.isOpen()) || (w === this.tools.mode()));
+      const kept = w === 'scene' || w === 'timeline' ? this.round[w] : null;
+      setClass(b, 'is-active', (w === 'settings' && this.settings.isOpen()) || (w === this.tools.mode()) || !!kept);
+      if (kept !== null && b.getAttribute('aria-pressed') !== String(kept)) b.setAttribute('aria-pressed', String(kept));
     }
     const c = this.content();
     const where = c?.kind === 'flipbook' ? `${c.flip[this.row]?.name ?? ''} · ${tr('frame {n} of {m}').replace('{n}', String((this.playTimer ? this.playIndex() : this.index) + 1)).replace('{m}', String(c.flip[this.row]?.frames.length ?? 0))}` : '';
@@ -1515,7 +1619,7 @@ export class PaintView {
     this.engine.run('Crop and resize', (mv) => {
       const assets = { ...mv.assets };
       for (const { asset } of baked.assets) assets[asset.id] = asset;
-      return ops.updateContent({ ...mv, assets }, id, () => baked.content);
+      return updateAny({ ...mv, assets }, id, () => baked.content);
     });
     await this.loadDoc();
     this.busy = false;
@@ -1685,7 +1789,8 @@ export class PaintView {
     for (const b of this.root.querySelectorAll<HTMLButtonElement>('.fm-paint-word')) {
       b.addEventListener('click', () => {
         const w = b.dataset.w;
-        if (w === 'settings') {
+        if (w === 'scene' || w === 'timeline') this.setRound(w);
+        else if (w === 'settings') {
           if (this.settings.isOpen()) this.settings.close();
           else { this.closePanels(this.settings); this.settings.open(b); }
         } else if (w === 'filters') {
@@ -1971,6 +2076,8 @@ export class PaintView {
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
     // a modal dialog keeps its own keys (Space and Enter in the brush import list)
     if (t && t.closest('.fm-bi-list')) return;
+    // the Timeline and the panels beside the picture keep their keys while the focus is in them
+    if (besidePaint(t)) return;
     // Delete, Extend, Contract, Push, Pull, Fill duration and Escape on the focused frame strip
     if (t && !e.metaKey && !e.ctrlKey && !e.altKey && this.strip.root.contains(t) && this.strip.handleKey(e)) { e.preventDefault(); e.stopPropagation(); return; }
     if (e.key === 'Shift') this.qs.shift(true);

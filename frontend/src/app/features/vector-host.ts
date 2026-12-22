@@ -35,7 +35,8 @@ export function studioHost(engine: Engine, stage: StageView, drawing: (copy: boo
       binding = b;
       return () => { b.unbind(); if (binding === b) binding = null; };
     },
-    skip: (id) => stage.skipContent(id),
+    skip: (id, over) => stage.skipContent(id, over),
+    blockAt: (e) => stage.blockAt(e),
     drawings: (id) => { const a = at(id); return a ? { index: a.d.index, count: a.d.vec.frames.length, hold: a.d.vec.frames[a.d.index].hold } : null; },
     docAt: (id, offset) => {
       const a = at(id);

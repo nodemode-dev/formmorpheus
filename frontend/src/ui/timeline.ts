@@ -44,6 +44,8 @@ import { chipFill, drawFlipCells } from './timeline-look';
 import { drawPerson } from './character-glyph';
 import { TrackHeads } from './timeline-heads';
 import { InnerMenu } from './timeline-inner';
+import { layerPick } from './layer-pick';
+import { fitScale, framesInView } from '@formai/vector/motion/timescale';
 import { pickedPart } from './inner-pick';
 import { findDeep, movieStart } from '../engine/character-ops';
 import { laneFocus } from './lane-focus';
@@ -421,6 +423,7 @@ export class TimelineView {
     engine.on('projects', () => { const id = engine.movie?.id ?? ''; if (id !== this.lastMovieId) { this.flushView(); this.lastMovieId = id; this.fitted = false; this.scrollY = 0; this.pendingView = id ? loadView(id) : null; this.viewKey = ''; this.schedule(); } });
     redrawOnLanguage(() => this.schedule());
     // a group opened or closed anywhere (the Layers panel, Objects) opens or closes here too
+    layerPick.on(() => this.schedule());
     openGroups.on(() => { this.layoutFor = null; this.schedule(); this.revealSelected(); });
     // a folder folded or opened anywhere (the Layers panel, Channels, a band here) moves the tracks under it
     folderFold.on(() => { this.layoutFor = null; this.schedule(); });
@@ -597,16 +600,13 @@ export class TimelineView {
 
   /** First and last frame fully in view (for "loop only the visible region"). */
   visibleRange(): { from: number; to: number } | null {
-    if (this.width <= 0) return null;
-    const from = Math.ceil(this.start);
-    const to = Math.floor(this.start + (this.width - LEFT - RIGHT) / this.ppf) - 1;
-    return to > from ? { from, to } : null;
+    return framesInView(this.start * this.ppf, this.width - LEFT - RIGHT, this.ppf);
   }
 
   fit(): void {
     const m = this.engine.movie;
     if (!m || this.width <= 0) return;
-    this.ppf = Math.min(MAX_PPF, Math.max(MIN_PPF, (this.width - LEFT - RIGHT) / Math.max(1, m.duration)));
+    this.ppf = Math.max(MIN_PPF, fitScale(m.duration, this.width - LEFT - RIGHT, MAX_PPF));
     this.start = 0;
     this.fitted = true;
     this.schedule();
@@ -1495,7 +1495,7 @@ export class TimelineView {
         const want = g.start + it.start - g.offset;
         let shown = this.proxies.get(it);
         if (!shown || shown.start !== want) { shown = { ...it, start: want }; this.proxies.set(it, shown); }
-        this.drawBlock(c, m, tr, shown, y, groupCtx.picked === it.id, p);
+        this.drawBlock(c, m, tr, shown, y, groupCtx.picked === it.id || (!!groupCtx.picked && layerPick.has(tr.id)), p);
       }
       y += STRIDE + this.rowExtra(tr);
     }
@@ -1963,6 +1963,12 @@ export class TimelineView {
         this.schedule();
         return;
       }
+      // Ctrl, Cmd or Shift picks its layer beside the active one, as in the Layers panel, so Group can take both
+      if (additive && this.innerSel) {
+        if (it.id !== this.innerSel) { layerPick.toggle(inner.track.id); this.schedule(); }
+        return;
+      }
+      layerPick.clear();
       this.tracksCanvas.setPointerCapture(e.pointerId);
       this.innerSel = it.id;
       this.engine.select([inner.group.id]);
@@ -2526,7 +2532,8 @@ export class TimelineView {
     if (lh && this.keySel.size && (lh.hit.key === null ? this.multi : this.keySel.has(lh.c.id, lh.hit.slot.lane.kind, lh.hit.key))) { this.keyMenu.open(e.clientX, e.clientY); return; }
     if (lh) { this.openLaneMenu(lh, e.clientX, e.clientY); return; }
     const inner = this.innerHit(e);
-    if (inner) { this.engine.select([inner.group.id]); this.innerSel = inner.item.id; this.innerMenu(e.clientX, e.clientY, inner.item, inner.group); return; }
+    if (inner && groupCtx.picked && layerPick.has(inner.track.id)) { this.innerMenu(e.clientX, e.clientY, inner.item, inner.group); return; }
+    if (inner) { if (inner.item.id !== groupCtx.picked) layerPick.clear(); this.engine.select([inner.group.id]); this.innerSel = inner.item.id; this.innerMenu(e.clientX, e.clientY, inner.item, inner.group); return; }
     const h = this.hit(e);
     if (!h) return;
     if (h.item) {

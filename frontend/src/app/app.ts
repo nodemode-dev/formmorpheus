@@ -4,6 +4,8 @@ import * as ops from '../engine/ops';
 import * as groupInner from '../engine/group-inner-ops';
 import { groupCtx } from '../engine/group-ctx';
 import { canSplit, partCommands, splitAtPlayhead } from './part-commands';
+import { groupPicked, ungroupPicked, ungroupTarget } from '../ui/group-picked';
+import { channelsView } from '../ui/channels-view';
 import { Renderer } from '../engine/render';
 import { convertToFlipbook } from '../ui/flip-convert';
 import { setFlipServices } from '../ui/flip-services';
@@ -81,7 +83,7 @@ import { addStarterSceneToMovie, buildSceneMovie } from '../io/starter-scenes';
 import { installNumberFields } from '../ui/number-fields';
 import { applyShellPrefs, loadPrefs, updatePrefs, type Prefs } from '../ui/prefs';
 import { SettingsDialog } from '../ui/settings-dialog';
-import { PaintView } from '../ui/paint-view';
+import { besidePaint, PaintView } from '../ui/paint-view';
 import { StageView } from '../ui/stage-view';
 import { stageHovered } from '../ui/stage-nav';
 import { StageOptions } from '../ui/stage-options';
@@ -117,6 +119,7 @@ import { installWalkTo } from './features/walk-to';
 import { installInterfaces } from './features/interfaces';
 import { installWorkspaces, workspaceItems } from './features/workspaces';
 import { installVector } from './features/vector';
+import { installStudios } from './features/studios';
 import { installSymbols } from './features/symbols';
 import { installBoard } from './features/board';
 import { installHtmlExport } from './features/html-export';
@@ -128,7 +131,7 @@ import { deleteChosenKeys, keyCommands } from './key-commands';
 import { edCommands } from './ed-commands';
 import { installHeldZoom, timelineViewCommands } from './timeline-view-commands';
 import { shuttleCommands } from './shuttle-commands';
-import { a11yCommands, installA11y } from '../ui/a11y';
+import { a11yCommands, installA11y, syncInert } from '../ui/a11y';
 import { chromeCommands } from '../ui/shell-opts';
 import { installPenPlay } from '../ui/pen-play';
 import { toast } from '../ui/toast';
@@ -304,7 +307,7 @@ export function startApp(): void {
   charactersPanel.onOpenMine = (name, spec) => builder().openSpec(spec, name);
   new CameraLane(timeline, engine);
   timeline.setMedia({ video, audio });
-  engine.setRegion(() => timeline?.visibleRange() ?? null);
+  engine.setRegion(() => channelsView.range() ?? timeline?.visibleRange() ?? null);
   const textCard = new TextCard(engine);
   stage.onEditTextStyle = (id, x, y) => textCard.open({ x, y }, id, 'format');
   const shapePanel = new ShapePanel(engine);
@@ -340,10 +343,12 @@ export function startApp(): void {
     renderer,
     onOpenChange: (open) => {
       root.classList.toggle('is-painting', open);
+      root.classList.toggle('has-paint-tl', open && paint.withTimeline);
       const id = open ? paint.openId() : null, c = id && engine.movie ? findContent(engine.movie, id) : null;
       if (c) tips.enter(c.kind === 'flipbook' ? 'flipbook' : 'paint');
       if (!open) { stage?.schedule(); timeline?.refreshThumbs(); }
     },
+    onTimeline: (on) => { root.classList.toggle('has-paint-tl', on); syncInert(); },
   });
   const tips = new Tips();
   tips.frame = () => stage?.frameClientRect() ?? null;
@@ -790,8 +795,8 @@ export function startApp(): void {
     ...partCommands(engine),
     { id: 'fill-duration', label: 'Fill Duration', keys: ['Alt+Mod+F'], enabled: sel, run: () => { const id = engine.selection.content[0]; engine.run('Fill Duration', (m) => ops.fillDuration(m, id)); } },
     { id: 'delete', label: 'Delete Content', keys: ['Delete', 'Backspace'], enabled: sel, run: () => { if (deleteChosenKeys(engine)) return; void (async () => { if (prefs.confirmDelete && !(await confirmAction('Delete content', 'Delete the selected content?', 'Delete', true))) return; const ids = engine.selection.content.slice(); engine.run('Delete Content', (m) => ops.deleteContent(m, ids)); })(); } },
-    { id: 'group', label: 'Group', keys: ['Mod+G'], enabled: sel, run: () => { const ids = engine.selection.content.slice(); engine.run('Group', (m) => { const r = ops.groupContent(m, ids); return { movie: r.movie, select: [r.group] }; }); } },
-    { id: 'ungroup', label: 'Ungroup', keys: ['Shift+Mod+G'], enabled: () => engine.selected.length === 1 && engine.selected[0].kind === 'group' && document.querySelector('[data-act="multi"]')?.getAttribute('aria-pressed') !== 'true', run: () => { const g = engine.selected.length === 1 ? engine.selected.find((c) => c.kind === 'group') : undefined; if (g) engine.run('Ungroup', (m) => { const r = ops.ungroupContent(m, g.id); return { movie: r.movie, select: r.ids }; }); } },
+    { id: 'group', label: 'Group', keys: ['Mod+G'], enabled: sel, run: () => groupPicked(engine) },
+    { id: 'ungroup', label: 'Ungroup', keys: ['Shift+Mod+G'], enabled: () => !!ungroupTarget(engine) && document.querySelector('[data-act="multi"]')?.getAttribute('aria-pressed') !== 'true', run: () => ungroupPicked(engine) },
     { id: 'select-all', label: 'Select All', keys: ['Mod+A'], enabled: has, run: () => { const m = engine.movie; if (m) engine.select(m.tracks.flatMap((tr) => tr.content.map((c) => c.id))); } },
     { id: 'deselect', label: 'Deselect', keys: ['Escape'], enabled: sel, run: () => { if (groupCtx.picked) engine.pick(null); else engine.select([]); } },
     { id: 'add-drawing', label: 'Drawing', icon: 'drawing', enabled: has, run: () => afterCreate(engine.insert('drawing')) },
@@ -819,13 +824,13 @@ export function startApp(): void {
     { id: 'multi-select', label: 'Multi-select', keys: ['Shift+M'], enabled: has, run: () => timeline?.toggleMulti() },
     // Ctrl/Cmd + = - 0 go to whichever of the Stage and the Timeline the pointer rests over
     // with the Graph open, the Timeline's zoom commands zoom the Graph (time, and values for the track-height ones)
-    { id: 'timeline-in', label: 'Zoom Timeline In', keys: ['Mod+='], enabled: has, run: () => { if (stageHovered()) stage?.nav.zoomBy(1.25); else if (!graphEditor.zoomAct('zh-in')) timeline?.zoomBy(1.4); } },
-    { id: 'timeline-out', label: 'Zoom Timeline Out', keys: ['Mod+-'], enabled: has, run: () => { if (stageHovered()) stage?.nav.zoomBy(0.8); else if (!graphEditor.zoomAct('zh-out')) timeline?.zoomBy(1 / 1.4); } },
-    { id: 'timeline-in-h', label: 'Zoom Timeline In (Time Only)', keys: ['Shift+Mod+='], enabled: has, run: () => { if (!graphEditor.zoomAct('zh-in')) timeline?.zoomBy(1.4); } },
-    { id: 'timeline-out-h', label: 'Zoom Timeline Out (Time Only)', keys: ['Shift+Mod+-'], enabled: has, run: () => { if (!graphEditor.zoomAct('zh-out')) timeline?.zoomBy(1 / 1.4); } },
+    { id: 'timeline-in', label: 'Zoom Timeline In', keys: ['Mod+='], enabled: has, run: () => { if (stageHovered()) stage?.nav.zoomBy(1.25); else if (!graphEditor.zoomAct('zh-in') && !channelsView.zoom('in')) timeline?.zoomBy(1.4); } },
+    { id: 'timeline-out', label: 'Zoom Timeline Out', keys: ['Mod+-'], enabled: has, run: () => { if (stageHovered()) stage?.nav.zoomBy(0.8); else if (!graphEditor.zoomAct('zh-out') && !channelsView.zoom('out')) timeline?.zoomBy(1 / 1.4); } },
+    { id: 'timeline-in-h', label: 'Zoom Timeline In (Time Only)', keys: ['Shift+Mod+='], enabled: has, run: () => { if (!graphEditor.zoomAct('zh-in') && !channelsView.zoom('in')) timeline?.zoomBy(1.4); } },
+    { id: 'timeline-out-h', label: 'Zoom Timeline Out (Time Only)', keys: ['Shift+Mod+-'], enabled: has, run: () => { if (!graphEditor.zoomAct('zh-out') && !channelsView.zoom('out')) timeline?.zoomBy(1 / 1.4); } },
     { id: 'timeline-in-v', label: 'Taller Tracks', keys: ['Alt+Shift+='], enabled: has, run: () => { if (!graphEditor.zoomAct('zv-in')) timeline?.zoomRows(1.25); } },
     { id: 'timeline-out-v', label: 'Shorter Tracks', keys: ['Alt+Shift+-'], enabled: has, run: () => { if (!graphEditor.zoomAct('zv-out')) timeline?.zoomRows(0.8); } },
-    { id: 'timeline-fit', label: 'Fit Timeline', keys: ['Mod+0'], enabled: has, run: () => { if (stageHovered()) stage?.nav.fit(); else if (!graphEditor.zoomAct('fit')) timeline?.fit(); } },
+    { id: 'timeline-fit', label: 'Fit Timeline', keys: ['Mod+0'], enabled: has, run: () => { if (stageHovered()) stage?.nav.fit(); else if (!graphEditor.zoomAct('fit') && !channelsView.zoom('fit')) timeline?.fit(); } },
     { id: 'stage-zoom-in', label: 'Zoom Stage In', keys: ['Alt+Mod+='], enabled: has, run: () => stage?.nav.zoomBy(1.25) },
     { id: 'stage-zoom-out', label: 'Zoom Stage Out', keys: ['Alt+Mod+-'], enabled: has, run: () => stage?.nav.zoomBy(0.8) },
     { id: 'stage-fit', label: 'Fit Stage', keys: ['Alt+Mod+0'], enabled: has, run: () => stage?.nav.fit() },
@@ -1049,6 +1054,7 @@ export function startApp(): void {
   installWalkTo(kit);
   const vectorKit = installVector(kit);
   installInterfaces(kit, vectorKit, installSymbols(kit), installBoard(kit));
+  installStudios(kit, vectorKit, paint);
   installWorkspaces(kit, vectorKit.editor);
   installHtmlExport(kit);
 
@@ -1119,8 +1125,10 @@ export function startApp(): void {
   installTextWarpNote(engine);
   window.addEventListener('keydown', (e) => {
     // Search (Mod+K) opens over the Draw & Paint editor too, as its button in the titlebar does; other keys stay the editor's
-    if (paint.isOpen() && !anyDialogOpen() && !e.defaultPrevented && commands.forEvent(e)?.id === 'search') { e.preventDefault(); commands.run('search'); return; }
-    if (anyDialogOpen() || e.defaultPrevented || paint.isOpen()) return;
+    // and so do the studio keys, and every key while the focus is in the Timeline under the picture
+    const id = paint.isOpen() && !anyDialogOpen() && !e.defaultPrevented ? commands.forEvent(e)?.id ?? '' : '';
+    if (id === 'search' || id.startsWith('studio-')) { e.preventDefault(); commands.run(id); return; }
+    if (anyDialogOpen() || e.defaultPrevented || (paint.isOpen() && !besidePaint(e.target instanceof Element ? e.target : null))) return;
     if (menubar.isOpen || createMenu.isOpen) {
       if (e.key === 'Escape') { e.preventDefault(); menubar.close(); createMenu.close(); }
       return;

@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "เลเยอร์ที่เลือกอยู่คนละกลุ่ม เลือกเลเยอร์ในกลุ่มเดียวกันเพื่อจัดกลุ่ม",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "แสดงภาพวาดพร้อมเอฟเฟกต์ ความทึบ โหมดผสาน และมาสก์ ขณะวาดจะแสดงภาพเปล่า",
+  "Show the rest of the movie under and over the picture while you paint": "แสดงส่วนที่เหลือของภาพยนตร์ใต้และเหนือภาพขณะระบาย",
+  "Keep the Timeline under the picture, or paint on the whole window": "เก็บไทม์ไลน์ไว้ใต้ภาพ หรือระบายเต็มหน้าต่าง",
+  "Stage Studio": "สตูดิโอเวที",
+  "Vector Studio": "สตูดิโอเวกเตอร์",
+  "Raster Studio": "สตูดิโอแรสเตอร์",
+  "Vector": "เวกเตอร์",
+  "Raster": "แรสเตอร์",
+  "Rasterize": "แปลงเป็นแรสเตอร์",
+  "Rasterize...": "แปลงเป็นแรสเตอร์...",
+  "Shows the Stage, to place and animate blocks.": "แสดงเวทีเพื่อจัดวางและทำแอนิเมชันบล็อก",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "เปิดภาพวาดเวกเตอร์ที่เลือกด้วยเครื่องมือเวกเตอร์ หรือเริ่มภาพใหม่",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "เปิดภาพวาดหรือฟลิปบุ๊กที่เลือกเพื่อระบาย บล็อกอื่นจะถูกแปลงเป็นแรสเตอร์ก่อนหลังจากถาม",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "เปลี่ยนบล็อกที่เลือกเป็นพิกเซล: ภาพวาด หรือฟลิปบุ๊กเมื่อเปลี่ยนไปตามเวลา",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} จะกลายเป็นพิกเซลสำหรับระบาย รูปร่างหรือข้อความจะแก้ไขได้อีกด้วยการเลิกทำเท่านั้น",
+  "Preserve Layer FX: its effects stay live, with their keys": "คงเอฟเฟกต์เลเยอร์ไว้: เอฟเฟกต์ยังปรับได้พร้อมคีย์",
+  "Rasterizing frame {done} of {total}": "กำลังแปลงเฟรม {done} จาก {total} เป็นแรสเตอร์",
+  "The block changed while it was being rasterized. Try again.": "บล็อกเปลี่ยนไประหว่างแปลงเป็นแรสเตอร์ ลองอีกครั้ง",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "บล็อกนี้ไม่มีภาพให้ระบาย เลือกภาพวาด หรือบล็อกที่มีภาพ",
+};

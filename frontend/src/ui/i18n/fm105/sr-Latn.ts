@@ -1,0 +1,23 @@
+// 1.0.5: the studios, Rasterize and grouping inside a group.
+export const table: Record<string, string> = {
+  "The picked layers are in different groups. Pick layers of one group to group them.": "Izabrani slojevi su u različitim grupama. Izaberite slojeve jedne grupe da biste ih grupisali.",
+  "Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.": "Prikazuje crtež sa efektima, neprozirnošću, režimom stapanja i maskom. Dok crtate vidi se obična slika.",
+  "Show the rest of the movie under and over the picture while you paint": "Prikaži ostatak filma ispod i iznad slike dok slikate",
+  "Keep the Timeline under the picture, or paint on the whole window": "Zadrži vremensku liniju ispod slike, ili slikaj preko celog prozora",
+  "Stage Studio": "Studio scene",
+  "Vector Studio": "Vektorski studio",
+  "Raster Studio": "Rasterski studio",
+  "Vector": "Vektor",
+  "Raster": "Raster",
+  "Rasterize": "Rasterizuj",
+  "Rasterize...": "Rasterizuj...",
+  "Shows the Stage, to place and animate blocks.": "Prikazuje scenu za postavljanje i animiranje blokova.",
+  "Opens the picked Vector drawing with the vector tools, or starts a new one.": "Otvara izabrani vektorski crtež sa vektorskim alatima, ili započinje novi.",
+  "Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.": "Otvara izabrani crtež ili flipbook za slikanje. Svaki drugi blok se prvo rasterizuje, posle pitanja.",
+  "Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.": "Pretvara izabrani blok u piksele: u crtež, ili u flipbook ako se menja kroz vreme.",
+  "{name} becomes pixels to paint on. Its shapes or text can be edited again only with Undo.": "{name} postaje pikseli za slikanje. Oblici ili tekst mogu ponovo da se uređuju samo pomoću Poništi.",
+  "Preserve Layer FX: its effects stay live, with their keys": "Zadrži efekte sloja: ostaju živi, sa svojim ključevima",
+  "Rasterizing frame {done} of {total}": "Rasterizovanje kadra {done} od {total}",
+  "The block changed while it was being rasterized. Try again.": "Blok se promenio tokom rasterizovanja. Pokušajte ponovo.",
+  "This block has no picture to paint on. Pick a drawing, or a block with one.": "Ovaj blok nema sliku po kojoj može da se slika. Izaberite crtež, ili blok sa slikom.",
+};

@@ -56,7 +56,9 @@ Fixed in v0.87.1: a Fill (K) inside shapes drawn with the Line tool now reaches 
 
 ## Draw and Paint
 
-Add a **Drawing** and double-click it (or use the Edit pill on the Timeline) to enter the full-area canvas. Enter or Escape finishes.
+Add a **Drawing** and double-click it (or use the Edit pill on the Timeline, or **Raster** in the title bar) to enter the canvas. Enter or Escape finishes.
+
+Since v1.0.5 the Timeline, the Layers panel and Properties stay in use beside it: **Timeline** in the bar gives the canvas the whole window instead, and **Movie** shows or hides the rest of the movie under and over the picture. **Rasterize...** (Content menu, or a block's right-click menu) turns a Vector drawing, text, shape, picture or group into a Drawing or Flipbook; **Preserve Layer FX** keeps its effects live.
 
 - **Brushes.** Several hundred brushes in sets, plus Recent and your imported libraries. **Paint** (B), **Smudge** (S) and **Erase** (E); click the active tool again for the brush panel. Size and opacity sliders, `[` and `]` for size, four remembered values per slider.
 - **Layers** (L): blend mode and opacity, clipping, alpha lock, rename, duplicate, merge down, clear, delete, groups and masks.
