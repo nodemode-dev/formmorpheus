@@ -83,7 +83,7 @@ import { addStarterSceneToMovie, buildSceneMovie } from '../io/starter-scenes';
 import { installNumberFields } from '../ui/number-fields';
 import { applyShellPrefs, loadPrefs, updatePrefs, type Prefs } from '../ui/prefs';
 import { SettingsDialog } from '../ui/settings-dialog';
-import { PaintView } from '../ui/paint-view';
+import { besidePaint, PaintView } from '../ui/paint-view';
 import { StageView } from '../ui/stage-view';
 import { stageHovered } from '../ui/stage-nav';
 import { StageOptions } from '../ui/stage-options';
@@ -119,6 +119,7 @@ import { installWalkTo } from './features/walk-to';
 import { installInterfaces } from './features/interfaces';
 import { installWorkspaces, workspaceItems } from './features/workspaces';
 import { installVector } from './features/vector';
+import { installStudios } from './features/studios';
 import { installSymbols } from './features/symbols';
 import { installBoard } from './features/board';
 import { installHtmlExport } from './features/html-export';
@@ -130,7 +131,7 @@ import { deleteChosenKeys, keyCommands } from './key-commands';
 import { edCommands } from './ed-commands';
 import { installHeldZoom, timelineViewCommands } from './timeline-view-commands';
 import { shuttleCommands } from './shuttle-commands';
-import { a11yCommands, installA11y } from '../ui/a11y';
+import { a11yCommands, installA11y, syncInert } from '../ui/a11y';
 import { chromeCommands } from '../ui/shell-opts';
 import { installPenPlay } from '../ui/pen-play';
 import { toast } from '../ui/toast';
@@ -342,10 +343,12 @@ export function startApp(): void {
     renderer,
     onOpenChange: (open) => {
       root.classList.toggle('is-painting', open);
+      root.classList.toggle('has-paint-tl', open && paint.withTimeline);
       const id = open ? paint.openId() : null, c = id && engine.movie ? findContent(engine.movie, id) : null;
       if (c) tips.enter(c.kind === 'flipbook' ? 'flipbook' : 'paint');
       if (!open) { stage?.schedule(); timeline?.refreshThumbs(); }
     },
+    onTimeline: (on) => { root.classList.toggle('has-paint-tl', on); syncInert(); },
   });
   const tips = new Tips();
   tips.frame = () => stage?.frameClientRect() ?? null;
@@ -1051,6 +1054,7 @@ export function startApp(): void {
   installWalkTo(kit);
   const vectorKit = installVector(kit);
   installInterfaces(kit, vectorKit, installSymbols(kit), installBoard(kit));
+  installStudios(kit, vectorKit, paint);
   installWorkspaces(kit, vectorKit.editor);
   installHtmlExport(kit);
 
@@ -1121,8 +1125,10 @@ export function startApp(): void {
   installTextWarpNote(engine);
   window.addEventListener('keydown', (e) => {
     // Search (Mod+K) opens over the Draw & Paint editor too, as its button in the titlebar does; other keys stay the editor's
-    if (paint.isOpen() && !anyDialogOpen() && !e.defaultPrevented && commands.forEvent(e)?.id === 'search') { e.preventDefault(); commands.run('search'); return; }
-    if (anyDialogOpen() || e.defaultPrevented || paint.isOpen()) return;
+    // and so do the studio keys, and every key while the focus is in the Timeline under the picture
+    const id = paint.isOpen() && !anyDialogOpen() && !e.defaultPrevented ? commands.forEvent(e)?.id ?? '' : '';
+    if (id === 'search' || id.startsWith('studio-')) { e.preventDefault(); commands.run(id); return; }
+    if (anyDialogOpen() || e.defaultPrevented || (paint.isOpen() && !besidePaint(e.target instanceof Element ? e.target : null))) return;
     if (menubar.isOpen || createMenu.isOpen) {
       if (e.key === 'Escape') { e.preventDefault(); menubar.close(); createMenu.close(); }
       return;
