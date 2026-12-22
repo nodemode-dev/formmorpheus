@@ -63,4 +63,5 @@
   -webkit-app-region: no-drag;
 }
 .fm-ui-panels:hover { background: var(--bg-hover); color: var(--text-primary); }
+.fm-ui-panels.is-on { background: var(--accent-soft); color: var(--accent-ink); }
 .cv-app:is([data-ui="dream"], [data-ui="frames"]) .fm-ui-panels { display: inline-grid; }

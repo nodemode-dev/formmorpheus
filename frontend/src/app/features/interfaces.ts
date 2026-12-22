@@ -215,8 +215,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   engine.on('time', patchFbf);
   engine.on('movie', patchFbf);
 
-  // the Build panel (characters, props, scenes, effects, the camera) opens beside the tools in Frames too
-  const buildBtn = el<HTMLButtonElement>(`<button class="fm-fr-tool" type="button" data-cmd="frames-build" title="${t('Build: characters, props, scenes, effects and the camera')}" aria-label="${t('Build')}">${icon('character', 18)}</button>`);
+  // the Build panel (characters, props, scenes, effects, the camera) opens beside the tools
+  const buildBtn = el<HTMLButtonElement>(`<button class="fm-fr-tool" type="button" data-cmd="build-panel" title="${t('Build:characters, props, scenes, effects and the camera')}" aria-label="${t('Build')}">${icon('character', 18)}</button>`);
   q(tools, '.fm-fr-tools-gap').after(buildBtn);
   grid.editInner = (c) => { if (c.kind === 'vector') vector.editor.open(c.id); };
   // working inside a group: the frame grid shows its layers in Frames, the Timeline opens it in Dream
@@ -235,7 +235,15 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   q(root, '.cv-zoom').prepend(switcher);
   // the Studio's right column on and off (over the Stage on a narrow window or the iPad)
   const panelsBtn = el<HTMLButtonElement>(`<button class="fm-ui-panels" type="button" data-cmd="studio-panels" title="${t('Layers and Properties')}" aria-label="${t('Layers and Properties')}">${icon('layers', 15)}</button>`);
-  switcher.after(panelsBtn);
+  // the Build panel beside it: the title bar stays when the Vector Studio takes the tools column's place
+  const buildTop = el<HTMLButtonElement>(`<button class="fm-ui-panels" type="button" data-cmd="build-panel" title="${t('Build Panel')}" aria-label="${t('Build Panel')}">${icon('character', 15)}</button>`);
+  switcher.after(buildTop, panelsBtn);
+  const patchBuild = (): void => {
+    const on = !!commands.get('build-panel')?.checked?.();
+    for (const b of [buildBtn, buildTop]) { setClass(b, 'is-on', on); if (b.getAttribute('aria-pressed') !== String(on)) b.setAttribute('aria-pressed', String(on)); }
+  };
+  new MutationObserver(patchBuild).observe(main, { attributes: true, attributeFilter: ['class'] });
+  patchBuild();
   switcher.addEventListener('click', (e) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-ui]')?.dataset.ui;
     if (id) commands.run(`interface-${id}`);
@@ -357,6 +365,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     }
     setClass(switcher, 'is-idle', !has());
     setHidden(panelsBtn, !has());
+    setHidden(buildTop, !has());
     patchTools();
     patchShapes();
     engine.finiteSpans = l === 'frames';
@@ -717,19 +726,6 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
         engine.seek(at.start);
         const c = at.c, b0 = baseOf(c), f = at.start;
         engine.run('Delete Frame', (m) => withinOwner(m, c.id, (mm) => removeKeyAt(mm, c.id, f - b0)));
-      },
-    },
-    {
-      id: 'frames-build', label: 'Build Panel in Frames', enabled: () => has() && shown() === 'frames', checked: () => main.classList.contains('fr-build') && main.classList.contains('has-build'), group: 'View',
-      description: 'Opens the Build panel (characters, props, scenes, effects and the camera) between the tools and the Stage.',
-      run: () => {
-        const on = !(main.classList.contains('fr-build') && main.classList.contains('has-build'));
-        setClass(main, 'fr-build', on);
-        // closing it here only hides it in Frames: Dream keeps its own Build column as it was
-        const panelOn = !!commands.get('build-panel')?.checked?.();
-        if (on && !panelOn) commands.run('build-panel');
-        try { localStorage.setItem('formmorpheus.frames.build', on ? '1' : '0'); } catch { /* not kept */ }
-        window.dispatchEvent(new Event('resize'));
       },
     },
     { id: 'timeline-tab-channels', label: 'Channels', keys: ['Alt+1'], enabled: () => has() && shown() !== 'board', checked: () => tabs.tab === 'channels', group: 'View', run: () => tabs.set('channels') },
