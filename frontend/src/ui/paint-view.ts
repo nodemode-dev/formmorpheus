@@ -165,7 +165,8 @@ export const besidePaint = (t: Element | null): boolean => !!t?.closest('.has-pa
 /** What the Raster Studio shows round the picture, kept from one time to the next. */
 const ROUND_KEY = 'formmorpheus.paint.round';
 const loadRound = (): { scene: boolean; timeline: boolean } => {
-  const had = { scene: true, timeline: true };
+  // on a tablet, or a window too low for both, the picture starts on the whole window
+  const had = { scene: true, timeline: window.innerHeight >= 760 && window.innerWidth >= 1100 && !window.matchMedia?.('(pointer: coarse)').matches };
   try { return { ...had, ...(JSON.parse(localStorage.getItem(ROUND_KEY) ?? '{}') as Partial<typeof had>) }; } catch { return had; }
 };
 
