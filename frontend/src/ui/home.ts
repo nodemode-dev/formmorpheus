@@ -30,7 +30,7 @@ export class HomeScreen {
   readonly root = el('<section class="cv-home" aria-label="Home" hidden></section>');
   /** Each page's file browser: Start's short Recent grid and the Recent, Projects and Outputs pages. */
   private readonly pages = new Map<Page, HomeFiles>();
-  private page: Page = 'projects';
+  private page: Page = 'start';
   private forced = false;
   private lastCount = 0;
   private lastId: string | null = null;

@@ -7,6 +7,14 @@ Last updated: 2026-12-21 · v0.98.1: Boil Start and Stop beside Line boil, Remov
 
 ---
 
+## 0.99.0 · FormMorpheus opens on Start
+
+- refers-to: ui/home.ts :: page, show
+- kind: decision (owner's request: every app's home arranged like FormDeck's, with five named exceptions; this app is not one)
+- logged: 2026-12-21
+
+The first page at launch was the Movies grid since 0.9.0, from a parity audit. It is Start now, as in the rest of the family: the greeting, the card to begin from, recent movies, the examples. Leaving a movie by the Theater button still goes to Movies, because `show()` without a page asks for it.
+
 ## 0.99.0 · Home's side panel stands beside the Theater, resizes and folds away
 
 - refers-to: ui/home.ts :: sidePanel, wireTop, NAV_MIN, NAV_MAX, NAV_DEFAULT, NAV_COLLAPSE; styles/theater-wall.css; styles/shell.css; app/app.ts :: agent-settings
