@@ -16,6 +16,7 @@ import { ParentPicker } from './parent-picker';
 import { TransformRows } from './stage-box-menu';
 import { ArrangeRows, EdRows } from './content-menu-ed';
 import { pickAt } from './action-picker';
+import { groupPicked, groupTargets, ungroupPicked, ungroupTarget } from './group-picked';
 import '../styles/timeline-menu.css';
 
 const MASKS: Array<[MaskMode, string]> = [['none', 'None'], ['clipping', 'Clipping'], ['alpha', 'Alpha'], ['luminance', 'Luminance']];
@@ -247,13 +248,11 @@ export class ContentMenu {
       this.pop.hide();
     });
     this.group.el.addEventListener('click', () => {
-      const ids = this.ids;
-      this.engine.run('Group', (m) => { const r = ops.groupContent(m, ids); return { movie: r.movie, select: [r.group] }; });
+      groupPicked(this.engine);
       this.pop.hide();
     });
     this.ungroup.el.addEventListener('click', () => {
-      const id = this.ids[0];
-      this.engine.run('Ungroup', (m) => { const r = ops.ungroupContent(m, id); return { movie: r.movie, select: r.ids }; });
+      ungroupPicked(this.engine);
       this.pop.hide();
     });
     this.del.el.addEventListener('click', () => {
@@ -448,8 +447,8 @@ export class ContentMenu {
     setClass(this.formvis.el, 'is-gone', !(sel.length === 1 && first.kind === 'drawing'));
     // the reference keeps Ungroup off while Multi-select is on
     const multiOn = document.querySelector('[data-act="multi"]')?.getAttribute('aria-pressed') === 'true';
-    const isGroup = sel.length === 1 && first.kind === 'group' && !multiOn;
-    setClass(this.group.el, 'is-gone', sel.length < 2);
+    const isGroup = !!ungroupTarget(this.engine) && !multiOn;
+    setClass(this.group.el, 'is-gone', groupTargets(this.engine).ids.length < 2);
     setClass(this.flipOrder.el, 'is-gone', sel.length < 2);
     this.parents.patch(this.ids);
     this.xform.patch();

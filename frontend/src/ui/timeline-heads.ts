@@ -7,6 +7,7 @@ import { renameLayer, setLayerHidden, setLayerLocked, trackById } from '../engin
 import { groupCtx } from '../engine/group-ctx';
 import type { LayerFolder, Movie, Track } from '../engine/types';
 import { folderFold } from './folder-fold';
+import { layerPick } from './layer-pick';
 import { icon } from './icons';
 import { t as tx } from './i18n';
 import { setMute, setSolo } from '../media/audio-edit';
@@ -108,10 +109,17 @@ export class TrackHeads {
     const track = (): Track | null => { const m = this.engine.movie; return m ? trackById(m, id) : null; };
     row.eye.addEventListener('click', () => { const x = track(); if (x) this.engine.run(x.hidden ? 'Show Layer' : 'Hide Layer', (mv) => setLayerHidden(mv, id, !x.hidden)); });
     row.lock.addEventListener('click', () => { const x = track(); if (x) this.engine.run(x.locked ? 'Unlock Layer' : 'Lock Layer', (mv) => setLayerLocked(mv, id, !x.locked)); });
-    row.name.addEventListener('click', () => {
-      // an inner layer's name: its block at the Playhead (else the nearest), with the Playhead brought to it (Settings)
+    row.name.addEventListener('click', (e) => {
+      // an inner layer's name: its block at the Playhead (else the nearest), with the Playhead brought to it (Settings);
+      // with Ctrl, Cmd or Shift, its layer is picked beside the active one instead
       const m = this.engine.movie;
-      if (!m || !track()) return;
+      const x = track();
+      if (!m || !x) return;
+      if ((e.ctrlKey || e.metaKey || e.shiftKey) && groupCtx.picked) {
+        if (!x.content.some((c) => c.id === groupCtx.picked)) layerPick.toggle(id);
+        return;
+      }
+      layerPick.clear();
       followPick(this.engine, null, id);
       const c = blockOfLayer(m, id, this.engine.frame);
       if (c) this.engine.select([c.id]);
@@ -282,7 +290,7 @@ export class TrackHeads {
       let row = this.rows.get(key0);
       if (!row) { row = this.makeInner(n.track.id); this.rows.set(key0, row); }
       const tr = n.track, top = Math.round(n.y);
-      const sel = !!groupCtx.picked && tr.content.some((c) => c.id === groupCtx.picked);
+      const sel = !!groupCtx.picked && (layerPick.has(tr.id) || tr.content.some((c) => c.id === groupCtx.picked));
       const key = `${top}|${h}|${tr.name}|${tr.hidden ? 1 : 0}|${tr.locked ? 1 : 0}|${n.depth}|${sel ? 1 : 0}`;
       if (key === row.key) continue;
       row.key = key;

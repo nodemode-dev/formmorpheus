@@ -5,6 +5,8 @@ import { groupCtx } from '../engine/group-ctx';
 import { end, locate } from '../engine/model';
 import { localFrame } from '../engine/span';
 import type { Content } from '../engine/types';
+import { setClass } from './dom';
+import { groupPicked, ungroupPicked } from './group-picked';
 import { Popover, popRow, popSep } from './popover';
 import { toast } from './toast';
 
@@ -13,6 +15,8 @@ export class InnerMenu {
   private readonly hide = popRow(null, 'Hide');
   private readonly split = popRow(null, 'Split at Playhead');
   private readonly out = popRow(null, 'Move out of group');
+  private readonly make = popRow('group', 'Group');
+  private readonly undo = popRow('ungroup', 'Ungroup');
   private readonly del = popRow('trash', 'Delete content', { danger: true });
   private item: Content | null = null;
   private group: Content | null = null;
@@ -50,13 +54,16 @@ export class InnerMenu {
       this.engine.run('Delete Content', (m) => groupInner.deleteInner(m, [c.id]));
       groupCtx.picked = null;
     });
-    this.pop.body.append(this.hide.el, this.split.el, this.out.el, popSep(), this.del.el);
+    this.make.el.addEventListener('click', () => { this.pop.hide(); groupPicked(this.engine); });
+    this.undo.el.addEventListener('click', () => { this.pop.hide(); ungroupPicked(this.engine); });
+    this.pop.body.append(this.hide.el, this.split.el, this.out.el, popSep(), this.make.el, this.undo.el, popSep(), this.del.el);
   }
 
   open(x: number, y: number, item: Content, group: Content): void {
     this.item = item;
     this.group = group;
     this.hide.setLabel(item.hidden ? 'Show' : 'Hide');
+    setClass(this.undo.el, 'is-gone', item.kind !== 'group');
     this.pop.showAt(x, y);
   }
 }
