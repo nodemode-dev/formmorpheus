@@ -1,4 +1,5 @@
 import type { BrushStyle } from '@formai/vector/extras/styles/kinds';
+import { EASES, type Ease, type EaseHandle } from '@formai/vector/motion/easing';
 
 export const FORMAT_VERSION = 2;
 
@@ -134,24 +135,8 @@ export interface FlipTrack {
 
 export type FlipMask = 'none' | 'clipping' | 'alpha' | 'luminance';
 
-/** Easing of the span that leaves a key; 'hold' keeps the value until the next key. */
-export type Ease = 'linear' | 'in' | 'out' | 'inout' | 'hold' | 'custom' | 'bounce' | 'elastic' | 'overshoot';
-
-/** A Bezier handle of a span as a point in the span's unit square: x is the time fraction (0..1), y the value fraction (may leave 0..1 to overshoot). */
-export type EaseHandle = [number, number];
-
-export const EASES: { id: Ease; label: string }[] = [
-  { id: 'linear', label: 'Linear' },
-  // The stored ids keep their playback ('out' leaves slowly and speeds up, 'in' arrives slowly), so old files play unchanged;
-  // the labels follow what the curve does: Ease in starts slowly and accelerates, Ease out starts fast and slows into the next key.
-  { id: 'out', label: 'Ease in' },
-  { id: 'in', label: 'Ease out' },
-  { id: 'inout', label: 'Ease in & out' },
-  { id: 'hold', label: 'Hold' },
-  { id: 'bounce', label: 'Bounce' },
-  { id: 'elastic', label: 'Elastic' },
-  { id: 'overshoot', label: 'Overshoot' },
-];
+export { EASES };
+export type { Ease, EaseHandle };
 
 /** A key at a frame local to its content (0 is the content's first frame). */
 export interface Key {

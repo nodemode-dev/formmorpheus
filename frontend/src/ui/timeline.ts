@@ -45,6 +45,7 @@ import { drawPerson } from './character-glyph';
 import { TrackHeads } from './timeline-heads';
 import { InnerMenu } from './timeline-inner';
 import { layerPick } from './layer-pick';
+import { fitScale, framesInView } from '@formai/vector/motion/timescale';
 import { pickedPart } from './inner-pick';
 import { findDeep, movieStart } from '../engine/character-ops';
 import { laneFocus } from './lane-focus';
@@ -599,16 +600,13 @@ export class TimelineView {
 
   /** First and last frame fully in view (for "loop only the visible region"). */
   visibleRange(): { from: number; to: number } | null {
-    if (this.width <= 0) return null;
-    const from = Math.ceil(this.start);
-    const to = Math.floor(this.start + (this.width - LEFT - RIGHT) / this.ppf) - 1;
-    return to > from ? { from, to } : null;
+    return framesInView(this.start * this.ppf, this.width - LEFT - RIGHT, this.ppf);
   }
 
   fit(): void {
     const m = this.engine.movie;
     if (!m || this.width <= 0) return;
-    this.ppf = Math.min(MAX_PPF, Math.max(MIN_PPF, (this.width - LEFT - RIGHT) / Math.max(1, m.duration)));
+    this.ppf = Math.max(MIN_PPF, fitScale(m.duration, this.width - LEFT - RIGHT, MAX_PPF));
     this.start = 0;
     this.fitted = true;
     this.schedule();

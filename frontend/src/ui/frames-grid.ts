@@ -26,19 +26,13 @@ import { movePointKeysBy, pointRows, samePoint, type PointKeyRef, type PointRow 
 import { tf } from './i18n-fill';
 import { vectorHooks } from '../engine/vector-hooks';
 import { channelsView, type ZoomAct } from './channels-view';
+import { fitScale, framesInView, markStep, scaleFloor, zoomScroll } from '@formai/vector/motion/timescale';
 
 /** Width of one frame cell, in CSS pixels (the canvas draws at the device ratio). Ctrl or Cmd and the wheel change it
  *  up to CELL_MAX and down to CELL_MIN, or further until the whole movie is in view; one Frames grid shows at a time,
  *  so the width is the module's. Below CELL_MIN a row is one strip with marks at the numbers, not a cell a frame. */
 let CELL = 12;
 const CELL_MIN = 4;
-const cellFloor = (duration: number, width: number): number => (width > 0 ? Math.min(CELL_MIN, width / Math.max(1, duration)) : CELL_MIN);
-/** Frames between two numbers on the frame row: the first step whose numbers have room. */
-const markStep = (base: number, fps: number): number => {
-  const room = CELL < CELL_MIN ? 44 : 28, sec = Math.max(1, Math.round(fps));
-  for (const s of [base, base * 2, base * 4, sec, sec * 2, sec * 5, sec * 10, sec * 30, sec * 60, sec * 120, sec * 300, sec * 600]) if (s >= base && s * CELL >= room) return s;
-  return sec * 1800;
-};
 const CELL_MAX = 48;
 /** Edge scroll during a Playhead drag past the grid: pixels per animation frame, at the edge and at most, and how much
  *  each pixel past the edge adds (the Dream timeline uses the same). */
@@ -1136,12 +1130,12 @@ export class FrameGrid {
   private setCell(want: number, px: number): void {
     const m = this.engine.movie, vw = this.scroller.clientWidth;
     if (!m || vw <= 0) return;
-    const at = (this.scroller.scrollLeft + px) / CELL;
-    const next = Math.min(CELL_MAX, Math.max(cellFloor(m.duration, vw), want >= CELL_MIN ? Math.round(want * 4) / 4 : want));
+    const next = Math.min(CELL_MAX, Math.max(scaleFloor(m.duration, vw, CELL_MIN), want >= CELL_MIN ? Math.round(want * 4) / 4 : want));
     if (next === CELL) return;
+    const scroll = zoomScroll(this.scroller.scrollLeft, px, CELL, next);
     CELL = next;
     this.spacer.style.width = `${m.duration * CELL}px`;
-    this.scroller.scrollLeft = Math.max(0, at * CELL - px);
+    this.scroller.scrollLeft = scroll;
     this.schedule();
   }
 
@@ -1150,17 +1144,14 @@ export class FrameGrid {
     const m = this.engine.movie, vw = this.scroller.clientWidth;
     if (!m || vw <= 0 || this.root.offsetParent === null) return false;
     const x = (this.engine.frame + 0.5) * CELL - this.scroller.scrollLeft;
-    if (act === 'fit') this.setCell(Math.min(CELL_MAX, vw / Math.max(1, m.duration)), 0);
+    if (act === 'fit') this.setCell(fitScale(m.duration, vw, CELL_MAX), 0);
     else this.setCell(CELL * (act === 'in' ? 1.4 : 1 / 1.4), x >= 0 && x <= vw ? x : vw / 2);
     return true;
   }
 
   /** The frames wholly in view, which playback loops in (Movie Settings: Loop only the visible region). */
   private range(): { from: number; to: number } | null {
-    const vw = this.scroller.clientWidth;
-    if (vw <= 0 || this.root.offsetParent === null) return null;
-    const from = Math.ceil(this.scroller.scrollLeft / CELL - 1e-6), to = Math.floor((this.scroller.scrollLeft + vw) / CELL + 1e-6) - 1;
-    return to > from ? { from, to } : null;
+    return this.root.offsetParent === null ? null : framesInView(this.scroller.scrollLeft, this.scroller.clientWidth, CELL);
   }
 
   /** Ctrl, Cmd or Alt and the wheel widen or narrow the frame cells about the frame under the pointer; Shift, or a
@@ -1450,7 +1441,7 @@ export class FrameGrid {
     const col = (name: string): string => cs.getPropertyValue(name).trim() || '#888';
     const ink = col('--text-primary'), muted = col('--text-muted'), line = col('--border-color'), accent = col('--accent-color'), lane = col('--bg-tertiary'), alt = col('--bg-secondary'), red = col('--danger'), cel = col('--fm-fr-cel');
     // a shorter movie, or a wider panel, never leaves the cells narrower than the whole movie in view
-    CELL = Math.max(CELL, cellFloor(m.duration, this.scroller.clientWidth));
+    CELL = Math.max(CELL, scaleFloor(m.duration, this.scroller.clientWidth, CELL_MIN));
     const narrow = CELL < CELL_MIN;
     const width = m.duration * CELL;
     const height = Math.max(rows.length * ROW, 1);
@@ -1463,7 +1454,7 @@ export class FrameGrid {
     const first = Math.floor(x0 / CELL), lastVis = Math.min(m.duration - 1, Math.ceil((x0 + vw) / CELL));
     const base = m.fps >= 20 ? 5 : 4;
     // narrow cells number fewer marks, whole seconds when they are narrowest, so the numbers never run into each other
-    const step = markStep(base, m.fps);
+    const step = markStep(base, m.fps, CELL, narrow ? 44 : 28);
 
     const h = this.size(this.head, vw, HEAD);
     h.clearRect(0, 0, vw, HEAD);
