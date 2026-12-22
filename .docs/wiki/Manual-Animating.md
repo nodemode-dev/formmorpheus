@@ -46,7 +46,7 @@ Pick a block, press Ctrl+2 (the banner says Ready), press on the block and drag:
 | Graph | Alt+3 | The curves of the picked block |
 | Schematic | Alt+4 | Who follows whom, as nodes; **FX** switches to the effect order of each block |
 
-Moving around: the wheel scrolls tracks, Shift+wheel moves in time, Ctrl+wheel zooms time, Alt+wheel changes the track height. Ctrl+=, Ctrl+- and Ctrl+0 zoom and fit; Z zooms to the selection, Shift+Z to the loop range. Since v0.88.0 the Timeline also has drag bars across and down, a pen slide on the ruler scales time, and a strip at the right edge sets the track height.
+Moving around: the wheel scrolls tracks, Shift+wheel moves in time, Ctrl+wheel zooms time, Alt+wheel changes the track height. Ctrl+=, Ctrl+- and Ctrl+0 zoom and fit, in Channels too since v1.0.5, which zooms out to the whole movie and loops playback in the frames you see; Z zooms to the selection, Shift+Z to the loop range. Since v0.88.0 the Timeline also has drag bars across and down, a pen slide on the ruler scales time, and a strip at the right edge sets the track height.
 
 ## Keys in the frame grid
 

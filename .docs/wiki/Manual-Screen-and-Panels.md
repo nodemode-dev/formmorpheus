@@ -6,6 +6,7 @@ FormMorpheus is a Stage over a Timeline. This page names every part of the windo
 
 - **Title bar and menus.** File, Edit, Movie, Content, View, Window and Help (listed in full on [[Manual-Menus-and-Shortcuts]]). On macOS they are in the menu bar at the top of the screen. On Windows and Linux FormMorpheus draws its own title bar with the menus, the movie's name and the window buttons; on Linux, View, **Use the Desktop's Titlebar** keeps the desktop's own title bar with the menus in a row under it.
 - **Interface switch** at the right of the title bar: Dream, Frames and Board (also View, Interface, or Ctrl+Alt+1, 2 and 3). Each movie remembers the one it was last open in.
+- **Studio switch** beside it (v1.0.5): **Stage**, **Vector** and **Raster** over the same Timeline and panels (also View, Studio, or Alt+Shift+1, 2 and 3). Vector opens the picked Vector drawing, Raster the picked Drawing or Flipbook, and each goes on to the next one you pick. On a window under 1240 px it is in the View menu only.
 - **Stage.** The movie frame, with a dimmed backstage around it, drawn as it will export. The zoom pill in its corner has Full Screen, zoom out, the percentage, zoom in and Fit Stage.
 - **Timeline.** Tracks (layers) of content blocks, the Playhead, the play controls, **Preview**, Movie settings, Multi-select, Camera mode, the Compose, Perform and Keyframe switch and the round **Create** button.
 - **Scene strip.** Scene cards above the Timeline (see [[Manual-Animating]]).
@@ -35,7 +36,7 @@ It heads the right column and lists the movie's layers, top layer first.
 - Click a layer to make it active; its block at the Playhead is picked too. Ctrl-click adds a layer to the pick, Shift-click picks the run from the active layer. Since v0.87.1 the picked layers' blocks are picked on the Stage together, so Group and Duplicate act on all of them, and on a Mac a Ctrl-click picks instead of opening the menu.
 - F2 or a double-click renames. Drag a row to reorder, or into a group or folder.
 - **Folders** keep layers together; their eye, lock and Timeline box act on every layer inside. Right-click a folder for Opacity, Color Filter, **Duplicate Folder**, Ungroup Folder and Delete Folder and Its Layers. Since v0.89.0 the menu also has **Folder Color** (eight colors or No Color) and **Fold Folder** / **Unfold Folder**, and a folder has its own tinted row in Channels and the Sequencer too, with its layers banded in its color; folding it in one list folds it in all three.
-- Right-click a layer for Select All Keys on Layer, Paste Keys, Rename, Duplicate, Layer Color, the Timeline menu, Save Clip, New Layer, New Frame-by-Frame Layer, **Group** and **Ungroup** (the Ctrl+G commands), Clipping Mask and Delete Layer.
+- Right-click a layer for Select All Keys on Layer, Paste Keys, Rename, Duplicate, Layer Color, the Timeline menu, Save Clip, New Layer, New Frame-by-Frame Layer, **Group** and **Ungroup** (the Ctrl+G commands), Clipping Mask and Delete Layer. Inside a group (v1.0.5), Group takes only the picked layers and makes a group in the group, moved and keyed on its own.
 - The arrow at the panel's top (**Collapse Layers**, **Expand Layers**) folds it to its header in Frames, and the space goes to Properties (v0.88.0).
 
 ## Properties
@@ -50,7 +51,7 @@ Objects lists what is on one layer in time order. As of v0.94.0 a Vector drawing
 - The same object menu opens on a right-click on the Studio's canvas, and its keys work there: Ctrl+G, Shift+Ctrl+G, Ctrl+7, Alt+Ctrl+7, Ctrl+8, Ctrl+] and Ctrl+[.
 - A double-click on a Vector drawing on the Stage opens it in the Studio at once, also when it sits inside a group.
 - Clipping masks work as in Rive (v0.95.0): Ctrl+7 and the clipping mask button at the panel's foot both make the bottom object clip the ones above it, which show between its fill and its stroke. It keeps its paint, so Release gives every object back as it was. A click picks what you see (v0.99.1): anywhere on the mask's line picks the mask, and the art inside it is picked only where it shows.
-- A drawing on a hidden or locked layer does not open (v0.95.0): Edit Drawing and Edit Objects are greyed out and a double-click says why. Hiding or locking the layer of an open drawing, or closing its movie, closes the Studio.
+- Hiding or locking the layer of an open drawing, in a group or not, keeps the Studio open (v1.0.5): a note over the Stage names the layer and has **Show Layer** or **Unlock Layer**. A drawing on a hidden or locked layer opens the same way. The layers above the open drawing stay above it.
 - Canvas Only and the other workspaces leave the Studio's drawing panels open or closed as you left them (v0.95.0).
 - **Fold.** Each layer and group has an arrow (**Collapse**, **Expand**).
 - **Double-click** a layer or group to pick everything in it on the Stage. On a layer of the frame grid, a double-click picks all its blocks.

@@ -41,6 +41,7 @@ Help Center... · FormMorpheus Manual (F1) · Tutorials... · Send an Idea... ·
 | Where | Action | Keys |
 |---|---|---|
 | Everywhere | Open the menus | F10 or Alt |
+| Everywhere | Stage, Vector and Raster Studio | Alt+Shift+1, Alt+Shift+2, Alt+Shift+3 |
 | Timeline | Timeline tabs Channels, Sequencer, Graph, Schematic | Alt+1, Alt+2, Alt+3, Alt+4 |
 | Timeline | Move the picked block a frame, or a track | Shift+Ctrl+arrows (Timeline focused) |
 | Timeline | Say the Playhead time | Alt+T |
