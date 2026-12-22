@@ -150,7 +150,7 @@ The person button at the foot of the tools column opens the Build panel (charact
 
 While a block of the current layer is picked, a bar sits over the top of the Stage. With a Vector drawing open (double-click it, or press **Edit Drawing**) and shapes selected with the Selection tool, it combines them with the Vector Studio's shared operations:
 
-- **Add** joins them into one (Pathfinder Unite). **Subtract** cuts the upper ones out of the lowest one. **Clip** makes the lowest one a clipping mask for the ones above it, as Rive does: they show only inside it, over its fill and under its stroke.
+- **Add** joins them into one (Pathfinder Unite). **Subtract** cuts the upper ones out of the lowest one. **Clip** makes the lowest one a clipping mask for the ones above it, as Rive does: they show only inside it, over its fill and under its stroke. In the Vector Studio, click anywhere on that stroke to pick the mask; the art inside it is picked only where it shows.
 - **Blend** makes a blend between them, as the Blend tool does.
 - **Merge** is Pathfinder Merge. **Weld** joins two selected brush strokes into one line at their nearest ends, and **Split** cuts a selected stroke in two, as the Brush Strokes panel's buttons do.
 - **Raise** and **Lower** move the picked shapes one step up or down in the drawing. With no drawing open they move the picked block's layer up or down, so it draws over or under the others.
