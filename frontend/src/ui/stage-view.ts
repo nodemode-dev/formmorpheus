@@ -50,7 +50,8 @@ import '../styles/stage-box2.css';
 import { MultiBox } from './stage-multi';
 import { CameraPanel } from './camera-panel';
 import { Surround } from './stage-surround';
-import { updateAny } from '../engine/group-inner-ops';
+import { groupCtx } from '../engine/group-ctx';
+import { ownerGroup, updateAny } from '../engine/group-inner-ops';
 import { drawnAt, partAt, partBox, pickedPart, stageFind, stageTargets } from './inner-pick';
 
 /** The text block's centre as an offset from the movie centre (it sits off-centre for left or right aligned text). */
@@ -257,7 +258,10 @@ export class StageView {
       const c = id ? locate(m, id)?.content : null;
       // into a group (a character): the part under the pointer is picked; a click then picks another, Escape leaves
       const into = pickedPart(this.engine)?.group ?? (c?.kind === 'group' ? c : null);
-      const part = into && this.engine.mode !== 'perform' ? partAt(stageMovie(m, cameraMode.on), into, this.engine.frame, this.view, lx, ly) : null;
+      // a group inside the group that is picked already opens in its turn, however deep it is
+      const inner = id && groupCtx.picked === id ? findContent(m, id) : null;
+      const under = (g: Content): string | null => (this.view && this.engine.mode !== 'perform' ? partAt(stageMovie(m, cameraMode.on), g, this.engine.frame, this.view, lx, ly) : null);
+      const part = (inner?.kind === 'group' ? under(inner) : null) ?? (inner && inner.kind !== 'group' ? inner.id : null) ?? (into ? under(into) : null);
       // a Vector drawing inside the group opens in the Vector Studio at once, not after a second double-click
       if (part && findContent(m, part)?.kind === 'vector') { this.engine.select([part]); this.onEditVector?.(part); }
       else if (part) this.engine.select([part]);
@@ -975,14 +979,23 @@ export class StageView {
   blockAt(e: { clientX: number; clientY: number }): string | null {
     const m = this.engine.movie;
     if (!m || !this.view) return null;
-    const [x, y] = this.nav.local(e), id = this.pick(m, x, y), c = id ? findContent(m, id) : null;
-    return c?.kind === 'group' ? partAt(stageMovie(m, cameraMode.on), c, this.engine.frame, this.view, x, y) ?? id : id;
+    const [x, y] = this.nav.local(e);
+    let id = this.pick(m, x, y);
+    for (let c = id ? findContent(m, id) : null; c?.kind === 'group'; c = id ? findContent(m, id) : null) {
+      const part = partAt(stageMovie(m, cameraMode.on), c, this.engine.frame, this.view, x, y);
+      if (!part) break;
+      id = part;
+    }
+    return id;
   }
 
   private pick(m: Movie, x: number, y: number): string | null {
     // inside a group: its parts first, then the picked part's own box
     const p = pickedPart(this.engine);
     if (p && this.view && this.engine.isOver(p.group)) {
+      // in a group inside a group, its own parts come before the ones around it
+      const near = ownerGroup(m.tracks, p.part.id), beside = near && near.id !== p.group.id ? partAt(stageMovie(m, cameraMode.on), near, this.engine.frame, this.view, x, y) : null;
+      if (beside) return beside;
       const part = partAt(stageMovie(m, cameraMode.on), p.group, this.engine.frame, this.view, x, y);
       if (part) return part;
       if (inside(this.corners(m, p.view), x, y)) return p.part.id;
