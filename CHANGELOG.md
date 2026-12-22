@@ -2,6 +2,16 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 0.98.1 · 2026-12-21
+
+Three reports from the tester.
+
+- **Boil Start and Boil Stop are easy to find.** They were at the far end of the animation bar, past the edge of most windows. They are now under Line boil in the Style Palette, and always in view beside Done in the animation bar. The one that is lit is the key at the Playhead.
+- **Remove from Stroke** in the Style Palette, beside Remove from Fill, takes a custom style off a line.
+- **Select Styled is now Select Objects with This Style.** It selects everything in the drawing that uses the picked style, and says how many there are.
+- **The Build Panel has a button in the title bar**, beside Layers and Properties. It opens and closes the panel in Dream, in Frames and while the Vector Studio is open. The button at the foot of the tools column shows in Dream too.
+- "Build Panel in Frames" is gone; there is one **Build Panel** command for both.
+
 ## 0.98.0 · 2026-12-21
 
 Line boil on the Timeline, from the tester's two requests.
