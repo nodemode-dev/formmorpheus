@@ -155,7 +155,7 @@ export class VecStudio {
 <button class="fm-vs-btn" type="button" data-act="unkey" title="${t('Removes the point keys of the picked paths at the Playhead')}" aria-label="${t('Remove Point Key')}">${icon('remove', 16)}</button>
 </div><button class="fm-vs-edge is-end" type="button" tabindex="-1" aria-label="${t('More settings')}" hidden>${icon('chevronRight', 14)}</button></div>
 <span class="fm-vs-boil"><button class="fm-vs-txt" type="button" data-act="boilstart" aria-pressed="false" title="${t('Line boil Start key at the Playhead for the selected objects, or for the whole drawing when none is selected: they boil from here with their styles as they are now')}">${t('Boil Start')}</button><button class="fm-vs-txt" type="button" data-act="boilstop" aria-pressed="false" title="${t('Line boil Stop key at the Playhead for the selected objects, or for the whole drawing when none is selected: they stop boiling here')}">${t('Boil Stop')}</button></span>
-<button class="fm-vs-txt" type="button" data-act="look" aria-pressed="false" hidden title="${t('Show the drawing with its Layer FX, opacity, blend mode and mask, as the movie draws it. Its plain picture shows while you draw.')}">${t('Effects')}</button>
+<button class="fm-vs-txt" type="button" data-act="look" aria-pressed="false" hidden title="${t('Show the drawing with its effects, opacity, blend mode and mask. The plain picture shows while you draw.')}">${t('Effects')}</button>
 <button class="fm-vs-btn fm-vs-docktg" type="button" data-act="dock" aria-pressed="true" title="${t('Show or hide the drawing panels')}" aria-label="${t('Drawing panels')}">${icon('panelProps', 16)}</button>
 <button class="fm-vs-done" type="button" data-act="done">${t('Done')}</button>
 </div></div>

@@ -54,12 +54,12 @@ export function installStudios(kit: FeatureKit, vector: VectorKit, paint: PaintV
 
   const has = (): boolean => !!engine.movie;
   commands.add(
-    { id: 'studio-stage', label: 'Stage Studio', keys: ['Alt+Shift+1'], group: 'View', enabled: has, checked: () => now() === 'stage', description: 'Shows the Stage, to place and animate blocks. What was drawn or painted is kept.', run: () => { void go('stage'); } },
-    { id: 'studio-vector', label: 'Vector Studio', keys: ['Alt+Shift+2'], group: 'View', enabled: has, checked: () => now() === 'vector', description: 'Opens the picked Vector drawing with the vector tools over the same Stage and Timeline, or starts a new one.', run: () => { void go('vector'); } },
-    { id: 'studio-raster', label: 'Raster Studio', keys: ['Alt+Shift+3'], group: 'View', enabled: has, checked: () => now() === 'raster', description: 'Opens the picked Drawing or Flipbook to paint on, over the same Timeline. A block that is not pixels is rasterized first, after asking.', run: () => { void go('raster'); } },
+    { id: 'studio-stage', label: 'Stage Studio', keys: ['Alt+Shift+1'], group: 'View', enabled: has, checked: () => now() === 'stage', description: 'Shows the Stage, to place and animate blocks.', run: () => { void go('stage'); } },
+    { id: 'studio-vector', label: 'Vector Studio', keys: ['Alt+Shift+2'], group: 'View', enabled: has, checked: () => now() === 'vector', description: 'Opens the picked Vector drawing with the vector tools, or starts a new one.', run: () => { void go('vector'); } },
+    { id: 'studio-raster', label: 'Raster Studio', keys: ['Alt+Shift+3'], group: 'View', enabled: has, checked: () => now() === 'raster', description: 'Opens the picked Drawing or Flipbook to paint on. Any other block is rasterized first, after asking.', run: () => { void go('raster'); } },
     {
       id: 'rasterize', label: 'Rasterize...', group: 'Edit', enabled: () => canRasterize(picked()), mutates: true,
-      description: 'Turns the picked Vector drawing, text, shape, picture or group into a Drawing, or a Flipbook when it changes over time. Preserve Layer FX keeps its effects live.',
+      description: 'Turns the picked block into pixels: a Drawing, or a Flipbook when it changes over time.',
       run: () => { const c = picked(); if (c) void rasterizeAsk(engine, renderer, c.id); },
     },
   );
