@@ -56,7 +56,7 @@ Fixed in v0.87.1: a Fill (K) inside shapes drawn with the Line tool now reaches 
 
 ## Draw and Paint
 
-Add a **Drawing** and double-click it (or use the Edit pill on the Timeline, or **Raster** in the title bar) to enter the canvas. Enter or Escape finishes.
+Add a **Drawing** and double-click it on the Stage (or choose **Edit Drawing** or **Edit Flipbook** from its layer's right-click menu, use the Edit pill on the Timeline, or press **Raster** in the title bar) to enter the canvas. Enter or Escape finishes.
 
 Since v1.0.5 the Timeline, the Layers panel and Properties stay in use beside it: **Timeline** in the bar gives the canvas the whole window instead, and **Movie** shows or hides the rest of the movie under and over the picture. **Rasterize...** (Content menu, or a block's right-click menu) turns a Vector drawing, text, shape, picture or group into a Drawing or Flipbook; **Preserve Layer FX** keeps its effects live.
 

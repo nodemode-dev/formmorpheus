@@ -312,6 +312,7 @@ export function startApp(): void {
   stage.onEditTextStyle = (id, x, y) => textCard.open({ x, y }, id, 'format');
   const shapePanel = new ShapePanel(engine);
   stage.onEditShape = (id, x, y) => shapePanel.open({ x, y }, id);
+  stage.onEditRaster = (id) => { void paint.open(id); };
   textCard.onImportFont = () => { commands.run('import-font'); };
   // the app-wide Fonts library: installed fonts are registered once, and a movie opened with a missing font is asked about
   void serviceReady().then((up) => { if (up) void loadLibrary(registerFont); });

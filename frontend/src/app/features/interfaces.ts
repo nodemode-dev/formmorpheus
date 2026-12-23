@@ -324,7 +324,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     for (const b of Array.from(shapeBar.querySelectorAll<HTMLButtonElement>('[data-op]'))) {
       const op = b.dataset.op ?? '';
       if (op === 'edit') {
-        setHidden(b, editing || picked?.kind !== 'vector');
+        setHidden(b, editing || !['vector', 'drawing', 'flipbook'].includes(picked?.kind ?? ''));
+        setText(b, t(picked?.kind === 'flipbook' ? 'Edit Flipbook' : 'Edit Drawing'));
         continue;
       }
       const off = !on[op];
@@ -339,7 +340,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     if (!b || b.disabled) return;
     const op = b.dataset.op as ShapeOp | 'edit';
     const picked = pickedOne();
-    if (op === 'edit') { if (picked?.kind === 'vector') vector.editor.open(picked.id, 'select'); return; }
+    if (op === 'edit') { commands.run(picked?.kind === 'flipbook' ? 'frames-edit-flipbook' : 'frames-edit-drawing'); return; }
     if (vector.editor.isOpen) { vector.editor.shapeOp(op); return; }
     if (picked?.kind === 'vector' && op === 'split') { vector.editor.open(picked.id, 'points'); toast(t('In Edit Points, press a point inside a stroke, then Split.'), 'info', { ms: 2400 }); return; }
     if (picked?.kind === 'vector' && op !== 'raise' && op !== 'lower') { vector.editor.opOnAll(picked.id, op); return; }
@@ -608,12 +609,12 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       },
     },
     {
-      id: 'frames-edit-flipbook', label: 'Edit Flipbook', enabled: () => engine.selected[0]?.kind === 'flipbook' && !groupCtx.picked, group: 'Animate',
+      id: 'frames-edit-flipbook', label: 'Edit Flipbook', enabled: () => pickedOne()?.kind === 'flipbook', group: 'Animate',
       run: () => commands.run('enter-content'),
     },
     {
-      id: 'frames-edit-drawing', label: 'Edit Drawing', enabled: () => pickedOne()?.kind === 'vector', group: 'Animate',
-      run: () => { const c = pickedOne(); if (c?.kind === 'vector') vector.editor.open(c.id, 'select'); },
+      id: 'frames-edit-drawing', label: 'Edit Drawing', enabled: () => ['vector', 'drawing'].includes(pickedOne()?.kind ?? ''), group: 'Animate',
+      run: () => { const c = pickedOne(); if (c?.kind === 'vector') vector.editor.open(c.id, 'select'); else if (c?.kind === 'drawing') commands.run('enter-content'); },
     },
     {
       id: 'frames-show-inside', label: 'Show Its Layers', enabled: () => engine.selected[0]?.kind === 'group', checked: () => { const g = engine.selected[0]; return !!g && grid.isTreeOpen(g.id); }, group: 'View',
@@ -971,11 +972,16 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   const libMenu = new PopupMenu(commands, null, true);
   libMenu.setItems(['lib-use', 'lib-rename', '-', 'lib-delete']);
   libMenu.onClose = () => { setTimeout(() => { menuItem = null; }, 0); };
+  /** The menu item that opens the picked drawing in its studio, in a group or not; null when it is not a drawing. */
+  const editItem = (): MenuItem[] | null => {
+    const kind = pickedOne()?.kind;
+    return kind === 'vector' || kind === 'drawing' ? ['frames-edit-drawing', '-'] : kind === 'flipbook' ? ['frames-edit-flipbook', '-'] : null;
+  };
   grid.hooks = {
     layerMenu: (id, x, y, inner) => {
       // what is picked decides the first items: a Flipbook or a Vector drawing opens for editing, a group shows its layers
       const c = engine.selected[0];
-      const head: MenuItem[] = pickedOne()?.kind === 'vector' ? ['frames-edit-drawing', '-'] : groupCtx.picked ? [] : c?.kind === 'flipbook' ? ['frames-edit-flipbook', '-'] : c?.kind === 'group' ? ['frames-show-inside', '-'] : [];
+      const head: MenuItem[] = editItem() ?? (!groupCtx.picked && c?.kind === 'group' ? ['frames-show-inside', '-'] : []);
       // a picked block, or a part picked inside a group, can be split at the Playhead from here (Mod+B); a part has
       // the Sequencer's part items too
       if (groupCtx.picked) head.push('split', 'part-hide', 'part-move-out', 'part-delete', '-');
@@ -1032,7 +1038,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   layers.hooks = {
     layerMenu: (id, x, y, inner) => {
       const c = engine.selected[0];
-      const head: MenuItem[] = pickedOne()?.kind === 'vector' ? ['frames-edit-drawing', '-'] : groupCtx.picked ? [] : c?.kind === 'flipbook' ? ['frames-edit-flipbook', '-'] : [];
+      const head: MenuItem[] = editItem() ?? [];
       if (groupCtx.picked) head.push('split', 'part-hide', 'part-move-out', 'part-delete', '-');
       else if (c) head.push('split', '-');
       // Group and Ungroup make and undo the Timeline's groups of the picked blocks; a folder is the panel's own sorting
