@@ -134,6 +134,7 @@ import { shuttleCommands } from './shuttle-commands';
 import { a11yCommands, installA11y, syncInert } from '../ui/a11y';
 import { chromeCommands } from '../ui/shell-opts';
 import { installPenPlay } from '../ui/pen-play';
+import { installPageMenu } from '../ui/page-menu';
 import { toast } from '../ui/toast';
 import { gestures } from '../ui/gestures';
 import { TrackMenu } from '../ui/track-menu';
@@ -1152,6 +1153,7 @@ export function startApp(): void {
   gestures.install();
   installUndoUi(engine, () => q(root, '.fm-stage-wrap'), (c) => { commands.run(c); });
   installPenPlay();
+  installPageMenu();
 
   const split = q(root, '.fm-split');
   const main = q(root, '.fm-main');
