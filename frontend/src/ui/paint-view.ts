@@ -283,6 +283,8 @@ export class PaintView {
   /** Crop and resize in place, over the canvas; the dialog is the fallback for a very small window. */
   private cropSurface: CropSurface | null = null;
   private fitKey = '';
+  /** The view the last fit gave: while it is untouched, a change of size fits again. */
+  private fitted: { scale: number; ox: number; oy: number; rot: number; bare: boolean } | null = null;
   /** The layers the open document was loaded from (or last saved as), to tell an outside change from our own save. */
   private seenLayers: DrawingLayer[] | null = null;
   private ownRun = false;
@@ -1100,7 +1102,7 @@ export class PaintView {
     const r = this.root.getBoundingClientRect();
     if (!r.width || !r.height) return;
     const dpr = window.devicePixelRatio || 1;
-    const first = this.cssW === 0;
+    const first = this.cssW === 0, dx = (r.width - this.cssW) / 2, dy = (r.height - this.cssH) / 2;
     this.cssW = r.width;
     this.cssH = r.height;
     this.dpr = dpr;
@@ -1110,7 +1112,11 @@ export class PaintView {
     if (this.canvas.width === w && this.canvas.height === h) return;
     this.canvas.width = w;
     this.canvas.height = h;
-    if (first && this.contentId) this.fit();
+    // a panel opened beside it, or the Timeline was dragged: the picture fits again, and one that was zoomed or moved by
+    // hand keeps its size about the same middle
+    const f = this.fitted, v = this.view;
+    if (this.contentId && (first || (f && f.scale === v.scale && f.ox === v.ox && f.oy === v.oy && f.rot === v.rot))) this.fit(f?.bare ?? false);
+    else if (!first) { v.ox += dx; v.oy += dy; }
     this.full = true;
     this.redraw();
   }
@@ -1130,6 +1136,7 @@ export class PaintView {
     this.view.rot = 0;
     this.view.ox = (this.cssW - uw * this.view.scale) / 2 - ux0 * this.view.scale;
     this.view.oy = padTop + (this.cssH - padTop - padBottom - uh * this.view.scale) / 2 - uy0 * this.view.scale;
+    this.fitted = { ...this.view, bare };
     this.full = true;
     this.redraw();
   }
