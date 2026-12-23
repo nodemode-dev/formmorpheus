@@ -2,6 +2,10 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.0.8 · 2026-12-23
+
+- **The browser's right-click menu stays away everywhere** (Back, Refresh, Save as, Print). 1.0.7 still opened it on sliders, checkboxes and colors, on the start picture, and anywhere while text was selected. A right-click in the terminal offers Cut, Copy and Paste again, text fields keep theirs, and FormMorpheus's own right-click menus work as before.
+
 ## 1.0.7 · 2026-12-23
 
 - **Selected Object Styles.** In the Vector Studio, the Style Palette shows the styles on the stroke and fill of the objects you select, above the document's own. Click one to change its settings, such as Line boil.
