@@ -39,6 +39,9 @@ import { Commands, formatKeys, type Command } from '../ui/commands';
 import { ContentMenu } from '../ui/content-menu';
 import { LipsyncDialog } from '../ui/lipsync-dialog';
 import { VoicePanel } from '../ui/voice-panel';
+import { perform } from '../ui/perform-ui';
+import { holdPageWhile, isReloadOrBack } from '../ui/reload-guard';
+import { guardClose } from '../ui/close-guard';
 import { AiVoicePanel } from '../ui/ai-voice-panel';
 import { GeneratePanel } from '../ui/generate-panel';
 import { COMFY_CHANGED, COMFY_SECTION } from '../ui/comfy-settings';
@@ -224,6 +227,9 @@ export function startApp(): void {
   contentMenu.onLipsync = () => lipsyncDialog.show();
   audio.setScrub(loadScrubPref());
   const voicePanel = new VoicePanel(engine, () => audio);
+  const recording = (): boolean => voicePanel.holdsTake || perform.recording;
+  let takeUnwritten = false;
+  const holdsTake = (): boolean => recording() || (takeUnwritten && engine.modified);
   const speakAt = (req: SpeakRequest, frame?: number, signal?: AbortSignal) => speakToTimeline(engine, (file, at) => importFiles([file], { drop: { where: 'timeline', frame: at } }), req, frame, signal);
   const aiVoice = new AiVoicePanel(engine, (req, signal) => speakAt(req, undefined, signal));
   const subtitlesPanel = new SubtitlesPanel(engine, { fonts: () => { const c = fontCatalog(engine.movie); return [...c.bundled, ...c.library, ...c.movie, ...c.system]; } });
@@ -526,7 +532,7 @@ export function startApp(): void {
       if (engine.libraryName === name) {
         const moved = engine.movie !== movie;
         engine.markSaved(saved.name);
-        if (moved) { engine.modified = true; scheduleSave(); }
+        if (moved) { engine.modified = true; scheduleSave(); } else takeUnwritten = false;
       }
       remember(saved.name);
       noteRecentDocument(saved.path);
@@ -582,7 +588,7 @@ export function startApp(): void {
       if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 1500 }); else go();
     }, Math.max(0, wait));
   }
-  engine.on('history', () => { if (engine.modified) scheduleSave(); });
+  engine.on('history', () => { if (recording()) takeUnwritten = true; if (engine.modified) scheduleSave(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && engine.modified && engine.libraryName) void save(false, { quiet: true }); });
 
   /** Puts a movie that has no library name into the library at once (New Movie, a file opened from outside, a recovered movie). */
@@ -1129,7 +1135,7 @@ export function startApp(): void {
     // and so do the studio keys, and every key while the focus is in the Timeline under the picture
     const id = paint.isOpen() && !anyDialogOpen() && !e.defaultPrevented ? commands.forEvent(e)?.id ?? '' : '';
     if (id === 'search' || id.startsWith('studio-')) { e.preventDefault(); commands.run(id); return; }
-    if (anyDialogOpen() || e.defaultPrevented || (paint.isOpen() && !besidePaint(e.target instanceof Element ? e.target : null))) return;
+    if (anyDialogOpen() || (e.defaultPrevented && !(holdsTake() && isReloadOrBack(e))) || (paint.isOpen() && !besidePaint(e.target instanceof Element ? e.target : null))) return;
     if (menubar.isOpen || createMenu.isOpen) {
       if (e.key === 'Escape') { e.preventDefault(); menubar.close(); createMenu.close(); }
       return;
@@ -1237,6 +1243,8 @@ export function startApp(): void {
     void filesOfDrop(e.dataTransfer).then((fs) => importFiles(fs, dropOpts));
   });
   window.addEventListener('beforeunload', (e) => { if (engine.movie && engine.modified && !('__TAURI_INTERNALS__' in window)) e.preventDefault(); });
+  holdPageWhile(holdsTake);
+  guardClose(recording, async () => !holdsTake() || askToKeep());
 
   status.setEngine('Engine: checking');
   const probe = (): void => {

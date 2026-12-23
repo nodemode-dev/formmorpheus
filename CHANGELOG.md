@@ -5,6 +5,7 @@ Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written f
 ## 1.0.8 · 2026-12-23
 
 - **The browser's right-click menu stays away everywhere** (Back, Refresh, Save as, Print). 1.0.7 still opened it on sliders, checkboxes and colors, on the start picture, and anywhere while text was selected. A right-click in the terminal offers Cut, Copy and Paste again, text fields keep theirs, and FormMorpheus's own right-click menus work as before.
+- **Refresh, Back and closing the window no longer end a take unasked.** While Record sound or a Perform take is recording, F5, Ctrl+R, Ctrl+Shift+R, Alt+Left (Cmd+R, Cmd+Shift+R and Cmd+[ on a Mac) and a mouse's Back button no longer reload or leave the page, and closing the window or choosing Quit in the macOS menu asks first. A take that has just ended is written to the movie before the window closes. Commands of FormMorpheus on those keys still work.
 
 ## 1.0.7 · 2026-12-23
 

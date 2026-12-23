@@ -8,6 +8,7 @@ import type { Asset, Movie } from '../engine/types';
 import type { AudioEngine } from '../media/audio';
 import { setMute } from '../media/audio-edit';
 import { Recorder, cut, encodeWav, listInputs, micError, type InputDevice, type Take } from '../media/recorder';
+import { anyDialogOpen } from './dialogs';
 import { el, patchList, q, setClass, setDisabled, setHidden, setStyleVar, setText } from './dom';
 import { enhanceSelect } from './dropdown';
 import { t } from './i18n';
@@ -145,7 +146,7 @@ export class VoicePanel {
     this.stop.addEventListener('click', () => { void this.finish(true); });
     this.cancel.addEventListener('click', () => this.abort());
     window.addEventListener('keydown', (ev) => {
-      if (!this.open || ev.key !== 'Escape' || this.state === 'idle') return;
+      if (!this.open || ev.key !== 'Escape' || this.state === 'idle' || anyDialogOpen()) return;
       ev.preventDefault();
       ev.stopImmediatePropagation();
       this.abort();
@@ -156,6 +157,8 @@ export class VoicePanel {
   }
 
   get recording(): boolean { return this.state === 'counting' || this.state === 'recording'; }
+
+  get holdsTake(): boolean { return this.state !== 'idle'; }
 
   /** Shows the card and asks for the microphone. */
   show(): void {
@@ -341,7 +344,8 @@ export class VoicePanel {
     if (!save || !raw) { this.patch(); return; }
     const take = cut(raw, Math.max(0, from), to);
     if (take.seconds < 0.05) { setText(this.status, t('Nothing was recorded.')); this.patch(); return; }
-    this.place(m, take);
+    this.state = 'saving';
+    try { this.place(m, take); } finally { this.state = 'idle'; }
     this.patch();
   }
 
