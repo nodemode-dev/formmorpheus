@@ -109,4 +109,11 @@
 .fm-grad-stop.is-on::before { border-block-end-color: var(--accent-color); }
 .fm-grad-stop.is-off { opacity: 0.35; }
 .fm-grad-row { display: flex; align-items: center; gap: var(--space-1); }
+/* the Style Palette's Apply to Stroke and Apply to Fill: a whole-width button each, lit where the style is on the selection */
+.cv-xpanel-body .cv-opt-label:empty { display: none; }
+.cv-xpanel-body .cv-opt-label:empty + .cv-seg { flex: 1 1 auto; }
+.cv-xpanel-body .cv-seg > button:only-child { font-size: var(--fs-12); }
+.cv-xpanel-body .cv-seg > button.is-active:only-child { background: var(--accent-color); color: var(--text-on-accent); }
+/* the row of the selection's styles keeps a tile's height when it is empty, so the panel holds still as you select */
+.cv-xpanel-body .cv-tiles-empty { min-height: 36px; }
 
