@@ -2,6 +2,13 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.0.6 · 2026-12-23
+
+- **Double-click a Drawing or Flipbook on the Stage** to open it in the Raster Studio, as a Vector drawing opens in the Vector Studio. It works inside a group too, and from the Vector Studio.
+- **Edit Drawing** is on the Layers panel's right-click menu for a painted Drawing, and Edit Drawing or Edit Flipbook for one inside a group. The bar over the Stage in Frames has the same button.
+- **No empty strip in the Raster Studio.** With the Timeline on, the Build panel starts at the window's edge; the Stage's tools had left their space behind.
+- The picture in the Raster Studio fits again when a panel opens beside it or the Timeline is dragged. If you zoomed or moved it yourself, it keeps its size and stays centered.
+
 ## 1.0.5 · 2026-12-22
 
 One workspace for drawing, painting and animating, and three reports from the tester.
