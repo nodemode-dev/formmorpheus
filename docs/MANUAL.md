@@ -457,7 +457,7 @@ A movie is one timeline with one set of tracks. **Scenes** cut that timeline int
 
 ## Draw and Paint
 
-Add a **Drawing** and open it (double-click it, or use the Edit pill that appears on the Timeline) to enter the canvas, or press **Raster** in the title bar. Press Enter or Escape to finish and return to the Stage.
+Add a **Drawing** and open it to enter the canvas: double-click it on the Stage or its block on the Timeline, choose **Edit Drawing** (**Edit Flipbook** for a Flipbook) from its layer's right-click menu, use the Edit pill that appears on the Timeline, or press **Raster** in the title bar. One inside a group opens the same ways. Press Enter or Escape to finish and return to the Stage.
 
 Two words in the bar set what is round the picture. **Timeline** keeps the Timeline, the Layers panel and Properties in view and in use, or gives the canvas the whole window; drag the line between them for more room. With the Timeline there, moving the Playhead goes to the Flipbook frame under it, and Play plays the movie on the Stage with what you painted, then comes back. **Movie** shows the rest of the movie under and over the picture, at the Playhead. A picture inside a group opens too.
 
