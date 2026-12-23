@@ -2,6 +2,15 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.0.7 · 2026-12-23
+
+- **Selected Object Styles.** In the Vector Studio, the Style Palette shows the styles on the stroke and fill of the objects you select, above the document's own. Click one to change its settings, such as Line boil.
+- **Apply to Stroke and Apply to Fill light up** where the selection has the picked style. Click a lit one to take the style off; the separate Remove buttons are gone. Patterns can now be taken off a fill too, and styles work on a selected group.
+- A pattern given to a fill covered with stamps now replaces the stamps instead of hiding under them.
+- **No more lag with a long Flipbook in the Sequencer.** Playing, scrubbing, right-clicking and switching to the Sequencer are as quick as in Channels, with an empty Flipbook or a drawn one.
+- Zoomed out, a Flipbook's block shows whole drawings along its length instead of thin slices of each.
+- In the desktop app, the web page's own right-click menu (Refresh, Save as, Print) no longer opens over the app's menus. Text fields keep theirs.
+
 ## 1.0.6 · 2026-12-23
 
 - **Double-click a Drawing or Flipbook on the Stage** to open it in the Raster Studio, as a Vector drawing opens in the Vector Studio. It works inside a group too, and from the Vector Studio.
