@@ -9,6 +9,9 @@ type Ctx = CanvasRenderingContext2D;
 /** The paper of a Flipbook cell when the movie is transparent; otherwise the cells sit on the movie's own background. */
 export const FLIP_PAPER = '#ebc9b0';
 
+/** The narrowest Flipbook cell, in pixels, that gets a picture of its own. */
+const MIN_CELL = 16;
+
 /**
  * A Flipbook block: one paper cell per drawing (as long as it is held), each showing its drawing, a white seam between cells.
  * `tile(local)` returns a small picture of the content at a content-local frame, or null while it is not ready.
@@ -18,31 +21,34 @@ export function drawFlipCells(c: Ctx, item: Content, x0: number, y: number, h: n
   c.fillStyle = paper;
   c.fillRect(x0, y, Math.max(0, (item.duration) * ppf), h);
   if (!row || !row.frames.length) return;
+  const last = x0 + item.duration * ppf;
+  const seams: number[] = [];
   let pos = 0, i = 0;
-  const total = row.frames.reduce((n, f) => n + Math.max(1, f.hold), 0);
   // the row repeats while the block is longer than one pass
-  for (let guard = 0; pos < item.duration && guard < 20000; guard++, i = (i + 1) % row.frames.length) {
-    const hold = Math.max(1, row.frames[i].hold);
-    const a = x0 + pos * ppf, b = a + hold * ppf;
-    if (b >= 0 && a <= viewW && total > 0) {
-      const cw = Math.min(b, x0 + item.duration * ppf) - a;
-      const img = tile(pos);
-      if (img && cw > 2) {
-        c.save();
-        c.beginPath();
-        c.rect(a, y, cw, h);
-        c.clip();
-        c.drawImage(img, a, y, tileW, h);
-        c.restore();
-      }
-      if (cw >= 5 && pos > 0) {
-        c.fillStyle = 'rgba(255,255,255,.92)';
-        c.fillRect(Math.round(a) - 0.5, y, 1.5, h);
-      }
-    }
-    pos += hold;
+  for (let guard = 0; pos < item.duration && guard < 20000; guard++) {
+    const at = pos, a = x0 + at * ppf;
     if (a > viewW) break;
+    // cells too narrow to show a drawing share the picture of the first, a whole picture wide
+    const room = Math.max(1, row.frames[i].hold) * ppf < MIN_CELL ? tileW : 0;
+    do {
+      const sx = x0 + pos * ppf, hold = Math.max(1, row.frames[i].hold);
+      if (pos > 0 && sx >= 0 && sx <= viewW && Math.min(sx + hold * ppf, last) - sx >= 5) seams.push(sx);
+      pos += hold;
+      i = (i + 1) % row.frames.length;
+    } while (pos < item.duration && (pos - at) * ppf < room);
+    const b = Math.min(x0 + pos * ppf, last);
+    if (b < 0 || b - a <= 2) continue;
+    const img = tile(at);
+    if (!img) continue;
+    c.save();
+    c.beginPath();
+    c.rect(a, y, b - a, h);
+    c.clip();
+    c.drawImage(img, a, y, tileW, h);
+    c.restore();
   }
+  c.fillStyle = 'rgba(255,255,255,.92)';
+  for (const sx of seams) c.fillRect(Math.round(sx) - 0.5, y, 1.5, h);
 }
 
 /** A Group block: its children as dim bars in the group's own frames, one row per inner track, over a deeper ground. */
