@@ -18,6 +18,7 @@ import { anyDialogOpen } from '../dialogs';
 import { el, q, setClass, setHidden, setText, setValue } from '../dom';
 import { onLanguage, t } from '../i18n';
 import { tf } from '../i18n-fill';
+import { isReloadOrBack } from '../reload-guard';
 import { toast } from '../toast';
 import { VecDock } from '../vector-dock';
 import {
@@ -672,7 +673,7 @@ export class VecStudio {
 
   /** The Studio's keys while it is open, ahead of the app's: the library's tool keys, exactly as in FormPath, and its own. */
   private key(e: KeyboardEvent): void {
-    if (!this.id || e.defaultPrevented || anyDialogOpen()) return;
+    if (!this.id || (e.defaultPrevented && !isReloadOrBack(e)) || anyDialogOpen()) return;
     if (e.key === 'Escape' && document.querySelector('.cv-flyout:not([hidden]), .cv-menu:not([hidden])')) return;
     const target = e.target instanceof Element ? e.target : null;
     if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;

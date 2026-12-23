@@ -78,7 +78,7 @@ export class NativeMenus {
         ...(this.commands.get('settings') ? [await make('settings')] : []),
         await api.PredefinedMenuItem.new({ item: 'Separator' }),
         await api.PredefinedMenuItem.new({ item: 'Hide' }),
-        await api.PredefinedMenuItem.new({ item: 'Quit' }),
+        await api.MenuItem.new({ id: 'app-quit', text: t('Quit FormMorpheus'), accelerator: 'CmdOrCtrl+Q' }),
       ] as never[] }));
       for (const def of this.menus()) {
         const list = typeof def.items === 'function' ? def.items() : def.items;

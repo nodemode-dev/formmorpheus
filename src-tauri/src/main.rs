@@ -7,6 +7,7 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
+mod close_guard;
 #[cfg(target_os = "linux")]
 mod desktop_entry;
 mod engine_start;
@@ -367,12 +368,14 @@ fn main() {
         }))
         .manage(OpenQueue(Mutex::new(Opens::default())))
         .manage(window_state::Memory::default())
+        .manage(close_guard::CloseGuard::default())
         .manage(Backend(Mutex::new(None)));
     #[cfg(target_os = "linux")]
     let app = app.manage(desktop_entry::DesktopEntry::default());
     let app = app
         .on_window_event(|window, event| {
             window_state::track(window, event);
+            close_guard::on_event(window, event);
             if window.label() == "main"
                 && matches!(
                     event,
@@ -398,7 +401,8 @@ fn main() {
             ui_scale::ui_scale_set,
             titlebar::titlebar_get,
             titlebar::titlebar_set,
-            window_store::window_store_set
+            window_store::window_store_set,
+            close_guard::close_guard
         ])
         .on_page_load(|webview, _payload| {
             if webview.label() != "splash" {
@@ -550,6 +554,7 @@ fn main() {
             window_state::flush(handle);
             kill_backend(handle);
         }
+        RunEvent::MenuEvent(event) if event.id() == close_guard::QUIT => close_guard::quit(handle),
         #[cfg(target_os = "macos")]
         RunEvent::Opened { urls } => {
             let paths = urls.iter().filter_map(|url| url.to_file_path().ok()).map(|path| path.to_string_lossy().into_owned()).collect();

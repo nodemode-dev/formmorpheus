@@ -5,7 +5,9 @@ import { applyTheme } from './ui/themes';
 import { keyRequired, keyTaken, loadWindowKey, windowKey } from './io/window-key';
 import { carryOldScale } from './ui/prefs';
 import { bootScale, syncScale } from './ui/ui-scale';
+import { hideBrowserMenu } from './ui/browser-menu';
 
+hideBrowserMenu();
 bootScale();
 if (!carryOldScale()) void syncScale();
 applyTheme();

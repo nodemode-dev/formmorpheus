@@ -7,6 +7,19 @@ Last updated: 2026-11-22 · the release builds for macOS and Linux finish
 
 ---
 
+## v1.0.8 · closing the window asks while a take is recorded
+
+- refers-to: src/close_guard.rs (new, FormWav's with this app's event, and FormCut's ask and quit) :: QUIT, ASK_LIMIT, CloseGuard, close_guard, on_event, quit; src/main.rs :: mod close_guard, manage(CloseGuard), on_window_event, invoke_handler, run (MenuEvent); build.rs :: APP_COMMANDS; capabilities/default.json :: allow-close-guard; ../frontend/src/ui/close-guard.ts
+- kind: decision
+- logged: 2026-12-23
+
+- **Why in the shell:** the close button, Alt F4 and the window manager do not run the page's `beforeunload`. The page arms the guard with "ready" once it listens. A close request is then held, the page hears `formmorpheus://close-requested`, asks while a take is recorded or first writes one that has just ended, and answers "close" or "stay".
+- **It can never trap the window:** a page that did not arm it closes at once, and a second request more than 8 seconds after an unanswered one closes too.
+- **"ask"** brings the window forward: closed from the taskbar while it is minimized, it would otherwise ask where nobody sees it.
+- **Quit on macOS:** the system's Quit item ends the app without a close request, so the page puts an item with the id `app-quit` in its place. `quit` closes the main window, the app's last one, once the page can be asked, and exits at once before that.
+- **The window's place** is still written on the first request, before the guard holds it, and the engine is still stopped on exit.
+- **Not run:** a real window, on any system. `cargo check` passes on Linux.
+
 ## v0.99.0 · the window's own storage is kept on disk
 
 - refers-to: src/window_store.rs (new, FormCel's) :: script, window_store_set; src/main.rs :: build_main, invoke_handler; build.rs :: APP_COMMANDS; capabilities/default.json :: allow-window-store-set
