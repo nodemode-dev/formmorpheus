@@ -178,7 +178,10 @@ export class VecStudio {
     this.stageEl.addEventListener('dblclick', (e) => {
       if (this.lib.hasSelection || (this.lib.tool !== 'selection' && this.lib.tool !== 'direct')) return;
       const id = this.host.blockAt(e), m = this.fm.movie;
-      if (id && id !== this.id && m && findContent(m, id)) this.fm.select([id]);
+      const to = id && id !== this.id && m ? findContent(m, id) : null;
+      if (!id || !to) return;
+      this.fm.select([id]);
+      if (to.kind === 'drawing' || to.kind === 'flipbook') document.dispatchEvent(new CustomEvent('fm:command', { detail: 'studio-raster' }));
     });
     this.stageEl.addEventListener('contextmenu', (ev) => {
       if (this.stage.busy) return;

@@ -1,6 +1,8 @@
 // Stage and Timeline keyboard commands the first builds lacked: nudge, content and second steps, trims, track focus,
 // rename, visibility, flips. Registered by app.ts; each one acts on the engine through ops, never the DOM.
 import type { Engine } from '../engine/engine';
+import { groupCtx } from '../engine/group-ctx';
+import { findContent } from '../engine/transform';
 import { end, locate } from '../engine/model';
 import * as ops from '../engine/ops';
 import * as hideOps from '../engine/hide-ops';
@@ -121,7 +123,12 @@ export function ckCommands(h: CkHooks): Command[] {
     },
     { id: 'open-options', label: 'Content Options', keys: ['O'], enabled: () => has() && sel(), run: () => h.openOptions() },
     { id: 'open-create', label: 'Create Menu', keys: ['A'], enabled: has, run: () => h.openCreate() },
-    { id: 'enter-content', label: 'Edit Content', keys: ['Enter'], enabled: () => engine.selection.content.length === 1, run: () => { const c = engine.selected[0]; if (c) h.edit(c); } },
+    { id: 'enter-content', label: 'Edit Content', keys: ['Enter'], enabled: () => engine.selection.content.length === 1, run: () => {
+      // a drawing picked inside a group is the one to open, not the group
+      const part = engine.movie && groupCtx.picked ? findContent(engine.movie, groupCtx.picked) : null;
+      const c = part && ['vector', 'drawing', 'flipbook'].includes(part.kind) ? part : engine.selected[0];
+      if (c) h.edit(c);
+    } },
   );
   return out;
 }

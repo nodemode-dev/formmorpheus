@@ -188,6 +188,8 @@ export class StageView {
   onEditShape: ((id: string, x: number, y: number) => void) | null = null;
   /** A double-click on a Vector drawing opens it for drawing (app/features/vector.ts). */
   onEditVector: ((id: string) => void) | null = null;
+  /** A double-click on a Drawing or Flipbook opens it to paint on. */
+  onEditRaster: ((id: string) => void) | null = null;
   /** Set by the app: opens the Text style card for an id near a screen point. */
   onEditTextStyle: ((id: string, x: number, y: number) => void) | null = null;
 
@@ -262,12 +264,14 @@ export class StageView {
       const inner = id && groupCtx.picked === id ? findContent(m, id) : null;
       const under = (g: Content): string | null => (this.view && this.engine.mode !== 'perform' ? partAt(stageMovie(m, cameraMode.on), g, this.engine.frame, this.view, lx, ly) : null);
       const part = (inner?.kind === 'group' ? under(inner) : null) ?? (inner && inner.kind !== 'group' ? inner.id : null) ?? (into ? under(into) : null);
-      // a Vector drawing inside the group opens in the Vector Studio at once, not after a second double-click
-      if (part && findContent(m, part)?.kind === 'vector') { this.engine.select([part]); this.onEditVector?.(part); }
+      // a drawing opens in its studio, Vector or Raster; one inside a group at once, not after a second double-click
+      // between the strokes of the picked one, or on it while it is still empty, a press holds it, so this opens it too
+      const open = part ?? id ?? this.onSelected(m, this.engine.selected, lx, ly), kind = open ? findContent(m, open)?.kind : undefined;
+      if (open && kind === 'vector') { this.engine.select([open]); this.onEditVector?.(open); }
+      else if (open && (kind === 'drawing' || kind === 'flipbook')) { this.engine.select([open]); this.onEditRaster?.(open); }
       else if (part) this.engine.select([part]);
       else if (id && c && c.kind === 'text' && c.text) { this.engine.select([id]); this.textStage.start(id); this.textStage.showMenu(e.clientX, e.clientY); }
       else if (id && c && (c.kind === 'shape' || c.kind === 'solid')) { this.engine.select([id]); this.onEditShape?.(id, e.clientX, e.clientY); }
-      else if (id && c && c.kind === 'vector') { this.engine.select([id]); this.onEditVector?.(id); }
     };
     this.root.addEventListener('dblclick', dbl);
     this.bones = new BonesOverlay(this.space, engine, renderer.ink);
