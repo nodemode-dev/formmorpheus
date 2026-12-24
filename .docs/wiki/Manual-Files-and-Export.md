@@ -25,6 +25,7 @@ Import with Ctrl+I, Content, Add (Photo..., Video..., Audio..., File...), or a d
 | Pictures | PNG, JPEG, WebP, AVIF, BMP, TIFF | A picture block |
 | Layered art | PSD, ORA, KRA, `.procreate` | A Drawing with its layers |
 | SVG | SVG | A character with a part per group; or File, SVG as Vector Drawing... |
+| Tahoma2D and OpenToonz projects (v1.1.0) | the project folder, or a `.zip` of it | Each scene becomes a movie in the library: vector levels as Vector drawings, raster levels as Drawings and Flipbooks, with sub-scenes, links, motion, camera and sound. File, Import Tahoma2D or OpenToonz Project... |
 | Animated GIF | GIF | A Flipbook with the GIF's holds |
 | Fonts | TTF, OTF, WOFF, WOFF2 | Ready in the Text card |
 | Actions | `.fmact` | Added to the selected character |

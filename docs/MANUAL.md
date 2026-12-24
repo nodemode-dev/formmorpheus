@@ -50,7 +50,7 @@ The Build panel sits beside the Stage, not over it. The person button in the tit
 - **Scenes**: **My scenes** at the top, with **Save as Scene...** above them, and then the starter scenes. A click on a scene adds its backdrop and props behind everything in the movie. **Background Color...** under the starter scenes sets the Stage's background. See Starter scenes and My scenes.
 - **Props**: 49 ready-made objects to add to the movie, in three styles and eight categories, with a search box. See Props.
 - **Effects**: **Movie FX**, weather, particles and light to lay over the whole movie with a list of the ones already in it, and **Layer FX**, every effect for the picked layer or block. See Scene effects and layer effects.
-- **Create**: the rows of the Create card: Drawing, Flipbook, Text, Track, shapes, pictures, video and sound to import, Record sound, AI Voice and Subtitles. A row is greyed out when its command is.
+- **Create**: the rows of the Create card: Drawing, Vector Drawing, Flipbook, Text, Layer, shapes, pictures, video and sound to import, Record sound, AI Voice and Subtitles. A row is greyed out when its command is.
 - **Camera**: **Camera mode**, which turns the camera frame on the Stage on; **Camera moves**, ready-made moves with a length of 0.5, 1, 2 or 4 seconds; **Transitions**, the group transitions Crossfade, Dip to Color, Wipe and Push, and Remove Transition; and **Depth**, which sets how much each picture track moves with the camera. See Camera.
 
 ### Workspaces
@@ -89,7 +89,7 @@ The switch beside it, or View > Studio, changes what you do to the picture. The 
 | Studio | Key | What you do there |
 | --- | --- | --- |
 | Stage | Alt+Shift+1 | place, move and animate blocks |
-| Vector | Alt+Shift+2 | draw and edit the picked Vector drawing: paths, points, shapes, brushes. With no block picked it opens the top Vector drawing at the Playhead; otherwise it starts a new one |
+| Vector | Alt+Shift+2 | draw and edit the picked Vector drawing: paths, points, shapes, brushes. With no block picked it opens the one on the active layer at the Playhead. When what is picked is not a Vector drawing, a message says so and nothing changes; add one with **Vector Drawing** under Add new. In an empty movie it starts the first one |
 | Raster | Alt+Shift+3 | paint on the picked Drawing or Flipbook. Any other block with a picture is rasterized first, after asking |
 
 - There is nothing to finish first. Pick another Vector drawing in the Layers panel, on the Timeline or with a double-click on the Stage, and the Vector Studio goes on to it; pick a Drawing or Flipbook while painting, and the Raster Studio does the same. Picking any other block takes you to the Stage. What you drew or painted is kept.
@@ -130,7 +130,7 @@ The frame grid is the Timeline of the layers you picked: the active layer, every
 - Click a key to pick it and go to it. Ctrl-click (Cmd-click on a Mac) adds a key to the pick or takes it out. Shift-click picks every key from the last key you clicked to this one, across the channels between, as in a list of files. Drag from any empty spot (an empty part of a channel, a stretch of a layer with no block, or the space below the rows), or with Ctrl held (Cmd on a Mac) from anywhere but a key, to lasso keys across channels: a plain lasso picks what it takes, with Shift it adds to the pick, and with Ctrl or Cmd it flips each key it takes in or out. A block's own row takes all of its keys under the lasso. The lasso leaves the Playhead where it is; a click without a drag moves the Playhead there. Right-click an empty spot while keys are picked for Easing, **Save Action** and Delete Key. The Split button in the bar (Ctrl+B), or Split at Playhead in a block's right-click menu, cuts the picked block in two at the Playhead. Click a channel's name to pick all its keys. Drag any picked key to move them all together in time; a drag stops where a key would leave its block or land on a key that is not picked.
 - **Stretch keys in time.** Hold Alt and drag the first or the last picked key: the pick spreads out or squeezes together about the key at the other end, so the motion plays slower or faster. The keys keep their values and easing and land on whole frames. The drag stops before two keys would meet, before a key would leave its block, and before one would land on a key that is not picked. While you drag, the readout beside the pointer shows the span in frames and the percent of the old span, and a bracket over the frames shows the stretch. One Undo puts the keys back. The same works on the key lanes of the Sequencer, where Shift-click also picks a run of keys across lanes and tracks.
 - The easing buttons in the bar (Linear, Ease in, Ease out, Ease in and out, Hold) set the easing of every picked key and light up when the picked keys share one. Right-click a key for the same easings and Delete Key; Delete removes every picked key.
-- The plus button in the Layers panel adds a layer and the bin button deletes the active one with everything on it (Undo brings it back). Right-click a layer for **Select All Keys on Layer**, **Paste Keys**, Rename, Duplicate, Layer Color, the **Timeline** menu (Show in Timeline, Show Only This Layer in Timeline, Show Key Channels, All Layers in the Timeline), Save Clip, New Layer, New Frame-by-Frame Layer and Delete Layer. Right-click a channel's name for **Select Channel Keys**, Easing, Copy Keys, Paste Keys, Save Action, Hide Channel and Show All Channels. Right-click picked keys for Easing, **Copy Keys**, **Paste Keys**, **Reverse Keys**, Save Action and Delete Key. Pasted keys land at the Playhead on the picked block. When the block under the pointer is a Flipbook the menu starts with **Edit Flipbook**, a Vector drawing with **Edit Drawing**, and a group or character with **Show Its Layers**.
+- The plus button in the Layers panel opens the **Add new** list: Drawing, Vector Drawing, Flipbook, Text or an empty New Layer. What you pick goes on a layer of its own above the active one, or on the active one while it is empty. The bin button deletes the active one with everything on it (Undo brings it back). Right-click a layer for **Select All Keys on Layer**, **Paste Keys**, Rename, Duplicate, Layer Color, the **Timeline** menu (Show in Timeline, Show Only This Layer in Timeline, Show Key Channels, All Layers in the Timeline), Save Clip, New Layer, New Frame-by-Frame Layer and Delete Layer. Right-click a channel's name for **Select Channel Keys**, Easing, Copy Keys, Paste Keys, Save Action, Hide Channel and Show All Channels. Right-click picked keys for Easing, **Copy Keys**, **Paste Keys**, **Reverse Keys**, Save Action and Delete Key. Pasted keys land at the Playhead on the picked block. When the block under the pointer is a Flipbook the menu starts with **Edit Flipbook**, a Vector drawing with **Edit Drawing**, and a group or character with **Show Its Layers**.
 - With a part inside a group picked, in Channels or the Layers panel, the right-click menu starts with **Split at Playhead** (Ctrl+B, Cmd+B on a Mac), **Hide Part**, **Move out of group** and **Delete Part**. Split at Playhead cuts the part's own block in two at the Playhead, at any depth of group; with no part picked, it cuts the picked block. Clicking a group's row or block after one of its parts picks the group again, and its row stays in Channels.
 - **Groups inside groups.** Pick a layer inside a group, Ctrl-click or Shift-click the others beside it, and choose **Group** (Ctrl+G) from the right-click menu. Only the picked layers move into the new group, which stays inside the first one and is moved and keyed on its own: eyes and a mouth that turn together inside a head. The Sequencer does the same with the blocks and layer names of an open group. **Ungroup** takes an inner group apart. On the Stage, a double-click goes one group deeper each time.
 - **Remove Keyframe** (Shift+F6) takes out the key you last clicked in a key channel; with none clicked, every key of the block at the Playhead, and in a Vector drawing or a Flipbook the drawing that starts there (the one before holds over its frames). The block keeps its span.
@@ -972,6 +972,27 @@ Use Import (Ctrl+I) or drop files on the window.
 Video blocks show a filmstrip. Sound shows its waveform. Choose **Separate audio and video** on a video block to split the sound onto its own block. **Volume** is on the block's menu, and a Volume lane lets you key it.
 
 Sound is the clock during playback, so picture and sound stay together. A sound can sit a frame or two behind the Playhead readout because of the speaker delay.
+
+### Tahoma2D and OpenToonz projects
+
+Choose File · **Import Tahoma2D or OpenToonz Project...** and pick the project folder, the one with the `scenes` and `drawings` folders in it, or a `.zip` of it. You can also drop the folder or the `.zip` on the window. A scene file (`.tnz`) on its own does not hold its drawings, so pick the folder.
+
+A list shows the scenes found. Each one you tick becomes a movie in your library, and the scenes of one project go in a stack of their own. The project's own files are only read.
+
+| In the project | Here |
+|---|---|
+| Vector levels (`.pli`) | Vector drawings, one for each drawing of the level, with their lines, line widths and fills. The palette's colors become the drawing's swatches |
+| Smart Raster levels (`.tlv`), pictures and numbered pictures | Drawings and Flipbooks |
+| Columns, their names, visibility and opacity | layers |
+| Sub-scenes | groups |
+| Pegbars and columns linked to others | parent links; a pegbar is a group with nothing in it, which carries its motion |
+| Position, rotation, scale and shear keys, motion paths, depth (Z) | Move keys. A path, a depth or a cycle is written out frame by frame |
+| Camera size and moves | movie size and camera keys |
+| Masks, folders, held cells, stop cells and loops of Tahoma2D | masks, folders and the same timing |
+| Blend and blur effects of a column | blend mode and Blur |
+| Sound columns | sound blocks |
+
+When it is done, the card lists what could not come along: files that are not in the folder, other effects by name, Plastic mesh deformation, and textures or special brushes, which are drawn in their main color. The scene's background color comes in as the movie's; for a see-through one, turn on the transparent background in Movie Settings.
 
 ### Coming from another animation app
 
