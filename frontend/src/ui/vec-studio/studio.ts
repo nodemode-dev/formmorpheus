@@ -27,6 +27,7 @@ import {
 } from '@formai/vector/ui/kit';
 import { followLanguage, movieHistory } from './kit-host';
 import { loadFaces, vicon as icon } from './lib';
+import { PaintPops } from './paint-pop';
 import { studioStylePanel, type BoilKeys } from './style-panel';
 import '../../styles/vec-studio-layout.css';
 
@@ -102,6 +103,7 @@ export class VecStudio {
   private readonly railDock: RailDock;
   private readonly options: OptionsBar;
   private readonly dock: VecDock;
+  private pops: PaintPops | null = null;
   private readonly anim: HTMLElement;
   private readonly picker = new ColorPicker();
   private readonly watchers: Array<() => void> = [];
@@ -285,11 +287,13 @@ export class VecStudio {
     };
     const quick = this.quickActions();
     panel('vs-props', 'Properties', 'panelProps').appendChild(new PropertiesPanel(this.lib, { run: (cmd) => quick[cmd]?.(), has: (cmd) => cmd in quick, document: false }).body);
-    this.root.addEventListener('cv-paint-menu', () => this.dock.reveal('vs-color'));
-    this.root.addEventListener('cv-stroke-menu', () => this.dock.reveal('vs-stroke'));
     panel('vs-color', 'Color', 'paintColor').appendChild(new ColorPanel(this.lib).body);
     let libP: SwatchLibraryPanel | null = null;
-    const libMenu = new SwatchLibraryMenu(this.lib, (l) => { libP?.show(l); this.dock.reveal('vs-swatch-lib'); });
+    const libMenu = new SwatchLibraryMenu(this.lib, (l) => { this.pops?.close(); libP?.show(l); this.dock.reveal('vs-swatch-lib'); });
+    const pops = this.pops = new PaintPops(this.lib, { pick, libraries: (a) => libMenu.openAt(a), info: (ids) => swatchInfo(this.lib, ids) });
+    // on the document: with the dock collapsed the Properties panel sits in the overlay layer, outside the Studio
+    document.addEventListener('cv-paint-menu', (e) => pops.openPaint((e as CustomEvent<{ anchor: HTMLElement }>).detail.anchor));
+    document.addEventListener('cv-stroke-menu', (e) => pops.openStroke((e as CustomEvent<HTMLElement>).detail));
     const swP: SwatchesPanel = new SwatchesPanel(this.lib, pick, (a) => libMenu.openAt(a), () => swatchInfo(this.lib, swP.pickedIds()));
     panel('vs-swatches', 'Swatches', 'swatchGrid').appendChild(swP.body);
     libP = new SwatchLibraryPanel(this.lib, (a) => libMenu.openAt(a));
@@ -468,6 +472,7 @@ export class VecStudio {
     holdBoil(null, 0);
     this.host.skip(null);
     this.skins.clear();
+    this.pops?.close();
     this.dock.closeFly();
     setHidden(this.root, true);
     setHidden(this.side, true);
@@ -674,7 +679,7 @@ export class VecStudio {
   /** The Studio's keys while it is open, ahead of the app's: the library's tool keys, exactly as in FormPath, and its own. */
   private key(e: KeyboardEvent): void {
     if (!this.id || (e.defaultPrevented && !isReloadOrBack(e)) || anyDialogOpen()) return;
-    if (e.key === 'Escape' && document.querySelector('.cv-flyout:not([hidden]), .cv-menu:not([hidden])')) return;
+    if (e.key === 'Escape' && (this.pops?.isOpen || document.querySelector('.cv-flyout:not([hidden]), .cv-menu:not([hidden])'))) return;
     const target = e.target instanceof Element ? e.target : null;
     if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
     if (target?.closest('.cv-timeline, .fm-timeline, .fm-tl, [data-scope="timeline"]')) return;

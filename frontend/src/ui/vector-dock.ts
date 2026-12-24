@@ -7,6 +7,10 @@ import { scrollerBars } from './drag-bar';
 const FOLD_KEY = 'formmorpheus.vecDock.folds';
 const OPEN_KEY = 'formmorpheus.vecDock.open';
 
+/** What opens over a drawing panel: a press there keeps the panel, and Escape closes that first. */
+export const ABOVE = '.cv-menu, .cv-dd-pop, .cv-dialog, .cv-kit-fly, .fm-pop';
+export const openAbove = (): boolean => Array.from(document.querySelectorAll(ABOVE)).some((x) => x.getClientRects().length > 0);
+
 function readFolds(): Record<string, boolean> {
   try { const v = JSON.parse(localStorage.getItem(FOLD_KEY) ?? '{}') as unknown; return v && typeof v === 'object' ? v as Record<string, boolean> : {}; } catch { return {}; }
 }
@@ -88,8 +92,8 @@ export class VecDock {
     if (!this.fly) {
       this.fly = el('<div class="fm-vec-fly cv-kit" role="dialog" hidden></div>');
       (document.getElementById('overlay-root') ?? document.body).appendChild(this.fly);
-      document.addEventListener('pointerdown', (e) => { const n = e.target as Node; if (this.flown && !this.fly?.contains(n) && !this.strip.contains(n) && !(n as Element).closest?.('.cv-menu, .cv-dd-pop, .fm-pop, .cv-dialog, .cv-kit-fly')) this.closeFly(); }, true);
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.flown) { e.stopPropagation(); this.closeFly(); } }, true);
+      document.addEventListener('pointerdown', (e) => { const n = e.target as Node; if (this.flown && !this.fly?.contains(n) && !this.strip.contains(n) && !(n as Element).closest?.(`${ABOVE}, .fm-vec-paint`)) this.closeFly(); }, true);
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.flown && !openAbove()) { e.stopPropagation(); this.closeFly(); } }, true);
     }
     const mark = document.createComment('');
     p.replaceWith(mark);

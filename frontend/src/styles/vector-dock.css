@@ -37,6 +37,14 @@
 .fm-vec-fly .fm-vec-pnl { border: 0; }
 .fm-vec-fly .fm-vec-pnl-head { cursor: default; pointer-events: none; }
 .fm-vec-fly .fm-vec-pnl-chev { display: none; }
+/* the Swatches and Color, and Stroke, cards of the Properties panel (vec-studio/paint-pop.ts) */
+.fm-vec-paint { position: fixed; z-index: var(--z-companion); box-sizing: border-box; width: 272px; max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; padding: var(--space-2); border: 1px solid var(--line-3, var(--border-color)); border-radius: var(--radius-lg); background: var(--glass-solid-bg, var(--surface-1)); box-shadow: var(--shadow-md); pointer-events: auto; }
+.fm-vec-paint[hidden], .fm-vec-paint [hidden] { display: none; }
+.fm-vec-paint-stroke { width: 324px; }
+.fm-vec-paint-head { display: flex; gap: 2px; padding-bottom: var(--space-1); }
+.fm-vec-paint-tab { display: inline-grid; place-items: center; width: 30px; height: 26px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-muted); cursor: pointer; }
+.fm-vec-paint-tab:hover { background: var(--surface-raised); color: var(--text-primary); }
+.fm-vec-paint-tab.is-active { background: var(--accent-soft); color: var(--accent-ink); }
 .fm-stage-wrap.vec-bar .fm-vec-dock { inset-block-start: calc(var(--fm-vec-row-h) * 2); }
 .fm-vec-dock .fm-psize { z-index: var(--z-local-2); }
 .fm-vec-dock-body { position: relative; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: var(--space-1) var(--space-2) var(--space-4); }
