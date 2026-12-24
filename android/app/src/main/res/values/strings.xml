@@ -5,4 +5,7 @@
     <string name="webview_old">FormMorpheus needs a newer Android System WebView. Update it from the Play Store, then open FormMorpheus again.</string>
     <string name="open_failed">FormMorpheus could not read that file. It takes movies (.fmo), pictures, video and sound of up to 1 GB.</string>
     <string name="share_title">Share</string>
+    <string name="saved_as">Saved as %1$s</string>
+    <string name="save_refused">The file could not be saved there.</string>
+    <string name="not_saved">This file was not saved. Please report it.</string>
 </resources>

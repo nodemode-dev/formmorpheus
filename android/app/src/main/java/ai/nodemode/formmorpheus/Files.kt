@@ -2,6 +2,7 @@ package ai.nodemode.formmorpheus
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import java.io.File
 import java.io.FileInputStream
@@ -10,6 +11,7 @@ import java.io.FileOutputStream
 object Files {
     private const val NAME_MAX = 120
     private const val SIZE_CAP = 1L shl 30
+    private const val OUTBOX_KEEP_MS = 24 * 60 * 60 * 1000L
     private val unsafe = Regex("[^A-Za-z0-9 ._()-]")
     private val MOVIE = setOf("fmo")
     private val MEDIA = setOf("png", "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff", "heic", "heif", "svg", "psd", "ora", "kra",
@@ -68,7 +70,29 @@ object Files {
         target
     }.getOrNull()
 
-    fun copyOut(context: Context, file: File, uri: Uri): Boolean = runCatching {
-        context.contentResolver.openOutputStream(uri, "wt")?.use { out -> FileInputStream(file).use { it.copyTo(out) } } != null
-    }.getOrDefault(false)
+    fun copyOut(context: Context, file: File, uri: Uri): Boolean {
+        var opened = false
+        val ok = runCatching {
+            FileInputStream(file).use { input ->
+                context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                    opened = true
+                    input.copyTo(out)
+                } != null
+            }
+        }.getOrDefault(false)
+        // The sheet also lets a person pick a file that was there before: one we never opened goes only when it is empty.
+        if (!ok && (opened || sizeOf(context, uri) == 0L)) runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+        return ok
+    }
+
+    private fun sizeOf(context: Context, uri: Uri): Long? = runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
+        }
+    }.getOrNull()
+
+    fun clearOutbox(context: Context) {
+        val before = System.currentTimeMillis() - OUTBOX_KEEP_MS
+        File(home(context), "Outbox").listFiles().orEmpty().filter { it.lastModified() < before }.forEach { it.deleteRecursively() }
+    }
 }

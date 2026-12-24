@@ -1,6 +1,22 @@
 # android · HASHOUT log
 
-Current build version: v0.81.0
+Current build version: v1.2.0
+
+## 1.2.0 · Saving, kept settings and coming back
+
+- `saver` answers `/refused` when the copy fails (no output stream, or it breaks half way) and removes the unfinished
+  document. The sheet can also name a file that was there before: one that never opened is removed only when empty.
+- The outbox is emptied file by file as each sheet ends. Shared files are read later by the other app, so they go when
+  they are a day old, just before Python starts (`Files.clearOutbox`).
+- The token and path of an open sheet are in `onSaveInstanceState`. A result that comes to a new activity finishes the
+  copy and says so in a toast, since the page that asked is gone.
+- `Engine.windowScript` and `open(address, kept)`: a fresh script of kept settings for every new WebView.
+- `onStart` and `onStop` resume and pause the WebView, `onResume` sends `form-resume`. `pauseTimers` is not used: it
+  would stop the window's own saves. `onPause` does nothing, since a split screen still shows the window.
+- The file picker offers every file when the window asks for an ending. It used to keep only the types, so Import
+  greyed out `.fmo`, `.psd` and fonts, and Import brushes greyed out `.abr` and `.brush`.
+- A download listener says when a file was not saved: a net for a forgotten `<a download>`, not a way out.
+- No permission added.
 
 ## 0.81.0 · The Android shell
 

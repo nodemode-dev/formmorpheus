@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.hardware.input.InputManager
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.view.InputDevice
 import android.view.View
 import android.view.ViewGroup
@@ -37,6 +38,14 @@ import java.io.File
 import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
+    private data class Saving(val token: String, val file: File, val pageGone: Boolean = false)
+
+    private companion object {
+        const val REFUSED = "/refused"
+        const val SAVING_TOKEN = "saving-token"
+        const val SAVING_PATH = "saving-path"
+    }
+
     private lateinit var root: FrameLayout
     private var web: WebView? = null
     private var origin: String? = null
@@ -45,7 +54,7 @@ class MainActivity : AppCompatActivity() {
     private val incoming = mutableListOf<File>()
     private val io = Executors.newSingleThreadExecutor()
     private var choosing: ValueCallback<Array<Uri>>? = null
-    private var saving: Pair<String, File>? = null
+    private var saving: Saving? = null
     private var form = ""
     private var platform: ScriptHandler? = null
     private var asking: String? = null
@@ -76,23 +85,28 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val saver = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val (token, file) = saving ?: return@registerForActivityResult
+        val (token, file, pageGone) = saving ?: return@registerForActivityResult
         saving = null
         val uri = result.data?.data
         if (result.resultCode != RESULT_OK || uri == null) {
+            file.delete()
             done(token, "")
             return@registerForActivityResult
         }
         io.execute {
-            val ok = Files.copyOut(this, file, uri)
-            if (ok) file.delete()
-            val label = if (ok) Files.displayName(this, uri) ?: file.name else ""
-            runOnUiThread { done(token, label) }
+            val ok = Files.copyOut(applicationContext, file, uri)
+            file.delete()
+            val name = if (ok) Files.displayName(applicationContext, uri)?.ifBlank { null } ?: file.name else REFUSED
+            runOnUiThread {
+                if (!pageGone && web != null) done(token, name)
+                else Toast.makeText(applicationContext, if (ok) getString(R.string.saved_as, name) else getString(R.string.save_refused), Toast.LENGTH_LONG).show()
+            }
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        savedInstanceState?.getString(SAVING_PATH)?.let { saving = Saving(savedInstanceState.getString(SAVING_TOKEN).orEmpty(), File(it), pageGone = true) }
         root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -106,15 +120,27 @@ class MainActivity : AppCompatActivity() {
                 if (view != null && view.canGoBack()) view.goBack() else moveTaskToBack(true)
             }
         })
-        take(intent)
+        // a window made again by Android still holds the file it was first opened with
+        if (savedInstanceState == null) take(intent)
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             say(getString(R.string.webview_old))
             return
         }
-        (application as FormmorpheusApp).engine.whenReady { result ->
-            result.onSuccess { open(it) }.onFailure {
+        val engine = (application as FormmorpheusApp).engine
+        engine.whenReady { result ->
+            result.onSuccess { address ->
+                engine.windowScript { kept -> if (!isDestroyed) open(address, kept) }
+            }.onFailure {
                 say(if (it is SecretKeyError) it.message.orEmpty() else getString(R.string.engine_failed, it.message ?: it.javaClass.simpleName))
             }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        saving?.let {
+            outState.putString(SAVING_TOKEN, it.token)
+            outState.putString(SAVING_PATH, it.file.path)
         }
     }
 
@@ -130,11 +156,18 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        web?.onResume()
         (getSystemService(INPUT_SERVICE) as InputManager).registerInputDeviceListener(devices, null)
         reform()
     }
 
+    override fun onResume() {
+        super.onResume()
+        web?.evaluateJavascript("window.dispatchEvent(new CustomEvent('form-resume'));", null)
+    }
+
     override fun onStop() {
+        web?.onPause()
         (getSystemService(INPUT_SERVICE) as InputManager).unregisterInputDeviceListener(devices)
         super.onStop()
     }
@@ -215,7 +248,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun open(address: Engine.Address) {
+    private fun open(address: Engine.Address, kept: String) {
         origin = address.origin
         val view = WebView(this)
         web = view
@@ -235,6 +268,7 @@ class MainActivity : AppCompatActivity() {
             userAgentString = "$userAgentString FormMorpheus-Android/${BuildConfig.VERSION_NAME}"
         }
         WebViewCompat.addDocumentStartJavaScript(view, "window.__FORMMORPHEUS_WINDOW_KEY = ${JSONObject.quote(address.key)};", setOf(address.origin))
+        if (kept.isNotEmpty()) WebViewCompat.addDocumentStartJavaScript(view, kept, setOf(address.origin))
         form = formFactor()
         platform = WebViewCompat.addDocumentStartJavaScript(view, platformScript(), setOf(address.origin))
         view.addJavascriptInterface(Bridge(), "FormmorpheusAndroid")
@@ -272,7 +306,9 @@ class MainActivity : AppCompatActivity() {
             override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 choosing?.onReceiveValue(null)
                 choosing = callback
-                val types = params.acceptTypes.flatMap { it.split(',') }.map { it.trim() }.filter { it.contains('/') }
+                val asked = params.acceptTypes.flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }
+                // Android knows no type for .fmo, .psd or .brush: once an ending is asked for, every file can be picked.
+                val types = if (asked.all { it.contains('/') }) asked else emptyList()
                 val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).apply {
                     type = types.singleOrNull() ?: "*/*"
                     if (types.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
@@ -286,6 +322,10 @@ class MainActivity : AppCompatActivity() {
                     false
                 }
             }
+        }
+        view.setDownloadListener { url, _, _, mime, _ ->
+            Log.w("FormMorpheus", "a download nobody handles: $mime ${url.take(80)}")
+            Toast.makeText(this, R.string.not_saved, Toast.LENGTH_LONG).show()
         }
         root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         view.loadUrl(Uri.parse(address.origin).buildUpon().path("/").build().toString())
@@ -313,22 +353,26 @@ class MainActivity : AppCompatActivity() {
 
     private fun onFile(token: String, path: String, action: (File) -> Unit) = onOurs(token) {
         val file = Files.inside(this, path)
-        if (file == null) done(token, "") else action(file)
+        if (file == null) done(token, REFUSED) else action(file)
     }
 
     inner class Bridge {
         @JavascriptInterface
         fun save(token: String, path: String, name: String, mime: String) = onFile(token, path) { file ->
-            saving?.let { done(it.first, "") }
-            saving = token to file
+            saving?.let {
+                it.file.delete()
+                done(it.token, "")
+            }
+            saving = Saving(token, file)
             val ask = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType(mime.ifBlank { "application/octet-stream" })
+                .setTypeAndNormalize(mime.ifBlank { "application/octet-stream" })
                 .putExtra(Intent.EXTRA_TITLE, name)
             try {
                 saver.launch(ask)
             } catch (_: ActivityNotFoundException) {
                 saving = null
-                done(token, "")
+                file.delete()
+                done(token, REFUSED)
             }
         }
 
@@ -339,8 +383,8 @@ class MainActivity : AppCompatActivity() {
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .putExtra(Intent.EXTRA_TITLE, name)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            runCatching { startActivity(Intent.createChooser(send, getString(R.string.share_title))) }
-            done(token, name)
+            val sent = runCatching { startActivity(Intent.createChooser(send, getString(R.string.share_title))) }.isSuccess
+            done(token, if (sent) name else "")
         }
 
         @JavascriptInterface

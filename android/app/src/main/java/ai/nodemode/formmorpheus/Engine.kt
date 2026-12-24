@@ -41,6 +41,13 @@ class Engine(private val context: Context) {
         }
     }
 
+    fun windowScript(done: (String) -> Unit) {
+        worker.execute {
+            val script = runCatching { Python.getInstance().getModule(MODULE).callAttr("window_script").toString() }.getOrDefault("")
+            main.post { done(script) }
+        }
+    }
+
     fun whenReady(done: (Result<Address>) -> Unit) {
         outcome?.let { done(it); return }
         waiting.add(done)
@@ -50,7 +57,10 @@ class Engine(private val context: Context) {
             val result = runCatching {
                 val key = FormSecretKey.load(context, SECRET_ALIAS)
                 try {
-                    if (!Python.isStarted()) Python.start(AndroidPlatform(context))
+                    if (!Python.isStarted()) {
+                        runCatching { Files.clearOutbox(context) }
+                        Python.start(AndroidPlatform(context))
+                    }
                     val said = Python.getInstance().getModule(MODULE).callAttr("start", context.filesDir.absolutePath, key).toString()
                     val parts = said.split("\n", limit = 2)
                     require(parts.size == 2 && parts[0].startsWith("http://127.0.0.1:")) { "the engine gave no address" }
