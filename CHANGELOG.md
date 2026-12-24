@@ -2,6 +2,11 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.1.2 · 2026-12-24
+
+- **Fill and Stroke in the Vector Studio's Properties panel open a pop-up** with Swatches and Color, over the panel, as in FormPath. With the drawing panels collapsed, a click on them did nothing before. The Stroke label opens the stroke options the same way.
+- Escape closes the pop-up first and keeps the shape selected. In a swatch's dialog, Escape no longer closes the panel behind it.
+
 ## 1.1.1 · 2026-12-23
 
 - **The title bar moves the window again** on Windows and Linux. Drag any empty part of it, the gaps between the buttons included; double-click it to maximize or restore.
