@@ -16,6 +16,8 @@ import { followPick } from './follow-pick';
 
 /** What the Layers panel asks of the window: a layer's right-click menu, and a Library row let go on it. */
 export interface LayersTreeHooks {
+  /** The + button: what kind of layer to add. */
+  addMenu(anchor: HTMLElement): void;
   layerMenu(trackId: string, x: number, y: number, inner: boolean): void;
   /** A folder's right-click menu. */
   folderMenu(folderId: string, x: number, y: number): void;
@@ -65,7 +67,7 @@ export class LayersTree {
 <header class="fm-lt-head"><button class="fm-lt-hb fm-lt-foldall" type="button" aria-expanded="true" title="${t('Collapse Layers')}" aria-label="${t('Collapse Layers')}">${icon('chevronDown', 14)}</button><span class="fm-lt-title">${t('Layers')}</span><span class="fm-lt-gap"></span>
 <button class="fm-lt-hb" type="button" data-run="frames-new-fbf-layer" title="${t('New Frame-by-Frame Layer')}">${icon('paintbrush', 14)}</button>
 <button class="fm-lt-hb" type="button" data-run="folder-new" title="${t('New Folder: the active layer and the picked ones')}">${icon('folder', 14)}</button>
-<button class="fm-lt-hb" type="button" data-run="frames-new-layer" title="${t('New Layer')}">${icon('plus', 15)}</button>
+<button class="fm-lt-hb" type="button" data-add aria-haspopup="menu" title="${t('New Layer')}">${icon('plus', 15)}</button>
 <button class="fm-lt-hb" type="button" data-run="frames-delete-layer" title="${t('Delete Layer')}">${icon('delete', 15)}</button>
 </header>
 <div class="fm-lt-list" role="tree" aria-label="${t('Layers')}"><div class="fm-lt-line" hidden></div></div>
@@ -91,6 +93,8 @@ export class LayersTree {
       try { localStorage.setItem(STORE_H + '.folded', on ? '1' : '0'); } catch { /* not kept */ }
     });
     q(this.root, '.fm-lt-head').addEventListener('click', (e) => {
+      const add = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-add]');
+      if (add) { this.hooks?.addMenu(add); return; }
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-run]');
       if (b && !b.disabled && b.dataset.run) this.run(b.dataset.run);
     });

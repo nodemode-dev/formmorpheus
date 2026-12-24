@@ -41,6 +41,8 @@ export interface ImportDeps {
   openMovie(f: File): Promise<void>;
   /** Adds an action file (`.fmact`) to the selected character. */
   importAction?(f: File): Promise<void>;
+  /** Takes the files over when they are an animation project of another app; false when they are not. */
+  importProject?(files: File[]): Promise<boolean>;
 }
 
 interface Done { file: File; r: ImportResult }
@@ -49,6 +51,7 @@ export function createImporter(d: ImportDeps): { importFiles(files: File[], opts
   const { engine, renderer, video } = d;
 
   async function importFiles(files: File[], opts: ImportOptions = {}): Promise<void> {
+    if (d.importProject && files.some((f) => /\.(tnz|zip)$/i.test(f.name)) && (await d.importProject(files))) return;
     const m = engine.movie;
     if (!m) { toast('Open or create a movie first.'); return; }
     const movie = files.find((f) => /\.fmo$/i.test(f.name));

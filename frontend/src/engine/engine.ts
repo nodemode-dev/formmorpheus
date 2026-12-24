@@ -52,6 +52,8 @@ export class Engine extends Emitter<EngineEvents> {
   mode: Mode = 'compose';
   /** New blocks start with a short span (10, 5 or 1 frames) instead of running to the movie's end: the Frames interface. */
   finiteSpans = false;
+  /** While set, a new block takes a layer of its own above the active one, even where it would fit on that one. */
+  ownLayer = false;
   playing = false;
   libraryName: string | null = null;
   modified = false;
@@ -447,7 +449,7 @@ export class Engine extends Emitter<EngineEvents> {
     // a new Flipbook runs two seconds (less where the movie ends) and takes the next of the seven highlight colors, so lanes read at a glance;
     // with finite spans (the Frames interface) a new block runs 10, 5 or 1 frames, as the room on its layer allows
     const finite = this.finiteSpans && kind !== 'audio' && kind !== 'video';
-    const length = finite ? firstSpan(m, m.tracks[trackAt], start)
+    const length = finite ? firstSpan(m, this.ownLayer ? undefined : m.tracks[trackAt], start)
       : kind === 'flipbook' ? Math.max(1, Math.min(m.duration - start, Math.round(m.fps) * 2)) : Math.max(1, m.duration - start);
     const flip = kind === 'flipbook' && !extra.flip ? [flipTrack('Track 1', length)] : undefined;
     const palette = HIGHLIGHTS.filter((h) => h !== 'none');
@@ -464,8 +466,9 @@ export class Engine extends Emitter<EngineEvents> {
       return ok2 ? inGroup.id : null;
     }
     const ok = this.run(`Add ${item.name}`, (mv) => {
-      // in the Frames interface a clip starts on the picked layer when it fits there
-      const placed = ops.placeContent(mv, finite ? this.selection.track ?? null : null, item, trackAt);
+      // an empty picked layer takes the new block; in the Frames interface any picked layer does when it fits there
+      const onto = !this.ownLayer && (finite || !mv.tracks[trackAt]?.content.length && !mv.tracks[trackAt]?.locked) ? this.selection.track ?? null : null;
+      const placed = ops.placeContent(mv, onto, item, trackAt);
       return { movie: placed.movie, select: [item.id] };
     });
     return ok ? item.id : null;

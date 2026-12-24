@@ -495,4 +495,16 @@
 .cv-scrim-tpreset .cv-field.cv-check { grid-template-columns: auto auto; justify-content: start; white-space: nowrap; }
 .cv-scrim-size .cv-field.cv-field { grid-template-columns: 156px minmax(0, 1fr); }
 .cv-scrim-lstyle .cv-dialog-note { margin: 0; padding-top: var(--space-2); color: var(--text-muted); font-size: var(--fs-12); line-height: 1.5; }
+/* the Tahoma2D or OpenToonz project card (ui/toonz-dialog.ts) */
+.fm-tz [hidden] { display: none; }
+.fm-tz .cv-note { font-size: var(--fs-12); line-height: 1.5; }
+.fm-tz-list { max-height: min(48vh, 420px); overflow-y: auto; border: 1px solid var(--line-3); border-radius: var(--radius-md); padding: var(--space-1) var(--space-3); }
+.fm-tz-row { display: flex; align-items: center; gap: var(--space-2); min-height: var(--ctl-md); font-size: var(--fs-12); overflow-wrap: anywhere; cursor: pointer; }
+.fm-tz-row input { flex: none; margin: 0; accent-color: var(--accent-color); }
+.fm-tz-line { padding: var(--space-2) 0; font-size: var(--fs-12); line-height: 1.5; user-select: text; -webkit-user-select: text; }
+.fm-tz-line b { font-weight: 600; }
+.fm-tz-line ul { margin: var(--space-1) 0 0; padding-inline-start: var(--space-4); color: var(--text-secondary); overflow-wrap: anywhere; }
+.fm-tz-bar { height: 6px; border-radius: 3px; background: var(--surface-1); overflow: hidden; }
+.fm-tz-bar span { display: block; height: 100%; background: var(--accent-color); transform: scaleX(0); transform-origin: left; transition: transform var(--dur-fast) linear; }
+[dir='rtl'] .fm-tz-bar span { transform-origin: right; }
 .cv-meta-value { display: block; min-height: var(--ctl-md); line-height: var(--ctl-md); overflow: hidden; color: var(--text-primary); text-overflow: ellipsis; white-space: nowrap; user-select: text; -webkit-user-select: text; }

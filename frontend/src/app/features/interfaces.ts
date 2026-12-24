@@ -27,6 +27,7 @@ import { insertFrame, splitFrame } from '../../engine/flip-ops';
 import { srcFrame } from '../../engine/retime';
 import { FrameGrid, hiddenLanes, setLaneHidden } from '../../ui/frames-grid';
 import { FramesDock, type DockSymbols } from '../../ui/frames-dock';
+import { AddNewMenu } from '../../ui/add-new';
 import { LayersTree } from '../../ui/layers-tree';
 import { installFolders } from './folders';
 import { installSchematic } from './schematic';
@@ -1035,7 +1036,13 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     readOnly: () => main.classList.contains('is-sch'),
     vectorObjects: (id) => { engine.select([id]); commands.run('vector-objects'); },
   };
+  // what the Layers panel adds is a layer of its own above the active one, unless that one is empty and waiting for it
+  const addNew = new AddNewMenu(commands, { 'add-track': 'frames-new-layer' }, (id) => {
+    engine.ownLayer = !!engine.movie?.tracks.find((x) => x.id === engine.selection.track)?.content.length;
+    try { commands.run(id); } finally { engine.ownLayer = false; }
+  });
   layers.hooks = {
+    addMenu: (anchor) => addNew.toggle(anchor),
     layerMenu: (id, x, y, inner) => {
       const c = engine.selected[0];
       const head: MenuItem[] = editItem() ?? [];
