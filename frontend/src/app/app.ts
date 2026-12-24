@@ -329,7 +329,9 @@ export function startApp(): void {
     renderer,
     audio: () => audio,
     commitOpen: () => (paint.isOpen() ? paint.done(true) : Promise.resolve()),
-    saveOutput: async (blob, name) => { try { await api.writeOutput(name, blob); home.sync(); } catch { /* the download already happened; the Exports list is the engine's */ } },
+    // on the desktop the download already happened, and the Exports list is the engine's; where a save sheet can be
+    // cancelled the copy in Exports may be the only one, so a failure is told
+    saveOutput: async (blob, name) => { try { await api.writeOutput(name, blob); home.sync(); } catch (e) { if (platform.kind === 'ipad' || onAndroid()) throw e; } },
     exportFmo: (withHistory) => { void exportFile(withHistory); },
   });
   // the Movie settings Share tab: one-click exports with the default settings
@@ -630,7 +632,7 @@ export function startApp(): void {
     if (!m) return;
     const poster = stage ? await stage.snapshot(480) : null;
     const blob = await packMovie(m, engine.history.past, engine.history.recovery, engine.assets, poster, withHistory);
-    platform.files.download(blob, `${m.name}.fmo`);
+    await platform.files.download(blob, `${m.name}.fmo`);
   }
 
   // the interval is only a safety net now: steps already write the movie (see scheduleSave)
@@ -679,10 +681,11 @@ export function startApp(): void {
       const out = what === 'movie' ? await movieToFormvfx(m, blobOf)
         : what === 'drawing' || (drawing && drawing.kind === 'drawing') ? await drawingToFormvis(m, drawing as Content, blobOf)
         : await frameToFormvis(m, engine.frame, renderer);
-      platform.files.download(out.blob, out.name);
-      if (what === 'movie') toast(`${out.name}: ${out.note ?? ''} Unzip it and open the .fvxproj in formvfx.`);
-      else if (drawing && drawing.kind === 'drawing') toast(`${out.name} saved. Edit it in formvis, save it, then drop the file here to bring the layers back.`);
-      else toast(`${out.name}: ${out.note ?? ''}`);
+      const at = await platform.files.download(out.blob, out.name);
+      if (!at) return;
+      if (what === 'movie') toast(`${at}: ${out.note ?? ''} Unzip it and open the .fvxproj in formvfx.`);
+      else if (drawing && drawing.kind === 'drawing') toast(`${at} saved. Edit it in formvis, save it, then drop the file here to bring the layers back.`);
+      else toast(`${at}: ${out.note ?? ''}`);
     } catch (e) {
       toast(e instanceof Error ? e.message : 'The export failed.', 'error');
     } finally {
@@ -717,8 +720,9 @@ export function startApp(): void {
           toast(`${saved(path)}${note} ${why}`);
           return;
         }
-      } else platform.files.download(out.blob, out.name);
-      toast(`${saved(out.name)}${note}`);
+      }
+      const at = dest === 'unavailable' ? await platform.files.download(out.blob, out.name) : out.name;
+      if (at) toast(`${saved(at)}${note}`);
     } catch (e) {
       toast(e instanceof Error ? e.message : t('The export failed.'), 'error');
     } finally {

@@ -31,6 +31,10 @@ export async function pickDestination(): Promise<Dest | null | 'unavailable'> {
   } catch { return 'unavailable'; }
 }
 
+/** What an export says when no file left the app: the save sheet was closed, or the place refused the file. */
+export const notSaved = (name: string, kept: boolean): string =>
+  (kept ? t('Not saved to a file. {name} is kept in Exports.').replace('{name}', name) : t('Not saved.'));
+
 const bad = /[\\/:*?"<>|\u0000-\u001f]/g;
 const clean = (s: string): string => s.replace(bad, '-').replace(/^\.+/, '') || 'export';
 

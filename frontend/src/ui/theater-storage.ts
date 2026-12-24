@@ -138,8 +138,9 @@ export async function copyMoviesToFolder(names: string[]): Promise<void> {
   if (!names.length) return;
   try {
     if (!('__TAURI_INTERNALS__' in window)) {
-      for (const n of names) downloadBlob(await api.readMovie(n), `${n}.fmo`);
-      toast(names.length === 1 ? 'Movie file downloaded.' : `${names.length} movie files downloaded.`);
+      let out = 0;
+      for (const n of names) if (await downloadBlob(await api.readMovie(n), `${n}.fmo`)) out++;
+      if (out) toast(out === 1 ? 'Movie file downloaded.' : `${out} movie files downloaded.`);
       return;
     }
     const dir = await pickFolder();

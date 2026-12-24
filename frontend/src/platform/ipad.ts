@@ -69,13 +69,15 @@ export function createIpad(info: PlatformInfo): Platform {
     return out;
   }
 
-  const save = async (blob: Blob, name: string): Promise<void> => {
+  const save = async (blob: Blob, name: string): Promise<string> => {
     // without a shell (a plain browser tab on the iPad) the download stands
-    if (!bridge.available) { anchorDownload(blob, name); return; }
+    if (!bridge.available) { anchorDownload(blob, name); return name; }
     const id = uid();
     const done = bridge.once('fileSaved', (p) => p.id === id, PICK_WAIT_MS);
-    if (!(await sendBlob('saveFile', blob, name, {}, id))) { anchorDownload(blob, name); return; }
-    await done;
+    if (!(await sendBlob('saveFile', blob, name, {}, id))) { anchorDownload(blob, name); return name; }
+    const said = await done;
+    if (said?.ok !== true) return '';
+    return typeof said.name === 'string' && said.name ? said.name : name;
   };
 
   let lastTap = 0;
@@ -92,8 +94,7 @@ export function createIpad(info: PlatformInfo): Platform {
     bridge,
     files: {
       pick: (opts = {}) => (USE_NATIVE_PICKER ? pickNative(opts) : pickWithInput(opts)),
-      download(blob, name) { void save(blob, name); },
-      save,
+      download: save,
     },
     share: {
       native: true,

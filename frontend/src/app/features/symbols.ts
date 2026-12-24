@@ -91,9 +91,8 @@ export function installSymbols(kit: FeatureKit): SymbolsKit {
       if (b) blobs.set(id, b);
     }
     const blob = await packMovie({ ...shell, assets }, [], [], blobs, null, false);
-    const name = `${def.name || 'Symbol'}.fmsym`;
-    platform.files.download(blob, name);
-    toast(t('{file} saved.').replace('{file}', name), 'info', { ms: 2000 });
+    const name = await platform.files.download(blob, `${def.name || 'Symbol'}.fmsym`);
+    if (name) toast(t('{file} saved.').replace('{file}', name), 'info', { ms: 2000 });
   };
   picker.addEventListener('change', () => {
     const file = picker.files?.[0];

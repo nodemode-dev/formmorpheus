@@ -629,8 +629,7 @@ export class BrushPanel {
   }
 
   private saveFile(name: string, bytes: Uint8Array): void {
-    downloadBlob(new Blob([bytes.slice()], { type: 'application/zip' }), name);
-    this.note(`${t('Exported')} ${name}`);
+    void downloadBlob(new Blob([bytes.slice()], { type: 'application/zip' }), name).then((at) => { if (at) this.note(`${t('Exported')} ${at}`); });
   }
 
   private newSet(): void {

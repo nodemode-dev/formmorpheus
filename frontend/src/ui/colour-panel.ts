@@ -951,7 +951,7 @@ export class ColourPanel {
           const cols = p.colors.filter((c): c is RGB => !!c);
           if (!cols.length) { toast('This palette has no colors to export.', 'error'); return; }
           const bytes = exportPalette({ name: p.name, colors: cols }, f);
-          downloadBlob(new Blob([bytes.slice().buffer as ArrayBuffer], { type: 'application/octet-stream' }), `${p.name.replace(/[\\/:*?"<>|]/g, '_') || 'Palette'}.${FORMAT_EXT[f]}`);
+          void downloadBlob(new Blob([bytes.slice().buffer as ArrayBuffer], { type: 'application/octet-stream' }), `${p.name.replace(/[\\/:*?"<>|]/g, '_') || 'Palette'}.${FORMAT_EXT[f]}`);
           return;
         }
         mode = act === 'image' ? 'image' : 'import';

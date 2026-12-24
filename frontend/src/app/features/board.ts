@@ -197,9 +197,8 @@ export function installBoard(kit: FeatureKit): BoardView {
         const m = engine.movie;
         if (!m) return;
         const blob = await contactSheet(m, engine.assets);
-        const name = `${m.name || 'Board'} board.png`;
-        platform.files.download(blob, name);
-        toast(t('{file} saved.').replace('{file}', name), 'info', { ms: 2000 });
+        const name = await platform.files.download(blob, `${m.name || 'Board'} board.png`);
+        if (name) toast(t('{file} saved.').replace('{file}', name), 'info', { ms: 2000 });
       },
     },
   );

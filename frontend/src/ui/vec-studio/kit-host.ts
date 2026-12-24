@@ -66,7 +66,7 @@ function installStudioKit(): void {
     },
     enhanceSelect: (select, opts) => { enhanceSelect(select, { search: opts.search }); },
     notify: (text, kind) => toast(text, kind === 'error' ? 'error' : 'info', { ms: 2400 }),
-    save: (blob, name) => downloadBlob(blob, name),
+    save: async (blob, name) => { await downloadBlob(blob, name); },
     commands: { undo: () => movieHistory.undo(), redo: () => movieHistory.redo() },
   });
 }

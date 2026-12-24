@@ -6,8 +6,7 @@ import type { Platform, PlatformInfo } from './types';
 export function createDesktop(info: PlatformInfo): Platform {
   const files: Platform['files'] = {
     pick: pickWithInput,
-    download: anchorDownload,
-    async save(blob, name) { anchorDownload(blob, name); },
+    async download(blob, name) { anchorDownload(blob, name); return name; },
   };
   return {
     kind: 'desktop',

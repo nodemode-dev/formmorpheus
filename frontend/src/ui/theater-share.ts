@@ -101,7 +101,7 @@ class ShareDialog extends Dialog {
     const blob = reduced ? this.small : this.full;
     if (!blob) return;
     this.close();
-    downloadBlob(blob, `${this.name}.fmo`);
+    await downloadBlob(blob, `${this.name}.fmo`);
   }
 }
 

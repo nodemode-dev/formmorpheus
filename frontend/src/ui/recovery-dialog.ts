@@ -37,7 +37,7 @@ export class RecoveryDialog extends Dialog {
     if (!p) return;
     try {
       const blob = await packMovie({ ...p.movie, id: `m${Date.now().toString(36)}` }, [], [], this.engine.assets, null, false);
-      downloadBlob(blob, `${(p.movie.name || 'Movie').replace(/[\\/:*?"<>|]+/g, ' ').trim()} recovery ${new Date(p.time).toISOString().slice(0, 16).replace(/[T:]/g, '-')}.fmo`);
+      await downloadBlob(blob, `${(p.movie.name || 'Movie').replace(/[\\/:*?"<>|]+/g, ' ').trim()} recovery ${new Date(p.time).toISOString().slice(0, 16).replace(/[T:]/g, '-')}.fmo`);
     } catch (err) {
       toast(err instanceof Error ? err.message : t('The recovery point could not be shared.'), 'error');
     }

@@ -602,7 +602,7 @@ export class SubtitlesPanel {
     const lines: TimedLine[] = cues.map((c) => ({ start: c.start / m.fps, end: c.end / m.fps, text: c.text }));
     const blob = new Blob([writeSubtitles(lines, format)], { type: format === 'vtt' ? 'text/vtt' : 'application/x-subrip' });
     const base = (m.name || t('Subtitles')).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'subtitles';
-    downloadBlob(blob, `${base}.${format}`);
+    void downloadBlob(blob, `${base}.${format}`);
   }
 
   // ---- patching ----

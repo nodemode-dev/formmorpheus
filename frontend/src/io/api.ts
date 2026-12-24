@@ -184,9 +184,9 @@ function exportName(path: string): string | null {
   return rest && !/[\\/]/.test(rest) ? rest : null;
 }
 
-/** Hands a file to the person: the browser's download on the desktop (platform/desktop.ts), the system export sheet on iPad. */
-export function downloadBlob(blob: Blob, name: string): void {
-  platform.files.download(blob, name);
+/** Hands a file to the person (platform/types.ts, FilesAdapter.download): the name it was saved under, or '' when it was not saved. */
+export function downloadBlob(blob: Blob, name: string): Promise<string> {
+  return platform.files.download(blob, name);
 }
 
 // The browser folder exports go to (Export, Save to). A folder handle cannot go in localStorage, so it is kept in IndexedDB;
@@ -258,6 +258,6 @@ export async function openOutput(path: string): Promise<boolean> {
   const name = exportName(path);
   if (!name) return false;
   const blob = await api.readPath(path);
-  if (blob) downloadBlob(blob, name);
+  if (blob) void downloadBlob(blob, name);
   return !!blob;
 }

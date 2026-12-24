@@ -46,13 +46,36 @@ async function toOutbox(blob: Blob, name: string): Promise<string> {
   return ((await res.json()) as { path: string }).path;
 }
 
-/** Hands a finished file to Android: its save sheet, or Send. Resolves with the name it was saved as ('' when cancelled). */
-export async function handOver(blob: Blob, name: string, how: 'save' | 'share'): Promise<string> {
+/** The shell's answer when the place the person picked refused the file; no file name holds a slash. */
+const REFUSED = '/refused';
+
+async function sayRefused(why = ''): Promise<void> {
+  const [{ toast }, { t }] = await Promise.all([import('../ui/toast'), import('../ui/i18n')]);
+  toast([t('The file could not be saved there.'), why].filter(Boolean).join(' '), 'error');
+}
+
+let turn: Promise<unknown> = Promise.resolve();
+
+/** Hands a finished file to Android: its save sheet, or Send. Resolves with the name it was saved as, once it is there;
+ *  '' when the person cancelled, or when it failed and that has been said. One sheet at a time: a second file waits. */
+export function handOver(blob: Blob, name: string, how: 'save' | 'share'): Promise<string> {
   const b = androidBridge();
-  if (!b) { anchorDownload(blob, name); return name; }
-  const path = await toOutbox(blob, name);
-  const mime = blob.type || 'application/octet-stream';
-  return askShell((t) => (how === 'save' ? b.save(t, path, name, mime) : b.share(t, path, name, mime)));
+  if (!b) { anchorDownload(blob, name); return Promise.resolve(name); }
+  const one = async (): Promise<string> => {
+    try {
+      const path = await toOutbox(blob, name);
+      const mime = blob.type || 'application/octet-stream';
+      const said = await askShell((t) => (how === 'save' ? b.save(t, path, name, mime) : b.share(t, path, name, mime)));
+      if (said !== REFUSED) return said;
+      await sayRefused();
+    } catch (e) {
+      await sayRefused(e instanceof Error ? e.message : '');
+    }
+    return '';
+  };
+  const mine = turn.then(one);
+  turn = mine;
+  return mine;
 }
 
 export function createAndroid(info: PlatformInfo): Platform {
@@ -61,8 +84,7 @@ export function createAndroid(info: PlatformInfo): Platform {
     ...desktop,
     files: {
       pick: desktop.files.pick,
-      download(blob, name) { void handOver(blob, name, 'save'); },
-      async save(blob, name) { await handOver(blob, name, 'save'); },
+      download: (blob, name) => handOver(blob, name, 'save'),
     },
     share: {
       native: true,

@@ -100,16 +100,15 @@ export function installVector(kit: FeatureKit): VectorKit {
     {
       id: 'vector-export-svg', label: 'Drawing as SVG...', enabled: () => !!target(), group: 'File',
       description: 'Saves the drawing of the picked Vector drawing under the Playhead as an SVG file of the movie\'s size.',
-      run: () => {
+      run: async () => {
         const c = target(), m = engine.movie;
         if (!c || !c.vec || !m) return;
         const i = drawingIndexAt(m, c.id, engine.frame), doc = docForFrame(m, c.id, engine.frame);
         if (i < 0 || !doc) return;
         // brush strokes and styled lines lowered to plain paths and groups first, so the file holds every one of them
         const blob = new Blob([docSvg(lowerDoc(doc), { width: m.width, height: m.height })], { type: 'image/svg+xml' });
-        const name = `${c.name || 'Drawing'} ${i + 1}.svg`;
-        platform.files.download(blob, name);
-        toast(t('{file} saved.').replace('{file}', name), 'info', { ms: 2000 });
+        const name = await platform.files.download(blob, `${c.name || 'Drawing'} ${i + 1}.svg`);
+        if (name) toast(t('{file} saved.').replace('{file}', name), 'info', { ms: 2000 });
       },
     },
   );
