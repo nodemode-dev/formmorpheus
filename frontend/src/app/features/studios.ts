@@ -23,24 +23,27 @@ export function installStudios(kit: FeatureKit, vector: VectorKit, paint: PaintV
     if (!m) return null;
     return groupCtx.picked ? findContent(m, groupCtx.picked) : engine.selected.length === 1 ? engine.selected[0] : null;
   };
-  /** The top block of these kinds under the Playhead, for a switch with nothing picked. */
-  const topOf = (kinds: string[]): Content | null => {
-    const here = (tr: Track): Content | undefined => (tr.hidden ? undefined : tr.content.find((c) => engine.frame >= c.start && engine.frame < c.start + c.duration));
-    return engine.movie?.tracks.map(here).find((c) => !!c && kinds.includes(c.kind)) ?? null;
+  /** With no block picked, what the active layer shows at the Playhead: the switch never goes to another layer by itself. */
+  const onLayer = (): Content | null => {
+    const tr: Track | undefined = engine.movie?.tracks.find((x) => x.id === engine.selection.track);
+    return tr?.content.find((c) => engine.frame >= c.start && engine.frame < c.start + c.duration) ?? null;
   };
+  const refuse = (text: string): void => { toast(t(text), 'info', { ms: 3200 }); };
   const now = (): Studio => (paint.isOpen() ? 'raster' : vector.editor.isOpen ? 'vector' : 'stage');
 
   const go = async (to: Studio): Promise<void> => {
     if (!engine.movie || to === now()) return;
-    const c = picked();
+    // a movie with nothing in it yet starts its first drawing; otherwise a studio opens what is there or says why not
+    const c = picked() ?? onLayer(), blank = !engine.movie.tracks.some((x) => x.content.length);
+    if (to === 'vector' && c?.kind !== 'vector' && !blank) { refuse('This is not a Vector Drawing. Pick one, or add one from Add new.'); return; }
+    if (to === 'raster' && !c && !blank) { refuse('This layer has no picture to paint on here. Pick a drawing, or add one from Add new.'); return; }
     if (paint.isOpen()) { await paint.settled(); await paint.done(); }
     if (to === 'stage') { vector.editor.close(); return; }
     if (to === 'vector') {
-      const d = c?.kind === 'vector' ? c : c ? null : topOf(['vector']);
-      if (d) vector.editor.open(d.id); else commands.run('add-vector');
+      if (c) vector.editor.open(c.id); else commands.run('add-vector');
       return;
     }
-    let d = c ?? topOf(['drawing', 'flipbook']);
+    let d = c;
     if (d && d.kind !== 'drawing' && d.kind !== 'flipbook') {
       if (!canRasterize(d)) { toast(t('This block has no picture to paint on. Pick a drawing, or a block with one.'), 'info', { ms: 2800 }); return; }
       const id = d.id;
