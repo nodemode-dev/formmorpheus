@@ -9,7 +9,7 @@ import { updateAny } from '../../engine/group-inner-ops';
 import { setLayerHidden, setLayerLocked } from '../../engine/layer-ops';
 import { isBoilLane } from '../../engine/keys';
 import type { Content } from '../../engine/types';
-import { blockLocal } from '../../engine/formvector-adapter';
+import { blockLocal, nearestShown } from '../../engine/formvector-adapter';
 import { holdBoil } from '../../engine/vector-render';
 import { usesOf } from '../../engine/vector-boil';
 import type { View } from '../../engine/render';
@@ -104,6 +104,8 @@ export class VecStudio {
   private readonly options: OptionsBar;
   private readonly dock: VecDock;
   private pops: PaintPops | null = null;
+  /** Whether the Playhead was outside the open block at the last look. */
+  private gone = false;
   private readonly anim: HTMLElement;
   private readonly picker = new ColorPicker();
   private readonly watchers: Array<() => void> = [];
@@ -226,6 +228,7 @@ export class VecStudio {
     window.addEventListener('keyup', (e) => { if (e.code === 'Space') this.stage.setSpace(false); if (e.key.toLowerCase() === 'q') this.stopFlip(); });
     window.addEventListener('blur', () => { this.stage.setSpace(false); this.stopFlip(); });
     for (const ev of ['movie', 'projects'] as const) fm.on(ev, () => this.follow());
+    for (const ev of ['time', 'playing'] as const) fm.on(ev, () => this.hold());
     fm.on('selection', () => this.goTo());
     for (const ev of ['movie', 'time', 'selection', 'projects', 'playing'] as const) fm.on(ev, () => this.sync());
     for (const k of ['tool', 'selection', 'doc'] as const) this.lib.on(k, () => this.changed());
@@ -378,22 +381,37 @@ export class VecStudio {
     return m && this.id ? heldBack(m, this.id) : null;
   }
 
-  /** Hidden or locked in the Layers panel, the drawing stays open, in a group or not: it leaves the Stage or cannot be
-   *  changed, and the note over the Stage says why and undoes it. */
+  /** With the Playhead before or after the open drawing's block: the nearest frame that shows it. */
+  private away(): number | null {
+    const m = this.fm.movie;
+    return m && this.id ? nearestShown(m, this.id, this.fm.frame) : null;
+  }
+
+  /** Hidden or locked in the Layers panel, or with the Playhead outside its block, the drawing stays open, in a group or
+   *  not: it leaves the Stage or cannot be changed, and the note over the Stage says why and undoes it. */
   private hold(): void {
-    const h = this.heldBy();
-    setHidden(this.held, !h);
+    if (!this.id) return;
+    const away = this.away() !== null, h = this.heldBy() ?? (away ? { why: 'away' as const, name: pathTo(this.fm.movie?.tracks ?? [], this.id).pop()?.track.name ?? '' } : null);
+    // what was being typed or dragged ends in the drawing it was begun in
+    if (away && !this.gone) { typing.editor?.end(); this.stage.cancelTool(); }
+    this.gone = away;
+    setHidden(this.held, !h || (h.why === 'away' && this.fm.playing));
     setClass(this.wrap, 'is-vs-held', !!h);
-    setClass(this.wrap, 'is-vs-gone', h?.why === 'hidden');
+    setClass(this.wrap, 'is-vs-gone', away || h?.why === 'hidden');
     for (const n of [q<HTMLElement>(this.root, '.fm-vs-opts'), q<HTMLElement>(this.anim, '.fm-vs-strip'), q<HTMLElement>(this.anim, '.fm-vs-boil'), this.dock.root, q<HTMLElement>(this.side, '.fm-vs-rail')]) if (n.inert !== !!h) n.inert = !!h;
     if (!h) return;
+    if (h.why === 'away') {
+      setText(q(this.held, 'span'), tf('The Playhead is outside this drawing on {name}.', { name: h.name }));
+      setText(q(this.held, 'button'), t('Go to Drawing'));
+      return;
+    }
     setText(q(this.held, 'span'), tf(h.why === 'hidden' ? '{name} is hidden. Show the layer to edit its drawing.' : '{name} is locked. Unlock the layer to edit its drawing.', { name: h.name }));
     setText(q(this.held, 'button'), t(h.why === 'hidden' ? 'Show Layer' : 'Unlock Layer'));
   }
 
   private unhold(): void {
-    const h = this.heldBy();
-    if (!h) return;
+    const h = this.heldBy(), to = this.away();
+    if (!h) { if (to !== null) this.fm.seek(to); return; }
     if (h.block) { const id = h.block; this.fm.run('Show Content', (m) => updateAny(m, id, (c) => { const n = { ...c }; delete n.hidden; return n; })); return; }
     const tr = h.track as string;
     this.fm.run(h.why === 'hidden' ? 'Show Layer' : 'Unlock Layer', (m) => (h.why === 'hidden' ? setLayerHidden(m, tr, false) : setLayerLocked(m, tr, false)));
@@ -467,7 +485,7 @@ export class VecStudio {
     this.unbind?.();
     this.unbind = null;
     this.id = null;
-    this.look = false;
+    this.look = this.gone = false;
     for (const k of ['is-vs-held', 'is-vs-gone', 'is-vs-look']) setClass(this.wrap, k, false);
     holdBoil(null, 0);
     this.host.skip(null);
@@ -686,7 +704,12 @@ export class VecStudio {
     const stop = (): void => { e.preventDefault(); e.stopPropagation(); };
     const mod = e.ctrlKey || e.metaKey, ed = typing.editor;
     // hidden or locked: only leaving works on the drawing; the app keeps its own keys (Undo, Play, the frames)
-    if (this.heldBy()) { if (e.key === 'Escape' || e.key === 'Enter') { stop(); this.close(); } return; }
+    if (this.heldBy() || this.gone) {
+      if (e.key === 'Escape' || e.key === 'Enter') { stop(); this.close(); }
+      // aimed at shapes that are out of sight, it would remove the whole block
+      else if (this.gone && (e.key === 'Delete' || e.key === 'Backspace')) stop();
+      return;
+    }
     if (ed?.active && !mod) { stop(); (ed as TextEditor).take(e); return; }
     if (e.code === 'Space' && !mod) { stop(); if (!e.repeat) this.stage.setSpace(true); return; }
     if (this.stage.toolKeydown(e)) { stop(); return; }
