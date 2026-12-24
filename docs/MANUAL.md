@@ -150,7 +150,7 @@ The tabs at the start of the Timeline's bar change what it shows; each bar has i
 
 ### Frame by frame
 
-Edit Drawing and Edit Objects open any Vector drawing, in a group or not, and also one on a hidden or locked layer. Hiding or locking the layer of an open drawing does not close the Vector Studio: a hidden drawing leaves the Stage, a locked one cannot be changed, and a note over the Stage says which layer it is, with **Show Layer** or **Unlock Layer**. The layers above the drawing stay above it while it is open.
+Edit Drawing and Edit Objects open any Vector drawing, in a group or not, and also one on a hidden or locked layer. Hiding or locking the layer of an open drawing does not close the Vector Studio: a hidden drawing leaves the Stage, a locked one cannot be changed, and a note over the Stage says which layer it is, with **Show Layer** or **Unlock Layer**. With the Playhead before or after the open drawing's block, the drawing leaves the Stage in the same way, and the note's **Go to Drawing** moves the Playhead to it. The layers above the drawing stay above it while it is open.
 
 While a Vector drawing is open for drawing (double-click it, press Edit Drawing, or make a **New Frame-by-Frame Layer**), the Timeline's bar shows which drawing is under the Playhead and four controls:
 
