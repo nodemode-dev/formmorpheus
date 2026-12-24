@@ -2,6 +2,12 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.1.3 · 2026-12-24
+
+- **The Vector Studio shows only what is at the Playhead.** With the Playhead before or after the picked drawing's block, that drawing no longer stays on the canvas. A note says so, and **Go to Drawing** moves the Playhead to it. The other drawings under the Playhead show as they do on the Stage, and a click on one opens it.
+- While its drawing is out of sight, Delete no longer removes the whole block.
+- The note over the canvas, also the one for a hidden or locked layer, no longer has its button behind the drawing panels.
+
 ## 1.1.2 · 2026-12-24
 
 - **Fill and Stroke in the Vector Studio's Properties panel open a pop-up** with Swatches and Color, over the panel, as in FormPath. With the drawing panels collapsed, a click on them did nothing before. The Stroke label opens the stroke options the same way.
