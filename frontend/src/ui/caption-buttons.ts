@@ -63,8 +63,11 @@ export class CaptionButtons {
       const b = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-cap]') : null;
       if (b) void this.act(b.dataset.cap ?? '');
     });
-    header.addEventListener('pointerdown', (e) => { if (this.on && e.button === 0 && this.empty(e) && e.detail === 1) void this.use((w) => w.startDragging()); });
-    header.addEventListener('dblclick', (e) => { if (this.on && this.empty(e)) void this.act('max'); });
+    header.addEventListener('mousedown', (e) => {
+      if (!this.on || e.button !== 0 || !this.empty(e)) return;
+      if (e.detail === 1) void this.use((w) => w.startDragging());
+      else if (e.detail === 2) void this.act('max');
+    });
     window.addEventListener('resize', () => { if (this.on) void this.look(); });
     if (this.on) void this.look();
     if (wantsCustomTitleBar()) void this.ask('titlebar_get');
@@ -96,7 +99,7 @@ export class CaptionButtons {
 
   private empty(e: Event): boolean {
     const t = e.target;
-    return t === this.header || (t instanceof HTMLElement && (t.classList.contains('cv-menubar') || t.classList.contains('cv-zoom')));
+    return t instanceof Element && this.header.contains(t) && !t.closest('button, a, input, select, textarea, [role="button"], [role="menu"], [role="menuitem"], [contenteditable], .cv-tb-doc, .cv-search-pop, .cv-caption');
   }
 
   private async use<T>(run: (w: Win) => Promise<T>): Promise<T | undefined> {
