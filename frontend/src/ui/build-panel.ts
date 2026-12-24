@@ -15,6 +15,7 @@ import { castPoster, type StarterEntry } from './characters-panel';
 import { el, patchList, q, setClass, setDisabled, setHidden, setText, swapMedia } from './dom';
 import { onLanguage, t } from './i18n';
 import { tf } from './i18n-fill';
+import { ADD_NEW } from './add-new';
 import { icon } from './icons';
 import { toast } from './toast';
 import '../styles/build-panel.css';
@@ -57,7 +58,7 @@ const isTab = (v: unknown): v is Tab => typeof v === 'string' && TABS.some((x) =
 
 /** The Create card's rows, in its order: what to make, the shapes, what to bring in, then sound and words. */
 const CREATE: ReadonlyArray<{ title: string; rows: ReadonlyArray<readonly [string, string]> }> = [
-  { title: 'Add new', rows: [['add-drawing', 'drawing'], ['add-flipbook', 'flipbook'], ['add-text', 'text'], ['add-track', 'track']] },
+  { title: 'Add new', rows: ADD_NEW },
   { title: 'Shape', rows: [['add-shape-rect', 'shRect'], ['add-shape-ellipse', 'shEllipse'], ['add-shape-polygon', 'shPolygon'], ['add-shape-star', 'shStar'], ['add-shape-line', 'shLine'], ['add-shape-arrow', 'shArrow'], ['shape-tool', 'shape'], ['shape-pen', 'shPen'], ['add-solid', 'solid'], ['add-adjust', 'adjust']] },
   { title: 'Import', rows: [['import-photo', 'image'], ['import-video', 'video'], ['import-audio', 'audio'], ['import-file', 'upload']] },
   { title: 'Sound', rows: [['record-audio', 'record'], ['ai-voice', 'audio'], ['subtitles', 'text']] },
