@@ -11,6 +11,7 @@ import type { ChannelSpec } from '../engine/keys';
 import type { Content, Ease, Key, KeyKind } from '../engine/types';
 import { el, q, setClass, setHidden, setText } from './dom';
 import { t } from './i18n';
+import { keyReach } from './key-lanes';
 import { SpacePan } from './timeline-nav';
 import { wheelAlong, wheelPixels } from './wheel-delta';
 
@@ -375,14 +376,19 @@ export class GraphEditor {
     if (e.button === 1) { this.beginPan(e); return; }
     if (this.space.held) { this.space.take(); this.beginPan(e); return; }
     if (y < PT) { this.drag = { kind: 'scrub' }; this.scrubTo(x); return; }
-    if (this.mode === 'value') {
+    const reach = keyReach(e, HIT);
+    let grip: HandlePt | null = null, gripD = HIT;
+    if (this.mode === 'value' && this.sel) {
+      gripD = reach;
       for (const hp of this.handles) {
-        if (Math.hypot(hp.x - x, hp.y - y) <= HIT && this.sel) {
-          this.drag = { kind: 'handle', base: c, channel: this.sel.channel, owner: hp.owner, side: hp.side, tag: `graph-h-${Date.now()}`, moved: false };
-          return;
-        }
+        const d = Math.hypot(hp.x - x, hp.y - y);
+        if (d <= gripD && (!grip || d < gripD)) { grip = hp; gripD = d; }
       }
     }
+    const takeGrip = (): void => {
+      if (grip && this.sel) this.drag = { kind: 'handle', base: c, channel: this.sel.channel, owner: grip.owner, side: grip.side, tag: `graph-h-${Date.now()}`, moved: false };
+    };
+    if (grip && gripD <= HIT) { takeGrip(); return; }
     const lane = laneOf(c, this.kind);
     if (lane) {
       let best: { ch: string; k: Key; d: number } | null = null;
@@ -393,9 +399,10 @@ export class GraphEditor {
         for (const k of keys) {
           const p = this.pointOf(c, id, k);
           const dist = Math.hypot(p[0] - x, p[1] - y) - (isActive ? 2 : 0);
-          if (dist <= HIT && (!best || dist < best.d)) best = { ch: id, k, d: dist };
+          if (dist <= reach && (!best || dist < best.d)) best = { ch: id, k, d: dist };
         }
       }
+      if (grip && (!best || gripD < best.d)) { takeGrip(); return; }
       if (best) {
         const hit: Sel = { channel: best.ch, frame: best.k.frame };
         const hk = `${hit.channel}|${hit.frame}`;

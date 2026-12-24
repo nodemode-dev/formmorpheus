@@ -27,7 +27,7 @@ import { formatKeys } from './commands';
 import { tf } from './i18n-fill';
 import { icon } from './icons';
 import { cameraMode } from './camera-view';
-import { LANES_GAP, LANE_H, drawLanes, hitLanes, keyBefore, laneSlots, lanesHeight, setGlyphLoadHandler, setLaneHover, type LaneGeom, type LaneHit } from './key-lanes';
+import { LANES_GAP, LANE_H, drawLanes, hitLanes, keyBefore, keyReach, laneSlots, lanesHeight, setGlyphLoadHandler, setLaneHover, type LaneGeom, type LaneHit } from './key-lanes';
 import { EndBarMenu, KeySelMenu, KeySelection, inPoly, lassoTouches, nearTrail, type Pt } from './timeline-extras';
 import type { KeyRef } from '../engine/key-sel-ops';
 import { gestureRegion, penHover, touchModifier } from './gestures';
@@ -2104,7 +2104,7 @@ export class TimelineView {
     for (const blk of t.content) {
       const c = this.laneItem(blk);
       if (!c.keys.length) continue;
-      const hit = hitLanes(c, top, x, y, this.geom(c), (px) => this.xf(px) - c.start);
+      const hit = hitLanes(c, top, x, y, this.geom(c), (px) => this.xf(px) - c.start, keyReach(e));
       if (hit) return { c, track: t, hit };
     }
     return null;
