@@ -65,6 +65,7 @@ v0.89.0 added these to the window:
 
 | Module | What it does |
 |---|---|
+| `frontend/src/ui/vec-studio/paint-pop.ts` | the Swatches and Color, and Stroke, pop-ups opened from the Vector Studio's Properties panel |
 | `frontend/src/ui/vector-dock.ts` | the open Vector drawing's docked panel column: folds, width (through `panel-sizer.ts`), shown or hidden, and a drag bar |
 | `frontend/src/ui/vector-palette-panel.ts` | the Palette panel: numbered style swatches, made once per style number and patched in place, the swatch menu, Delete Style's choices |
 | `frontend/src/ui/vector-style-panel.ts` | the Style panel: the picked style's name, color, opacity, color key, kind tiles from the style-kind registry, each kind's settings, the stop bar, and Take Shapes From a Drawing and Refresh From Drawing for a drawing stamp |
