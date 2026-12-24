@@ -2,6 +2,10 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.1.1 · 2026-12-23
+
+- **The title bar moves the window again** on Windows and Linux. Drag any empty part of it, the gaps between the buttons included; double-click it to maximize or restore.
+
 ## 1.1.0 · 2026-12-23
 
 - **Tahoma2D and OpenToonz projects open here.** File, Import Tahoma2D or OpenToonz Project..., or drop the project folder or a `.zip` of it on the window. Each scene you pick becomes a movie in your library. Vector levels come in as Vector drawings you can edit, with their line widths, fills and palette colors; raster levels as Drawings and Flipbooks. Sub-scenes, pegbars, linked columns, motion, depth, camera, masks, folders, blends, blur and sound come along, and a list at the end names what could not.
