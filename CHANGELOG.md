@@ -2,6 +2,14 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.1.0 · 2026-12-23
+
+- **Tahoma2D and OpenToonz projects open here.** File, Import Tahoma2D or OpenToonz Project..., or drop the project folder or a `.zip` of it on the window. Each scene you pick becomes a movie in your library. Vector levels come in as Vector drawings you can edit, with their line widths, fills and palette colors; raster levels as Drawings and Flipbooks. Sub-scenes, pegbars, linked columns, motion, depth, camera, masks, folders, blends, blur and sound come along, and a list at the end names what could not.
+- **The Vector Studio no longer adds an empty layer.** With a sound, a painted drawing or anything else that is not a Vector drawing picked, the Vector switch says so and stays where it is, as Raster does. Neither switch jumps to another layer any more.
+- **Vector Drawing is under Add new** in the Build panel's Create tab.
+- **The Layers panel's + opens the Add new list**: Drawing, Vector Drawing, Flipbook, Text or an empty layer.
+- A new block goes on the picked layer when that layer is empty, instead of leaving it empty and adding another.
+
 ## 1.0.8 · 2026-12-23
 
 - **The browser's right-click menu stays away everywhere** (Back, Refresh, Save as, Print). 1.0.7 still opened it on sliders, checkboxes and colors, on the start picture, and anywhere while text was selected. A right-click in the terminal offers Cut, Copy and Paste again, text fields keep theirs, and FormMorpheus's own right-click menus work as before.
