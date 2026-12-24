@@ -1,6 +1,8 @@
 import json
 import logging
 import os
+import socket
+import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -10,6 +12,7 @@ LOG_NAME = "formmorpheus-engine.log"
 LOG_FOLDER = "Logs"
 LOG_BYTES = 1_048_576
 LOG_KEEP = 3
+PORT_NAME = "window-port.txt"
 HANDLER = "formmorpheus-file"
 LOGGERS = ("formmorpheus", "uvicorn")
 FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
@@ -48,6 +51,33 @@ def stop_logging() -> None:
             if handler.get_name() == HANDLER:
                 logger.removeHandler(handler)
                 handler.close()
+
+
+def free_port(port: int = 0) -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        if port and sys.platform != "win32":
+            # without it a quick restart finds its own last port busy
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        probe.bind(("127.0.0.1", port))
+        return probe.getsockname()[1]
+
+
+def steady_port(data: Path) -> int:
+    """The port of the last start when it is free, else a new one, kept for the next start: a web view keeps its
+    localStorage and IndexedDB by origin, and the port is part of it."""
+    kept = data / PORT_NAME
+    try:
+        port = int(kept.read_text(encoding="utf-8"))
+        if 1024 <= port <= 65535:
+            return free_port(port)
+    except (OSError, ValueError):
+        pass
+    port = free_port()
+    try:
+        kept.write_text(str(port), encoding="utf-8")
+    except OSError:
+        pass
+    return port
 
 
 def claim(data: Path) -> Path:
