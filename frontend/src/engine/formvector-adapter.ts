@@ -8,6 +8,8 @@ import type { Engine as VEngine, PointMap, PointRef } from '@formai/vector/engin
 import type { Doc, LayerNode, VNode } from '@formai/vector/engine/types';
 import type { Engine } from './engine';
 import { srcFrame } from './retime';
+import { spanOf } from './span';
+import { pathTo } from './split-around';
 import { findContent, mul, topMatrix, viewMat, worldMatrix, type Mat } from './transform';
 import { animate } from './keys';
 import type { Content, Movie, Track } from './types';
@@ -35,6 +37,14 @@ export function blockLocal(movie: Movie, contentId: string, frame: number): numb
   let f = frame;
   for (const g of trail) f = Math.floor(srcFrame(g, f - g.start));
   return f - (target as Content).start;
+}
+
+/** With block `contentId`, or a group around it, not playing at movie frame `frame`: the nearest frame it does. Null while it plays. */
+export function nearestShown(movie: Movie, contentId: string, frame: number): number | null {
+  const playing = pathTo(movie.tracks, contentId).every(({ c }) => { const f = blockLocal(movie, c.id, frame); return f >= 0 && f < c.duration; });
+  if (playing) return null;
+  const s = spanOf(movie, contentId);
+  return s ? Math.max(s.from, Math.min(s.to - 1, frame)) : frame;
 }
 
 function vectorAt(movie: Movie, contentId: string, frame: number): { c: Content; local: number; at: DrawingAt } | null {
