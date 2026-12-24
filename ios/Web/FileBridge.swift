@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 /// Page to native:
 ///   pickFiles { id, accept, multiple }  -> replies pickedFiles { id, files: [{ name, type, size, bytes | path }] }
 ///   saveFile  { id, name, mime, size, index, count, data }  (base64 chunks, in order) or { id, name, path }
-///             -> export picker; replies fileSaved { id, ok, name }
+///             -> export picker; always replies fileSaved { id, ok, name }, with failed: true when it was not a cancel
 ///   share     { text, url } or the same chunked / path file fields plus text and url
 ///             -> share sheet; replies shareDone { id, completed }. Optional rect { x, y, width, height }
 ///                (page points) anchors the popover; the default is the window centre.
@@ -129,16 +129,31 @@ final class FileBridge: NSObject {
     // MARK: Saving
 
     private func saveFile(_ payload: [String: Any]) {
-        guard let got = collect(payload) else { return }
+        guard let got = collect(payload) else {
+            // Nothing kept under this id means the transfer failed, not that more chunks are coming.
+            if let id = payload["id"] as? String, incoming[id] == nil {
+                Bridge.shared.send("fileSaved", ["id": id, "ok": false, "failed": true])
+            }
+            return
+        }
         let picker = UIDocumentPickerViewController(forExporting: [got.file], asCopy: true)
         picker.delegate = self
         guard let top = Diagnostics.topViewController() else {
             try? FileManager.default.removeItem(at: got.cleanup)
-            Bridge.shared.send("fileSaved", ["id": got.id, "ok": false])
+            Bridge.shared.send("fileSaved", ["id": got.id, "ok": false, "failed": true])
             return
         }
-        jobs[ObjectIdentifier(picker)] = .save(id: got.id, cleanup: got.cleanup)
+        let key = ObjectIdentifier(picker)
+        jobs[key] = .save(id: got.id, cleanup: got.cleanup)
         top.present(picker, animated: true)
+        // A sheet iOS refused to show never calls its delegate, and the page waits for an answer.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            MainActor.assumeIsolated {
+                guard picker.presentingViewController == nil, self.jobs.removeValue(forKey: key) != nil else { return }
+                try? FileManager.default.removeItem(at: got.cleanup)
+                Bridge.shared.send("fileSaved", ["id": got.id, "ok": false, "failed": true])
+            }
+        }
     }
 
     // MARK: UIDocumentPickerDelegate
