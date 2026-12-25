@@ -683,7 +683,7 @@ export class LaneMenu {
   private readonly sepA = popSep();
   private readonly sepB = popSep();
 
-  constructor(private readonly engine: Engine, private readonly state: KeyState) {
+  constructor(private readonly engine: Engine) {
     this.pop = new Popover('fm-cm fm-lm', 244);
     // on a key that key, off one the whole lane
     const cut = popRow('cutKey', 'Cut Keys'), copy = popRow('copyKey', 'Copy Keys');

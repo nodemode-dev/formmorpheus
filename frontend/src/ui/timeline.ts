@@ -322,7 +322,7 @@ export class TimelineView {
     });
     new MasterMeter(q<HTMLCanvasElement>(this.root, '.fm-master-meter'), () => this.audio);
     this.actionMenu = new ActionMenu(engine, this.keyState);
-    this.laneMenu = new LaneMenu(engine, this.keyState);
+    this.laneMenu = new LaneMenu(engine);
     this.keyMenu = new KeySelMenu(engine, this.keySel, () => this.schedule(), easePanel);
     this.endMenu = new EndBarMenu(engine, () => this.fit());
     setGlyphLoadHandler(() => this.schedule());
