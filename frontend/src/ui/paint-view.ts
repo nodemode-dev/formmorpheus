@@ -5,7 +5,10 @@
 // changed layers to pixel assets and writes them to the movie in one step.
 
 import type { Engine } from '../engine/engine';
+import { autoDrawingMode } from '../engine/auto-drawing';
+import { planFlipDrawing } from '../engine/flip-auto';
 import * as flipOps from '../engine/flip-ops';
+import type { Step } from '../engine/history';
 import { hasRowMask as flipHasRowMask, hasRowMix as flipHasRowMix, RowPreview } from '../engine/flip-draw';
 import { blendCanvasOnto, isPixelBlend } from '../engine/blend';
 import { flipIndexAt, flipLength, flipStartOf, uid } from '../engine/model';
@@ -77,6 +80,11 @@ import { decodeTga } from '../media/tga-decode';
 import { memory } from '../platform/ipad-memory';
 
 interface BrushState { size: number; opacity: number; /** Smudge only: how far the smear carries (the brush's pickup is 1 minus this). */ strength?: number }
+
+interface QueuedDown { e: PointerEvent; moves: PointerEvent[]; released: PointerEvent | null; /** Zoom, place and turn of the picture at the press. */ view: { scale: number; ox: number; oy: number; rot: number } }
+
+/** A Flipbook frame that a stroke added: its id, the frame open before it, its picture, and its movie step (in the undo or the redo list). */
+interface AutoFrame { id: string; from: string; doc: PaintDoc; step: Step | undefined; saved: boolean }
 
 /** Milliseconds of stamping one pointer event or frame may spend before the rest of the queued samples wait for the next frame. */
 const PUMP_MS = 6;
@@ -184,9 +192,19 @@ export class PaintView {
   private row = 0;
   private index = 0;
   private doc: PaintDoc | null = null;
+  /** The frame (or Drawing) `doc` was opened for. */
+  private docKey = '';
   private busy = false;
-  /** A stroke that began while a frame was switching: replayed when the frame is ready. */
-  private queuedDown: { e: PointerEvent; released: boolean } | null = null;
+  /** Strokes that began while a frame was switching, in order: replayed when the frame is ready. */
+  private queued: QueuedDown[] = [];
+  /** The waiting stroke being replayed now. */
+  private replaying: QueuedDown | null = null;
+  /** The frame a stroke added (engine/flip-auto.ts): its movie step takes the first save with it and goes when its last stroke is undone. */
+  private auto: AutoFrame | null = null;
+  /** The same after that Undo, for Redo. */
+  private autoBack: AutoFrame | null = null;
+  /** Pictures kept open beside the current one, so that Undo and Redo of an added frame show at once. */
+  private readonly kept = new Set<string>();
 
   private tool: PaintTool = 'paint';
   private brushIds: Record<PaintTool, string>;
@@ -401,8 +419,11 @@ export class PaintView {
       if (!c || (c.kind !== 'flipbook' && c.kind !== 'drawing')) { this.discard(); return; }
       if (c.kind === 'flipbook') {
         this.row = Math.max(0, Math.min(this.row, c.flip.length - 1));
-        this.index = Math.max(0, Math.min(this.index, (c.flip[this.row]?.frames.length ?? 1) - 1));
+        // the open picture stays with its frame when frames before it came or went
+        const at = c.flip[this.row]?.frames.findIndex((f) => f.id === this.docKey) ?? -1;
+        this.index = at >= 0 ? at : Math.max(0, Math.min(this.index, (c.flip[this.row]?.frames.length ?? 1) - 1));
         this.strip.refresh();
+        if (this.autoMoved(c)) return;
       }
       // the open frame's pictures were changed from outside (Undo or Redo): load them again unless there is unsaved paint
       const cur = this.frameLayers(c);
@@ -537,6 +558,8 @@ export class PaintView {
     if (!c || this.busy || this.playTimer || this.engine.playing) return;
     const t = c.kind === 'flipbook' ? c.flip[this.row] : undefined, i = t ? flipIndexAt(t, this.localOf(c)) : -1;
     if (t && i >= 0 && i !== this.index) { void this.gotoFrame(this.row, i); return; }
+    // a stroke here would add a frame, which waits for this one's save: the save starts now
+    if (t && this.doc?.isChanged() && !this.pending.has(this.frameKey(c)) && this.planAuto()) void this.commitDoc(true);
     if (this.round.scene) { this.full = true; this.redraw(); }
   }
 
@@ -620,8 +643,11 @@ export class PaintView {
 
   discard(): void {
     if (!this.contentId) return;
+    const a = this.auto;
+    this.auto = null;
     this.cancelStroke();
     this.tools.cancel();
+    if (a && !a.saved) this.dropAutoStep(a);
     // a pending background save of this same picture must not write the discarded strokes
     if (this.doc) this.discarded.add(this.doc);
     this.close();
@@ -649,7 +675,7 @@ export class PaintView {
       const h = this.queuedHistory;
       this.queuedHistory = null;
       if (h && !next) { if (h === 'undo') this.undo(); else this.redo(); }
-      if (next) void this.gotoFrame(next.row, next.index); else this.flushQueued();
+      if (next) void this.gotoFrame(next.row, next.index); else if (!this.dropEmptyAuto()) this.flushQueued();
     });
   }
 
@@ -666,9 +692,11 @@ export class PaintView {
     const r = s.cancel();
     if (r) doc.markDirty(this.strokeId || doc.active, r);
     doc.settle();
+    this.dropEmptyAuto();
   }
 
   private close(): void {
+    this.auto = this.autoBack = null;
     this.cancelStroke();
     this.stopPlay();
     for (const p of [this.colour, this.brushPanel, this.layersPanel, this.settings]) p.close();
@@ -685,6 +713,7 @@ export class PaintView {
     this.holdTouch.stop();
     this.previewSaved = null;
     setClass(this.root, 'is-preview', false);
+    this.dropKept();
     this.dropDoc(this.doc);
     this.doc = null;
     this.contentId = null;
@@ -692,6 +721,8 @@ export class PaintView {
     this.ghosts.clear();
     this.pendingNav = null;
     this.queuedHistory = null;
+    this.queued = [];
+    this.syncWaiting();
     // the worker holds a full copy of the last layer: release it with the surface
     paintBridge()?.dispose();
     underlayView.release();
@@ -740,6 +771,7 @@ export class PaintView {
     if (old !== doc) this.dropDoc(old);
     doc.onChange = (what, rect) => this.docChanged(what, rect);
     this.doc = doc;
+    this.docKey = this.frameKey(c);
     this.seenLayers = this.frameLayers(c);
     this.layersPanel.refresh();
   }
@@ -786,13 +818,18 @@ export class PaintView {
     if (c.kind === 'flipbook') c.flip.forEach((t, r) => { const i = t.frames.findIndex((f) => f.id === key); if (i >= 0) { row = r; index = i; } });
     if (c.kind === 'flipbook' && row < 0) return;
     const label = c.kind === 'flipbook' ? `Paint ${c.name} frame ${index + 1}` : `Paint ${c.name}`;
+    const write = (mv: Movie): Movie => {
+      const assets = { ...mv.assets };
+      for (const { asset } of out.assets) assets[asset.id] = asset;
+      return updateAny({ ...mv, assets }, contentId, (x) => (x.kind === 'flipbook' ? flipOps.setFrameLayers(x, row, index, out.layers) : { ...x, layers: out.layers }));
+    };
+    const a = this.auto?.id === key ? this.auto : null, h = this.engine.history;
     this.ownRun = true;
     try {
-      this.engine.run(label, (mv) => {
-        const assets = { ...mv.assets };
-        for (const { asset } of out.assets) assets[asset.id] = asset;
-        return updateAny({ ...mv, assets }, contentId, (x) => (x.kind === 'flipbook' ? flipOps.setFrameLayers(x, row, index, out.layers) : { ...x, layers: out.layers }));
-      });
+      // the first strokes of an added frame belong to the step that added it
+      if (a && !a.saved && !h.canRedo && h.past.at(-1) === a.step) this.engine.view(write);
+      else this.engine.run(label, write);
+      if (a) a.saved = true;
     } finally { this.ownRun = false; }
     // the saved layers stand for the picture now open when it is the frame just written
     const now = this.content();
@@ -810,6 +847,7 @@ export class PaintView {
     this.busy = true;
     this.cancelStroke();
     this.tools.finish();
+    this.dropKept();
     await this.commitDoc(true);
     const fresh = this.content();
     if (!fresh) { this.busy = false; return; }
@@ -825,6 +863,147 @@ export class PaintView {
     const next = this.pendingNav;
     this.pendingNav = null;
     if (next) void this.gotoFrame(next.row, next.index); else this.flushQueued();
+  }
+
+  // ---------------------------------------------------------------- auto drawing
+
+  /** Where a stroke now would add a frame (Settings of Auto Drawing, the Playhead in a held frame or after the last one), or null. */
+  private planAuto(): ReturnType<typeof planFlipDrawing> {
+    const m = this.engine.movie, c = this.content(), doc = this.doc;
+    if (!m || c?.kind !== 'flipbook' || !doc || this.tool !== 'paint') return null;
+    const target = doc.paintTarget(), f = c.flip[this.row]?.frames[this.index];
+    if (!f || !target || target.mask || !doc.activeLayer().visible) return null;
+    return planFlipDrawing(m, c.id, this.row, this.index, this.engine.frame, autoDrawingMode(), flipOps.isBlank(f) && !doc.isChanged());
+  }
+
+  /** Adds the frame the waiting stroke goes onto, once the open one is saved; then the stroke is replayed. */
+  private async addAuto(): Promise<void> {
+    this.busy = true;
+    await this.commitDoc();
+    const c = this.content(), doc = this.doc, plan = doc?.isChanged() ? null : this.planAuto();
+    if (c && doc && plan) {
+      const from = this.frameKey(c);
+      this.dropKept();
+      this.keep(from, doc);
+      this.ownRun = true;
+      let ok = false;
+      try { ok = this.engine.run(`Paint ${c.name} frame ${plan.index + 1}`, () => plan.movie); } finally { this.ownRun = false; }
+      if (ok) {
+        this.index = plan.index;
+        await this.loadDoc();
+        this.auto = { id: this.frameKey(), from, doc: this.doc as PaintDoc, step: this.engine.history.past.at(-1), saved: false };
+        this.autoBack = null;
+      }
+    }
+    this.settleFrame(false);
+  }
+
+  /** The open frame changed: the view follows, and what waited for it runs. */
+  private settleFrame(adding = true): void {
+    this.busy = false;
+    this.syncChrome();
+    this.strip.refresh();
+    this.full = true;
+    this.redraw();
+    const next = this.pendingNav, h = this.queuedHistory;
+    this.pendingNav = this.queuedHistory = null;
+    if (next) { void this.gotoFrame(next.row, next.index); return; }
+    if (h === 'undo') this.undo(); else if (h) this.redo();
+    this.flushQueued(adding);
+  }
+
+  /** Opens frame `id`, or the one at the Playhead when it is gone. */
+  private async showFrame(id: string): Promise<void> {
+    this.busy = true;
+    const c = this.content(), t = c?.flip[this.row];
+    if (c && t) {
+      const i = t.frames.findIndex((f) => f.id === id);
+      this.index = i >= 0 ? i : Math.max(0, flipIndexAt(t, this.localOf(c)));
+      await this.loadDoc();
+    }
+  }
+
+  private keep(key: string, doc: PaintDoc): void {
+    if (memory.kind === 'ipad') return;
+    this.parked.set(key, doc);
+    this.kept.add(key);
+  }
+
+  private dropKept(): void {
+    for (const key of this.kept) {
+      const doc = this.pending.has(key) ? null : this.parked.get(key);
+      if (!doc) continue;
+      this.parked.delete(key);
+      if (doc !== this.doc) doc.dispose();
+    }
+    this.kept.clear();
+  }
+
+  /** The step that added a frame nothing was drawn on leaves the history without a trace. */
+  private dropAutoStep(a: AutoFrame): boolean {
+    const h = this.engine.history, step = a.step;
+    if (!step || h.past.at(-1) !== step) return false;
+    h.past.pop();
+    this.ownRun = true;
+    try { this.engine.view(() => step.movie); } finally { this.ownRun = false; }
+    return true;
+  }
+
+  /** A stroke that was called off (a pinch, a palm) or marked nothing takes the frame it added with it. */
+  private dropEmptyAuto(): boolean {
+    const a = this.auto, doc = this.doc;
+    if (!a || a.saved || !doc || a.doc !== doc || this.busy || this.stroke || doc.isChanged() || doc.canUndo()) return false;
+    this.auto = null;
+    if (!this.dropAutoStep(a)) return false;
+    void this.showFrame(a.from).then(() => this.settleFrame());
+    return true;
+  }
+
+  /** The last stroke on an added frame was undone: the frame goes in the same step. */
+  private undoAuto(): void {
+    const a = this.auto, doc = this.doc, h = this.engine.history;
+    if (!a || !doc || a.doc !== doc || this.busy || doc.canUndo() || doc.history.hasDropped() || !a.step || h.past.at(-1) !== a.step) return;
+    this.keep(a.id, doc);
+    this.ownRun = true;
+    try { this.engine.undo(); } finally { this.ownRun = false; }
+    this.auto = null;
+    this.autoBack = { ...a, step: h.future.at(-1) };
+    void this.showFrame(a.from).then(() => this.settleFrame());
+  }
+
+  private canRedoAuto(): boolean {
+    const a = this.autoBack;
+    return !!a?.step && !!this.doc && !this.doc.isChanged() && this.frameKey() === a.from && this.engine.history.future.at(-1) === a.step;
+  }
+
+  private async redoAuto(): Promise<void> {
+    const a = this.autoBack as AutoFrame, h = this.engine.history;
+    if (this.doc) this.keep(a.from, this.doc);
+    this.ownRun = true;
+    try { this.engine.redo(); } finally { this.ownRun = false; }
+    await this.showFrame(a.id);
+    this.doc?.redo();
+    this.autoBack = null;
+    this.auto = { ...a, doc: this.doc as PaintDoc, step: h.past.at(-1) };
+    this.settleFrame();
+  }
+
+  /** An Undo or Redo from outside took the added frame away or brought it back: the frame at the Playhead opens. */
+  private autoMoved(c: Content): boolean {
+    const a = this.auto ?? this.autoBack, doc = this.doc, h = this.engine.history;
+    if (!a || !doc) return false;
+    const has = !!c.flip[this.row]?.frames.some((f) => f.id === a.id);
+    if (has === !!this.auto) return false;
+    const open = has ? !doc.isChanged() && this.frameKey(c) === a.from : a.doc === doc;
+    this.auto = has ? { ...a, step: h.past.at(-1) } : null;
+    this.autoBack = has ? null : { ...a, step: h.future.at(-1) };
+    if (!open) return false;
+    if (!has) this.keep(a.id, doc);
+    void this.showFrame(has ? a.id : a.from).then(() => {
+      if (this.auto && this.doc) this.auto.doc = this.doc;
+      this.settleFrame();
+    });
+    return true;
   }
 
   /** The frame the next step is relative to: a queued move, else the open frame. */
@@ -1281,7 +1460,7 @@ export class PaintView {
     const st = this.state(b);
     const rr = this.cursorRadius(b, st.size);
     const sx = this.view.ox + p.x * this.view.scale, sy = this.view.oy + p.y * this.view.scale;
-    this.curLayer.draw(this.canvas, this.rotM(), { x: sx, y: sy, r: rr, style: this.prefs.outline, colour: this.colour.get(), brush: b, tiltX: this.lastTilt.x, tiltY: this.lastTilt.y, roll: this.rollOn(b) ? this.lastTilt.roll : 0, stroking: !!this.stroke });
+    this.curLayer.draw(this.canvas, this.rotM(), { x: sx, y: sy, r: rr, style: this.prefs.outline, colour: this.colour.get(), brush: b, tiltX: this.lastTilt.x, tiltY: this.lastTilt.y, roll: this.rollOn(b) ? this.lastTilt.roll : 0, stroking: !!this.stroke, fill: this.tool !== 'erase' });
   }
 
   /** Cursor visibility: hover shows it only between strokes, painting only during one. */
@@ -1426,15 +1605,18 @@ export class PaintView {
     setClass(this.root, 'no-extras', !!this.prefs.hideToolExtras);
     setHidden(this.undoBtn, !!this.prefs.hideUndoButtons);
     setHidden(this.redoBtn, !!this.prefs.hideUndoButtons);
+    // another tool or size shows in the ring before the pointer moves
+    if (this.cursor) this.drawCursor();
     this.syncUndo();
   }
 
   private syncUndo(): void {
     const d = this.doc;
     setDisabled(this.undoBtn, !d?.canUndo());
-    setDisabled(this.redoBtn, !d?.canRedo());
+    const again = d?.redoLabel() ?? (this.canRedoAuto() ? 'Paint' : null);
+    setDisabled(this.redoBtn, !again);
     setTitle(this.undoBtn, d?.undoLabel() ? `${tr('Undo')} ${historyLabel(d.undoLabel() ?? '')}` : tr('Nothing to undo'));
-    setTitle(this.redoBtn, d?.redoLabel() ? `${tr('Redo')} ${historyLabel(d.redoLabel() ?? '')}` : tr('Nothing to redo'));
+    setTitle(this.redoBtn, again ? `${tr('Redo')} ${historyLabel(again)}` : tr('Nothing to redo'));
   }
 
   private setColourChip(rgb: RGB): void {
@@ -2063,17 +2245,18 @@ export class PaintView {
 
   /** Undo and redo never run under a live stroke, transform or filter (their patches would be built on stale bytes). */
   private undo(): void {
-    if (this.busy || this.remote) { this.queuedHistory = 'undo'; return; }
+    if (this.busy || this.remote || this.queued.length) { this.queuedHistory = 'undo'; if (!this.busy && !this.remote) this.flushQueued(); return; }
     if (this.stroke) return;
     if (this.tools.mode() === 'transform' || this.tools.mode() === 'filters') { this.tools.cancel(); return; }
-    if (this.doc?.undo()) this.syncUndo();
+    if (this.doc?.undo()) { this.syncUndo(); this.undoAuto(); }
     // a crop is a movie step, not a paint step (the frame was reloaded after it): step the movie back like the status bar
     else if (!this.busy && this.engine.history.canUndo && this.engine.history.undoLabel === 'Crop and resize') this.engine.undo();
   }
   private redo(): void {
-    if (this.busy || this.remote) { this.queuedHistory = 'redo'; return; }
+    if (this.busy || this.remote || this.queued.length) { this.queuedHistory = 'redo'; if (!this.busy && !this.remote) this.flushQueued(); return; }
     if (this.stroke || this.tools.mode() === 'transform' || this.tools.mode() === 'filters') return;
     if (this.doc?.redo()) this.syncUndo();
+    else if (this.canRedoAuto()) void this.redoAuto();
     else if (!this.busy && this.engine.history.canRedo && this.engine.history.redoLabel === 'Crop and resize') this.engine.redo();
   }
 
@@ -2173,22 +2356,84 @@ export class PaintView {
     this.view.oy = o.y;
   }
 
-  /** Replays a stroke that began while the frame was busy, once it is ready. */
-  private flushQueued(): void {
-    const q = this.queuedDown;
-    if (!q) return;
-    this.queuedDown = null;
-    setClass(this.root, 'is-waiting', false);
-    if (!this.doc || this.busy) return;
-    try { this.down(q.e); } catch { /* the pointer already ended */ }
-    if (q.released) this.up(q.e);
+  /** Replays the strokes that began while the frame was busy, in order; each that has to land first makes the rest wait for it. */
+  private flushQueued(adding = true): void {
+    if (!this.queued.length) { this.dropEmptyAuto(); return; }
+    // fingers that pinch now would be counted with a replayed one: the end of the pinch comes back here
+    while (this.queued.length && this.doc && !this.busy && !this.stroke && !this.gesture) {
+      const q = this.queued.shift() as QueuedDown;
+      this.replaying = q;
+      // zoomed or turned since the press: the stroke still belongs where it was drawn on the picture
+      const now = { ...this.view }, turned = now.scale !== q.view.scale || now.ox !== q.view.ox || now.oy !== q.view.oy || now.rot !== q.view.rot;
+      if (turned) Object.assign(this.view, q.view);
+      try {
+        this.down(q.e, adding);
+        // it has to wait again, for the frame it adds
+        if (this.queued[0] === q) return;
+        for (const e of q.moves) this.move(e);
+        if (q.released) this.up(q.released);
+      } catch { /* the pointer already ended */ } finally {
+        this.replaying = null;
+        this.syncWaiting();
+        if (turned) { Object.assign(this.view, now); this.full = true; this.redraw(); }
+      }
+      adding = true;
+    }
+    if (this.queued.length || this.busy || this.stroke || !this.queuedHistory) return;
+    const h = this.queuedHistory;
+    this.queuedHistory = null;
+    if (h === 'undo') this.undo(); else this.redo();
   }
 
-  private down(e: PointerEvent): void {
+  private syncWaiting(): void { setClass(this.root, 'is-waiting', this.queued.length > 0); }
+
+  /** The waiting stroke whose pointer `id` is still down. */
+  private waiting(id: number): QueuedDown | undefined {
+    return this.replaying ? undefined : this.queued.find((q) => q.e.pointerId === id && !q.released);
+  }
+
+  private wait(e: PointerEvent): void {
+    this.canvas.setPointerCapture(e.pointerId);
+    // the replay counts the finger again
+    if (e.pointerType === 'touch') this.touches.delete(e.pointerId);
+    this.clearPickHold(e.pointerId);
+    if (this.replaying) this.queued.unshift(this.replaying);
+    else {
+      // a press whose lift never came ends where it was last seen
+      const lost = this.waiting(e.pointerId);
+      if (lost) lost.released = lost.moves.at(-1) ?? lost.e;
+      // a pen beside a waiting finger: the finger was a palm or a stray
+      if (e.pointerType === 'pen') this.queued = this.queued.filter((q) => q.e.pointerType !== 'touch' || q.released);
+      this.queued.push({ e, moves: [], released: null, view: { ...this.view } });
+    }
+    this.syncWaiting();
+  }
+
+  /** A finger beside one that waits or already pinches: both make a pinch now, and the waiting stroke is called off. */
+  private pinchWaiting(e: PointerEvent): boolean {
+    if (this.replaying || e.pointerType !== 'touch') return false;
+    const first = this.queued.find((q) => q.e.pointerType === 'touch' && !q.released && q.e.pointerId !== e.pointerId);
+    if (!first && !this.touches.size) return false;
+    if (this.input.rejected(e)) return true;
+    if (first) {
+      this.queued = this.queued.filter((q) => q !== first);
+      const at = first.moves.at(-1) ?? first.e;
+      this.touches.set(at.pointerId, { x: at.clientX, y: at.clientY, t: performance.now(), moved: false });
+      this.syncWaiting();
+    }
+    this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), moved: false });
+    this.clearPickHold();
+    this.startGesture();
+    this.canvas.setPointerCapture(e.pointerId);
+    return true;
+  }
+
+  private down(e: PointerEvent, adding = true): void {
     this.input.watch(e, 'down');
-    if (this.busy && this.doc && e.button === 0) {
-      this.queuedDown = { e, released: false };
-      setClass(this.root, 'is-waiting', true);
+    if (this.doc && e.button === 0 && (this.busy || (this.queued.length && !this.replaying))) {
+      if (this.pinchWaiting(e)) return;
+      this.wait(e);
+      if (!this.busy) this.flushQueued();
       return;
     }
     if (!this.doc || this.busy) return;
@@ -2255,6 +2500,11 @@ export class PaintView {
     if (fillWith) {
       if (this.dropper.begin(e.clientX, e.clientY, fillWith)) this.dropPointer = e.pointerId;
       else this.dropper.cancel();
+      return;
+    }
+    if (adding && (this.busy || this.planAuto())) {
+      this.wait(e);
+      if (!this.busy) void this.addAuto();
       return;
     }
     // Shift+click: a straight line from where the last stroke ended
@@ -2407,6 +2657,12 @@ export class PaintView {
 
   private move(e: PointerEvent): void {
     this.input.watch(e, 'move');
+    const held = this.waiting(e.pointerId);
+    if (held) {
+      if (e.buttons) held.moves.push(e);
+      if (e.pointerType !== 'touch') { this.cursor = this.toCanvas(e.clientX, e.clientY); this.drawCursor(); }
+      return;
+    }
     if (e.pointerType === 'touch' && this.input.runtime.arbiter.isDropped(e.pointerId)) return;
     if (e.pointerType === 'mouse') this.lastMouse = { x: e.clientX, y: e.clientY };
     if (e.pointerType === 'touch' && this.touches.has(e.pointerId)) {
@@ -2445,7 +2701,8 @@ export class PaintView {
     }
     if (this.stroke && e.pointerId === this.strokePointer) { this.lastStrokeMove = e; this.strokeMoves++; if (!this.qs.moved(e)) this.feed(this.input.move(e)); }
     else if (!this.stroke && !this.busy && this.doc && e.pointerId === this.resumePointer && e.buttons) { this.resumePointer = -1; this.startStroke(e); }
-    if (e.pointerType !== 'touch') {
+    // a replayed move is an old one: the ring stays where the pointer is now
+    if (e.pointerType !== 'touch' && !this.replaying) {
       // Settings > Apple Pencil can switch the brush outline off while the Pencil only hovers (never true on the desktop)
       this.cursor = e.pointerType === 'pen' && e.buttons === 0 && hoverPreviewOff() ? null : this.toCanvas(e.clientX, e.clientY);
       const roll = e.twist || pencilRoll();
@@ -2517,8 +2774,17 @@ export class PaintView {
 
   private up(e: PointerEvent, cancelled = false): void {
     this.input.watch(e, 'up');
+    const held = this.waiting(e.pointerId);
+    if (held) {
+      // as for a live stroke: a cancelled pen keeps what it drew, any other pointer loses it
+      if (!cancelled) held.released = e;
+      else if (e.pointerType === 'pen' && held.moves.length) held.released = held.moves.at(-1) ?? e;
+      else { this.queued = this.queued.filter((q) => q !== held); this.syncWaiting(); }
+      this.touches.delete(e.pointerId);
+      this.clearPickHold(e.pointerId);
+      return;
+    }
     if (e.pointerType === 'touch' && this.input.runtime.arbiter.isDropped(e.pointerId)) { this.input.runtime.arbiter.release(e.pointerId); return; }
-    if (this.queuedDown && this.queuedDown.e.pointerId === e.pointerId) { if (cancelled) { this.queuedDown = null; setClass(this.root, 'is-waiting', false); } else this.queuedDown.released = true; return; }
     if (e.pointerType === 'touch') {
       if (e.pointerId === this.snapPointer) { this.snapPointer = -1; this.touches.delete(e.pointerId); this.tools.setSnap(false); return; }
       const info = this.touches.get(e.pointerId);
@@ -2536,6 +2802,7 @@ export class PaintView {
           if (quick && g.count === 4 && gesturePrefsNow().undoGestures) this.togglePreview();
           if (g.moved && g.count === 2 && this.dLast && isQuickPinchIn(g.d0, this.dLast, ms)) { this.fit(); this.say('Fit'); }
           this.dLast = 0;
+          if (this.queued.length) this.flushQueued();
         }
         return;
       }
@@ -2580,6 +2847,7 @@ export class PaintView {
     this.qsPointer = -1;
     this.endPenTool();
     if (this.cursorBox) this.dirtyScreen(this.cursorBox);
+    this.dropEmptyAuto();
   }
 
   /** The pen's eraser end lifted: back to the tool that was active. */
