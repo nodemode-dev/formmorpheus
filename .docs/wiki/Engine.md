@@ -9,6 +9,8 @@
 | `ops.ts` | pure edits on tracks and content: move, trim, split, duplicate, group, masks, blend |
 | `flip-ops.ts` | Flipbook edits: frames, holds, tracks, conversion to and from tracks of drawings |
 | `key-ops.ts`, `keys.ts` | keyframe edits and evaluation of lanes |
+| `key-select-ops.ts` | edits of several picked keys at once, on any blocks at any depth: move, stretch, ease, delete, loop |
+| `key-clip-ops.ts` | keys copied from several blocks and where they go: back home, onto the block of the layer that plays there, or onto the parts of another group by name (v1.5.0) |
 | `key-loops.ts` | loops on keys (repeat, additive, back and forth): set, read, checked on load and written out as plain keys |
 | `perform.ts` | capture of a drag as keys, smoothing and reduction |
 | `history.ts` | undo steps, merging of drags, recovery points |

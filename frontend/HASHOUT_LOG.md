@@ -7,6 +7,39 @@ Last updated: 2026-12-25 · v1.4.0: the bones made anew; v1.3.0: loops on keys, 
 
 ---
 
+## 1.5.0 · Keys copied across blocks, apart from blocks
+
+- refers-to: engine/key-clip-ops.ts (new) :: homeOf, copyKeyParts, aimKeys, landKey, pasteKeyPart; ui/key-clipboard.ts (new) :: KeyClipboard, keysOf; app/features/key-clip.ts (new) :: installKeyClip; ui/key-clip-rows.ts (new); ui/frames-points.ts :: copyPathParts, pathFor, livePoints; ui/key-state.ts :: blockMenu; app/edit-targets.ts :: last; app/features/interfaces.ts :: KEY_ITEMS, channelKeys, layerMenu; ui/action-menu.ts :: LaneMenu; ui/timeline-extras.ts :: KeySelMenu, editChosen; engine/lock-ops.ts :: updateFree
+- kind: feature and fix (a tester's report: keys of subgroups could not be pasted, only the main group's keys were copied, and "there should be a clear separation between copying/pasting clips (blocks) and copying/pasting keys")
+- logged: 2026-12-25
+
+There were three key clipboards (Channels, the Sequencer's chosen keys, the lane menu) and each held one block's keys. Now there is one, `keyClips`, and it holds the parts of any number of blocks: where each came from (block, track, the groups around it with their names), its clips, and the movie frame of its first key, so the distances between blocks survive.
+
+- `aimKeys` says which block each part is meant for, `landKey` which block of that track plays at the frame. Splitting the two is what lets keys copied from a clip land on the next clip of the same track. A part with no block there, or a locked one, is left out and named; the rest are pasted.
+- Several parts go home unless the pick says otherwise: a group that holds none of the sources gets them by name and place below the deepest group the sources share, and as many picked blocks as parts take them in stacking order. An unrelated block picked by chance changes nothing, because pasting three blocks' keys on it would mix them.
+- One part goes on the picked block, as before. A lasso does not pick the block it takes keys from, so while nothing else was picked since the copy (`samePick`) the keys go home.
+- Ctrl+C, X, V and Delete ask `EditTargets`. `at` is null once a press picked another block, and a press on a key of another block does just that, so the target of keys reads `last`, the same element without that rule. Ctrl+V compares `engine.clipStamp` as the Graph alone did before.
+- While a block's or layer's menu is open (`blockMenu.open`) its Cut, Copy, Paste and Delete are the block's even with keys picked; without that, the two sets in one menu would have meant the same thing.
+- Copy Keys with no key picked leaves `time` lanes out: retiming keys would change how long the target plays.
+- `updateFree` is `updateAny` with the lock of every track around the block. An inner block on a locked outer track could be keyed before.
+
+## 1.5.0 · Key lanes inside opened groups
+
+- refers-to: ui/timeline.ts :: laneBlocks, laneView, laneItem, inMovie, lanesOf, rowExtra, drawBlockLanes, laneHit, pickLane, keysUnder, chooseKeys, outerOf, laneContent; ui/key-lanes.ts :: LaneGeom.plain (setLaneShown removed); ui/key-group.ts; ui/key-snap.ts; ui/key-inline.ts; ui/graph-editor.ts :: find, edit, picked1; ui/camera-lane.ts; ui/timeline-inner.ts; app/key-commands.ts :: targets, zero, over; app/ck-commands.ts :: stepLanes
+- kind: feature and fix (the same report: "It does NOT display the keyed properties of other subgroups & tracks within the main group")
+- logged: 2026-12-25
+
+`laneBlocks` lists every block whose lanes show, with its start in movie frames, the top of its lanes and the frames its groups let show. Drawing, hit tests, the lasso, Shift ranges and the ring of the lane focus all read that one list, so none of them has its own idea of where an inner lane is. `rowExtra` counts the lanes of a track at any depth, and everything that walks the rows of a group adds `lanesOf` before the rows of a group inside.
+
+- `setLaneShown` hid the lanes of every block that was not selected and left their room empty. It is gone: the others are drawn in grey. It had also hidden the camera's lane, whose stand-in block is never selected.
+- In a closed group a picked part still shows its lanes in place of those of the innermost group in sight.
+- Lanes are drawn after all blocks, not inside the clip of their group: a key on the group's first frame would show by half.
+- A plain press on a key now chooses it, as in Channels. The chosen keys' menu opens on two or more; one key keeps the lane menu, which has the easing of its stretch.
+- A group drag writes back the lanes alone. With a group and a part inside it both chosen, putting back the whole group would have undone the part.
+- `outerOf` keeps chosen keys while the group they are in stays selected. The engine selects top-level blocks only; a part is `groupCtx.picked`.
+- A block two groups deep was picked with `select([its group])`, which picks that group. It is selected by its own id.
+- Chosen keys that an Undo took away are dropped (`liveKeys`), in Channels too: a reverse or a stretch of keys that are not there moved the ones that are.
+
 ## 1.4.0 · How bones stand: poses, reaching, springs
 
 - refers-to: engine/bone-pose.ts (new) :: rigIndex, posed, reach, draggedPose, settled, keyedPose, bonePose; engine/keys.ts :: animate, boneSpec, laneChannels; engine/types.ts :: Bone, Rig, Pose; engine/transform.ts :: onBone; engine/parenting.ts :: setParent

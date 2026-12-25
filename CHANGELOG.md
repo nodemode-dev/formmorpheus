@@ -2,6 +2,20 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.5.0 · 2026-12-25
+
+Keys inside groups work like keys on the main timeline, and keys are copied apart from blocks. The manual has a section on copying keys.
+
+- **The Sequencer shows the keys of every block**, also of the groups and tracks inside an opened group, each under its own block: the picked block's in color, the others' in grey. Pick, move, stretch, ease, loop, reverse and delete them there, across groups and layers at once.
+- **Groups inside a group fold and open in the Sequencer** with the arrow beside their name.
+- **Copy Keys copies every picked key**, on any number of blocks, layers and groups. With no key picked, it takes all keys of the picked block, and of everything inside it when it is a group.
+- **Paste Keys puts them back where they belong**: the keys of several blocks go on their own blocks, or on the block of the same layer that plays there. With another character picked, each part takes the keys of the part with the same name. One Undo takes it all back.
+- **Copy Keys and Paste Keys are on the menus of groups and tracks inside a group** as well, in Channels, the Layers panel and the Sequencer.
+- **Keys and blocks have a clipboard each.** With keys picked, Ctrl+C, Ctrl+X and Delete act on the keys; after a click on a block they act on the block. Ctrl+V pastes what you copied last, and the Edit menu says which.
+- The point keys of several paths are copied and pasted together, along with other keys.
+- The Graph opens for a part inside a group, and K, Shift+K, Alt+K and the easing keys act on that part.
+- Fixed: a press on a block two groups deep picked the group around it; Move out of group did nothing there; the Camera lane did not show its keys; the Sequencer tab did not close a Graph opened from a key lane; picked keys stayed picked after an Undo had taken them away.
+
 ## 1.4.0 · 2026-12-25
 
 The bones are new from the ground up. Open **Bones** on a block in Keyframe mode; the manual has a section on them.
