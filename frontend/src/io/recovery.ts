@@ -136,7 +136,7 @@ export class Recovery {
     // a normal quit: nothing was lost, so nothing is kept
     window.addEventListener('pagehide', (e) => {
       if (e.persisted) return;
-      try { void fetch(base(SESSION), { method: 'DELETE', keepalive: true }); } catch { /* the engine is gone */ }
+      if (!host.engine.movie || !host.engine.modified) { try { void fetch(base(SESSION), { method: 'DELETE', keepalive: true }); } catch { /* the engine is gone */ } }
       if (!platform.features.liveRecoverySocket) { try { void fetch(`${base(SESSION)}/live`, { method: 'DELETE', keepalive: true }); } catch { /* the engine is gone */ } }
     });
   }

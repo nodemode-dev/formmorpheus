@@ -290,6 +290,8 @@ export class PaintView {
   private readonly pending = new Map<string, number>();
   private readonly discarded = new WeakSet<PaintDoc>();
   private saving: Promise<void> = Promise.resolve();
+  /** Pictures whose save into the movie failed; their docs stay parked. */
+  private readonly unsaved = new Map<string, { doc: PaintDoc; contentId: string; movie: string }>();
   private readonly thumbs = new Map<string, { key: string; canvas: OffscreenCanvas }>();
   private thumbTmp: OffscreenCanvas | null = null;
 
@@ -648,7 +650,32 @@ export class PaintView {
     this.stopPlay();
     await this.commitDoc();
     this.busy = false;
-    if (!stay) this.close();
+    // a picture that could not be saved stays open, with its strokes
+    if (!stay && !this.unsaved.has(this.frameKey())) this.close();
+  }
+
+  /** A stroke is being drawn right now. */
+  get stroking(): boolean { return this.stroke !== null; }
+
+  /** Something painted is not in the movie yet. */
+  get holdsUnkept(): boolean {
+    const movie = this.engine.movie?.id;
+    if (!movie) return false;
+    if (this.pending.size || (this.doc?.isChanged() && !this.discarded.has(this.doc))) return true;
+    return [...this.unsaved.values()].some((u) => u.movie === movie);
+  }
+
+  /** Writes everything painted into the movie and leaves the view open; false when a picture could not be saved. */
+  async keepPainted(): Promise<boolean> {
+    await this.settled();
+    await this.done(true);
+    await this.saving;
+    for (const [key, u] of [...this.unsaved]) {
+      if (u.movie !== this.engine.movie?.id || this.discarded.has(u.doc)) this.unsaved.delete(key);
+      else this.queueSave(u.doc, u.contentId, key);
+    }
+    await this.saving;
+    return !this.holdsUnkept;
   }
 
   discard(): void {
@@ -660,6 +687,7 @@ export class PaintView {
     if (a && !a.saved) this.dropAutoStep(a);
     // a pending background save of this same picture must not write the discarded strokes
     if (this.doc) this.discarded.add(this.doc);
+    if (this.unsaved.delete(this.docKey)) this.parked.delete(this.docKey);
     this.close();
   }
 
@@ -796,13 +824,23 @@ export class PaintView {
     const c = this.content();
     if (!doc || !c || !doc.isChanged()) { if (!background) await this.saving; return; }
     const key = this.frameKey(c);
-    const contentId = c.id;
     if (background) this.parked.set(key, doc);
+    this.queueSave(doc, c.id, key);
+    if (!background) await this.saving;
+  }
+
+  private queueSave(doc: PaintDoc, contentId: string, key: string): void {
+    const movie = this.engine.movie?.id ?? '';
     // a frame can be saved twice before the first save lands (left, reopened, left again): only the last
     // pending save releases it, and a failed save keeps it parked so its pixels are not lost
     this.pending.set(key, (this.pending.get(key) ?? 0) + 1);
     let failed = false;
-    const job = this.saving.then(() => this.encodeDoc(doc, contentId, key)).catch(() => { failed = true; toast('A frame could not be saved.', 'error'); });
+    const job = this.saving.then(() => this.encodeDoc(doc, contentId, key)).then(() => { this.unsaved.delete(key); }, () => {
+      failed = true;
+      this.parked.set(key, doc);
+      this.unsaved.set(key, { doc, contentId, movie });
+      toast('A frame could not be saved.', 'error');
+    });
     this.saving = job.finally(() => {
       const left = (this.pending.get(key) ?? 1) - 1;
       if (left > 0) { this.pending.set(key, left); return; }
@@ -812,12 +850,20 @@ export class PaintView {
         if (this.doc !== doc) doc.dispose();
       }
     });
-    if (!background) await this.saving;
   }
 
   private async encodeDoc(doc: PaintDoc, contentId: string, key: string): Promise<void> {
     if (!doc.isChanged() || this.discarded.has(doc)) return;
     const out = await doc.encode(() => uid('p'));
+    try {
+      await this.writeEncoded(out, contentId, key);
+    } catch (e) {
+      doc.unsave(new Set(out.assets.map((a) => a.asset.id)));
+      throw e;
+    }
+  }
+
+  private async writeEncoded(out: Awaited<ReturnType<PaintDoc['encode']>>, contentId: string, key: string): Promise<void> {
     const blobs = new Map<string, Blob>();
     for (const { asset, blob } of out.assets) { this.engine.assets.set(asset.id, blob); blobs.set(asset.id, blob); }
     await this.renderer.preload(blobs);
@@ -837,8 +883,8 @@ export class PaintView {
     this.ownRun = true;
     try {
       // the first strokes of an added frame belong to the step that added it
-      if (a && !a.saved && !h.canRedo && h.past.at(-1) === a.step) this.engine.view(write);
-      else this.engine.run(label, write);
+      const added = a && !a.saved && !h.canRedo && h.past.at(-1) === a.step;
+      if (!(added ? this.engine.view(write) : this.engine.run(label, write))) throw new Error('The movie did not take the picture.');
       if (a) a.saved = true;
     } finally { this.ownRun = false; }
     // the saved layers stand for the picture now open when it is the frame just written
@@ -944,7 +990,7 @@ export class PaintView {
 
   private dropKept(): void {
     for (const key of this.kept) {
-      const doc = this.pending.has(key) ? null : this.parked.get(key);
+      const doc = this.pending.has(key) || this.unsaved.has(key) ? null : this.parked.get(key);
       if (!doc) continue;
       this.parked.delete(key);
       if (doc !== this.doc) doc.dispose();
