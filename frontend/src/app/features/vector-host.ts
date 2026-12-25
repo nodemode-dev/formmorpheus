@@ -7,7 +7,7 @@ import type { Engine } from '../../engine/engine';
 import { blockLocal, blockMatrix, bindDrawing, docForFrame, type DrawingBinding } from '../../engine/formvector-adapter';
 import { findContent } from '../../engine/transform';
 import type { Movie } from '../../engine/types';
-import { editDrawing, reverseDrawings, setHold, updateItem, vecStarts, withDoc } from '../../engine/vector-doc';
+import { editDrawing, isBlankDrawing, reverseDrawings, setHold, updateItem, vecStarts, withDoc, type VecDrawing } from '../../engine/vector-doc';
 import { insertInbetweens, type TweenEase } from '../../engine/vector-inbetween';
 import { isAnimated, poseLayers, removeKey } from '../../engine/vector-keys';
 import { docFor, drawingAt } from '../../engine/vector-render';
@@ -46,8 +46,12 @@ export function studioHost(engine: Engine, stage: StageView, drawing: (copy: boo
   /** What a mark at the Playhead does to the drawings. While points are animated, a held drawing is the one worked on. */
   const plan = (id: string): Movie | 'none' | 'blocked' => {
     const m = engine.movie, how = autoDrawingMode();
+    if (begun && begun === shown(id)?.id) return 'none';
     return m ? planAutoDrawing(m, id, engine.frame, anim && how === 'held' ? 'empty' : how) : 'blocked';
   };
+  // an empty held drawing drawn into as it is: until the Playhead moves, the next marks belong to the same picture
+  let begun = '', begunAt = -1;
+  engine.on('time', () => { if (engine.frame !== begunAt) begun = ''; });
   const at = (id: string) => {
     const m = engine.movie, c = m ? findContent(m, id) : null;
     if (!m || !c?.vec) return null;
@@ -56,6 +60,7 @@ export function studioHost(engine: Engine, stage: StageView, drawing: (copy: boo
     const d = drawingAt(c, local);
     return d ? { m, c, local, d } : null;
   };
+  const shown = (id: string): VecDrawing | null => { const a = at(id); return a ? a.d.vec.frames[a.d.index] : null; };
   return {
     matrix: (id) => { const v = stage.currentView; return v ? blockMatrix(engine, id, v) : null; },
     bind: (lib, id) => {
@@ -92,7 +97,8 @@ export function studioHost(engine: Engine, stage: StageView, drawing: (copy: boo
     newDrawing: (copy) => drawing(copy),
     autoDraw: (id) => {
       if (binding?.offered) { settleAfterPress(); return 'added'; }
-      const next = plan(id);
+      const next = plan(id), f = shown(id);
+      if (next === 'none' && f && isBlankDrawing(f)) { begun = f.id; begunAt = engine.frame; }
       if (typeof next === 'string') return next;
       if (!binding) return 'blocked';
       engine.stop();

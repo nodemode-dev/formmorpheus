@@ -38,6 +38,8 @@ export interface StripHost {
   drawPreview(ctx: CanvasRenderingContext2D, w: number, h: number, local: number): void;
   /** The movie fps loop frame the open flipbook shows during playback (for the Mini Flipbook). */
   playAt?(): number;
+  /** The Playhead's frame in the open flipbook's own time, the frame shown while it plays; it can be outside the open frame. */
+  playhead?(): number;
 }
 
 const COL = 36;
@@ -103,7 +105,8 @@ export class FlipStrip {
   private sx = 0;
   private laneW = 400;
   private cols = 0;
-  private lastSel = '';
+  /** What the strip last scrolled for: the open flipbook, the Playhead's column and the lane's width. */
+  private kept = { id: '', head: 0, lane: 0 };
   private cellTarget: { track: string; frame: string } | null = null;
   private rowTarget: string | null = null;
   private cellXY = { x: 0, y: 0 };
@@ -250,10 +253,34 @@ export class FlipStrip {
   }
 
   private clampScroll(): void {
-    // the ends can reach the centre mark so the first and last frames can be centred too
+    // the ends can reach the middle so the first and last frames can be centred too
     const half = Math.floor(this.laneW / 2);
     const max = Math.max(0, this.cols * COL - this.laneW + COL) + half;
     this.sx = Math.max(-half, Math.min(max, this.sx));
+  }
+
+  /** The Playhead's column in the open frame's hold: with the Playhead before or after it, the hold's end on that side. */
+  private headIn(t: FlipTrack, i: number): number {
+    const start = flipStartOf(t, i), at = Math.floor(this.host.playhead?.() ?? start);
+    return Math.max(start, Math.min(start + Math.max(1, t.frames[i]?.hold ?? 1) - 1, at));
+  }
+
+  /** Scrolls only when the Playhead's column is out of view, then to the middle. A scrub moves the frames under the finger instead. */
+  private keepHead(id: string, head: number): void {
+    const was = this.kept, same = was.id === id;
+    if (same && was.head === head && was.lane === this.laneW) return;
+    if (same && this.scrubbing) this.sx += (head - was.head) * COL;
+    const x = head * COL;
+    // while it plays, a whole page further instead: half as many moves
+    if (!same || x < this.sx || x + COL > this.sx + this.laneW) this.sx = same && this.host.playing() ? x - COL : Math.round(x + COL / 2 - this.laneW / 2);
+    // a strip not laid out yet has no width to go by: it is centred again at its first real one
+    this.kept = { id: this.ruler.clientWidth > 0 ? id : '', head, lane: this.laneW };
+  }
+
+  /** The Playhead moved: scrolls and draws only when that changes its column. */
+  follow(): void {
+    const t = this.host.content()?.flip[this.host.row()];
+    if (t && this.headIn(t, this.host.index()) !== this.kept.head) this.paint();
   }
 
   private paint(): void {
@@ -276,16 +303,10 @@ export class FlipStrip {
     setText(this.playLab, playing ? 'Pause' : 'Play');
 
     this.measure();
-    const sel = `${active?.id ?? ''}:${ai}:${this.laneW}`;
-    if (sel !== this.lastSel) {
-      this.lastSel = sel;
-      // centre-locked: the open frame sits mid-strip and the frames scroll under it
-      const from = aStart * COL;
-      const to = (aStart + aHold) * COL;
-      this.sx = Math.round((from + to) / 2 - this.laneW / 2);
-    }
+    if (c && active) this.keepHead(c.id, this.headIn(active, ai));
     this.clampScroll();
     setStyleVar(this.root, '--sx', `${-this.sx}px`);
+    setStyleVar(this.root, '--head', `${Math.round((this.kept.head + 0.5) * COL - this.sx)}px`);
     setStyleVar(this.root, '--fm-cols', String(this.cols));
 
     // ruler: one tiny node per column, keyed by column number

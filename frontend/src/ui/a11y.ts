@@ -108,6 +108,14 @@ function rowsOf(host: Element): HTMLElement[] {
 
 const openers = new WeakMap<Element, HTMLElement>();
 
+/** Where the keys go when nothing can take the focus back: the studio that is open (the Raster Studio, or the Stage
+ *  under the Vector Studio), else the Timeline. */
+function keysHome(): HTMLElement | null {
+  const paint = document.querySelector<HTMLElement>('.fm-paint:not([hidden])');
+  if (paint) { paint.tabIndex = -1; return paint; }
+  return document.querySelector<HTMLElement>(document.querySelector('.fm-vs:not([hidden])') ? '.fm-stage' : '.fm-tl-tracks');
+}
+
 function popToggled(p: HTMLElement): void {
   if (!p.hidden) {
     const from = document.activeElement;
@@ -117,7 +125,7 @@ function popToggled(p: HTMLElement): void {
     let back = openers.get(p) ?? null;
     const active = document.activeElement;
     openers.delete(p);
-    if (!back || back === document.body || !back.getClientRects().length) back = p.classList.contains('fm-paint') ? document.querySelector<HTMLElement>('.fm-tl-tracks') : null;
+    if (!back || back === document.body || !back.getClientRects().length) back = p.classList.contains('fm-paint') ? keysHome() : null;
     if (back?.isConnected && (!active || active === document.body || p.contains(active))) back.focus();
   }
 }
@@ -336,10 +344,10 @@ export function installA11y(engine: Engine): void {
         if (n.classList.contains('fm-paint')) syncInert();
         if (n.classList.contains('fm-pop') || n.classList.contains('fm-paint')) popToggled(n);
         if (n.classList.contains('cv-home') || n.classList.contains('fm-paint')) syncInert();
-        // A dialog closed with nothing to hand focus back to leaves it on the Timeline, not the page.
+        // A dialog closed with nothing to hand focus back to leaves it on the open studio or the Timeline, not the page.
         if (n.classList.contains('cv-scrim') && n.hidden) requestAnimationFrame(() => {
-          const a = document.activeElement, tl = document.querySelector<HTMLElement>('.fm-tl-tracks');
-          if ((!a || a === document.body) && tl && !tl.closest('[inert]') && tl.getClientRects().length && !document.querySelector('.cv-scrim:not([hidden])')) tl.focus();
+          const a = document.activeElement, home = keysHome();
+          if ((!a || a === document.body) && home && !home.closest('[inert]') && home.getClientRects().length && !document.querySelector('.cv-scrim:not([hidden])')) home.focus({ preventScroll: true });
         });
         if (n.classList.contains('cv-menu')) menuToggled(n);
         if (n.classList.contains('cv-menu')) for (const b of Array.from(document.querySelectorAll<HTMLElement>('.cv-menu-btn'))) b.setAttribute('aria-expanded', String(b.classList.contains('is-open')));

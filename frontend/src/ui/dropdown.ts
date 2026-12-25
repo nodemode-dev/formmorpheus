@@ -120,7 +120,13 @@ export function enhanceSelect(select: HTMLSelectElement, opts: { search?: string
     const items = visible();
     if (e.key === 'Escape') { e.preventDefault(); close(); btn.focus(); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (items.length) { picked = (picked + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length; mark(); items[picked].scrollIntoView({ block: 'nearest' }); opts.onHover?.(items[picked].dataset.value ?? null); } return; }
-    if (e.key === 'Enter') { e.preventDefault(); items[picked]?.click(); }
+    if (e.key === 'Enter' || (e.key === ' ' && e.target !== search)) {
+      e.preventDefault();
+      items[picked]?.click();
+      // chosen by key: the focus goes back to the button, unless the choice moved it on
+      const a = document.activeElement;
+      if (pop.hidden && (!a || a === document.body || pop.contains(a))) btn.focus();
+    }
   });
   document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(e.target as Node) && !btn.contains(e.target as Node)) close(); }, true);
   label();

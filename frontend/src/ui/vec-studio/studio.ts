@@ -16,6 +16,7 @@ import { usesOf } from '../../engine/vector-boil';
 import type { View } from '../../engine/render';
 import { formatKeys } from '../commands';
 import { anyDialogOpen } from '../dialogs';
+import { menuTakes } from '../menu';
 import { el, q, setClass, setDisabled, setHidden, setText, setValue } from '../dom';
 import { onLanguage, t } from '../i18n';
 import { tf } from '../i18n-fill';
@@ -89,6 +90,12 @@ const hasLook = (c: Content): boolean => c.opacity < 1 || c.blend !== 'normal' |
 /** Lanes that bend the picture: with these on show, the points would not lie on it, so the look starts off. */
 const BENDS = new Set<string>(['warp', 'distort', 'bones']);
 
+const TIMELINE = '.cv-timeline, .fm-timeline, .fm-tl, [data-scope="timeline"]';
+/** Inputs that take no typing. */
+const NO_TYPING = 'input:is([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="button"])';
+/** The keys that work a control or an open list. */
+const CONTROL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
+
 /** The tools whose press can start a new mark. The library gives the fills and the Artboard Tool 'canvas' too, but they draw nothing. */
 const NO_MARK = new Set<string>(['artboard', 'areaFill', 'closeGap']);
 const makesMarks = (tool: ToolId): boolean => !NO_MARK.has(tool) && actsOf(tool).includes('canvas');
@@ -119,6 +126,10 @@ export class VecStudio {
   private room = false;
   /** Space is down: a press pans. */
   private space = false;
+  /** The focus was moved with Tab since the last press of the pointer: Enter and Space work the button that has it. */
+  private tabbed = false;
+  /** What the field with the focus held when it got it. */
+  private fieldWas: { field: HTMLInputElement; value: string } | null = null;
   /** The press under way added a drawing: the movie with it, and the pointer. */
   private made: { movie: Movie; pointer: number } | null = null;
   private readonly anim: HTMLElement;
@@ -209,6 +220,10 @@ export class VecStudio {
     this.stageEl.addEventListener('contextmenu', (ev) => {
       if (this.stage.busy) return;
       ev.preventDefault();
+      // else the Stage under the Studio opens its own menu behind this one
+      ev.stopPropagation();
+      // hidden, locked or not at the Playhead: nothing of the drawing is to be seen, so nothing of it is cut or deleted
+      if (this.heldBy() || this.gone) return;
       new LayerMenu(this.lib).openAt(ev.clientX, ev.clientY);
     });
     new Rail(q(this.side, '.fm-vs-rail'), this.lib);
@@ -243,6 +258,8 @@ export class VecStudio {
       });
     }
     window.addEventListener('keydown', (e) => this.key(e), true);
+    window.addEventListener('pointerdown', () => { this.tabbed = false; }, true);
+    document.addEventListener('focusin', (e) => { this.fieldWas = this.id && e.target instanceof HTMLInputElement ? { field: e.target, value: e.target.value } : null; });
     q<HTMLSelectElement>(this.anim, '[data-v="auto"]').addEventListener('change', (e) => {
       const to = AUTO_DRAWINGS.find((x) => x === (e.target as HTMLSelectElement).value);
       if (to) setAutoDrawingMode(to);
@@ -429,11 +446,11 @@ export class VecStudio {
     if (boil.inert !== !!h) boil.inert = !!h;
     if (!h) return;
     if (h.why === 'away') {
-      setText(q(this.held, 'span'), tf(this.room ? 'No drawing here on {name}. Draw to add one.' : 'The Playhead is outside this drawing on {name}.', { name: h.name }));
+      setText(q(this.held, 'span'), tf(this.room ? 'No drawing here on {name}. Draw to add one.' : 'The Playhead is outside this drawing on {name}.', { name: t(h.name) }));   // the Layers panel shows a default name ("Layer 1") translated too
       setText(q(this.held, 'button'), t('Go to Drawing'));
       return;
     }
-    setText(q(this.held, 'span'), tf(h.why === 'hidden' ? '{name} is hidden. Show the layer to edit its drawing.' : '{name} is locked. Unlock the layer to edit its drawing.', { name: h.name }));
+    setText(q(this.held, 'span'), tf(h.why === 'hidden' ? '{name} is hidden. Show the layer to edit its drawing.' : '{name} is locked. Unlock the layer to edit its drawing.', { name: t(h.name) }));
     setText(q(this.held, 'button'), t(h.why === 'hidden' ? 'Show Layer' : 'Unlock Layer'));
   }
 
@@ -515,6 +532,9 @@ export class VecStudio {
     const m = this.fm.movie, block = m ? findContent(m, id) : null;
     if (!m || block?.kind !== 'vector') return;
     this.movieId = m.id;
+    // opened from the Timeline (a double-click on a block): the keys are the Studio's from here
+    const from = this.id ? null : document.activeElement;
+    if (!this.id && (!from || from === document.body || from.closest(TIMELINE))) this.wrap.querySelector<HTMLElement>('.fm-stage')?.focus({ preventScroll: true });
     if (this.id !== id) {
       if (this.id) { typing.editor?.end(); this.stage.cancelTool(); this.stopFlip(); }
       this.unbind?.();
@@ -766,10 +786,20 @@ export class VecStudio {
   /** The Studio's keys while it is open, ahead of the app's: the library's tool keys, exactly as in FormPath, and its own. */
   private key(e: KeyboardEvent): void {
     if (!this.id || (e.defaultPrevented && !isReloadOrBack(e)) || anyDialogOpen()) return;
-    if (e.key === 'Escape' && (this.pops?.isOpen || document.querySelector('.cv-flyout:not([hidden]), .cv-menu:not([hidden])'))) return;
+    if (e.key === 'Escape' && (this.pops?.isOpen || document.querySelector('.cv-flyout:not([hidden]), .cv-menu:not([hidden]), .fm-pop:not([hidden])'))) return;
+    if (menuTakes(e)) return;
     const target = e.target instanceof Element ? e.target : null;
-    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
-    if (target?.closest('.cv-timeline, .fm-timeline, .fm-tl, [data-scope="timeline"]')) return;
+    const press = e.key === 'Enter' || e.key === ' ', works = CONTROL_KEYS.has(e.key);
+    if (e.key === 'Tab') this.tabbed = true;
+    const field = target?.closest('input, textarea, select, [contenteditable="true"]');
+    if (field && !field.matches(NO_TYPING)) { if (e.key === 'Enter' || e.key === 'Escape') this.leaveField(field, e); return; }
+    if (field && (works || (press && this.tabbed))) return;
+    if (target?.closest(TIMELINE)) { this.timelineKey(e); return; }
+    if (works && target?.closest('[role="slider"]')) return;
+    // the arrows, Enter and Space work an open list, and the button a person reached with Tab
+    const list = target?.closest('.cv-dd-pop, .cv-menu, .cv-flyout, .fm-pop');
+    if (list && (works || press)) { if (press && !list.matches('.cv-dd-pop')) e.stopPropagation(); return; }
+    if (press && this.tabbed && target?.closest('button, a[href], summary')) { e.stopPropagation(); return; }
     const stop = (): void => { e.preventDefault(); e.stopPropagation(); };
     const mod = e.ctrlKey || e.metaKey, ed = typing.editor;
     // hidden or locked: only leaving works on the drawing; the app keeps its own keys (Undo, Play, the frames)
@@ -802,7 +832,12 @@ export class VecStudio {
       return;
     }
     if (e.key === 'Enter') { stop(); this.close(); return; }
-    if (e.key === 'Delete' || e.key === 'Backspace') { if (this.lib.hasSelection) { this.lib.deleteSelection(); stop(); } return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (this.lib.hasSelection) { this.lib.deleteSelection(); stop(); }
+      // with nothing picked on the drawing it would remove the whole block; in the Layers it still does
+      else if (!target || target === document.body || this.wrap.contains(target) || this.side.contains(target)) stop();
+      return;
+    }
     if (e.key === 'F7' || e.key === 'F6') { this.host.newDrawing(e.key === 'F6'); stop(); return; }
     if (e.altKey && (e.key === ',' || e.key === '.' || e.code === 'Comma' || e.code === 'Period')) { this.host.step(this.id, e.code === 'Comma' || e.key === ',' ? -1 : 1); this.sync(); stop(); return; }
     if (e.altKey) return;
@@ -815,8 +850,29 @@ export class VecStudio {
     const tool = toolForCombo(comboOfTool(e));
     if (!tool) return;
     stop();
+    this.pickTool(tool);
+  }
+
+  private pickTool(tool: NonNullable<ReturnType<typeof toolForCombo>>): void {
     this.lib.setTool(tool.id);
     const fit = fitOf(this.lib, tool);
     if (!fit.ok) toast(fit.hint, 'info', { ms: 2400 });
+  }
+
+  /** In the Timeline its own keys come first; a tool key it has no use for (V, B, N, T) still picks the tool. */
+  private timelineKey(e: KeyboardEvent): void {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !/^Key/.test(e.code) || this.heldBy() || (this.gone && !this.room) || typing.editor?.active) return;
+    const tool = toolForCombo(comboOfTool(e));
+    // P and U are the Stage's own shape tools, not the Timeline's: they would leave the Studio
+    if (tool && !e.shiftKey && (e.code === 'KeyP' || e.code === 'KeyU')) { e.preventDefault(); e.stopPropagation(); this.pickTool(tool); return; }
+    if (tool) window.setTimeout(() => { if (!e.defaultPrevented && this.id && !anyDialogOpen()) this.pickTool(tool); }, 0);
+  }
+
+  /** Enter and Escape finish a field of the Studio's bars and panels, so the next key is the Studio's; Escape puts back
+   *  what a text field held. */
+  private leaveField(field: Element, e: KeyboardEvent): void {
+    if (!(field instanceof HTMLInputElement) || !field.closest('.cv-kit') || field.closest('.cv-gdw, .cv-text-editor') || e.isComposing) return;
+    if (e.key === 'Escape' && !field.matches('[type="number"], [data-numtext]') && this.fieldWas?.field === field) field.value = this.fieldWas.value;
+    window.setTimeout(() => { if (document.activeElement === field) field.blur(); }, 0);
   }
 }

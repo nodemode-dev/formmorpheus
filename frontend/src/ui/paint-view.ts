@@ -26,7 +26,8 @@ import { historyNotice } from '../paint/history';
 import { baseDiameter, setPressureCurve } from '../paint/dynamics';
 import { defaultSlider, engineSize, stepSlider } from './paint-size';
 import { drawBubble } from './paint-bubble';
-import { confirmAction } from './dialogs';
+import { anyDialogOpen, confirmAction } from './dialogs';
+import { menuTakes } from './menu';
 import { QuickShapeCtl } from './paint-quick';
 import type { Pt } from '../paint/quickshape';
 import { PenInput } from '../paint/input';
@@ -429,6 +430,9 @@ export class PaintView {
       const cur = this.frameLayers(c);
       if (cur !== this.seenLayers && this.doc && !this.doc.isChanged()) {
         this.seenLayers = cur;
+        // a picture kept for its strokes' Undo is not what the movie has now
+        const key = this.docKey;
+        if (this.frameKey(c) === key && this.kept.has(key) && !this.pending.has(key)) { this.kept.delete(key); this.parked.delete(key); }
         void this.loadDoc().then(() => {
           // an Undo or Redo of a Crop changes the canvas rectangle: refit the view around it
           const mv = this.engine.movie;
@@ -437,6 +441,10 @@ export class PaintView {
           if (key !== this.fitKey) { this.fitKey = key; this.fit(); }
           this.strip.invalidate(); this.full = true; this.redraw(); this.syncChrome();
         });
+      } else if (c.kind === 'flipbook') {
+        // a frame shown as an onion skin may have gone or changed
+        this.full = true;
+        this.redraw();
       }
     });
     this.tools = new PaintTools(this.toolHost());
@@ -554,10 +562,12 @@ export class PaintView {
 
   /** The Playhead moved on the Timeline: a Flipbook goes to the frame there, and the movie round the picture follows. */
   private atPlayhead(): void {
+    if (this.engine.frame !== this.begun.frame) this.begun.key = '';
     const c = this.content();
     if (!c || this.busy || this.playTimer || this.engine.playing) return;
     const t = c.kind === 'flipbook' ? c.flip[this.row] : undefined, i = t ? flipIndexAt(t, this.localOf(c)) : -1;
     if (t && i >= 0 && i !== this.index) { void this.gotoFrame(this.row, i); return; }
+    if (t) this.strip.follow();
     // a stroke here would add a frame, which waits for this one's save: the save starts now
     if (t && this.doc?.isChanged() && !this.pending.has(this.frameKey(c)) && this.planAuto()) void this.commitDoc(true);
     if (this.round.scene) { this.full = true; this.redraw(); }
@@ -873,8 +883,11 @@ export class PaintView {
     if (!m || c?.kind !== 'flipbook' || !doc || this.tool !== 'paint') return null;
     const target = doc.paintTarget(), f = c.flip[this.row]?.frames[this.index];
     if (!f || !target || target.mask || !doc.activeLayer().visible) return null;
-    return planFlipDrawing(m, c.id, this.row, this.index, this.engine.frame, autoDrawingMode(), flipOps.isBlank(f) && !doc.isChanged());
+    return planFlipDrawing(m, c.id, this.row, this.index, this.engine.frame, autoDrawingMode(), this.begun.key === f.id || (flipOps.isBlank(f) && !doc.isChanged()));
   }
+
+  /** An empty held frame painted as it is: until the Playhead moves, the next strokes belong to the same picture. */
+  private begun = { key: '', frame: -1 };
 
   /** Adds the frame the waiting stroke goes onto, once the open one is saved; then the stroke is replayed. */
   private async addAuto(): Promise<void> {
@@ -1016,6 +1029,7 @@ export class PaintView {
       content: () => { const c = this.content(); return c?.kind === 'flipbook' ? c : null; },
       row: () => this.row,
       index: () => (this.playTimer ? this.playIndex() : this.index),
+      playhead: () => { const c = this.content(); return this.playTimer || !c ? this.playAt : this.localOf(c); },
       select: (row, index) => {
         this.stopPlay();
         // a second pointer paints while the wheel is held: the stroke so far stays on this frame, the pen carries on in the next
@@ -2261,7 +2275,7 @@ export class PaintView {
   }
 
   private key(e: KeyboardEvent): void {
-    if (!this.isOpen() || this.cropSurface?.isOpen) return;
+    if (!this.isOpen() || this.cropSurface?.isOpen || anyDialogOpen() || menuTakes(e)) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
     // a modal dialog keeps its own keys (Space and Enter in the brush import list)
@@ -2520,6 +2534,8 @@ export class PaintView {
     const target = doc.paintTarget();
     if (!target) { this.say(tr('Select a layer to paint on')); return; }
     if (!layer.visible && !target.mask) { this.say('This layer is hidden'); return; }
+    const open = this.content()?.flip[this.row]?.frames[this.index];
+    if (open && flipOps.isBlank(open) && !doc.isChanged()) this.begun = { key: open.id, frame: this.engine.frame };
     const b = this.brush();
     const st = this.state(b);
     const fo = this.feel.get(b.id);
