@@ -43,6 +43,10 @@ export function setupOnboarding(d: OnboardingDeps): { whatsNew: WhatsNewDialog; 
         await d.openMovie(EXAMPLES[0].name);
       } else d.closeHome();
       if (!d.engine.movie) { toast('Open or create a movie first, then take the tour.'); return; }
+      // the Board, the drawing Studios and Schematic have no Stage, or no Timeline with its modes, to point at
+      if (d.commands.get('interface-board')?.checked?.()) d.commands.run('interface-dream');
+      if (d.commands.get('timeline-tab-schematic')?.checked?.()) d.commands.run('timeline-tab-sequencer');
+      if (d.commands.get('studio-stage')?.checked?.() === false) d.commands.run('studio-stage');
       window.setTimeout(() => tour.start(), 350);
     } catch (err) { toast((err as Error).message, 'error'); }
   };
