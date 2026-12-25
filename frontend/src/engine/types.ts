@@ -229,13 +229,45 @@ export interface Bone {
   y: number;
   length: number;
   angle: number;
+  /** Absent: "Bone 3" from its id. */
+  name?: string;
+  /** How far round itself the bone moves the picture: 1 is the usual reach. */
+  strength?: number;
+  /** What lies nearest to this bone moves with it as one piece, with no soft bend at the joints. */
+  stiff?: boolean;
+  /** How far the bone may turn from rest, in degrees. */
+  min?: number;
+  max?: number;
+  /** Goes along with its parent but keeps its own angle. */
+  free?: boolean;
+  /** How much longer the bone may get when it is pulled, as a share of its length. */
+  stretch?: number;
+  /** Turns by `turn` times what another bone turns. */
+  follow?: { bone: string; turn: number };
+  /** The bones up to this one reach for the head of another bone, so a foot stays where that bone is. */
+  target?: string;
+  /** Sways behind the motion: `give` how loose, `swing` how long it goes on (0 to 1), `pull` how much it hangs (-1 to 1). */
+  spring?: { give: number; swing: number; pull: number };
 }
 
-/** A bone chain (or tree) on a picture or drawing; a 'bones' lane keys one rotation channel per bone id. */
+/** Bone values by channel id: a bone's turn in degrees under its id, its move under `<id>.x` and `<id>.y`, its stretch under `<id>.s`. */
+export type Pose = Record<string, number>;
+
+/** A bone chain (or tree) on a picture or drawing; a 'bones' lane keys the channels of a Pose. */
 export interface Rig {
   bones: Bone[];
   /** Cell size of the skin mesh in pixels (default 24). */
   mesh?: number;
+  /** 'arc': four bones may share a point and joints bend round without getting thinner (rigs made since 1.4.0). */
+  bend?: 'arc';
+  /** Vector drawings: the shapes' own points move with the bones (vector-bones.ts); absent, the drawing bends as a picture. */
+  shapes?: boolean;
+  /** Poses kept with the block. */
+  poses?: { id: string; name: string; values: Pose }[];
+  /** Smart poses: while `bone` turns from rest to `at` degrees, `values` come in with it. */
+  smart?: { id: string; bone: string; at: number; values: Pose }[];
+  /** Painted weights, on a lattice of `step` pixels from the content's corner: what is added to (or taken from) a bone at "column,row", -1 to 1. */
+  paint?: { step: number; w: Record<string, Record<string, number>> };
 }
 
 export interface Content {
@@ -265,6 +297,8 @@ export interface Content {
   rig?: Rig;
   /** Id of the content this one follows: its transform is applied inside the parent's. Absent: none. */
   parent?: string;
+  /** With `parent`: the bone of the parent's rig it hangs from, so it goes where that bone goes. */
+  parentBone?: string;
   /** Lanes of a kind this build does not know (a newer file): kept out of `keys`, written back on save, restored on load once the kind exists. */
   unknownLanes?: KeyLane[];
   /** Drawing and Flipbook only: the canvas its pictures cover, in movie pixels from the movie's top-left (may reach past the Stage). Absent: the movie rectangle. A Flipbook's frames all share it. */

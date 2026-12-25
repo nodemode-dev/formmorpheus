@@ -33,7 +33,7 @@ export function laneSlots(c: Content): LaneSlot[] {
   for (const lane of c.keys) {
     const spec = kindSpec(lane.kind);
     const rows: LaneRow[] = lane.expanded
-      ? laneChannels(lane).map((ch, i) => ({ channel: ch.id, label: ch.short, y: i * ROW_H, h: ROW_H }))
+      ? laneChannels(lane, c.rig).map((ch, i) => ({ channel: ch.id, label: ch.short, y: i * ROW_H, h: ROW_H }))
       : [{ channel: null, label: spec.label, whose: vectorHooks.whose?.(c, lane.kind), y: 0, h: LANE_H }];
     const h = lane.expanded ? rows.length * ROW_H : LANE_H;
     out.push({ lane, y, h, rows });

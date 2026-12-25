@@ -329,13 +329,13 @@ function withMeshLines(src: CanvasImageSource, a: Animated, ks: number, outer: R
 const GROW = 0.75;
 
 /** Draws a triangle list in warpQuads's layout (source corners in content px, destination corners in Stage px); bones.ts uses it too. */
-export function drawTriangles(ctx: Ctx, src: CanvasImageSource, t: Float32Array, view: WarpView): void {
+export function drawTriangles(ctx: Ctx, src: CanvasImageSource, t: Float32Array, view: WarpView, sheets: number[] | null = null): void {
   const k = view.scale, ks = view.srcScale ?? view.scale;
-  if (!view.resample) { drawEach(ctx, src, t, view, k, ks); return; }
+  if (!view.resample) { drawEach(ctx, src, t, view, k, ks, sheets); return; }
   const smoothed = ctx.imageSmoothingEnabled, quality = ctx.imageSmoothingQuality;
   if (view.resample === 'nearest') ctx.imageSmoothingEnabled = false;
   else { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; }
-  try { drawEach(ctx, src, t, view, k, ks); } finally { ctx.imageSmoothingEnabled = smoothed; ctx.imageSmoothingQuality = quality; }
+  try { drawEach(ctx, src, t, view, k, ks, sheets); } finally { ctx.imageSmoothingEnabled = smoothed; ctx.imageSmoothingQuality = quality; }
 }
 
 /** Edge usage across one triangle list: how many triangles share each edge (by destination endpoints). */
@@ -348,19 +348,30 @@ const edgeKey = (ax: number, ay: number, bx: number, by: number): number => {
 
 let seamCv: OffscreenCanvas | null = null;
 
-function drawEach(ctx: Ctx, src: CanvasImageSource, t: Float32Array, view: WarpView, k: number, ks: number): void {
+function drawEach(ctx: Ctx, src: CanvasImageSource, t: Float32Array, view: WarpView, k: number, ks: number, sheets: number[] | null): void {
   // Only edges two triangles share are pushed out (the mesh outline stays where it is). The pushed strips would blend
   // twice on a translucent source, so the triangles go onto a scratch with 'copy' (a later one overwrites, never blends)
-  // and the scratch is laid onto the target once.
+  // and the scratch is laid onto the target once. With `sheets`, each run of triangles that starts at one of them is
+  // laid on by itself: where a mesh folds over itself, its clear parts then wipe nothing out.
   edgeUse.clear();
-  const dx = (p: number, i: number): number => view.ox + t[p + 6 + i * 2] * k, dy = (p: number, i: number): number => view.oy + t[p + 7 + i * 2] * k;
-  let lx = Infinity, ly = Infinity, hx = -Infinity, hy = -Infinity;
   for (let p = 0; p + 11 < t.length; p += 12) {
     for (let i = 0; i < 3; i++) {
       const j = (i + 1) % 3;
-      const key = edgeKey(dx(p, i), dy(p, i), dx(p, j), dy(p, j));
+      const key = edgeKey(view.ox + t[p + 6 + i * 2] * k, view.oy + t[p + 7 + i * 2] * k, view.ox + t[p + 6 + j * 2] * k, view.oy + t[p + 7 + j * 2] * k);
       edgeUse.set(key, (edgeUse.get(key) ?? 0) + 1);
-      lx = Math.min(lx, dx(p, i)); hx = Math.max(hx, dx(p, i)); ly = Math.min(ly, dy(p, i)); hy = Math.max(hy, dy(p, i));
+    }
+  }
+  if (!sheets) drawSheet(ctx, src, t, view, k, ks);
+  else sheets.forEach((from, i) => drawSheet(ctx, src, t.subarray(from * 12, i + 1 < sheets.length ? sheets[i + 1] * 12 : t.length), view, k, ks));
+}
+
+/** One run of triangles, laid onto the target once. */
+function drawSheet(ctx: Ctx, src: CanvasImageSource, t: Float32Array, view: WarpView, k: number, ks: number): void {
+  let lx = Infinity, ly = Infinity, hx = -Infinity, hy = -Infinity;
+  for (let p = 0; p + 11 < t.length; p += 12) {
+    for (let i = 0; i < 3; i++) {
+      const x = view.ox + t[p + 6 + i * 2] * k, y = view.oy + t[p + 7 + i * 2] * k;
+      lx = Math.min(lx, x); hx = Math.max(hx, x); ly = Math.min(ly, y); hy = Math.max(hy, y);
     }
   }
   if (!(hx > lx)) return;

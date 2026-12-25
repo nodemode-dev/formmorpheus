@@ -3,6 +3,7 @@
 // sits in, and the movie camera (Movie.camera). Matrices are [a, b, c, d, e, f] like a canvas transform:
 // x' = a x + c y + e, y' = b x + d y + f. Stage space is movie pixels. Pure, no DOM.
 import { animate, evalChannel, type Animated } from './keys';
+import { bonePose, posed } from './bone-pose';
 import { srcFrame } from './retime';
 import { shakeAt } from './camera-shake';
 import type { Content, KeyLane, Movie, Track } from './types';
@@ -181,10 +182,18 @@ function chainTop(movie: Movie, idx: Index, e: Entry, frame: number, a: Animated
   return mul(baseTop(movie, idx, e, frame, depth), own);
 }
 
+/** What the bone an entry hangs from does to it at the parent's own frame `local`; nothing without one. */
+function onBone(e: Entry, p: Entry, local: number, m: Mat): Mat {
+  const id = e.c.parentBone, rig = p.c.rig, i = id && rig ? rig.bones.findIndex((b) => b.id === id) : -1;
+  if (i < 0 || !rig) return m;
+  const r = posed(rig, bonePose(p.c, local)).rigid, o = i * 4;
+  return mul(m, [r[o], r[o + 1], -r[o + 1], r[o], r[o + 2], r[o + 3]]);
+}
+
 /** Everything above an entry's own transform: its parent chain, else the group it sits in, else nothing. */
 function baseTop(movie: Movie, idx: Index, e: Entry, frame: number, depth: number): Mat {
   const p = parentOf(idx, e);
-  if (p) return chainTop(movie, idx, p, frame, undefined, depth + 1);
+  if (p) return onBone(e, p, levelFrame(p, frame) - p.c.start, chainTop(movie, idx, p, frame, undefined, depth + 1));
   if (e.container) return chainTop(movie, idx, e.container, frame, undefined, depth + 1);
   return IDENT;
 }
@@ -193,7 +202,7 @@ function chainRel(movie: Movie, idx: Index, e: Entry, f: number, a: Animated | u
   const own = ownMatrix(a ?? animate(e.c, f - e.c.start), movie);
   if (depth > MAX_DEPTH) return own;
   const p = parentOf(idx, e);
-  return p ? mul(chainRel(movie, idx, p, f, undefined, depth + 1), own) : own;
+  return p ? mul(onBone(e, p, f - p.c.start, chainRel(movie, idx, p, f, undefined, depth + 1)), own) : own;
 }
 
 function cameraFor(movie: Movie, e: Entry, frame: number): Mat | null {
@@ -260,7 +269,7 @@ export function postMatrix(movie: Movie, c: Content, frame: number, nested: bool
   let m: Mat;
   if (nested) {
     const p = parentOf(idx, e);
-    m = p ? chainRel(movie, idx, p, f, undefined, 0) : IDENT;
+    m = p ? onBone(e, p, f - p.c.start, chainRel(movie, idx, p, f, undefined, 0)) : IDENT;
   } else {
     m = baseTop(movie, idx, e, frame, 0);
     const cam = cameraFor(movie, e, frame);

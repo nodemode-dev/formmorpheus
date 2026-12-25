@@ -16,11 +16,11 @@ function update(movie: Movie, id: string, fn: (c: Content) => Content): Movie {
   return { ...movie, tracks: mapContent(movie.tracks, id, fn) };
 }
 
-/** Makes `parentId` the parent of `childId`. Refuses (OpError, with a message) a loop, itself, or its own subtree. */
-export function setParent(movie: Movie, childId: string, parentId: string, frame?: number): Movie {
+/** Makes `parentId`, or one bone of it, the parent of `childId`. Refuses (OpError, with a message) a loop, itself, or its own subtree. */
+export function setParent(movie: Movie, childId: string, parentId: string, frame?: number, bone?: string): Movie {
   const why = parentProblem(movie, childId, parentId);
   if (why) throw new OpError(why);
-  const linked = update(movie, childId, (c) => ({ ...c, parent: parentId }));
+  const linked = update(movie, childId, (c) => { const { parentBone: _b, ...rest } = c; return { ...rest, parent: parentId, ...(bone ? { parentBone: bone } : {}) } as Content; });
   // w/ a frame the child keeps the pose it shows there (its world position), as users expect
   return frame === undefined ? linked : keepPose(movie, linked, childId, frame);
 }
@@ -34,7 +34,7 @@ export function unparent(movie: Movie, childId: string, frame: number): Movie {
   if (!child) throw new OpError('That content no longer exists.');
   if (!child.parent) return movie;
   const free = update(movie, childId, (c) => {
-    const { parent: _drop, ...rest } = c;
+    const { parent: _drop, parentBone: _bone, ...rest } = c;
     return rest as Content;
   });
   return keepPose(movie, free, childId, frame);

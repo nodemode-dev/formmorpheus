@@ -18,6 +18,11 @@
 | `warp-draw.ts` | draws Warp and Distort as textured triangles |
 | `warp-box.ts` | the box a new Warp or Distort lane bends (`warpBoxOf`) and the commit hook that keeps it on the lane (`stampWarpBoxes`, v0.90.0) |
 | `ink.ts` | what a Drawing, Flipbook or Vector block draws: `inkIndex` reads each picture's ink once at a reduced size, `drawnInk` gives the block's box at a frame. The Stage's hugged box, the bones skin and the Warp and Distort box read it (v0.90.0) |
+| `bones.ts` | the mesh a skeleton bends a picture with: weights (`weigher`), how points move in a pose (`bender`), the triangles (`boneQuads`) and their order (`boneSheets`) |
+| `bone-pose.ts` | where the bones stand at a frame (`bonePose`): the keys, then follow, smart poses, limits, targets and springs; and what a drag does to the channels (`draggedPose`) (v1.4.0) |
+| `bone-rig.ts` | edits of a skeleton: joints, hanging and removing bones, the ready skeletons and fitting them to the picture, kept, flipped and smart poses, painted weights (v1.4.0) |
+| `bone-ground.ts` | where a drawing has ink, a bone's distance along it, and the width of the limb it runs through (v1.4.0) |
+| `vector-bones.ts` | bones in a Vector drawing: which bones move which shape (`tiesOf`), and the shapes bent by their own points (`bendLayers`) (v1.4.0) |
 | `flip-draw.ts` | draws Flipbook rows, including row masks |
 | `subtitles.ts` | the subtitle cues and their one look (`Movie.subtitles`): edits that return a new movie, cues from a sound's `spoken` words or from timed lines, and `drawSubtitles`, which `render.ts` calls over the finished frame |
 | `scene-fx.ts` | scene effects (`Movie.sceneFx`): the 13 kinds, edits that return a new movie, and `drawSceneFx`, which `render.ts` calls over the content, outside the camera and before the subtitles |

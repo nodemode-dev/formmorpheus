@@ -2,6 +2,22 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.4.0 · 2026-12-25
+
+The bones are new from the ground up. Open **Bones** on a block in Keyframe mode; the manual has a section on them.
+
+- **Add Skeleton** lays a Person or a Chain into your drawing and puts the joints in the middle of its arms, legs or tail. Drag the joints that are off, or draw the bones yourself.
+- **Pull a hand and the elbow bends.** Dragging a bone's tip takes the bones before it along. Shift makes a bone longer, and joints that stand free can be moved, such as the hips.
+- **Joints bend round** and no longer pinch at the elbow and the knee.
+- **In a Vector drawing every shape bends by itself**, so a lifted arm leaves the body behind it as it is. In a drawing made of pixels, bones follow what is painted and no longer drag the body along across the gap beside an arm.
+- **Bones do things by themselves:** turn limits, stretch, turning along with another bone, keeping their own angle, reaching for a point so that a foot stays on the ground, and springs that swing hair and tails without keys.
+- **Smart Pose** ties the other bones to the turn of one: a knee that bends as the thigh rises.
+- **Save Pose** keeps poses on the card, and **Flip Pose** changes left and right over.
+- **Weights** has a brush that gives a bone more of the picture or takes it away, a Reach for each bone, and Moves as One Piece for a head or a shoe.
+- **Hang a block on a bone**: right-click it, Transform, Parent. A hat goes along with the head.
+- Bones have names, in the Timeline and the Graph too, and the Bones card can be dragged clear of the picture.
+- Movies with bones made before look the same as they did.
+
 ## 1.3.0 · 2026-12-25
 
 - **Loops for keys.** Right-click a key and open **Loop**: the keys before it play again until the next key or the end of the block, and every pass follows when you change them. **Repeat** starts over each time, **Additive** starts each pass where the last one ended, so a step becomes a walk, and **Back and Forth** turns round. **Loop Options** sets the start: relative to the key or on a fixed frame. Blocks, bones, effects, the camera and point keys can all loop. These replace the three commands that wrote copies of the keys; **Write Loop as Keys** still does that.

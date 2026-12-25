@@ -7,23 +7,46 @@ import { flipIndexAt } from './model';
 import { srcFrame } from './retime';
 import { vectorHooks } from './vector-hooks';
 
-/** Ink bounds of a pixels asset as shares of its size [x0, y0, x1, y1]; null: no ink; undefined: not decoded yet. */
-export type InkOf = (asset: string) => [number, number, number, number] | null | undefined;
+/** Where a picture has ink, read at a reduced size: 1 where anything is drawn, row by row. */
+export interface InkMask { w: number; h: number; on: Uint8Array }
+
+/** Ink bounds of a pixels asset as shares of its size [x0, y0, x1, y1]; null: no ink; undefined: not decoded yet. `mask`: the ink itself. */
+export type InkOf = ((asset: string) => [number, number, number, number] | null | undefined) & { mask?: (asset: string) => InkMask | null | undefined };
 
 /** x0, y0, x1, y1 in movie pixels. */
 export type R4 = [number, number, number, number];
 
 /** Longest side a picture is read at to find its ink (a 4K layer is read at 512, so one cell is under 8 movie pixels). */
 const INK_SIDE = 512;
+/** How many pictures' ink is kept whole (a few hundred kilobytes each). */
+const MASKS_KEPT = 16;
 
 /**
  * Ink bounds of decoded pictures, read once per asset at a reduced size on one reused surface and kept by asset id
  * (a painted layer gets a new asset on every change). `bitmap` gives the decoded picture, or null while it decodes.
  */
 export function inkIndex(bitmap: (id: string) => ImageBitmap | null): InkOf {
-  const kept = new Map<string, { bmp: ImageBitmap; out: [number, number, number, number] | null }>();
+  const kept = new Map<string, { bmp: ImageBitmap; out: [number, number, number, number] | null }>(), masks = new Map<string, { bmp: ImageBitmap; out: InkMask | null }>();
   let surface: OffscreenCanvas | null = null;
-  return (id) => {
+  const mask = (id: string): InkMask | null | undefined => {
+    const bmp = bitmap(id);
+    if (!bmp || bmp.width < 1 || bmp.height < 1) return undefined;
+    const have = masks.get(id);
+    if (have && have.bmp === bmp) return have.out;
+    const k = Math.min(1, INK_SIDE / Math.max(bmp.width, bmp.height)), w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+    const g = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
+    // a thin line has to survive being drawn this small
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(bmp, 0, 0, w, h);
+    const px = g.getImageData(0, 0, w, h).data, on = new Uint8Array(w * h);
+    let any = false;
+    for (let i = 0; i < on.length; i++) if (px[i * 4 + 3] > 0) { on[i] = 1; any = true; }
+    const out = any ? { w, h, on } : null;
+    if (masks.size >= MASKS_KEPT) masks.delete(masks.keys().next().value as string);
+    masks.set(id, { bmp, out });
+    return out;
+  };
+  const bounds = (id: string): [number, number, number, number] | null | undefined => {
     const bmp = bitmap(id);
     if (!bmp || bmp.width < 1 || bmp.height < 1) return undefined;
     // kept while the renderer holds the same decoded picture for the id
@@ -53,6 +76,7 @@ export function inkIndex(bitmap: (id: string) => ImageBitmap | null): InkOf {
     kept.set(id, { bmp, out });
     return out;
   };
+  return Object.assign(bounds, { mask });
 }
 
 /** Union of the visible layers' ink, in movie pixels of the canvas `k`; null: no ink; undefined: a layer is not decoded. */

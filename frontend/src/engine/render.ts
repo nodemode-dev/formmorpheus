@@ -5,7 +5,8 @@ import { animate, type Animated } from './keys';
 import { contentRect, drawTriangles, drawWarped, setStagePost } from './warp-draw';
 import { canvasOf, MAX_CANVAS_SIDE } from './canvas';
 import { memberMatrix, mul, ownMatrix, postMatrix, topMatrix, viewMat, type Mat } from './transform';
-import { boneArea, boneQuads, boneRect } from './bones';
+import { boneArea, boneQuads, boneRect, bonesActive, boneSheets } from './bones';
+import { coverOf } from './bone-ground';
 import { inkIndex, type InkOf } from './ink';
 import { gaussianBlur, hsb, lensBlur, noise, sharpen } from '../paint/filters';
 import { boil } from '../paint/boil';
@@ -775,7 +776,7 @@ export class Renderer {
     if (c.id === this.skipContent) return;
     const t = anim ?? animate(c, local);
     if (!this.mbBusy && this.motionDraw(ctx, c, local, view, movie, t)) return;
-    if (t.bones && c.rig) {
+    if (c.rig && bonesActive(c, t)) {
       // bones first: drawn flat, skinned to the posed bones; Warp / Distort then bend that result (bones.ts)
       const fs = flatScale(movie, view);
       const fw = Math.max(1, Math.ceil(movie.width * fs)), fh = Math.max(1, Math.ceil(movie.height * fs));
@@ -796,15 +797,15 @@ export class Renderer {
       try {
         this.flat = c;
         try { this.drawContent(fc, c, local, fview, movie, { ...t, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, flipH: false, flipV: false, px: 0, py: 0, warp: null, distort: null, bones: null }); } finally { this.flat = was; }
-        const brect = boneRect(c, movie), area = boneArea(c, movie, local, this.ink);
+        const brect = boneRect(c, movie), area = boneArea(c, movie, local, this.ink), cover = coverOf(c, movie, local, this.ink), sheets = boneSheets(c.rig, brect, area, cover);
         if (t.warp || t.distort) {
           sk = take();
-          drawTriangles(sk, fc.canvas, boneQuads(c.rig, t.bones, brect, movie.width, movie.height, null, area), { scale: fs, ox: 0, oy: 0 });
+          drawTriangles(sk, fc.canvas, boneQuads(c.rig, t.bones, brect, movie.width, movie.height, null, area, cover), { scale: fs, ox: 0, oy: 0 }, sheets);
           setStagePost(this.postFor(movie, c, local));
           drawWarped(ctx, sk.canvas, t, dview, movie.width, movie.height, rect);
         } else {
           setStagePost(this.postFor(movie, c, local));
-          drawTriangles(ctx, fc.canvas, boneQuads(c.rig, t.bones, brect, movie.width, movie.height, t, area), dview);
+          drawTriangles(ctx, fc.canvas, boneQuads(c.rig, t.bones, brect, movie.width, movie.height, t, area, cover), dview, sheets);
         }
       } finally {
         setStagePost(null);
@@ -827,7 +828,7 @@ export class Renderer {
       const was = this.flat;
       try {
         this.flat = c;
-        try { this.drawContent(fc, c, local, { ...view, scale: fs, ox: 0, oy: 0 }, movie, { ...t, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, flipH: false, flipV: false, warp: null, distort: null, bones: null }); } finally { this.flat = was; }
+        try { this.drawContent(fc, c, local, { ...view, scale: fs, ox: 0, oy: 0 }, movie, { ...t, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, flipH: false, flipV: false, warp: null, distort: null }); } finally { this.flat = was; }
         setStagePost(this.postFor(movie, c, local));
         drawWarped(ctx, flat, t, { scale: view.scale, ox: view.ox, oy: view.oy, srcScale: fs }, movie.width, movie.height, contentRect(c, movie));
       } finally {
@@ -849,7 +850,7 @@ export class Renderer {
       case 'video': this.drawVideoContent(ctx, c, local, movie); break;
       case 'drawing': this.drawLayers(ctx, c.layers, movie, canvasOf(c, movie)); break;
       case 'flipbook': this.drawFlipbook(ctx, c, srcFrame(c, local), movie); break;
-      case 'vector': vectorHooks.draw?.(ctx, c, local, movie); break;
+      case 'vector': vectorHooks.draw?.(ctx, c, local, movie, t.bones); break;
       case 'text': this.drawText(ctx, c, movie, textPhase(c, local, t, movie)); break;
       case 'group': this.drawGroup(ctx, c, srcFrame(c, local), movie); break;
       case 'shape': case 'solid': if (c.shape) paintShape(ctx, c.shape, resolveShape(c.shape, t.shape), movie, false, c.kind === 'solid'); break;

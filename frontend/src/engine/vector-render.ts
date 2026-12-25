@@ -8,12 +8,15 @@ import { renderNodes, type RenderContext } from '@formai/vector/engine/render';
 import { enableLineBoil, setBoilFrame } from '@formai/vector/extras/styles/kinds';
 import { setDrawStyles, type DrawStyleOf } from '@formai/vector/extras/styles/list';
 import { boilName, boilStylesAt, type BoilDraft } from './vector-boil';
-import type { Doc, LayerNode, VNode } from '@formai/vector/engine/types';
+import type { Doc, LayerNode, Rect, VNode } from '@formai/vector/engine/types';
+import { bonePose } from './bone-pose';
+import { bendsShapes } from './bones';
 import { srcFrame } from './retime';
-import type { Content, Movie } from './types';
+import type { Content, Movie, Pose } from './types';
 import { recolorLayers, swatchesAt } from './vector-colors';
 import { libraryDoc, vecIndexAt, vecStarts, type VectorDoc } from './vector-doc';
 import { poseLayers } from './vector-keys';
+import { bendLayers, weighedPoints } from './vector-bones';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -98,9 +101,24 @@ export function holdBoil(c: Content | null, local: number, draft: BoilDraft | nu
   setDrawStyles(held.styles);
 }
 
-/** Draws what block `c` shows at its own local frame `local`. */
-export function drawVector(ctx: Ctx, c: Content, local: number, movie?: Movie): void {
+const boxIn = (vec: VectorDoc, layers: LayerNode[]) => (n: VNode): Rect => visualBounds(docFor(vec, layers), n);
+
+/** The drawing a block shows with its bones at work: the same as drawingAt() for one without bones, or whose picture bends as a whole. */
+export function bentAt(c: Content, local: number, pose: Pose | null = bendsShapes(c) ? bonePose(c, local) : null): DrawingAt | null {
   const at = drawingAt(c, local);
+  if (!at || !c.rig || !pose || !bendsShapes(c)) return at;
+  return { ...at, layers: bendLayers(c.rig, at.vec.frames[at.index].layers, at.layers, pose, boxIn(at.vec, at.layers)) };
+}
+
+/** Every point of a drawing with its place at rest and how far bone index `bone` moves it (weighedPoints). */
+export function pointsOf(c: Content, local: number, bone: number): Float32Array | null {
+  const at = drawingAt(c, local);
+  return at && c.rig ? weighedPoints(c.rig, at.vec.frames[at.index].layers, at.layers, bonePose(c, local), bone, boxIn(at.vec, at.layers)) : null;
+}
+
+/** Draws what block `c` shows at its own local frame `local`. */
+export function drawVector(ctx: Ctx, c: Content, local: number, movie?: Movie, pose?: Pose | null): void {
+  const at = bentAt(c, local, pose);
   if (!at) return;
   setBoilFrame(local);
   setDrawStyles(boilStylesAt(c, local, at.vec.frames[at.index].layers));
@@ -135,17 +153,18 @@ export function layersBox(vec: VectorDoc, layers: LayerNode[]): Box4 | null {
  * pixels, by the library's hit test (hidden layers left out, locked ones counted). Content of another kind: true.
  */
 export function vectorPaints(c: Content, local: number, x: number, y: number, slop: number): boolean {
-  const at = drawingAt(c, local);
+  const at = bentAt(c, local);
   if (!at) return c.kind !== 'vector';
   return !!hitTest(docFor(at.vec, at.layers), { x, y }, { tol: Math.max(0.5, slop), outline: false });
 }
 
 /** What a Vector block draws at its own local frame `local`; null for other content and for a blank drawing. */
 export function vectorBox(c: Content, local: number): Box4 | null {
-  const at = drawingAt(c, local);
+  const at = bentAt(c, local);
   return at ? layersBox(at.vec, at.layers) : null;
 }
 
+vectorHooks.points = pointsOf;
 vectorHooks.draw = drawVector;
 vectorHooks.box = vectorBox;
 vectorHooks.paints = vectorPaints;

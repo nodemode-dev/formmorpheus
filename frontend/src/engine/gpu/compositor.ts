@@ -34,7 +34,8 @@ import { isPixelBlend } from '../blend';
 import { ATOP, GpuTree } from './tree';
 import { MeshDrawer, flatScaleOf } from './mesh';
 import { contentRect, setStagePost, warpActive, warpQuads } from '../warp-draw';
-import { boneArea, boneQuads, boneRect } from '../bones';
+import { bendsShapes, boneArea, boneQuads, boneRect, bonesActive } from '../bones';
+import { coverOf } from '../bone-ground';
 import type { InkOf } from '../ink';
 import { postMatrix } from '../transform';
 import { FS_ADJUST } from './shaders-shape';
@@ -596,7 +597,7 @@ export class GpuCompositor {
 
   private content(host: GpuHost, target: Surf, c: Content, local: number, view: ViewLike, movie: Movie, a: Animated, parent: Mat, alpha: number, mode: number): void {
     if (parent === IDENT && host.cpu(c, a, local)) { this.raster(host, target, c, local, view, movie, a, alpha, mode); return; }
-    if (a.warp || a.distort || (a.bones && c.rig)) { this.meshContent(host, target, c, local, view, movie, a, parent, alpha, mode); return; }
+    if (a.warp || a.distort || bonesActive(c, a)) { this.meshContent(host, target, c, local, view, movie, a, parent, alpha, mode); return; }
     // top level: view, camera, parents and own (engine/transform.ts); a group member: own and same-group parents, inside the group's matrix
     const fm = this.flatMat;
     this.flatMat = null;
@@ -698,7 +699,7 @@ export class GpuCompositor {
     const rect = contentRect(c, movie);
     const md = this.meshDrawer ?? (this.meshDrawer = new MeshDrawer(this.gl));
     const flatM: Mat = [fs, 0, 0, fs, 0, 0];
-    const fa: Animated = { ...a, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, flipH: false, flipV: false, px: 0, py: 0, warp: null, distort: null, bones: null };
+    const fa: Animated = { ...a, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, flipH: false, flipV: false, px: 0, py: 0, warp: null, distort: null, bones: bendsShapes(c) ? a.bones : null };
     let flat: Surf | null = null, sk: Surf | null = null, layer: Surf | null = null;
     try {
       flat = this.acquire(fw, fh, 'u8', true);
@@ -706,17 +707,18 @@ export class GpuCompositor {
       try { this.content(host, flat, c, local, { scale: fs, ox: 0, oy: 0, width: fw, height: fh }, movie, fa, flatM, 1, 0); } finally { this.flatMat = null; }
       layer = this.acquire(target.w, target.h, 'u8', true);
       const warped = warpActive(a);
-      const skinned = !!a.bones && !!c.rig;
-      const brect = boneRect(c, movie), area = skinned ? boneArea(c, movie, local, host.ink) : null;
+      const skinned = bonesActive(c, a);
+      const brect = boneRect(c, movie), area = skinned ? boneArea(c, movie, local, host.ink) : null, cover = skinned ? coverOf(c, movie, local, host.ink) : null;
       let src = flat;
+      const folds = skinned && c.rig?.bend === 'arc';
       if (skinned && warped) {
         sk = this.acquire(fw, fh, 'u8', true);
-        md.draw(sk, flat, boneQuads(c.rig as NonNullable<Content['rig']>, a.bones, brect, mw, mh, null, area), fs, flatM, undefined);
+        md.draw(sk, flat, boneQuads(c.rig as NonNullable<Content['rig']>, a.bones, brect, mw, mh, null, area, cover), fs, flatM, undefined, folds);
         src = sk;
       }
       setStagePost(postMatrix(movie, c, local + c.start, nested, local + c.start));
-      const tris = warped ? warpQuads(a, mw, mh, rect) : boneQuads(c.rig as NonNullable<Content['rig']>, a.bones, brect, mw, mh, a, area);
-      md.draw(layer, src, tris, fs, P, warped ? a.resample : undefined);
+      const tris = warped ? warpQuads(a, mw, mh, rect) : boneQuads(c.rig as NonNullable<Content['rig']>, a.bones, brect, mw, mh, a, area, cover);
+      md.draw(layer, src, tris, fs, P, warped ? a.resample : undefined, folds && !warped);
       this.quad(target, layer.tex, IDENT, 0, 0, target.w, target.h, alpha, mode);
     } finally {
       setStagePost(null);

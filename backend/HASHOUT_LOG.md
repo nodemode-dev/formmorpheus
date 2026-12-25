@@ -2,7 +2,7 @@
 
 Living log of comment content, rationale, TODOs & removed code for the engine service. Read this first, then edit code surgically.
 
-Current build version: v1.3.0
+Current build version: v1.4.0
 Last updated: 2026-12-24 · the window's settings on Android survive a restart, and what the engine says there about voice and listening; 2026-12-15 · the key store, providers and the Assistant, the engine on Android
 
 ---

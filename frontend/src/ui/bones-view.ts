@@ -9,10 +9,17 @@ import * as keyOps from '../engine/key-ops';
 import * as ops from '../engine/ops';
 import { animate, kindSpec, laneOf, type Animated } from '../engine/keys';
 import { applyTake, Recorder, roomFor } from '../engine/perform';
-import { addBone, boneArea, boneMatrices, boneRect, boneTip, deleteBone, nextBoneId, posedBones, rotationToward, skinOf, skinPoints, weightAt } from '../engine/bones';
+import { addBone, bendsShapes, boneArea, boneRect, boneTip, nextBoneId, posedBones, posedSkin, reachOf, restAt, skinOf, weightAt, type Skin } from '../engine/bones';
+import { coverOf } from '../engine/bone-ground';
+import { chainOf, dragChannels, draggedPose, keyedPose, settled, wrap } from '../engine/bone-pose';
+import { moveJoint, paintWeight, removeBone } from '../engine/bone-rig';
 import type { InkOf } from '../engine/ink';
-import { contentRect, localToStage, stageToLocal, warpActive, warpPoint, type Rect } from '../engine/warp-draw';
-import type { Content, Ease } from '../engine/types';
+import { vectorHooks } from '../engine/vector-hooks';
+import { postMatrix } from '../engine/transform';
+import { contentRect, localToStage, setStagePost, stageToLocal, warpActive, warpPoint, type Rect } from '../engine/warp-draw';
+import type { Content, Ease, Movie, Pose, Rig } from '../engine/types';
+import { cameraMode } from './camera-view';
+import { stageMovie } from './stage-world';
 import { el, setText } from './dom';
 import { BonesCard } from './bones-card';
 import { newKeyState } from './action-menu';
@@ -20,7 +27,7 @@ import { perform } from './perform-ui';
 import '../styles/bones.css';
 import { stageLocal } from './stage-nav';
 
-export type BonesTool = 'rig' | 'pose';
+export type BonesTool = 'rig' | 'pose' | 'weights';
 type Listener = () => void;
 
 const BONE_COLOR = 'formmorpheus.bones.color';
@@ -34,7 +41,12 @@ class BonesMode {
   id: string | null = null;
   tool: BonesTool = 'pose';
   selected: string | null = null;
-  weights = false;
+  /** In Rig: a drag draws bones; off, it moves the joints there are. */
+  draw = true;
+  /** In Pose: a tip pulls the bones before it along; off, it turns its own bone alone. */
+  pull = true;
+  /** The weight brush: more or less of the bone, its radius in screen pixels and how much one dab gives. */
+  brush = { sign: 1, size: 28, by: 0.35 };
   /** The skeleton's colour on the Stage ('#rrggbb'), or null for the theme's accent; kept for the next session. */
   color: string | null = readBoneColor();
   private readonly subs = new Set<Listener>();
@@ -57,7 +69,9 @@ class BonesMode {
 
   setTool(t: BonesTool): void { if (t !== this.tool) { this.tool = t; this.fire(); } }
   select(bone: string | null): void { if (bone !== this.selected) { this.selected = bone; this.fire(); } }
-  setWeights(on: boolean): void { if (on !== this.weights) { this.weights = on; this.fire(); } }
+  set(change: Partial<Pick<BonesMode, 'draw' | 'pull' | 'brush'>>): void { Object.assign(this, change); this.fire(); }
+  /** The block shown at rest: the one being rigged, so its joints lie on the picture they were drawn on. */
+  get restId(): string | null { return this.tool === 'rig' ? this.id : null; }
   onChange(fn: Listener): void { this.subs.add(fn); }
 }
 
@@ -80,12 +94,16 @@ function setCls(node: Element, cls: string, on: boolean): void {
   if (node.classList.contains(cls) !== on) node.classList.toggle(cls, on);
 }
 
-/** One bone's pieces on the overlay. */
-interface Piece { g: SVGGElement; shape: SVGPolygonElement; tip: SVGCircleElement; joint: SVGCircleElement }
+/** One bone's pieces on the overlay: its shape, and above every bone's shape its joint and tip. */
+interface Piece { g: SVGGElement; ends: SVGGElement; shape: SVGPolygonElement; tip: SVGCircleElement; joint: SVGCircleElement }
 
+/** What a pose drag does to its bone: turns it, brings its tip to the pointer with the bones before it, moves it, or makes it longer. */
+type How = 'turn' | 'reach' | 'move' | 'long';
 type Drag =
-  | { kind: 'pose'; id: string; bone: string; tag: string; pointer: number; rec?: { rec: Recorder; start: number; last: number | null } }
-  | { kind: 'draw'; id: string; parent: string | undefined; from: [number, number]; pointer: number };
+  | { kind: 'pose'; how: How; id: string; bone: string; /** From the pointer to what is dragged when the press began: degrees for a turn, else pixels. */ off: [number, number]; tag: string; pointer: number; rec?: { rec: Recorder; start: number; last: Pose | null } }
+  | { kind: 'draw'; id: string; parent: string | undefined; from: [number, number]; pointer: number }
+  | { kind: 'joint'; id: string; bone: string; part: 'head' | 'tip' | 'body'; base: Content; at: [number, number]; tag: string; pointer: number }
+  | { kind: 'paint'; id: string; bone: string; last: [number, number] | null; sign: number; tag: string; pointer: number };
 
 /** Weight colour: blue at 0 through green to red at 1 (opaque; the canvas itself is translucent). */
 function heat(w: number): string {
@@ -104,6 +122,10 @@ export class BonesOverlay {
   private readonly svg: SVGSVGElement;
   private readonly hit: SVGRectElement;
   private readonly ghost: SVGLineElement;
+  private readonly shapes = svgEl('g', 'fm-bones-shapes');
+  private readonly fan: SVGPolygonElement;
+  private readonly ground: SVGLineElement;
+  private readonly ring: SVGCircleElement;
   private readonly wt: HTMLCanvasElement;
   private readonly pieces: Piece[] = [];
   private drag: Drag | null = null;
@@ -128,15 +150,21 @@ export class BonesOverlay {
     this.hit = svgEl('rect', 'fm-bones-hit');
     this.ghost = svgEl('line', 'fm-bones-ghost');
     this.ghost.setAttribute('hidden', '');
-    this.svg.append(this.hit, this.ghost);
+    this.fan = svgEl('polygon', 'fm-bones-fan');
+    this.ground = svgEl('line', 'fm-bones-ground');
+    this.ring = svgEl('circle', 'fm-bones-ring');
+    this.svg.append(this.hit, this.ground, this.fan, this.shapes, this.ghost, this.ring);
+    this.svg.addEventListener('pointermove', (e) => this.hover(e));
+    this.svg.addEventListener('pointerleave', () => setHide(this.ring, true));
     // the card lives on the Stage, not in the Action menu: that menu closes on any outside press, and the tools must stay at hand
     const panel = el(`<div class="fm-bones-panel" role="group" aria-label="Bones"><div class="fm-ka-title"><span class="fm-ka-tico">${kindSpec('bones').icon}</span><span></span></div></div>`);
     setText(panel.querySelector('.fm-ka-title span:last-child'), 'Bones');
-    this.card = new BonesCard(engine, () => bonesMode.open(null));
+    this.card = new BonesCard(engine, ink, () => bonesMode.open(null));
     panel.appendChild(this.card.root);
     // the card sits on the Stage itself, not in the space that turns with a rotated view
     (host.parentElement ?? host).appendChild(panel);
     this.panel = panel;
+    this.carry(panel.querySelector('.fm-ka-title') as HTMLElement);
     host.appendChild(this.root);
     this.svg.addEventListener('pointerdown', (e) => this.down(e));
     this.svg.addEventListener('pointermove', (e) => this.move(e));
@@ -164,9 +192,31 @@ export class BonesOverlay {
 
   get dragging(): boolean { return !!this.drag; }
 
+  /** The card is carried by its title, so it can lie clear of the picture; its styles keep it on the Stage. */
+  private carry(title: HTMLElement): void {
+    let from: { id: number; dx: number; dy: number } | null = null;
+    title.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      const r = this.panel.getBoundingClientRect();
+      from = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
+      title.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    title.addEventListener('pointermove', (e) => {
+      const on = this.panel.offsetParent;
+      if (!from || e.pointerId !== from.id || !on) return;
+      const r = on.getBoundingClientRect();
+      this.panel.style.setProperty('--fm-bc-x', `${Math.round(e.clientX - from.dx - r.left)}px`);
+      this.panel.style.setProperty('--fm-bc-y', `${Math.round(e.clientY - from.dy - r.top)}px`);
+    });
+    const drop = (e: PointerEvent): void => { if (from?.id === e.pointerId) from = null; };
+    title.addEventListener('pointerup', drop);
+    title.addEventListener('pointercancel', drop);
+  }
+
   private piece(i: number): Piece {
     while (this.pieces.length <= i) {
-      const g = svgEl('g', 'fm-bone');
+      const g = svgEl('g', 'fm-bone'), ends = svgEl('g', 'fm-bone');
       const shape = svgEl('polygon', 'fm-bone-shape');
       const joint = svgEl('circle', 'fm-bone-joint');
       const tip = svgEl('circle', 'fm-bone-tip');
@@ -174,10 +224,13 @@ export class BonesOverlay {
       tip.setAttribute('r', '5.5');
       const n = this.pieces.length;
       shape.setAttribute('data-i', String(n));
+      joint.setAttribute('data-i', String(n));
       tip.setAttribute('data-i', String(n));
-      g.append(shape, joint, tip);
-      this.svg.insertBefore(g, this.ghost);
-      this.pieces.push({ g, shape, tip, joint });
+      g.append(shape);
+      ends.append(joint, tip);
+      this.shapes.append(g);
+      this.svg.insertBefore(ends, this.ghost);
+      this.pieces.push({ g, ends, shape, tip, joint });
     }
     return this.pieces[i];
   }
@@ -213,18 +266,22 @@ export class BonesOverlay {
     }
     const rig = c.rig;
     this.card.sync(c, laneOf(c, 'bones'));
-    const rigging = bonesMode.tool === 'rig';
+    const rigging = bonesMode.tool === 'rig', weighing = bonesMode.tool === 'weights';
     setCls(this.root, 'is-rig', rigging);
+    setCls(this.root, 'is-draw', rigging && bonesMode.draw);
+    setCls(this.root, 'is-weights', weighing);
     const local = this.engine.frame - c.start;
     const a = animate(c, local);
     // the rest skeleton while rigging, so new bones land where the picture was drawn
     const rot = rigging ? null : a.bones;
     const rect = contentRect(c, m);
+    this.above(m, c);
     const posed = rig ? posedBones(rig, rot) : [];
     for (let i = 0; i < Math.max(posed.length, this.pieces.length); i++) {
-      if (i >= posed.length) { setHide(this.pieces[i].g, true); continue; }
+      if (i >= posed.length) { setHide(this.pieces[i].g, true); setHide(this.pieces[i].ends, true); continue; }
       const p = this.piece(i);
       setHide(p.g, false);
+      setHide(p.ends, false);
       const [hx, hy] = this.place(a, m, rect, view, posed[i].head[0], posed[i].head[1]);
       const [tx, ty] = this.place(a, m, rect, view, posed[i].tip[0], posed[i].tip[1]);
       const dx = tx - hx, dy = ty - hy, len = Math.hypot(dx, dy) || 1;
@@ -234,17 +291,50 @@ export class BonesOverlay {
       p.shape.setAttribute('points', `${hx.toFixed(1)},${hy.toFixed(1)} ${(bx + nx).toFixed(1)},${(by + ny).toFixed(1)} ${tx.toFixed(1)},${ty.toFixed(1)} ${(bx - nx).toFixed(1)},${(by - ny).toFixed(1)}`);
       p.joint.setAttribute('cx', hx.toFixed(1)); p.joint.setAttribute('cy', hy.toFixed(1));
       p.tip.setAttribute('cx', tx.toFixed(1)); p.tip.setAttribute('cy', ty.toFixed(1));
-      setCls(p.g, 'is-selected', rig!.bones[i].id === bonesMode.selected);
-      setCls(p.g, 'is-root', rig!.bones[i].parent === undefined);
+      const b = rig!.bones[i], up = b.parent === undefined ? -1 : rig!.bones.findIndex((x) => x.id === b.parent);
+      setCls(p.g, 'is-selected', b.id === bonesMode.selected);
+      // a joint of its own can be taken: a bone's first joint, or one that does not sit on its parent's tip
+      setCls(p.ends, 'is-loose', up < 0 || Math.hypot(posed[i].head[0] - posed[up].tip[0], posed[i].head[1] - posed[up].tip[1]) * view.scale > 5);
     }
+    this.marks(c, a, rot, rect, view);
     this.paintWeights(c, a, rot, rect, view);
+    setStagePost(null);
     return true;
+  }
+
+  /** What goes with the selected bone: how far it may turn, how far it reaches into the picture, and what it reaches for. */
+  private marks(c: Content, a: Animated, pose: Pose | null, rect: Rect, view: View): void {
+    const m = this.engine.movie, rig = c.rig, b = rig?.bones.find((x) => x.id === bonesMode.selected), i = b && rig ? rig.bones.indexOf(b) : -1;
+    const at = (x: number, y: number): string => { const [px, py] = this.place(a, m as Movie, rect, view, x, y); return `${px.toFixed(1)},${py.toFixed(1)}`; };
+    const p = rig && b ? posedBones(rig, pose)[i] : null;
+    const turns = !!b && !!p && !!m && bonesMode.tool === 'pose' && (b.min !== undefined || b.max !== undefined);
+    setHide(this.fan, !turns);
+    if (turns && b && p) {
+      const zero = p.angle - (pose?.[b.id] ?? 0), lo = b.min ?? -180, hi = b.max ?? 180, r = b.length * 0.7, n = 24, pts = [at(p.head[0], p.head[1])];
+      for (let k = 0; k <= n; k++) { const t = ((zero + lo + ((hi - lo) * k) / n) * Math.PI) / 180; pts.push(at(p.head[0] + Math.cos(t) * r, p.head[1] + Math.sin(t) * r)); }
+      this.fan.setAttribute('points', pts.join(' '));
+    }
+    const wide = !!b && !!p && !!m && !!rig && bonesMode.tool === 'weights' && !bendsShapes(c);
+    setHide(this.ground, !wide);
+    if (wide && b && p && rig && m) {
+      const reach = this.skin(c, rig, m).reach?.[i] ?? reachOf(b);
+      const [x1, y1] = at(p.head[0], p.head[1]).split(','), [x2, y2] = at(p.tip[0], p.tip[1]).split(',');
+      this.ground.setAttribute('x1', x1); this.ground.setAttribute('y1', y1); this.ground.setAttribute('x2', x2); this.ground.setAttribute('y2', y2);
+      this.ground.setAttribute('stroke-width', (2 * reach * view.scale * Math.abs(a.scaleX)).toFixed(1));
+    }
+    if (bonesMode.tool !== 'weights') setHide(this.ring, true);
+  }
+
+  /** The mesh the renderer bends the block's picture with at the Playhead. */
+  private skin(c: Content, rig: Rig, m: Movie): Skin {
+    const local = this.engine.frame - c.start;
+    return skinOf(rig, boneRect(c, m), boneArea(c, m, local, this.ink), coverOf(c, m, local, this.ink));
   }
 
   /** The skin mesh tinted by the selected bone's weights (blue none, red full), following the pose. */
   private paintWeights(c: Content, a: Animated, rot: Record<string, number> | null, rect: Rect, view: View): void {
     const m = this.engine.movie;
-    const on = bonesMode.weights && !!c.rig && !!m;
+    const on = bonesMode.tool === 'weights' && !!c.rig && !!m;
     setHide(this.wt, !on);
     if (!on || !c.rig || !m) return;
     const dpr = window.devicePixelRatio || 1;
@@ -255,8 +345,24 @@ export class BonesOverlay {
     ctx.clearRect(0, 0, view.width, view.height);
     const rig = c.rig;
     const bi = Math.max(0, rig.bones.findIndex((b) => b.id === bonesMode.selected));
-    const skin = skinOf(rig, boneRect(c, m), boneArea(c, m, this.engine.frame - c.start, this.ink));
-    const pts = skinPoints(skin, boneMatrices(rig, rot));
+    setCls(this.wt, 'is-points', bendsShapes(c));
+    if (bendsShapes(c)) {
+      // the points of the shapes themselves, each in the colour of its weight
+      const q = vectorHooks.points?.(c, this.engine.frame - c.start, bi);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgb(0 0 0 / 45%)';
+      for (let i = 0; q && i < q.length; i += 5) {
+        const [x, y] = this.place(a, m, rect, view, q[i], q[i + 1]);
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fillStyle = heat(q[i + 4]);
+        ctx.fill();
+        ctx.stroke();
+      }
+      return;
+    }
+    const skin = this.skin(c, rig, m);
+    const pts = posedSkin(rig, skin, rot);
     const { cols, rows } = skin;
     // each skin cell is split into k x k overlay cells, placed on the skin's own two triangles, so the tint is smooth at any zoom
     let lo = Infinity, hi = -Infinity, top = Infinity, bot = -Infinity;
@@ -291,6 +397,7 @@ export class BonesOverlay {
     for (const s of steps) s.length = 0;
     for (let J = 0; J < fr; J++) {
       for (let I = 0; I < fc; I++) {
+        if (skin.on && !skin.on[Math.floor(J / k) * cols + Math.floor(I / k)]) continue;
         const f = J * (fc + 1) + I, g = f + fc + 1;
         const wq = (fw[f] + fw[f + 1] + fw[g] + fw[g + 1]) / 4;
         steps[Math.min(HEAT_STEPS - 1, Math.max(0, Math.round(wq * (HEAT_STEPS - 1))))].push(f);
@@ -326,8 +433,52 @@ export class BonesOverlay {
     const [lx, ly] = stageLocal(e);
     const sx = (lx - v.ox) / v.scale, sy = (ly - v.oy) / v.scale;
     const out = [0, 0];
+    this.above(m, c);
     stageToLocal(animate(c, this.engine.frame - c.start), m.width, m.height, sx, sy, out);
+    setStagePost(null);
     return [out[0], out[1]];
+  }
+
+  /** What lies above the block's own move while the overlay is laid out: its parents, its group and the camera. */
+  private above(m: Movie, c: Content): void { setStagePost(postMatrix(stageMovie(m, cameraMode.on), c, this.engine.frame, false, 0)); }
+
+  /** The brush's ring under the pointer, in Weights. */
+  private hover(e: PointerEvent): void {
+    const on = bonesMode.tool === 'weights' && !!this.view && !!this.target()?.rig && !!bonesMode.selected;
+    setHide(this.ring, !on);
+    if (!on) return;
+    const [x, y] = stageLocal(e);
+    this.ring.setAttribute('cx', x.toFixed(1)); this.ring.setAttribute('cy', y.toFixed(1)); this.ring.setAttribute('r', String(bonesMode.brush.size));
+  }
+
+  /** Moves the joint a drag holds. */
+  private pullJoint(d: Extract<Drag, { kind: 'joint' }>, p: [number, number]): void {
+    const by: [number, number] = d.part === 'body' ? [p[0] - d.at[0], p[1] - d.at[1]] : [p[0] + d.at[0], p[1] + d.at[1]];
+    const next = moveJoint(d.base, d.bone, d.part, by[0], by[1]);
+    this.engine.run('Move Bone', (mv) => ops.updateContent(mv, d.id, (c) => ({ ...c, rig: next.rig })), d.tag);
+  }
+
+  /** One dab of the weight brush, on the picture as it is posed. */
+  private dab(d: Extract<Drag, { kind: 'paint' }>, c: Content, p: [number, number]): void {
+    const m = this.engine.movie, v = this.view, rig = c.rig;
+    if (!m || !v || !rig) return;
+    const a = animate(c, this.engine.frame - c.start), r = bonesMode.brush.size / (v.scale * Math.max(1e-6, Math.abs(a.scaleX)));
+    // the next dab a third of the brush on, so a slow and a fast stroke give the same
+    if (d.last && Math.hypot(p[0] - d.last[0], p[1] - d.last[1]) < r / 3) return;
+    d.last = p;
+    const local = this.engine.frame - c.start, rect = boneRect(c, m);
+    let at = p;
+    if (a.bones && bendsShapes(c)) {
+      // where the nearest point of a shape lies at rest, and as far beside it as the pointer is
+      const q = vectorHooks.points?.(c, local, 0);
+      let best = -1, near = Infinity;
+      for (let i = 0; q && i < q.length; i += 5) { const l = Math.hypot(q[i] - p[0], q[i + 1] - p[1]); if (l < near) { near = l; best = i; } }
+      if (q && best >= 0) at = [q[best + 2] + p[0] - q[best], q[best + 3] + p[1] - q[best + 1]];
+    } else if (a.bones) {
+      const skin = this.skin(c, rig, m);
+      at = restAt(skin, posedSkin(rig, skin, a.bones), p[0], p[1]);
+    }
+    this.engine.run('Paint Weights', (mv) => ops.updateContent(mv, d.id, (cc) => paintWeight(cc, rect, d.bone, at[0], at[1], r, bonesMode.brush.by * d.sign)), d.tag);
   }
 
   private down(e: PointerEvent): void {
@@ -336,8 +487,26 @@ export class BonesOverlay {
     const node = e.target as Element;
     const bi = node.hasAttribute('data-i') ? Number(node.getAttribute('data-i')) : -1;
     const bone = bi >= 0 ? c.rig?.bones[bi] : undefined;
+    const onTip = !!bone && node.classList.contains('fm-bone-tip'), onJoint = !!bone && node.classList.contains('fm-bone-joint');
+    const take = (d: Drag): void => { this.drag = d; node.setPointerCapture(e.pointerId); e.preventDefault(); };
+    if (bonesMode.tool === 'weights') {
+      if (bone) { bonesMode.select(bone.id); e.preventDefault(); return; }
+      const p = this.toLocal(e, c), b = c.rig?.bones.find((x) => x.id === bonesMode.selected);
+      if (!p || !b) return;
+      const d: Drag = { kind: 'paint', id: c.id, bone: b.id, last: null, sign: e.altKey ? -bonesMode.brush.sign : bonesMode.brush.sign, tag: `weights-${Date.now()}`, pointer: e.pointerId };
+      take(d);
+      this.dab(d, c, p);
+      return;
+    }
+    if (bonesMode.tool === 'rig' && !bonesMode.draw) {
+      bonesMode.select(bone?.id ?? null);
+      const p = this.toLocal(e, c);
+      if (!bone || !p) return;
+      const tip = boneTip(bone), part = onTip ? 'tip' : onJoint ? 'head' : 'body';
+      take({ kind: 'joint', id: c.id, bone: bone.id, part, base: c, at: part === 'body' ? p : part === 'tip' ? [tip[0] - p[0], tip[1] - p[1]] : [bone.x - p[0], bone.y - p[1]], tag: `joint-${Date.now()}`, pointer: e.pointerId });
+      return;
+    }
     if (bonesMode.tool === 'rig') {
-      const onTip = !!bone && node.classList.contains('fm-bone-tip');
       if (bone && !onTip) { bonesMode.select(bone.id); e.preventDefault(); return; }
       const p = this.toLocal(e, c);
       if (!p || !(onTip || node.classList.contains('fm-bones-hit'))) return;
@@ -349,17 +518,25 @@ export class BonesOverlay {
       e.preventDefault();
       return;
     }
-    if (!bone || !this.engine.isOver(c)) return;
+    const rig = c.rig, p = this.toLocal(e, c);
+    if (!bone || !rig || !p || !this.engine.isOver(c)) return;
     bonesMode.select(bone.id);
-    this.drag = { kind: 'pose', id: c.id, bone: bone.id, tag: `bones-${Date.now()}`, pointer: e.pointerId };
-    node.setPointerCapture(e.pointerId);
-    e.preventDefault();
-    if (this.engine.mode === 'perform') this.beginRec(this.drag, c);
+    let held = bone, how: How = onJoint ? 'move' : onTip ? (e.shiftKey ? 'long' : bonesMode.pull ? 'reach' : 'turn') : 'turn';
+    // a limb that reaches for another bone goes where that bone goes, so that bone is what the drag moves
+    const led = how === 'move' ? undefined : rig.bones.find((b) => b.target && chainOf(rig, b.id).some((k) => rig.bones[k].id === bone.id));
+    const lead = led ? rig.bones.find((b) => b.id === led.target) : undefined;
+    if (lead) { held = lead; how = 'move'; }
+    const at = posedBones(rig, settled(rig, keyedPose(c, this.engine.frame - c.start)))[rig.bones.indexOf(held)];
+    const off: [number, number] = how === 'turn' ? [wrap(at.angle - (Math.atan2(p[1] - at.head[1], p[0] - at.head[0]) * 180) / Math.PI), 0]
+      : how === 'move' ? [at.head[0] - p[0], at.head[1] - p[1]] : [at.tip[0] - p[0], at.tip[1] - p[1]];
+    const d: Extract<Drag, { kind: 'pose' }> = { kind: 'pose', how, id: c.id, bone: held.id, off, tag: `bones-${Date.now()}`, pointer: e.pointerId };
+    take(d);
+    if (this.engine.mode === 'perform') this.beginRec(d, c);
   }
 
-  /** Perform mode: the drag plays the movie from the Playhead and records this bone's rotation. */
+  /** Perform mode: the drag plays the movie from the Playhead and records what it does to the bones. */
   private beginRec(d: Extract<Drag, { kind: 'pose' }>, c: Content): void {
-    d.rec = { rec: new Recorder('bones', [d.bone]), start: c.start, last: null };
+    d.rec = { rec: new Recorder('bones', dragChannels(c.rig as Rig, d.how, d.bone)), start: c.start, last: null };
     perform.setRecording(true);
     this.offWrap?.();
     this.offWrap = this.engine.on('wrap', () => {
@@ -381,37 +558,40 @@ export class BonesOverlay {
       const m = this.engine.movie;
       if (!m) return;
       const a = animate(c, this.engine.frame - c.start), rect = contentRect(c, m);
+      this.above(m, c);
       const [x1, y1] = this.place(a, m, rect, v, d.from[0], d.from[1]);
       const [x2, y2] = this.place(a, m, rect, v, p[0], p[1]);
+      setStagePost(null);
       this.ghost.removeAttribute('hidden');
       this.ghost.setAttribute('x1', x1.toFixed(1)); this.ghost.setAttribute('y1', y1.toFixed(1));
       this.ghost.setAttribute('x2', x2.toFixed(1)); this.ghost.setAttribute('y2', y2.toFixed(1));
       return;
     }
-    const rig = c.rig;
-    if (!rig) return;
-    const a = animate(c, this.engine.frame - c.start);
-    const posed = posedBones(rig, a.bones);
-    const bi = rig.bones.findIndex((b) => b.id === d.bone);
-    if (bi < 0) return;
-    const head = posed[bi].head;
-    const target = (Math.atan2(p[1] - head[1], p[0] - head[0]) * 180) / Math.PI;
-    const r = Math.round(rotationToward(rig, a.bones, d.bone, target) * 10) / 10;
+    if (d.kind === 'joint') { this.pullJoint(d, p); return; }
+    if (d.kind === 'paint') { this.dab(d, c, p); return; }
+    const rig = c.rig, local = this.engine.frame - c.start, bi = rig ? rig.bones.findIndex((b) => b.id === d.bone) : -1;
+    if (!rig || bi < 0) return;
+    const raw = keyedPose(c, local);
+    let to: [number, number] = [p[0] + d.off[0], p[1] + d.off[1]];
+    if (d.how === 'turn') {
+      const [hx, hy] = posedBones(rig, settled(rig, raw))[bi].head, t = Math.atan2(p[1] - hy, p[0] - hx) + (d.off[0] * Math.PI) / 180;
+      to = [hx + Math.cos(t) * 100, hy + Math.sin(t) * 100];
+    }
+    const values = draggedPose(rig, raw, d.how, d.bone, to[0], to[1]);
     if (d.rec) {
-      d.rec.last = r;
+      d.rec.last = values;
       this.sample(d);
       return;
     }
-    const local = this.engine.frame - c.start;
     if (local < 0 || local >= c.duration) return;
     const ease = newKeyState().lastEase;
-    this.engine.run('Pose Bone', (mv) => ops.updateContent(mv, d.id, (cc) => writeBone(cc, d.bone, local, r, mv.addKeyAtStart, ease)), d.tag);
+    this.engine.run('Pose Bone', (mv) => ops.updateContent(mv, d.id, (cc) => writePose(cc, values, local, mv.addKeyAtStart, ease)), d.tag);
   }
 
   private sample(d: Extract<Drag, { kind: 'pose' }>): void {
     const r = d.rec;
     if (!r || r.last === null) return;
-    r.rec.add(this.engine.frame - r.start, { [d.bone]: r.last });
+    r.rec.add(this.engine.frame - r.start, r.last);
     this.commit(d, 0);
   }
 
@@ -441,10 +621,10 @@ export class BonesOverlay {
       }
       this.engine.endGesture();
     } else {
-      if (d.rec) {
+      if (d.kind === 'pose' && d.rec) {
         this.offWrap?.();
         this.offWrap = null;
-        if (d.rec.last !== null) d.rec.rec.add(this.engine.frame - d.rec.start, { [d.bone]: d.rec.last });
+        if (d.rec.last !== null) d.rec.rec.add(this.engine.frame - d.rec.start, d.rec.last);
         this.engine.stop();
         this.commit(d, perform.filtering);
         perform.setRecording(false);
@@ -454,34 +634,37 @@ export class BonesOverlay {
     try { (e.target as Element).releasePointerCapture(e.pointerId); } catch { /* released */ }
   }
 
-  /** Delete removes the selected bone (and the bones that hang from it) while rigging. */
+  /** Delete takes the selected bone out while rigging; with Shift, all that hangs from it too. */
   private key(e: KeyboardEvent): void {
     if ((e.key !== 'Delete' && e.key !== 'Backspace') || bonesMode.tool !== 'rig' || !bonesMode.selected || !this.view || !this.target()) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
     e.preventDefault();
     e.stopPropagation();
-    removeSelectedBone(this.engine);
+    removeSelectedBone(this.engine, e.shiftKey);
   }
 }
 
 function round(n: number): number { return Math.round(n * 10) / 10; }
 
-/** Write one bone's rotation at a content-local frame; a fresh channel also gets a rest key at 0 when "key at start" is on. */
-export function writeBone(c: Content, bone: string, local: number, value: number, keyAtStart: boolean, ease: Ease): Content {
+/** Write the bones' values at a content-local frame; a fresh channel also gets a rest key at 0 when "key at start" is on. */
+export function writePose(c: Content, values: Pose, local: number, keyAtStart: boolean, ease: Ease): Content {
   const lane = laneOf(c, 'bones');
-  const fresh = !lane;
-  const empty = !lane?.channels[bone]?.length;
   let out = c;
-  if (empty && keyAtStart && local > 0) out = keyOps.setKeys(out, 'bones', 0, { [bone]: 0 }, ease);
-  out = keyOps.setKeys(out, 'bones', local, { [bone]: value }, empty ? ease : undefined);
-  return fresh ? keyOps.setExpanded(out, 'bones', false) : out;
+  for (const ch in values) {
+    const empty = !lane?.channels[ch]?.length;
+    // a channel that is at rest and stays there needs no key
+    if (empty && values[ch] === 0) continue;
+    if (empty && keyAtStart && local > 0) out = keyOps.setKeys(out, 'bones', 0, { [ch]: 0 }, ease);
+    out = keyOps.setKeys(out, 'bones', local, { [ch]: values[ch] }, empty ? ease : undefined);
+  }
+  return !lane && out !== c ? keyOps.setExpanded(out, 'bones', false) : out;
 }
 
-/** Remove the selected bone of the selected block (one undo step). */
-export function removeSelectedBone(engine: Engine): void {
+/** Take the selected bone of the selected block out, or with `whole` all that hangs from it too (one undo step). */
+export function removeSelectedBone(engine: Engine, whole = false): void {
   const id = bonesMode.id, bone = bonesMode.selected;
   if (!id || !bone) return;
-  engine.run('Delete Bone', (mv) => ops.updateContent(mv, id, (c) => deleteBone(c, bone)));
+  engine.run('Delete Bone', (mv) => ops.updateContent(mv, id, (c) => removeBone(c, bone, whole)));
   bonesMode.select(null);
 }

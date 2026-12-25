@@ -455,8 +455,8 @@ export class FramesDock {
     setHidden(box, false);
     const c = cur.c, local = Math.max(0, Math.min(c.duration - 1, this.engine.frame - cur.base - c.start));
     this.laneAt = { id: c.id, kind: pk.kind, base: cur.base };
-    const specs = laneChannels(lane);
-    const sig = JSON.stringify([c.id, pk.kind, specs.map((s) => s.id)]);
+    const specs = laneChannels(lane, c.rig);
+    const sig = JSON.stringify([c.id, pk.kind, specs.map((s) => [s.id, s.label])]);
     if (sig !== this.laneSig) {
       this.laneSig = sig;
       setText(q(box, '[data-v="lanekind"]'), t(kindSpec(pk.kind).label));

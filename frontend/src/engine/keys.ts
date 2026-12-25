@@ -1,8 +1,9 @@
 // Keyframe model: channel specs, temporal Bezier evaluation, and per-frame animation of a content.
 // Ported from the temporal ease maths of the owner's formvfx key model (speed and influence per side,
 // Newton then bisection for x(t)). Pure, no DOM.
-import type { Content, Ease, Key, KeyKind, KeyLane } from './types';
+import type { Content, Ease, Key, KeyKind, KeyLane, Pose, Rig } from './types';
 import { evalChannel } from '@formai/vector/motion/keys';
+import { boneOfChannel, bonePose } from './bone-pose';
 import { boilSeed } from '../paint/boil';
 import { pathAt, type Pt } from './path';
 import { DISTORT_IDS, WARP_DEFAULT, WARP_MAX, WARP_MIN, laneBox, meshLinesOf, warpId, type MeshLines } from './warp-draw';
@@ -333,10 +334,13 @@ export function kindSpec(kind: KeyKind): KindSpec {
   return SPEC_BY_KIND.get(baseKind(kind)) ?? UNKNOWN_SPEC;
 }
 
-/** Spec of a bone's rotation channel (degrees relative to rest); the id is the bone's id ("b3" reads "Bone 3"). */
-export function boneSpec(id: string): ChannelSpec {
-  const m = /^b(\d+)$/.exec(id);
-  return ch(id, m ? `Bone ${m[1]}` : id, m ? `B${m[1]}` : id, -3600, 3600, 0.1, 'deg', 1, 0);
+/** Spec of a bone's channel: its turn in degrees from rest under its id ("b3" reads "Bone 3", or the bone's name), its move (".x", ".y") and its stretch (".s"). */
+export function boneSpec(id: string, name?: string): ChannelSpec {
+  const bone = boneOfChannel(id), part = id.slice(bone.length + 1), m = /^b(\d+)$/.exec(bone);
+  const long = name ?? (m ? `Bone ${m[1]}` : bone), short = name ?? (m ? `B${m[1]}` : bone);
+  if (part === 'x' || part === 'y') return ch(id, `${long} ${part.toUpperCase()}`, `${short} ${part.toUpperCase()}`, -20000, 20000, 1, 'px', 1, 0);
+  if (part === 's') return ch(id, `${long} S`, `${short} S`, -0.95, 8, 0.01, '%', 100, 0);
+  return ch(id, long, short, -3600, 3600, 0.1, 'deg', 1, 0);
 }
 
 /** Spec of a Palette lane channel: style n's red, green or blue ("s3R" reads "Style 3 red"), 0 to 1 shown as 0 to 255. */
@@ -414,8 +418,8 @@ export function warpChannelIds(n: number, rows = n): string[] {
 }
 
 /** The channels a lane shows and keys: all of them, except a Warp lane only has its own mesh's nodes. */
-export function laneChannels(lane: KeyLane): ChannelSpec[] {
-  const dyn = dynamicSpec(lane.kind);
+export function laneChannels(lane: KeyLane, rig?: Rig): ChannelSpec[] {
+  const dyn = lane.kind === 'bones' && rig ? (id: string): ChannelSpec => boneSpec(id, rig.bones.find((b) => b.id === boneOfChannel(id))?.name) : dynamicSpec(lane.kind);
   if (dyn) return Object.keys(lane.channels).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(dyn);
   const spec = kindSpec(lane.kind).channels;
   if (lane.kind === 'shape') return spec.filter((s) => lane.channels[s.id]?.length);
@@ -504,8 +508,8 @@ export interface Animated {
   lines?: MeshLines;
   /** The box (content-space px) the Warp mesh or the Distort corners cover, from the lane; absent: the content's whole rectangle (warp-draw.ts contentRect). */
   wbox?: { x: number; y: number; w: number; h: number };
-  /** Bone rotations by bone id (degrees from rest) when the content has a rig and any bone is turned, else null. */
-  bones: Record<string, number> | null;
+  /** The bones' turns, moves and stretches when the content has a rig and any is not at rest, with what the rig adds itself; else null. */
+  bones: Pose | null;
   /** Registry effects (engine/fx) in lane order; absent when the content has none. */
   fx?: FxInst[] | null;
   /** Shape lane: the keyed channels at this frame (engine/shape.ts resolveShape lays them over the saved values). */
@@ -567,7 +571,8 @@ function animateRaw(c: Content, local: number): Animated {
     pan: c.pan ?? 0,
     warp: null,
     distort: null,
-    bones: null,
+    // with no lane too: a rig can move by itself (springs, a bone that reaches for another)
+    bones: c.rig ? bonePose(c, local) : null,
   };
   const lanes = c.keys ?? [];
   const n = lanes.length;
@@ -610,18 +615,6 @@ function animateRaw(c: Content, local: number): Animated {
         const o = DISTORT_IDS.map((id) => chv(lane, id, local, 0));
         const dl = meshLinesOf(lane);
         if (o.some((v) => v !== 0) || dl) { a.distort = o; if (lane.options.bilinear === true) a.bilinear = true; const rs = lane.options.resample; if (rs === 'nearest' || rs === 'high') a.resample = rs; const b = laneBox(lane); if (b) a.wbox = b; else delete a.wbox; if (dl) a.lines = dl; }
-        break;
-      }
-      case 'bones': {
-        const rig = c.rig;
-        if (!rig || !rig.bones.length) break;
-        const rot: Record<string, number> = {};
-        let turned = false;
-        for (const b of rig.bones) {
-          const v = chv(lane, b.id, local, 0);
-          if (v) { rot[b.id] = v; turned = true; }
-        }
-        if (turned) a.bones = rot;
         break;
       }
       case 'opacity':

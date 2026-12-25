@@ -57,6 +57,7 @@ export function saveDrawing(movie: Movie, id: string, name: string): { movie: Mo
   if (!DRAWING_KINDS.has(c.kind)) throw new OpError('Only a Vector drawing, a Drawing or a Flipbook can be saved as a drawing.');
   const copy = { ...cloneContent(c, 0), keys: [] as KeyLane[] };
   delete copy.parent;
+  delete copy.parentBone;
   delete copy.transition;
   const item: LibItem = { id: uid('lib'), kind: 'drawing', name: name.trim().slice(0, 80) || c.name, content: copy };
   return { movie: withLibrary(movie, [...(movie.library ?? []), item]), item };
@@ -67,6 +68,7 @@ export function saveClip(movie: Movie, id: string, name: string): { movie: Movie
   const c = top(movie, id);
   const copy = cloneContent(c, 0);
   delete copy.parent;
+  delete copy.parentBone;
   delete copy.transition;
   const item: LibItem = { id: uid('lib'), kind: 'clip', name: name.trim().slice(0, 80) || c.name, content: copy };
   return { movie: withLibrary(movie, [...(movie.library ?? []), item]), item };
