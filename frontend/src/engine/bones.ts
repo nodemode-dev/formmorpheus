@@ -4,9 +4,11 @@
 // warp-draw's triangle drawer renders them. Bones run first, then Warp / Distort (render.ts). Pure, no DOM.
 import { contentRect, grab, localToStage, type Rect } from './warp-draw';
 import type { Animated } from './keys';
-import type { Bone, Content, Movie, Rig } from './types';
+import { boneOfChannel, headOf, posed, rigIndex, stretched, tipOf, turnToward } from './bone-pose';
+import type { Bone, Content, Movie, Pose, Rig } from './types';
 import { canvasOf } from './canvas';
 import { drawnInk, type InkOf, type R4 } from './ink';
+import { alongInk, cellsOn, cornersOn, evenOut, halfWidth, onInk, type Cover } from './bone-ground';
 
 export const MESH_DEFAULT = 24;
 export const MESH_MIN = 8;
@@ -16,6 +18,8 @@ const MAX_CELLS = 6000;
 /** A bone moves vertices within this share of its length, fading out from FADE_FROM of that reach; the joint's bend zone is about this wide. */
 const REACH = 0.4;
 const FADE_FROM = 0.25;
+/** Round joints: past this share of the nearest bone's reach, every reach grows along with the distance. */
+const WIDEN = 1.6;
 
 export function meshSize(rig: Rig): number {
   const n = rig.mesh;
@@ -52,9 +56,19 @@ export interface Skin {
   /** Rest position of each vertex, (cols + 1) x (rows + 1), row by row. */
   rx: Float32Array;
   ry: Float32Array;
-  /** The two bones that move each vertex (indices into rig.bones) and their weights; weight 0 pads a single bone. */
+  /** How many bones may move a vertex: 2, or 4 in a rig with round joints. */
+  per: number;
+  /** The bones that move each vertex (indices into rig.bones) and their weights, `per` to a vertex; weight 0 pads. */
   bi: Int16Array;
   bw: Float32Array;
+  /** Round joints: the cells sorted by the bone that holds most of each, so an arm that folds over the body lies on it. */
+  order?: Uint32Array;
+  /** The first triangle of each bone's cells in that order. */
+  sheets?: number[];
+  /** Round joints: 1 for each cell with ink in it, the only ones drawn; null when that is all of them. */
+  on?: Uint8Array | null;
+  /** How far each bone reaches, when the picture's own limbs say so; null: by its length (reachOf). */
+  reach?: Float64Array | null;
 }
 
 const skinCache = new WeakMap<Rig, Map<string, Skin>>();
@@ -81,10 +95,11 @@ function segDist(px: number, py: number, ax: number, ay: number, bx: number, by:
 }
 
 /** The grid over `rect` and the cells of it that cover `area` (with one cell to spare each side), as column and row ranges. */
-function gridSpan(rig: Rig, rect: Rect, area: R4 | null): { gc: number; gr: number; i0: number; i1: number; j0: number; j1: number } {
+function gridSpan(rig: Rig, rect: Rect, area: R4 | null, cover: Cover | null = null): { gc: number; gr: number; i0: number; i1: number; j0: number; j1: number } {
   let step = meshSize(rig);
-  const cells = Math.ceil(rect.w / step) * Math.ceil(rect.h / step);
-  if (cells > MAX_CELLS) step *= Math.sqrt(cells / MAX_CELLS);
+  // only cells with ink are drawn, so a figure on an empty canvas gets the cells the empty part does not need
+  const cells = Math.ceil(rect.w / step) * Math.ceil(rect.h / step), most = cover ? Math.min(MAX_CELLS * 4, MAX_CELLS / Math.max(0.01, 1.5 * cover.share)) : MAX_CELLS;
+  if (cells > most) step *= Math.sqrt(cells / most);
   const gc = Math.max(1, Math.ceil(rect.w / step)), gr = Math.max(1, Math.ceil(rect.h / step));
   if (!area) return { gc, gr, i0: 0, i1: gc, j0: 0, j1: gr };
   const cw = rect.w / gc, chh = rect.h / gr;
@@ -95,14 +110,14 @@ function gridSpan(rig: Rig, rect: Rect, area: R4 | null): { gc: number; gr: numb
   return { gc, gr, i0, i1, j0, j1 };
 }
 
-/** The skin mesh over `rect`, only over the cells that cover `area` when given (cached per rig object, rect and cells). */
-export function skinOf(rig: Rig, rect: Rect, area: R4 | null = null): Skin {
-  const g = gridSpan(rig, rect, area);
-  const key = `${rect.x},${rect.y},${rect.w},${rect.h}|${g.i0},${g.i1},${g.j0},${g.j1}`;
+/** The skin mesh over `rect`, only over the cells that cover `area` when given (cached per rig object, rect, cells and ink). */
+export function skinOf(rig: Rig, rect: Rect, area: R4 | null = null, cover: Cover | null = null): Skin {
+  const g = gridSpan(rig, rect, area, rig.bend === 'arc' ? cover : null);
+  const key = `${rect.x},${rect.y},${rect.w},${rect.h}|${g.i0},${g.i1},${g.j0},${g.j1}|${rig.bend === 'arc' && cover ? cover.key : ''}`;
   let kept = skinCache.get(rig);
   const have = kept?.get(key);
   if (have) return have;
-  const skin = buildSkin(rig, rect, area);
+  const skin = buildSkin(rig, rect, area, cover);
   if (!kept) { kept = new Map(); skinCache.set(rig, kept); }
   if (kept.size >= SKINS_KEPT) kept.delete(kept.keys().next().value as string);
   kept.set(key, skin);
@@ -112,8 +127,10 @@ export function skinOf(rig: Rig, rect: Rect, area: R4 | null = null): Skin {
 /**
  * The grid is always laid over the whole `rect`, so a vertex sits at the same place and carries the same weights
  * whatever part is skinned: a block's picture deforms exactly as it did when the whole canvas was skinned.
+ * `cover` is where the picture has ink; only a rig with round joints makes use of it (bone-ground.ts).
  */
-export function buildSkin(rig: Rig, rect: Rect, area: R4 | null = null): Skin {
+export function buildSkin(rig: Rig, rect: Rect, area: R4 | null = null, cover: Cover | null = null): Skin {
+  if (rig.bend === 'arc') return arcSkin(rig, rect, area, cover);
   const { gc, gr, i0, i1, j0, j1 } = gridSpan(rig, rect, area);
   const cols = i1 - i0, rows = j1 - j0;
   const nv = (cols + 1) * (rows + 1);
@@ -155,99 +172,198 @@ export function buildSkin(rig: Rig, rect: Rect, area: R4 | null = null): Skin {
       bw[v * 2 + 1] = q;
     }
   }
-  return { rect, cols, rows, rx, ry, bi, bw };
+  return { rect, cols, rows, rx, ry, per: 2, bi, bw };
+}
+
+const strengthOf = (b: Bone): number => Math.min(6, Math.max(0.05, b.strength ?? 1));
+
+/** How far a bone's pull reaches (content pixels) by its length: full up to a quarter of it, nothing beyond. */
+export const reachOf = (b: Bone): number => Math.max(20, b.length * REACH) * strengthOf(b);
+
+/** What was painted for a bone at a point, between the lattice points (-1 to 1). */
+export function paintedAt(rig: Rig, id: string, x: number, y: number): number {
+  const p = rig.paint, w = p?.w[id];
+  if (!p || !w || !(p.step > 0)) return 0;
+  const gx = x / p.step, gy = y / p.step, i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j;
+  const at = (a: number, b: number): number => w[`${a},${b}`] ?? 0;
+  return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
+}
+
+/** The step of the lattice new paint goes on: the mesh as it is drawn, so a stroke shows at every point it touches. */
+export function paintStep(rig: Rig, rect: Rect): number {
+  const g = gridSpan(rig, rect, null);
+  return Math.max(rect.w / g.gc, rect.h / g.gr);
+}
+
+/**
+ * The bones that move the picture, in a rig with round joints. One with no reach moves nothing, and neither does a handle:
+ * a bone that stands by itself for others to reach for, unless it was given a reach of its own.
+ */
+export function holders(rig: Rig): boolean[] {
+  const out = rig.bones.map((b) => (b.strength !== undefined ? b.strength > 0 : b.parent !== undefined || !rig.bones.some((q) => q.target === b.id) || rig.bones.some((q) => q.parent === b.id)));
+  return out.includes(true) ? out : out.fill(true);
+}
+
+/** How many bones may share a point in a rig with round joints. */
+export const PER = 4;
+
+export interface Weigher {
+  /** The bone nearest to a point, by each bone's own reach. */
+  near(x: number, y: number): number;
+  /** Writes the bones that move a point and their weights at `at`; with `only`, from those bones alone (paint adds others). `far`: the point's distance from each bone, when not the straight one; `reaches`: how far each reaches, when not by its length. */
+  weigh(x: number, y: number, only: Uint8Array | null, bi: Int16Array, bw: Float32Array, at: number, far?: Float64Array | null, reaches?: Float64Array | null): void;
+}
+
+/** A bone in a limb reaches this many times half the limb's width. */
+const SPAN = 1.3;
+/** How far each bone reaches, from half the width of the limb it runs through; one that runs beside the picture (0) by its length. */
+export const reachIn = (rig: Rig, half: (b: Bone, i: number) => number): Float64Array => Float64Array.from(rig.bones, (b, i) => { const w = half(b, i); return w > 0 ? Math.max(4, w * SPAN) * strengthOf(b) : reachOf(b); });
+
+/** What moves a point in a rig with round joints: up to four bones, each with a reach of its own, stiff bones, and paint. */
+export function weigher(rig: Rig): Weigher {
+  const per = PER, nb = rig.bones.length, grip = holders(rig);
+  const tips = rig.bones.map(boneTip), own = Float64Array.from(rig.bones, reachOf), paint = rig.bones.map((b) => !!rig.paint?.w[b.id]);
+  const held = rig.bones.filter((_, k) => grip[k]), mean = held.reduce((s, b) => s + b.length, 0) / Math.max(1, held.length), e2 = Math.pow(Math.max(4, 0.06 * mean), 2);
+  const w = new Float64Array(nb);
+  const dist = (k: number, x: number, y: number): number => (grip[k] ? segDist(x, y, rig.bones[k].x, rig.bones[k].y, tips[k][0], tips[k][1]) : Infinity);
+  const near = (x: number, y: number): number => { let best = 0, bd = Infinity; for (let k = 0; k < nb; k++) { const d = dist(k, x, y) / own[k]; if (d < bd) { bd = d; best = k; } } return best; };
+  const ds = new Float64Array(nb);
+  const weigh = (px: number, py: number, only: Uint8Array | null, bi: Int16Array, bw: Float32Array, at: number, far: Float64Array | null = null, reaches: Float64Array | null = null): void => {
+    const reach = reaches ?? own;
+    // nearest by each bone's own reach, so a stronger bone holds more ground
+    let near = 0, nearD = Infinity, sum = 0;
+    for (let k = 0; k < nb; k++) {
+      ds[k] = !grip[k] || (only && !only[k]) ? Infinity : far ? far[k] : dist(k, px, py);
+      if (ds[k] / reach[k] < nearD) { nearD = ds[k] / reach[k]; near = k; }
+    }
+    // beyond every bone's reach the reaches grow with the distance: bones about equally far still share the point
+    const wide = Math.max(1, nearD * WIDEN);
+    for (let k = 0; k < nb; k++) {
+      const b = rig.bones[k], u = Math.min(1, Math.max(0, (ds[k] / (reach[k] * wide) - FADE_FROM) / (1 - FADE_FROM)));
+      w[k] = b.stiff || u >= 1 ? 0 : ((1 - u * u * (3 - 2 * u)) * (b.strength ?? 1)) / (ds[k] * ds[k] + e2);
+      sum += w[k];
+    }
+    if (rig.bones[near].stiff || sum <= 0) { w.fill(0); w[near] = 1; sum = 1; }
+    let add = 0;
+    for (let k = 0; k < nb; k++) w[k] /= sum;
+    if (rig.paint) {
+      let left = 0;
+      const more = paint.map((on, k) => { const p = on ? paintedAt(rig, rig.bones[k].id, px, py) : 0; if (p < 0) w[k] *= 1 + Math.max(-1, p); left += w[k]; const a = Math.min(1, Math.max(0, p)); add += a; return a; });
+      const over = Math.max(1, add), rest = 1 - Math.min(1, add);
+      // a point taken from every bone stays with the nearest that was not painted away
+      if (left <= 1e-9 && add <= 0) { w[near] = 1; left = 1; }
+      for (let k = 0; k < nb; k++) w[k] = (left > 1e-9 ? (w[k] / left) * rest : 0) + more[k] / over;
+    }
+    let kept = 0;
+    for (let s = 0; s < per; s++) {
+      let best = -1;
+      for (let k = 0; k < nb; k++) if (w[k] > 1e-4 && (best < 0 || w[k] > w[best])) best = k;
+      bi[at + s] = best < 0 ? near : best;
+      if (best < 0) continue;
+      bw[at + s] = w[best]; kept += w[best]; w[best] = 0;
+    }
+    if (kept > 0) for (let s = 0; s < per; s++) bw[at + s] /= kept; else bw[at] = 1;
+  };
+  return { near, weigh };
+}
+
+/** The mesh of a rig with round joints, weighed point by point. */
+function arcSkin(rig: Rig, rect: Rect, area: R4 | null, cover: Cover | null): Skin {
+  const { gc, gr, i0, i1, j0, j1 } = gridSpan(rig, rect, area, cover), cols = i1 - i0, rows = j1 - j0, nv = (cols + 1) * (rows + 1), nb = rig.bones.length;
+  const rx = new Float32Array(nv), ry = new Float32Array(nv), bi = new Int16Array(nv * PER), bw = new Float32Array(nv * PER), of = weigher(rig);
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+    const v = j * (cols + 1) + i;
+    rx[v] = rect.x + ((i0 + i) / gc) * rect.w; ry[v] = rect.y + ((j0 + j) / gr) * rect.h;
+  }
+  const cw = rect.w / gc, ch = rect.h / gr, on = cover ? cellsOn(cover, rect.x + i0 * cw, rect.y + j0 * ch, cw, ch, cols, rows) : null;
+  const ways = on ? inkWays(rig, cover as Cover, on, cols, rows, rx, ry, cw, ch) : null, far = new Float64Array(nb);
+  const ink = cover ? onInk(cover) : null, reach = ink && cover ? reachIn(rig, (b) => { const t = boneTip(b); return halfWidth(ink, cover.box.w / cover.mask.w, b.x, b.y, t[0], t[1]); }) : null;
+  const drawn = on ? cornersOn(on, cols, rows) : null;
+  for (let v = 0; v < nv; v++) {
+    if (drawn && !drawn[v]) { bw[v * PER] = 1; continue; }
+    let led = false;
+    if (ways) for (let k = 0; k < nb; k++) { far[k] = ways[k][v]; if (far[k] < Infinity) led = true; }
+    // a piece of the picture that no bone stands on goes by the plain distance
+    of.weigh(rx[v], ry[v], null, bi, bw, v * PER, led ? far : null, reach);
+  }
+  if (on) evenOut(bi, bw, PER, nb, (b) => !!rig.bones[b].stiff, on, cols, rows);
+  // each cell goes with the bone that holds most of its four corners; a bone's cells come after those of the bones before it
+  const nc = cols * rows, held = new Float32Array(nb), rank = new Int32Array(nb), lists: number[][] = Array.from({ length: nb }, () => []);
+  rigIndex(rig).order.forEach((b, n) => { rank[b] = n; });
+  for (let c = 0; c < nc; c++) {
+    if (on && !on[c]) continue;
+    held.fill(0);
+    const v = c + Math.floor(c / cols);
+    for (const p of [v, v + 1, v + cols + 1, v + cols + 2]) for (let s = p * PER; s < (p + 1) * PER; s++) held[bi[s]] += bw[s];
+    let best = 0;
+    for (let b = 1; b < nb; b++) if (held[b] > held[best]) best = b;
+    lists[rank[best]].push(c);
+  }
+  const sheets: number[] = [];
+  let at = 0;
+  for (const l of lists) if (l.length) { sheets.push(at * 2); at += l.length; }
+  return { rect, cols, rows, rx, ry, per: PER, bi, bw, order: Uint32Array.from(lists.flat()), sheets, on, reach };
+}
+
+const wayCache = new WeakMap<Cover, Map<string, Float32Array>>();
+const WAYS_KEPT = 200;
+
+/** Every bone's distance from the corners of the grid along the ink, kept while the bone and the picture stay (a painted or stronger bone is where it was). */
+function inkWays(rig: Rig, cover: Cover, on: Uint8Array, cols: number, rows: number, rx: Float32Array, ry: Float32Array, cw: number, ch: number): Float32Array[] {
+  let kept = wayCache.get(cover);
+  if (!kept) { kept = new Map(); wayCache.set(cover, kept); }
+  const corners = cornersOn(on, cols, rows), ways = kept;
+  return rig.bones.map((b) => {
+    const key = `${rx[0]},${ry[0]},${cw},${ch},${cols},${rows}|${b.x},${b.y},${b.length},${b.angle}`, have = ways.get(key);
+    if (have) return have;
+    const tip = boneTip(b), way = alongInk(Float32Array.from(rx, (x, v) => segDist(x, ry[v], b.x, b.y, tip[0], tip[1])), on, corners, cols, rows, cw, ch);
+    if (ways.size >= WAYS_KEPT) ways.delete(ways.keys().next().value as string);
+    ways.set(key, way);
+    return way;
+  });
 }
 
 /** Weight of bone index `bone` at vertex `v` (0..1). */
 export function weightAt(skin: Skin, bone: number, v: number): number {
   let w = 0;
-  if (skin.bi[v * 2] === bone) w += skin.bw[v * 2];
-  if (skin.bi[v * 2 + 1] === bone) w += skin.bw[v * 2 + 1];
+  for (let s = v * skin.per; s < (v + 1) * skin.per; s++) if (skin.bi[s] === bone) w += skin.bw[s];
   return w;
 }
 
 // ---- Forward kinematics ---------------------------------------------------------
 
 /** Per bone an affine [a, b, c, d, e, f] (x' = a x + c y + e, y' = b x + d y + f) taking rest space to posed space. */
-export function boneMatrices(rig: Rig, rot: Record<string, number> | null): Float64Array {
-  const bones = rig.bones, n = bones.length;
-  const out = new Float64Array(n * 6);
-  const done = new Uint8Array(n);
-  const index = new Map<string, number>();
-  bones.forEach((b, i) => index.set(b.id, i));
-  const visit = (i: number, depth: number): void => {
-    if (done[i]) return;
-    done[i] = 1;
-    const b = bones[i];
-    const p = b.parent !== undefined && depth < n ? index.get(b.parent) : undefined;
-    if (p !== undefined && p !== i) visit(p, depth + 1);
-    const r = ((rot?.[b.id] ?? 0) * Math.PI) / 180, cs = Math.cos(r), sn = Math.sin(r);
-    // rotation about the bone's rest head
-    const ra = cs, rb = sn, rc = -sn, rd = cs, re = b.x - cs * b.x + sn * b.y, rf = b.y - sn * b.x - cs * b.y;
-    const o = i * 6;
-    if (p === undefined || p === i) {
-      out[o] = ra; out[o + 1] = rb; out[o + 2] = rc; out[o + 3] = rd; out[o + 4] = re; out[o + 5] = rf;
-      return;
-    }
-    const q = p * 6;
-    const ma = out[q], mb = out[q + 1], mc = out[q + 2], md = out[q + 3], me = out[q + 4], mf = out[q + 5];
-    out[o] = ma * ra + mc * rb;
-    out[o + 1] = mb * ra + md * rb;
-    out[o + 2] = ma * rc + mc * rd;
-    out[o + 3] = mb * rc + md * rd;
-    out[o + 4] = ma * re + mc * rf + me;
-    out[o + 5] = mb * re + md * rf + mf;
-  };
-  for (let i = 0; i < n; i++) visit(i, 0);
+export function boneMatrices(rig: Rig, pose: Pose | null): Float64Array {
+  const p = posed(rig, pose), n = rig.bones.length, out = new Float64Array(n * 6);
+  for (let i = 0; i < n; i++) {
+    const b = rig.bones[i], o = i * 6, q = i * 4, cs = p.rigid[q], sn = p.rigid[q + 1], k = p.long[i] - 1;
+    const r = (b.angle * Math.PI) / 180, ux = Math.cos(r), uy = Math.sin(r);
+    // longer along the bone, about its head
+    const s0 = 1 + k * ux * ux, s1 = k * ux * uy, s3 = 1 + k * uy * uy, along = b.x * ux + b.y * uy, sx = -k * along * ux, sy = -k * along * uy;
+    out[o] = cs * s0 - sn * s1; out[o + 1] = sn * s0 + cs * s1;
+    out[o + 2] = cs * s1 - sn * s3; out[o + 3] = sn * s1 + cs * s3;
+    out[o + 4] = cs * sx - sn * sy + p.rigid[q + 2]; out[o + 5] = sn * sx + cs * sy + p.rigid[q + 3];
+  }
   return out;
 }
 
 export interface PosedBone { head: [number, number]; tip: [number, number]; angle: number }
 
 /** Where each bone's head and tip sit once posed (content space), and its angle in degrees. */
-export function posedBones(rig: Rig, rot: Record<string, number> | null): PosedBone[] {
-  const m = boneMatrices(rig, rot);
-  const idx = new Map<string, number>();
-  rig.bones.forEach((b, i) => idx.set(b.id, i));
-  return rig.bones.map((b, i) => {
-    const o = i * 6, t = boneTip(b);
-    return {
-      head: [m[o] * b.x + m[o + 2] * b.y + m[o + 4], m[o + 1] * b.x + m[o + 3] * b.y + m[o + 5]],
-      tip: [m[o] * t[0] + m[o + 2] * t[1] + m[o + 4], m[o + 1] * t[0] + m[o + 3] * t[1] + m[o + 5]],
-      angle: b.angle + chainRotation(rig, idx, rot, i),
-    };
-  });
-}
-
-/** Sum of the rotations of a bone and its ancestors, degrees. */
-function chainRotation(rig: Rig, idx: Map<string, number>, rot: Record<string, number> | null, i: number): number {
-  let sum = 0;
-  let cur: number | undefined = i;
-  for (let guard = 0; cur !== undefined && guard <= rig.bones.length; guard++) {
-    const b: Bone = rig.bones[cur];
-    sum += rot?.[b.id] ?? 0;
-    cur = b.parent !== undefined ? idx.get(b.parent) : undefined;
-  }
-  return sum;
+export function posedBones(rig: Rig, pose: Pose | null): PosedBone[] {
+  const p = posed(rig, pose);
+  return rig.bones.map((b, i) => ({ head: headOf(rig, p, i), tip: tipOf(rig, p, i), angle: b.angle + (p.turn[i] * 180) / Math.PI }));
 }
 
 /** The rotation of bone `id` that points it at world angle `target` (degrees), given the others' rotations. */
-export function rotationToward(rig: Rig, rot: Record<string, number> | null, id: string, target: number): number {
-  const idx = new Map<string, number>();
-  rig.bones.forEach((b, i) => idx.set(b.id, i));
-  const i = idx.get(id);
-  if (i === undefined) return 0;
-  const b = rig.bones[i];
-  const own = rot?.[id] ?? 0;
-  const ancestors = chainRotation(rig, idx, rot, i) - own;
-  let r = target - b.angle - ancestors;
-  r = ((((r + 180) % 360) + 360) % 360) - 180;
-  return r;
-}
+export const rotationToward = turnToward;
 
-/** True when the content has a rig and any bone is turned at this moment. */
+/** Whether the bones move a Vector drawing's own points (vector-bones.ts), so that no mesh bends its picture. */
+export const bendsShapes = (c: Content): boolean => c.kind === 'vector' && c.rig?.shapes === true && c.rig.bend === 'arc';
+
+/** True when the content has a rig whose mesh bends its picture at this moment: any bone is turned. */
 export function bonesActive(c: Content, a: Animated): boolean {
-  return !!c.rig && c.rig.bones.length > 0 && !!a.bones;
+  return !!c.rig && c.rig.bones.length > 0 && !!a.bones && !bendsShapes(c);
 }
 
 // ---- Skinning --------------------------------------------------------------------
@@ -259,10 +375,10 @@ export function skinPoints(skin: Skin, mats: Float64Array, out?: Float32Array): 
   for (let v = 0; v < nv; v++) {
     const x = skin.rx[v], y = skin.ry[v];
     let ox = 0, oy = 0;
-    for (let s = 0; s < 2; s++) {
-      const w = skin.bw[v * 2 + s];
+    for (let s = v * skin.per; s < (v + 1) * skin.per; s++) {
+      const w = skin.bw[s];
       if (w === 0) continue;
-      const o = skin.bi[v * 2 + s] * 6;
+      const o = skin.bi[s] * 6;
       ox += w * (mats[o] * x + mats[o + 2] * y + mats[o + 4]);
       oy += w * (mats[o + 1] * x + mats[o + 3] * y + mats[o + 5]);
     }
@@ -272,15 +388,103 @@ export function skinPoints(skin: Skin, mats: Float64Array, out?: Float32Array): 
   return pts;
 }
 
+export interface Bender {
+  /** Whether a bone is longer or shorter than at rest: then even one bone moves its points apart. */
+  longer: boolean;
+  /** Where a point at rest goes that the bones at `from` move: written to `out` at `at`. */
+  place(x: number, y: number, bi: Int16Array, bw: Float32Array, from: number, out: Float32Array | Float64Array | number[], at: number): void;
+  /** The turn and shift those bones make of it together, as a canvas matrix. */
+  matrix(bi: Int16Array, bw: Float32Array, from: number): [number, number, number, number, number, number];
+}
+
+/**
+ * How a rig with round joints moves points in a pose. The bones' turns are blended, not the places they give (dual
+ * complex numbers: a turn and a shift as one half-angle pair), so a point keeps its distance from the joint it bends
+ * round and an elbow does not pinch. What a longer bone adds is blended first, at rest.
+ */
+export function bender(rig: Rig, pose: Pose | null): Bender {
+  const p = posed(rig, pose), n = rig.bones.length, dual = new Float64Array(n * 4), mix = [0, 0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    const h = p.turn[i] / 2, c = Math.cos(h), s = Math.sin(h), tx = p.rigid[i * 4 + 2], ty = p.rigid[i * 4 + 3];
+    dual[i * 4] = c; dual[i * 4 + 1] = s;
+    dual[i * 4 + 2] = (tx * c + ty * s) / 2; dual[i * 4 + 3] = (ty * c - tx * s) / 2;
+  }
+  const longer = p.long.some((l) => l !== 1);
+  const blend = (bi: Int16Array, bw: Float32Array, from: number): void => {
+    let a = 0, b = 0, c = 0, d = 0;
+    const first = bi[from] * 4;
+    for (let s = from; s < from + PER; s++) {
+      let w = bw[s];
+      if (w === 0) continue;
+      const o = bi[s] * 4;
+      // the two halves of a full turn mean the same place: the one nearer to the first bone's is taken
+      if (dual[o] * dual[first] + dual[o + 1] * dual[first + 1] < 0) w = -w;
+      a += w * dual[o]; b += w * dual[o + 1]; c += w * dual[o + 2]; d += w * dual[o + 3];
+    }
+    mix[0] = a; mix[1] = b; mix[2] = c; mix[3] = d;
+  };
+  return {
+    longer,
+    place: (x, y, bi, bw, from, out, at) => {
+      if (longer) {
+        const X = x, Y = y;
+        for (let s = from; s < from + PER; s++) {
+          const w = bw[s], i = bi[s];
+          if (w === 0 || p.long[i] === 1) continue;
+          const q = stretched(rig.bones[i], p.long[i], X, Y);
+          x += w * (q[0] - X); y += w * (q[1] - Y);
+        }
+      }
+      blend(bi, bw, from);
+      const [a, b, c, d] = mix, l = a * a + b * b || 1e-12, mx = a * x - b * y + 2 * c, my = a * y + b * x + 2 * d;
+      out[at] = (a * mx - b * my) / l;
+      out[at + 1] = (a * my + b * mx) / l;
+    },
+    matrix: (bi, bw, from) => {
+      blend(bi, bw, from);
+      const [a, b, c, d] = mix, l = a * a + b * b || 1e-12, cs = (a * a - b * b) / l, sn = (2 * a * b) / l;
+      return [cs, sn, -sn, cs, (2 * (a * c - b * d)) / l, (2 * (a * d + b * c)) / l];
+    },
+  };
+}
+
+/** The skin of a rig in a pose. */
+export function posedSkin(rig: Rig, skin: Skin, pose: Pose | null, out?: Float32Array): Float32Array {
+  if (rig.bend !== 'arc') return skinPoints(skin, boneMatrices(rig, pose), out);
+  const nv = skin.rx.length, pts = out && out.length >= nv * 2 ? out : new Float32Array(nv * 2), by = bender(rig, pose);
+  for (let v = 0; v < nv; v++) by.place(skin.rx[v], skin.ry[v], skin.bi, skin.bw, v * PER, pts, v * 2);
+  return pts;
+}
+
+/** The point at rest that a point of the posed skin came from (the nearest corner's beside the skin), to paint on a posed picture. */
+export function restAt(skin: Skin, pts: Float32Array, x: number, y: number): [number, number] {
+  const { cols, rows, rx, ry } = skin;
+  let best = 0, bd = Infinity;
+  const inside = (a: number, b: number, c: number): [number, number] | null => {
+    const ax = pts[a * 2], ay = pts[a * 2 + 1], ux = pts[b * 2] - ax, uy = pts[b * 2 + 1] - ay, vx = pts[c * 2] - ax, vy = pts[c * 2 + 1] - ay, det = ux * vy - uy * vx;
+    if (Math.abs(det) < 1e-9) return null;
+    const s = ((x - ax) * vy - (y - ay) * vx) / det, t = ((y - ay) * ux - (x - ax) * uy) / det;
+    return s >= -1e-6 && t >= -1e-6 && s + t <= 1 + 1e-6 ? [rx[a] + s * (rx[b] - rx[a]) + t * (rx[c] - rx[a]), ry[a] + s * (ry[b] - ry[a]) + t * (ry[c] - ry[a])] : null;
+  };
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    if (skin.on && !skin.on[j * cols + i]) continue;
+    const a = j * (cols + 1) + i, d = Math.hypot(pts[a * 2] - x, pts[a * 2 + 1] - y);
+    if (d < bd) { bd = d; best = a; }
+    const hit = inside(a, a + 1, a + cols + 1) ?? inside(a + 1, a + cols + 2, a + cols + 1);
+    if (hit) return hit;
+  }
+  return [rx[best], ry[best]];
+}
+
 /**
  * The skinned content as triangles in warpQuads's layout: source corners in content space, destination corners
  * in Stage space (movie pixels, the content's move / scale / rotation applied) when `stage` is given, else in
  * content space (so Warp / Distort can take the result as its picture).
  */
-export function boneQuads(rig: Rig, rot: Record<string, number> | null, rect: Rect, w: number, h: number, stage: Animated | null, area: R4 | null = null): Float32Array {
-  const skin = skinOf(rig, rect, area);
+export function boneQuads(rig: Rig, pose: Pose | null, rect: Rect, w: number, h: number, stage: Animated | null, area: R4 | null = null, cover: Cover | null = null): Float32Array {
+  const skin = skinOf(rig, rect, area, cover);
   const nv = skin.rx.length;
-  const pts = skinPoints(skin, boneMatrices(rig, rot), grab('bone-pts', nv * 2));
+  const pts = posedSkin(rig, skin, pose, grab('bone-pts', nv * 2));
   if (stage) {
     const s = [0, 0];
     for (let v = 0; v < nv; v++) {
@@ -289,8 +493,8 @@ export function boneQuads(rig: Rig, rot: Record<string, number> | null, rect: Re
       pts[v * 2 + 1] = s[1];
     }
   }
-  const { cols, rows } = skin;
-  const out = grab('bone-quads', cols * rows * 24);
+  const { cols } = skin, cells = skin.order ? skin.order.length : cols * skin.rows;
+  const out = grab('bone-quads', cells * 24);
   let p = 0;
   const tri = (a: number, b: number, c: number): void => {
     out[p++] = skin.rx[a]; out[p++] = skin.ry[a];
@@ -300,20 +504,24 @@ export function boneQuads(rig: Rig, rot: Record<string, number> | null, rect: Re
     out[p++] = pts[b * 2]; out[p++] = pts[b * 2 + 1];
     out[p++] = pts[c * 2]; out[p++] = pts[c * 2 + 1];
   };
-  for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < cols; i++) {
-      const a = j * (cols + 1) + i, b = a + 1, c = a + cols + 1, d = c + 1;
-      tri(a, b, c);
-      tri(b, d, c);
-    }
+  for (let n = 0; n < cells; n++) {
+    const cell = skin.order ? skin.order[n] : n, a = cell + Math.floor(cell / cols), b = a + 1, c = a + cols + 1, d = c + 1;
+    tri(a, b, c);
+    tri(b, d, c);
   }
   return out;
 }
 
+/** Where each bone's own triangles begin in what boneQuads() gives, to lay them over one another; null for a rig from before 1.4.0, whose later triangles replace the earlier ones. */
+export const boneSheets = (rig: Rig, rect: Rect, area: R4 | null = null, cover: Cover | null = null): number[] | null => skinOf(rig, rect, area, cover).sheets ?? null;
+
 // ---- Rig edits (pure; each returns a new Content) -------------------------------------
 
+/** How a block's first bones are set up: round joints, and in a Vector drawing the shapes bend one by one. */
+export const newRig = (c: Content): Omit<Rig, 'bones'> => (c.kind === 'vector' ? { bend: 'arc', shapes: true } : { bend: 'arc' });
+
 export function addBone(c: Content, bone: Bone): Content {
-  const rig: Rig = { ...(c.rig ?? { bones: [] }), bones: [...(c.rig?.bones ?? []), bone] };
+  const rig: Rig = { ...(c.rig ?? newRig(c)), bones: [...(c.rig?.bones ?? []), bone] };
   return { ...c, rig };
 }
 
@@ -330,7 +538,7 @@ export function deleteBone(c: Content, id: string): Content {
   const keys = (c.keys ?? []).flatMap((lane) => {
     if (lane.kind !== 'bones') return [lane];
     const channels: typeof lane.channels = {};
-    for (const ch in lane.channels) if (!gone.has(ch) && lane.channels[ch].length) channels[ch] = lane.channels[ch];
+    for (const ch in lane.channels) if (!gone.has(boneOfChannel(ch)) && lane.channels[ch].length) channels[ch] = lane.channels[ch];
     return Object.keys(channels).length ? [{ ...lane, channels }] : [];
   });
   const next: Content = { ...c, keys };

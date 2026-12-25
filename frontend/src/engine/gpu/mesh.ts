@@ -156,8 +156,10 @@ export class MeshDrawer {
    * Draws the triangle list `t` (warpQuads layout: source corners in content px, destination corners in Stage px)
    * from `src` onto `target`. `ks`: source pixels per content pixel. `m`: Stage px to target px.
    * `target` must be cleared by the caller (the triangles overwrite, they do not blend).
+   * `over`: a mesh that folds over itself (bones with round joints) is laid on in its own order, each triangle blended
+   * over those before it. Shared edges are not pushed out then: the driver fills every pixel along one exactly once.
    */
-  draw(target: MeshTarget, src: MeshSource, t: Float32Array, ks: number, m: Mat, resample: 'nearest' | 'high' | undefined): void {
+  draw(target: MeshTarget, src: MeshSource, t: Float32Array, ks: number, m: Mat, resample: 'nearest' | 'high' | undefined, over = false): void {
     const n = Math.floor(t.length / 12);
     if (n <= 0) return;
     const gl = this.gl;
@@ -212,7 +214,8 @@ export class MeshDrawer {
         const s = Math.max(0.1, 1 - c * c), u = ga - c * gb, v = gb - c * ga;
         return [(ax * u + bx * v) / s, (ay * u + by * v) / s];
       };
-      const m0 = miter(n20x, n20y, g20, n01x, n01y, g01), m1 = miter(n01x, n01y, g01, n12x, n12y, g12), m2 = miter(n12x, n12y, g12, n20x, n20y, g20);
+      const none: [number, number] = [0, 0];
+      const m0 = over ? none : miter(n20x, n20y, g20, n01x, n01y, g01), m1 = over ? none : miter(n01x, n01y, g01, n12x, n12y, g12), m2 = over ? none : miter(n12x, n12y, g12, n20x, n20y, g20);
       // signed distances inside the original triangle: edge i runs from corner i to corner i+1, positive inside
       const h0 = sg * ((d1x - d0x) * (d2y - d0y) - (d1y - d0y) * (d2x - d0x)) / e01; // corner 2 to edge 0
       const h1 = sg * ((d2x - d1x) * (d0y - d1y) - (d2y - d1y) * (d0x - d1x)) / e12; // corner 0 to edge 1
@@ -242,7 +245,7 @@ export class MeshDrawer {
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, out, 0, used * 3 * FLOATS);
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
     gl.viewport(0, 0, target.w, target.h);
-    gl.disable(gl.BLEND);
+    if (over) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND);
     gl.useProgram(this.prog);
     gl.uniform2f(this.locSize, target.w, target.h);
     gl.activeTexture(gl.TEXTURE0);
@@ -251,6 +254,7 @@ export class MeshDrawer {
     gl.uniform1i(this.locTex, 0);
     gl.uniform2f(this.locTexSize, tw, th);
     gl.drawArrays(gl.TRIANGLES, 0, used * 3);
+    if (over) gl.disable(gl.BLEND);
     gl.bindSampler(0, null);
     gl.bindVertexArray(null);
   }

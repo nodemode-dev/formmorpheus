@@ -3,6 +3,7 @@
 // Keys outside the span being written are never touched. Pure, no DOM.
 import type { ActionDef, ActSpan, CharacterInfo, Content, Ease, Key, KeyKind, KeyLane, Movie, Track } from './types';
 import { hasCanvas } from './canvas';
+import { boneOfChannel, flipsSign } from './bone-pose';
 import { bakeKeys } from './key-loops';
 import { evalChannel, kindSpec, laneRank } from './keys';
 import { flipIndexAt, uid } from './model';
@@ -244,7 +245,7 @@ function restOf(c: Content, kind: KeyKind, id: string): number {
 }
 
 function absolute(c: Content, kind: KeyKind, id: string, v: number, fit: Fit): number {
-  if (kind === 'bones') return fit.mirror ? -v : v;
+  if (kind === 'bones') return fit.mirror && flipsSign(id) ? -v : v;
   if (kind !== 'move') return v;
   if (SCALES.has(id)) return restOf(c, kind, id) * v;
   const d = PIXELS.has(id) ? v * fit.k : v;
@@ -317,7 +318,7 @@ function eachChannel(g: Content, a: ActionDef, skipped: string[] | null, fn: (pc
     for (const k of l.keys) {
       if (!KINDS.has(k.kind)) continue;
       for (const id in k.channels) {
-        if (k.kind === 'bones' && !pc.rig?.bones.some((b) => b.id === id)) continue;
+        if (k.kind === 'bones' && !pc.rig?.bones.some((b) => b.id === boneOfChannel(id))) continue;
         if (k.kind === 'move' && !kindSpec('move').channels.some((s) => s.id === id)) continue;
         const src = k.channels[id].filter((x) => x.frame >= 0 && x.frame <= a.length).sort((x, y) => x.frame - y.frame);
         if (src.length) pc = fn(pc, p, l.part, k.kind, id, src);
@@ -656,7 +657,7 @@ export function actionFromKeys(movie: Movie, charId: string, from: number, to: n
         const list = bakeKeys(lane.channels[id], a1 + 1);
         const inside = list.filter((k) => k.frame >= a0 && k.frame <= a1);
         if (!inside.length) continue;
-        const turn = flip && (lane.kind === 'bones' || MIRRORED.has(id));
+        const turn = flip && (lane.kind === 'bones' ? flipsSign(id) : MIRRORED.has(id));
         const rel = (v: number): number => (turn ? -relative(p.c, lane.kind, id, v) : relative(p.c, lane.kind, id, v));
         const out: Key[] = [];
         if (inside[0].frame > a0) out.push({ frame: 0, value: rel(evalChannel(list, a0) ?? 0), ease: easeBefore(list, a0) });
