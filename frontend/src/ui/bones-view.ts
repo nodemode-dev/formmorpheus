@@ -540,7 +540,7 @@ export class BonesOverlay {
     perform.setRecording(true);
     this.offWrap?.();
     this.offWrap = this.engine.on('wrap', () => {
-      const last = (this.engine.movie?.duration ?? 1) - 1;
+      const { last } = this.engine.playSpan();
       this.engine.stop();
       queueMicrotask(() => this.engine.seek(last));
     });
