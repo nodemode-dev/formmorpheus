@@ -1,6 +1,7 @@
 // Where an export runs. Video the window cannot encode (no VideoEncoder, or no supported configuration) goes to the
 // engine's ffmpeg by itself, after asking what the engine can do; if it cannot either, the message says what to install.
 import { canEncodeVideo, QUALITY_HIGH, QUALITY_LOW, QUALITY_MEDIUM, QUALITY_VERY_HIGH, type Quality, type VideoCodec } from 'mediabunny';
+import { onAndroid } from '../platform/android';
 import { t } from '../ui/i18n';
 import { tf } from '../ui/i18n-fill';
 import { jobCapabilities, startEngineExport } from './engine-jobs';
@@ -24,6 +25,7 @@ export async function browserEncodesVideo(fmt: 'mp4' | 'webm' | 'mov', o: Pick<E
 export async function engineVideoBlocker(): Promise<string> {
   const caps = await jobCapabilities();
   if (!caps) return t('The FormMorpheus engine is not answering, so it cannot encode the video either. Start it with ./formmorpheus.');
+  if (!caps.ffmpeg && onAndroid()) return t('This device cannot make this video. Try a smaller size, or export an animated GIF or the frames as images.');
   if (!caps.ffmpeg) return t('The FormMorpheus engine has no ffmpeg, so it cannot encode the video either. Install ffmpeg with the H.264 encoder (libx264), or set FORMMORPHEUS_FFMPEG to its path.');
   if (!caps.targets.h264?.available) return t('The engine\'s ffmpeg has no H.264 encoder (libx264), so it cannot encode the video either. Install an ffmpeg build that includes libx264.');
   return '';

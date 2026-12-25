@@ -39,6 +39,12 @@
   :root[data-platform="android"] .fm-paint-tools .fm-paint-tool { min-width: 0; width: 48px; }
 }
 
+/* The AI Voice, Subtitles and Generate cards never reach past the top: their tabs and Close button stay in reach. */
+:root[data-platform="android"] :is(.fm-aiv, .fm-gen) { max-height: calc(100vh - var(--space-4) * 2 - var(--cv-row-h) * 5.5); }
+@media (max-height: 600px) {
+  :root[data-platform="android"] :is(.fm-aiv, .fm-sub, .fm-gen) { bottom: var(--space-4); max-height: calc(100vh - var(--space-4) * 2); }
+}
+
 /* Typing with the keyboard up in a short window (ui/typing.ts): what holds the field takes the room under it. */
 :root.is-typing .cv-app.fm-app { grid-template-rows: var(--cv-titlebar-h) minmax(0, 1fr) 0 var(--cv-status-h); }
 :root.is-typing[data-ft-dock-side="bottom"] .cv-app .ft-dock { visibility: hidden; }

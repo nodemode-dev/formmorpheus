@@ -4,6 +4,7 @@
 import { ALL_FORMATS, BlobSource, CanvasSink, Input } from 'mediabunny';
 import { serviceReady } from '../io/api';
 import { platform } from '../platform';
+import { onAndroid } from '../platform/android';
 import { t } from '../ui/i18n';
 
 export type TranscodeKind = 'video' | 'audio' | 'image';
@@ -21,6 +22,7 @@ async function detail(res: Response, fallback: string): Promise<string> {
 export async function transcodeViaEngine(file: File, kind: TranscodeKind, onProgress?: (p: number) => void, signal?: AbortSignal): Promise<Transcoded> {
   if (kind === 'audio' && !platform.features.soundConvert) throw new Error(t('This device cannot convert a sound its web view cannot decode. Convert it to WAV, AAC or MP3 first, then import that.'));
   if (kind === 'image' && !platform.features.pictureConvert) throw new Error(t('This device cannot convert this picture. Export it as PNG or JPEG first, then import that.'));
+  if (kind === 'video' && onAndroid()) throw new Error(t('This device cannot convert this video. Make it an H.264 MP4 on a computer first, then import that.'));
   if (!(await serviceReady())) throw new Error(DOWN);
   let res: Response;
   try {

@@ -468,6 +468,8 @@ def extract_source(slot: str, slot_type: str, spec: dict, folder: Path) -> list[
     if slot_type == "movie" or (slot_type == "video" and raw.suffix in MOVIE_EXT and not spec.get("frames")):
         return [raw]
     info = ff.probe()
+    if info is None and config.ANDROID:
+        raise ComfyError("Android cannot take frames from a video. Choose a mode that starts from a drawing, or do this one on a computer.", 409)
     if info is None:
         raise ComfyError("Taking frames from a video needs ffmpeg. Add it in Preferences, Video Tools.", 409)
     try:

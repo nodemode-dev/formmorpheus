@@ -15,10 +15,13 @@ import { enhanceSelect } from './dropdown';
 import { colourPickerOpen, colourSwatch, type ColourSwatch } from './colour';
 import { t } from './i18n';
 import { platform } from '../platform';
+import { onAndroid } from '../platform/android';
 import '../styles/subtitles.css';
 
 // the iPad listens with its own on-device speech recognition: no runtime, no model to download, a permission asked once
 const IPAD = platform.kind === 'ipad';
+// listening runs in the built-in voice's own Python, which the Android app cannot start
+const ANDROID = onAndroid();
 
 type Position = SubtitleStyle['position'];
 
@@ -195,8 +198,10 @@ export class SubtitlesPanel {
     setHidden(this.listenCancel, true);
     const listenActs = el<HTMLElement>('<div class="fm-sub-acts"></div>');
     listenActs.append(this.listenBtn, this.listenCancel);
+    setHidden(listenActs, ANDROID);
     this.runtimeNote = IPAD
       ? para('fm-sub-note', 'Listening uses this iPad\'s own speech recognition, on the device. It asks for permission the first time.')
+      : ANDROID ? para('fm-sub-note', 'Making subtitles from a sound needs a computer. On Android, type the lines, take them from AI voices, or import a .srt or .vtt file.')
       : para('fm-sub-note', 'Listening uses the built-in voice\'s runtime. Set up the built-in voice first, in the AI Voice card.');
     setHidden(this.runtimeNote, true);
     this.setupBox = el<HTMLElement>('<div class="fm-sub-setup" hidden></div>');
@@ -669,8 +674,8 @@ export class SubtitlesPanel {
     const listening = !!this.ctrl;
     const job = this.job?.state === 'running' ? this.job : null;
     const ready = !!st?.ready && !job;
-    setHidden(this.runtimeNote, !st || ready || (IPAD ? false : !!job || st.runtime));
-    setHidden(this.setupBox, IPAD || !st || ready || (!st.runtime && !job));
+    setHidden(this.runtimeNote, !ANDROID && (!st || ready || (IPAD ? false : !!job || st.runtime)));
+    setHidden(this.setupBox, IPAD || ANDROID || !st || ready || (!st.runtime && !job));
     setHidden(this.readyBox, IPAD ? !st : !ready);
     setHidden(this.setupBtn, !!job);
     setHidden(this.setupCancel, !job);

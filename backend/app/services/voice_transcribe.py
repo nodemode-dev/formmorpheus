@@ -25,6 +25,7 @@ import urllib.request
 import wave
 from pathlib import Path
 
+from app.core import config
 from app.services import voice_runtime
 
 NAME = "Whisper base"
@@ -655,6 +656,8 @@ def _setup() -> None:
 
 def start_setup() -> dict:
     global _job
+    if config.ANDROID:
+        raise VoiceError("Listening to a sound is not available on Android: it runs in the built-in voice's own Python, which Android does not allow.")
     if not _runtime():
         raise VoiceError("Set up the built-in voice first, in the AI Voice card.")
     with _lock:
