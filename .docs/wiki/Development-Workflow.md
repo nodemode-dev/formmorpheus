@@ -8,7 +8,7 @@ How changes are made in FormMorpheus, what CI checks, and where the rules live. 
 - **Surgical edits.** An existing file is changed one region at a time by hand. No patches, `sed`, codemods or scripted rewrites. New files are written whole.
 - **Zero DOM flash.** UI is built once and patched in place; tokens only for color, spacing and z-index; inline SVG icons in `currentColor`.
 - **Versions** are written with dots, `v0.88.0`, everywhere: tags, changelog headings, badges and file names.
-- **Commits** follow Conventional Commits and are made by `nodemode-ai <mackin@nodemode.ai>`. No attribution trailers and no "Generated with" lines. Dates and times in the changelog and logs are US Eastern.
+- **Commits** follow Conventional Commits. nodemode-ai's own work is committed by `nodemode-ai <mackin@nodemode.ai>`; a contributor, and any chat or agent working for one, commits under the contributor's own name and GitHub email, and nobody else's commits are re-authored, re-signed, squashed or rebased. No attribution trailers and no "Generated with" lines. Dates and times in the changelog and logs are US Eastern.
 - **Text.** No emoji and no em dash in code, docs or commit messages; `setup/lint_text` checks it, with the banned words in `setup/lint_text_banned.txt`.
 - **No tests unless asked.** The unit tests in `frontend/tests/` and `backend/tests/` are kept and run; new tests are written only when the owner asks for them.
 

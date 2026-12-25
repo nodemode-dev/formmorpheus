@@ -31,7 +31,7 @@ Open http://localhost:5194 in Chromium and look at what you changed, in dark and
 
 ## Commits
 
-Author and committer `nodemode-ai <mackin@nodemode.ai>`, Conventional Commits, no attribution trailers, no push.
+For nodemode-ai's own work: author and committer `nodemode-ai <mackin@nodemode.ai>`, Conventional Commits, no attribution trailers, no push. A contributor, and any chat or agent working for one, commits under the contributor's own name and GitHub email instead, and nobody else's commits are re-authored, re-signed, squashed or rebased.
 
 ## Docs
 

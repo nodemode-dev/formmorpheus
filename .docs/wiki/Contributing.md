@@ -34,7 +34,7 @@ Decisions and removed code go in the log next to the code: `frontend/HASHOUT_LOG
 
 ## Commits
 
-Conventional Commits. Author and committer are `nodemode-ai <mackin@nodemode.ai>`. No `Co-Authored-By` or other attribution trailers, and no "Generated with" line in pull request text.
+Conventional Commits. Commit under your own name and GitHub email, and have any chat or agent working for you do the same; `nodemode-ai <mackin@nodemode.ai>` is the author and committer of nodemode-ai's own work only. Nobody else's commits are re-authored, re-signed, squashed or rebased. No `Co-Authored-By` or other attribution trailers, and no "Generated with" line in pull request text.
 
 ## Docs
 
