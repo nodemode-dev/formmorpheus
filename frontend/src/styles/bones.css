@@ -2,13 +2,24 @@
 .fm-bones-ov { --fm-bone-c: var(--fm-bone, var(--accent-color)); position: absolute; inset: 0; pointer-events: none; z-index: var(--z-raised); }
 .fm-bones-ov[hidden], .fm-bones-ov [hidden] { display: none; }
 .fm-bones-wt { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .5; pointer-events: none; }
+.fm-bones-wt.is-points { opacity: 1; }
 .fm-bones-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .fm-bones-hit { fill: transparent; pointer-events: none; cursor: crosshair; }
-.fm-bones-ov.is-rig .fm-bones-hit { pointer-events: all; }
+.fm-bones-ov.is-rig .fm-bones-hit, .fm-bones-ov.is-weights .fm-bones-hit { pointer-events: all; }
+.fm-bones-ov.is-rig:not(.is-draw) .fm-bones-hit { cursor: default; }
+.fm-bones-ov.is-weights .fm-bones-hit { cursor: none; }
+.fm-bones-fan { fill: color-mix(in srgb, var(--fm-bone-c) 14%, transparent); stroke: var(--fm-bone-c); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
+.fm-bones-ground { stroke: var(--fm-bone-c); stroke-opacity: .16; stroke-linecap: round; pointer-events: none; }
+.fm-bones-ring { fill: none; stroke: var(--fm-bone-c); stroke-width: 1.5; pointer-events: none; }
 .fm-bone-shape { fill: color-mix(in srgb, var(--fm-bone-c) 30%, transparent); stroke: var(--fm-bone-c); stroke-width: 1.25; stroke-linejoin: round; pointer-events: all; cursor: grab; }
 .fm-bone-shape:hover { fill: color-mix(in srgb, var(--fm-bone-c) 55%, transparent); }
 .fm-bone.is-selected .fm-bone-shape { fill: color-mix(in srgb, var(--fm-bone-c) 70%, transparent); stroke-width: 2; }
 .fm-bone-joint { fill: var(--bg-secondary); stroke: var(--fm-bone-c); stroke-width: 1.5; pointer-events: none; }
+/* a joint can be taken where no tip lies on it, and any joint while joints are moved */
+.fm-bone.is-loose .fm-bone-joint, .fm-bones-ov.is-rig:not(.is-draw) .fm-bone-joint { pointer-events: all; cursor: move; }
+.fm-bone.is-loose .fm-bone-joint:hover { fill: var(--fm-bone-c); }
+.fm-bones-ov.is-draw .fm-bone-joint, .fm-bones-ov.is-weights .fm-bone-joint, .fm-bones-ov.is-weights .fm-bone-tip { pointer-events: none; }
+.fm-bones-ov.is-weights .fm-bone-shape { fill-opacity: .4; pointer-events: stroke; cursor: pointer; }
 .fm-bone-tip { fill: var(--fm-bone-c); fill-opacity: .15; stroke: var(--fm-bone-c); stroke-width: 1.25; pointer-events: all; cursor: grab; }
 .fm-bone-tip:hover { fill-opacity: .9; }
 .fm-bones-ov.is-rig .fm-bone-shape, .fm-bones-ov.is-rig .fm-bone-tip { cursor: pointer; }
@@ -18,8 +29,28 @@
 .fm-bc-color > .fm-bc-btn { flex: 0 0 auto; height: 26px; font-size: var(--fs-12); }
 
 .fm-bones-panel[hidden] { display: none; }
-.fm-bones-panel { z-index: var(--z-raised); position: absolute; top: var(--space-3); left: var(--space-3); width: 236px; padding: var(--space-1); pointer-events: all; background: var(--glass-solid-bg); border: 1px solid var(--glass-border); border-radius: var(--radius-pop); box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: var(--text-primary); }
-.fm-bc { display: grid; gap: var(--space-2); }
+.fm-bones-panel > .fm-ka-title { cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; }
+.fm-bones-panel { --fm-bc-top: clamp(var(--space-3), var(--fm-bc-y, 0px), max(var(--space-3), 100% - 240px)); z-index: var(--z-raised); position: absolute; top: var(--fm-bc-top); left: clamp(var(--space-3), var(--fm-bc-x, 0px), max(var(--space-3), 100% - 264px - var(--space-3))); width: 264px; max-height: calc(100% - var(--fm-bc-top) - var(--space-3)); overflow: hidden auto; scrollbar-width: thin; padding: var(--space-1); pointer-events: all; background: var(--glass-solid-bg); border: 1px solid var(--glass-border); border-radius: var(--radius-pop); box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); color: var(--text-primary); }
+.fm-bc { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.fm-bc[hidden], .fm-bc [hidden] { display: none; }
+.fm-bc-pick, .fm-bc-slide { display: grid; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); color: var(--text-secondary); font-size: var(--fs-12); }
+.fm-bc-pick { grid-template-columns: 92px minmax(0, 1fr); }
+.fm-bc-slide { grid-template-columns: 92px minmax(0, 1fr) 42px; }
+.fm-bc .fm-wc-xy span { white-space: nowrap; }
+.fm-bc-pick > span, .fm-bc-slide > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-bc-pick .cv-input { width: 100%; min-width: 0; height: 28px; min-height: 0; font-size: var(--fs-12); }
+.fm-bc-slide output { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.fm-bc-slide.is-disabled, .fm-bc-check.is-disabled { opacity: .4; pointer-events: none; }
+.fm-bc-check { display: flex; align-items: center; gap: var(--space-2); min-height: 24px; padding: 0 var(--space-2); font-size: var(--fs-12); cursor: pointer; }
+.fm-bc-check input { margin: 0; accent-color: var(--accent-color); }
+.fm-bc-own { padding: var(--space-2) 0; border-block: 1px solid var(--line-2); }
+.fm-bc-list { display: grid; gap: 2px; }
+.fm-bc-item { display: grid; grid-template-columns: minmax(0, 1fr) 26px; align-items: center; }
+.fm-bc-use, .fm-bc-x { height: 28px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-primary); font: inherit; font-size: var(--fs-12); cursor: pointer; }
+.fm-bc-use { overflow: hidden; padding: 0 var(--space-2); text-align: start; text-overflow: ellipsis; white-space: nowrap; }
+.fm-bc-use:disabled { color: var(--text-secondary); cursor: default; }
+.fm-bc-use:hover:not(:disabled), .fm-bc-x:hover { background: var(--accent-soft); }
+.fm-bc-x { display: grid; place-items: center; padding: 0; color: var(--text-secondary); }
 .fm-bc-note { margin: 0; padding: 0 var(--space-2); color: var(--text-secondary); font-size: var(--fs-12); line-height: 1.4; }
 .fm-bc-label { padding: 0 var(--space-2); color: var(--text-secondary); font-size: var(--fs-12); }
 .fm-bc-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }

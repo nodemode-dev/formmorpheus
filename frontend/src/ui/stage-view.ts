@@ -380,7 +380,19 @@ export class StageView {
   /** The movie the Stage's own canvas shows: all of it, or what stacks under the block the Studio draws. */
   private underMovie(m: Movie): Movie {
     const id = this.renderer.skipContent;
-    return id && this.over ? splitAround(m, id).under : m;
+    return this.resting(id && this.over ? splitAround(m, id).under : m);
+  }
+
+  private rest: { of: Movie; id: string; movie: Movie } | null = null;
+  /** The movie with the block that is being rigged at rest, so its joints lie where the picture was drawn. */
+  private resting(m: Movie): Movie {
+    const id = this.engine.playing ? null : bonesMode.restId;
+    if (!id) { this.rest = null; return m; }
+    if (this.rest?.of !== m || this.rest.id !== id) {
+      const tracks = m.tracks.map((t) => (t.content.some((c) => c.id === id && c.rig) ? { ...t, content: t.content.map((c) => { if (c.id !== id) return c; const { rig: _r, ...rest } = c; return rest as Content; }) } : t));
+      this.rest = { of: m, id, movie: { ...m, tracks } };
+    }
+    return this.rest.movie;
   }
 
   /** Draws what stacks over the Studio's block on its canvas, dimmed outside the frame as the backstage is. */
@@ -464,7 +476,7 @@ export class StageView {
     if (this.engine.movie !== m || this.engine.frame !== frame) return false;
     const w = this.canvas.width, h = this.canvas.height;
     const v = { scale: view.scale * k, ox: (view.ox + w) * k, oy: (view.oy + h) * k, width: cw, height: ch };
-    this.renderer.drawFrame(fc, m, frame, v, { backstage: !preview, background: this.bg, transparentChecker: null, noCamera: cameraMode.on, under: preview ? null : boardRef(m, this.engine.assets)?.under ?? null });
+    this.renderer.drawFrame(fc, this.resting(m), frame, v, { backstage: !preview, background: this.bg, transparentChecker: null, noCamera: cameraMode.on, under: preview ? null : boardRef(m, this.engine.assets)?.under ?? null });
     return this.renderer.takeComplete();
   }
 

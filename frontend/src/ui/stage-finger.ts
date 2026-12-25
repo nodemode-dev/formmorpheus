@@ -6,8 +6,8 @@ import { keyReach } from './key-lanes';
 /** Handles that belong to a box: a press nearer to the box's middle than to the handle is a press on what is in the box. */
 const BOXED = '.fm-box-h, .fm-box-s, .fm-box-rot, .fm-box-more, .fm-multi-h, .fm-multi-rot, .fm-cam-h, .fm-cam-rot';
 const BOX_OF: Array<[string, string]> = [['.fm-stage-box', '.fm-box-line'], ['.fm-multi', '.fm-multi-line'], ['.fm-cam-ov', '.fm-cam-frame']];
-const LOOSE = '.fm-path-key, .fm-path-h, .fm-warp-h, .fm-shov-node, .fm-shov-h, .fm-fx-ring, .fm-bone-tip';
-const BONE = '.fm-bones-ov:not(.is-rig) .fm-bone-shape';
+const LOOSE = '.fm-path-key, .fm-path-h, .fm-warp-h, .fm-shov-node, .fm-shov-h, .fm-fx-ring, .fm-bones-ov:not(.is-weights) .fm-bone-tip, .fm-bones-ov:not(.is-rig, .is-weights) .fm-bone.is-loose .fm-bone-joint, .fm-bones-ov.is-rig:not(.is-draw) .fm-bone-joint';
+const BONE = '.fm-bones-ov:not(.is-draw, .is-weights) .fm-bone-shape';
 /** Hit exactly, these keep the press: the turning ring around a corner, and a guide line. */
 const OWN = '.fm-box-ring, .fm-gd-hit';
 const PIVOT = '.fm-pivot.is-editing .fm-pivot-hit';

@@ -9,10 +9,10 @@ import type { KeyClip } from '../engine/key-ops';
 import * as gOps from '../engine/graph-ops';
 import { loopSpans, setLoop, type LoopRef } from '../engine/key-loops';
 import { loopStart } from '@formai/vector/motion/keys';
-import { evalChannel, kindSpec, laneChannels, laneOf, shownOf } from '../engine/keys';
+import { channelSpec, evalChannel, kindSpec, laneChannels, laneOf, shownOf } from '../engine/keys';
 import type { ChannelSpec } from '../engine/keys';
 import type { Content, Ease, Key, KeyKind } from '../engine/types';
-import { el, q, setClass, setHidden, setText } from './dom';
+import { el, q, setClass, setHidden, setText, setTitle } from './dom';
 import { t } from './i18n';
 import { keyReach } from './key-lanes';
 import { SpacePan } from './timeline-nav';
@@ -285,7 +285,7 @@ export class GraphEditor {
   private vy(v: number): number { const w = this.views[this.mode]; return PT + this.ph / 2 - (v - w.vc) * w.sc; }
   private yv(py: number): number { const w = this.views[this.mode]; return w.vc + (PT + this.ph / 2 - py) / w.sc; }
 
-  private spec(channel: string): ChannelSpec | undefined { return kindSpec(this.kind).channels.find((s) => s.id === channel); }
+  private spec(channel: string): ChannelSpec | undefined { return channelSpec(this.kind, channel); }
 
   private keys(c: Content, channel: string): Key[] { return laneOf(c, this.kind)?.channels[channel] ?? []; }
 
@@ -694,13 +694,11 @@ export class GraphEditor {
       this.chanKey = key;
       for (const b of this.chips.values()) setHidden(b, true);
       if (lane) {
-        for (const s of laneChannels(lane)) {
+        for (const s of laneChannels(lane, c.rig)) {
           if (!lane.channels[s.id]?.length) continue;
           let b = this.chips.get(s.id);
           if (!b) {
             b = el<HTMLButtonElement>('<button class="fm-gr-chip" type="button" role="tab"></button>');
-            b.textContent = s.short;
-            b.title = t(s.label);
             b.setAttribute('aria-pressed', 'true');
             const ch = s.id;
             b.addEventListener('click', () => {
@@ -711,6 +709,9 @@ export class GraphEditor {
             this.chips.set(s.id, b);
             this.chans.appendChild(b);
           }
+          // a bone's channel has the name the bone has in this block
+          setText(b, s.short);
+          setTitle(b, t(s.label));
           setHidden(b, false);
         }
       }

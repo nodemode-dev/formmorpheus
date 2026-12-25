@@ -2,6 +2,7 @@
 // made once and relabelled in place each time the menu opens. A choice that would loop is refused with a message.
 import type { Engine } from '../engine/engine';
 import { unparent, setParent } from '../engine/parenting';
+import { boneName } from '../engine/bone-rig';
 import { allContents } from '../engine/transform';
 import { setClass, setHidden } from './dom';
 import { Popover, popRow, popSep, type PopRow } from './popover';
@@ -10,7 +11,7 @@ export class ParentPicker {
   readonly row: PopRow = popRow(null, 'Parent', { sub: true });
   private readonly panel: HTMLElement;
   private readonly none: PopRow;
-  private readonly pool: { row: PopRow; id: string }[] = [];
+  private readonly pool: { row: PopRow; id: string; bone: string }[] = [];
   private childId: string | null = null;
 
   constructor(private readonly engine: Engine, private readonly host: Popover) {
@@ -27,18 +28,23 @@ export class ParentPicker {
     this.row.setDisabled(!this.childId);
     const m = this.engine.movie, c = this.childId && m ? this.engine.selected[0] : null;
     const p = c?.parent && m ? allContents(m).find((x) => x.c.id === c.parent)?.c : null;
-    this.row.setValue(p ? p.name : '');
+    const b = p && c?.parentBone ? p.rig?.bones.find((x) => x.id === c.parentBone) : undefined;
+    this.row.setValue(p ? (b ? `${p.name}, ${boneName(b)}` : p.name) : '');
   }
 
   private fill(): void {
     const m = this.engine.movie, id = this.childId;
     if (!m || !id) return;
     const child = this.engine.selected[0];
-    const list = allContents(m).filter((x) => x.c.id !== id);
+    // a block with a skeleton is followed as a whole or by one of its bones, listed under it
+    const list = allContents(m).filter((x) => x.c.id !== id).flatMap((x) => [
+      { id: x.c.id, bone: '', label: `${'  '.repeat(x.depth)}${x.c.name}` },
+      ...(x.c.rig?.bones ?? []).map((b) => ({ id: x.c.id, bone: b.id, label: `${'  '.repeat(x.depth + 1)}${boneName(b)}` })),
+    ]);
     while (this.pool.length < list.length) {
       const row = popRow(null, '', { check: true });
-      const slot = { row, id: '' };
-      row.el.addEventListener('click', () => this.choose(slot.id));
+      const slot = { row, id: '', bone: '' };
+      row.el.addEventListener('click', () => this.choose(slot.id, slot.bone || undefined));
       this.pool.push(slot);
       this.panel.appendChild(row.el);
     }
@@ -46,19 +52,20 @@ export class ParentPicker {
       const x = list[i];
       setHidden(slot.row.el, !x);
       if (!x) return;
-      slot.id = x.c.id;
-      slot.row.setLabel(`${'  '.repeat(x.depth)}${x.c.name}`);
-      slot.row.setChecked(child?.parent === x.c.id);
+      slot.id = x.id;
+      slot.bone = x.bone;
+      slot.row.setLabel(x.label);
+      slot.row.setChecked(child?.parent === x.id && (child.parentBone ?? '') === x.bone);
     });
     this.none.setChecked(!child?.parent);
     setClass(this.none.el, 'is-disabled', !child?.parent);
   }
 
-  private choose(parentId: string | null): void {
+  private choose(parentId: string | null, bone?: string): void {
     const id = this.childId;
     if (!id) return;
     const frame = this.engine.frame;
-    if (parentId) this.engine.run('Set Parent', (m) => setParent(m, id, parentId, frame));
+    if (parentId) this.engine.run('Set Parent', (m) => setParent(m, id, parentId, frame, bone));
     else this.engine.run('Unparent', (m) => unparent(m, id, frame));
     this.host.hide();
   }
