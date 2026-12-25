@@ -1,6 +1,7 @@
 // Scene edits: the movie's stretches put in a new order, copied, dropped or opened up, with everything in them.
 // Pure, no DOM. Content on every top-level track, camera keys, markers, subtitles and scene effects travel with the
 // stretch they are in; whatever crosses a cut that comes apart is split at the cut first.
+import { bakeKeys } from './key-loops';
 import { evalChannel } from './keys';
 import { end, sortContent, uid } from './model';
 import { cloneContent, OpError, splitContent } from './ops';
@@ -166,7 +167,8 @@ function easeBefore(keys: Key[], f: number): Key['ease'] {
 
 function mapKeys(keys: Key[], plan: Plan, last: number): Key[] {
   if (!keys.length) return keys;
-  const sorted = [...keys].sort((a, b) => a.frame - b.frame);
+  // a loop over a cut cannot go two ways: it is written out as keys first
+  const plain = [...keys].sort((a, b) => a.frame - b.frame), sorted = plan.cuts.length ? bakeKeys(plain, last + 1) : plain;
   const add: Key[] = [];
   for (const c of plan.cuts) for (const x of [c - 1, c]) {
     if (x < 0 || x > last || sorted.some((k) => k.frame === x) || add.some((k) => k.frame === x)) continue;

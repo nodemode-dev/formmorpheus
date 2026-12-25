@@ -5,6 +5,7 @@
 import { strFromU8, strToU8, zipSync, type Zippable } from 'fflate';
 import { safeUnzipOr } from './safe-unzip';
 import { content as makeContent, identity } from '../engine/model';
+import { bakeLoops } from '../engine/key-loops';
 import { evalChannel } from '../engine/keys';
 import { handlesOf, pathNodes } from '../engine/path';
 import type { BlendMode, Content, Ease, Key, KeyLane, Movie } from '../engine/types';
@@ -142,7 +143,8 @@ export function writeFormvfx(movie: Movie, pictures: Map<string, VfxPicture>, na
   const bg = rgb ? [parseInt(rgb[1], 16) / 255, parseInt(rgb[2], 16) / 255, parseInt(rgb[3], 16) / 255] : [0, 0, 0];
 
   const seq: { c: Content; hidden: boolean }[] = [];
-  for (const t of movie.tracks) for (const c of t.content.slice().sort((a, b) => a.start - b.start)) seq.push({ c, hidden: t.hidden });
+  // formvfx has plain keys only, so loops go out written as keys
+  for (const t of movie.tracks) for (const c of t.content.slice().sort((a, b) => a.start - b.start)) seq.push({ c: bakeLoops(c), hidden: t.hidden });
   for (const { c, hidden } of seq) {
     const pic = pictures.get(c.id);
     if (!pic) { drop(`${c.kind} content`); continue; }

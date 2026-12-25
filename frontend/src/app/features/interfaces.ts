@@ -12,7 +12,9 @@ import type { Content, Ease, KeyKind, LibItem, Movie, Track, UiLayout } from '..
 import { tf } from '../../ui/i18n-fill';
 import { holdTo, insertFrames, pullBack, removeFrames, removeKeyAt } from '../../engine/frame-ops';
 import { innerBase, updateAny, withinOwner } from '../../engine/group-inner-ops';
+import { lastKeys } from '../../engine/key-loops';
 import { deleteKeys, easeKeys, keyEase } from '../../engine/key-select-ops';
+import { LOOP_ITEMS, setLoopSource } from '../key-loop-commands';
 import { copyRefs, pasteClips, reverseRefs } from '../../engine/key-sel-ops';
 import type { KeyClip } from '../../engine/key-ops';
 import { layerPick } from '../../ui/layer-pick';
@@ -1008,14 +1010,25 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   const layerMenu = new PopupMenu(commands, null, true);
   const COLOR_MENU: MenuItem = { label: 'Layer Color', items: ['frames-layer-color-red', 'frames-layer-color-orange', 'frames-layer-color-yellow', 'frames-layer-color-green', 'frames-layer-color-teal', 'frames-layer-color-blue', 'frames-layer-color-purple', 'frames-layer-color-pink', '-', 'frames-layer-color-none'] };
   const EASE_MENU: MenuItem = { label: 'Easing', items: EASES_MENU.map(([e]) => `frames-key-${e}`) };
+  const LOOP_MENU: MenuItem = { label: 'Loop', items: LOOP_ITEMS };
+  // a loop goes on the keys picked in the Graph, on the channel whose menu is open, or on the keys picked in the grid
+  setLoopSource(() => {
+    if (kit.graph.picked) return { refs: kit.graph.pickedRefs };
+    const m = engine.movie, tr = m && menuChannel && menuChannelTrack ? trackById(m, menuChannelTrack) : null;
+    if (tr && !grid.pickedKeys.some((k) => k.kind === menuChannel && tr.content.some((c) => c.id === k.id))) {
+      const keyed = tr.content.filter((c) => c.keys.some((l) => l.kind === menuChannel)), here = keyed.filter((c) => engine.frame >= c.start && engine.frame < c.start + c.duration);
+      return { refs: (here.length ? here : keyed).flatMap(lastKeys).filter((r) => r.kind === menuChannel) };
+    }
+    return grid.pickedKeys.length || grid.pickedPoints.length ? { refs: grid.pickedKeys, points: grid.pickedPoints } : null;
+  });
   const TIMELINE_MENU: MenuItem = { label: 'Timeline', items: ['frames-layer-pin', 'frames-only-layer', 'frames-layer-channels', '-', 'frames-all-layers'] };
   const LAYER_ITEMS: MenuItem[] = ['frames-select-layer-keys', 'frames-paste-keys', '-', 'frames-rename-layer', 'frames-duplicate-layer', 'frames-layer-clip', COLOR_MENU, TIMELINE_MENU, folders.layerItems, '-', 'frames-new-layer', 'frames-delete-layer'];
   layerMenu.setItems(LAYER_ITEMS);
   layerMenu.onClose = () => { setTimeout(() => { menuLayer = null; }, 0); };
   const keyMenu = new PopupMenu(commands, null, true);
-  keyMenu.setItems([EASE_MENU, '-', 'frames-copy-keys', 'frames-paste-keys', 'frames-reverse-keys', '-', 'lib-save-action', '-', 'frames-delete-key']);
+  keyMenu.setItems([EASE_MENU, LOOP_MENU, '-', 'frames-copy-keys', 'frames-paste-keys', 'frames-reverse-keys', '-', 'lib-save-action', '-', 'frames-delete-key']);
   const graphMenu = new PopupMenu(commands, null, true);
-  graphMenu.setItems([EASE_MENU, '-', 'frames-copy-keys', 'frames-paste-keys', '-', 'frames-delete-key']);
+  graphMenu.setItems([EASE_MENU, LOOP_MENU, '-', 'frames-copy-keys', 'frames-paste-keys', '-', 'frames-delete-key']);
   kit.graph.onMenu = (x, y) => graphMenu.openAt(x, y);
   // keys picked in the Graph, while the last press was in the Timeline panel, as Channels has it; the block's own commands when none is
   kit.editTarget((act, at) => {
@@ -1027,9 +1040,9 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     return act === 'copy' ? 'frames-copy-keys' : act === 'delete' ? 'frames-delete-key' : null;
   });
   const chanMenu = new PopupMenu(commands, null, true);
-  chanMenu.setItems(['frames-select-channel-keys', EASE_MENU, 'frames-copy-keys', 'frames-paste-keys', '-', 'lib-save-action', '-', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
+  chanMenu.setItems(['frames-select-channel-keys', EASE_MENU, LOOP_MENU, 'frames-copy-keys', 'frames-paste-keys', '-', 'lib-save-action', '-', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
   const pointMenu = new PopupMenu(commands, null, true);
-  pointMenu.setItems([{ label: 'Easing', items: POINT_EASES.map(([e]) => `frames-point-${e}`) }, '-', 'frames-copy-keys', 'frames-paste-keys', '-', 'frames-point-delete']);
+  pointMenu.setItems([{ label: 'Easing', items: POINT_EASES.map(([e]) => `frames-point-${e}`) }, { label: 'Loop', items: LOOP_ITEMS }, '-', 'frames-copy-keys', 'frames-paste-keys', '-', 'frames-point-delete']);
   chanMenu.onClose = () => { setTimeout(() => { menuChannel = null; }, 0); };
   const libMenu = new PopupMenu(commands, null, true);
   libMenu.setItems(['lib-use', 'lib-rename', '-', 'lib-delete']);
@@ -1080,7 +1093,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     keyMenu: (_k, x, y) => keyMenu.openAt(x, y),
     channelMenu: (kind, x, y, trackId) => {
       menuChannel = kind; menuChannelTrack = trackId ?? null;
-      chanMenu.setItems([effectMenu(), '-', 'frames-select-channel-keys', EASE_MENU, 'frames-copy-keys', 'frames-paste-keys', '-', 'lib-save-action', '-', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
+      chanMenu.setItems([effectMenu(), '-', 'frames-select-channel-keys', EASE_MENU, LOOP_MENU, 'frames-copy-keys', 'frames-paste-keys', '-', 'lib-save-action', '-', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
       chanMenu.openAt(x, y);
     },
     pointMenu: (_k, x, y) => pointMenu.openAt(x, y),

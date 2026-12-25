@@ -182,10 +182,10 @@ function carryKeys(out: VNode, after: VNode, self: VNode | undefined, st: Map<st
   for (const s of sources) for (const k of keysOf(s)) frames.add(k.frame);
   const keys: PointKey[] = [...frames].filter((f) => f !== t).map((f) => {
     const k = mine.find((x) => x.frame === f);
-    return { frame: f, d: at(f), ...(k?.ease ? { ease: k.ease } : {}), ...(k && k.w !== undefined ? { w: k.w } : {}) };
+    return { frame: f, d: at(f), ...(k?.ease ? { ease: k.ease } : {}), ...(k && k.w !== undefined ? { w: k.w } : {}), ...(k?.loop ? { loop: k.loop } : {}) };
   });
   const kt = mine.find((x) => x.frame === t);
-  if (t >= 0 && (isAnimated(self) || animatePts || keys.length)) keys.push({ frame: t, d: a, ...(kt?.ease ? { ease: kt.ease } : {}), ...(kt && kt.w !== undefined ? { w: kt.w } : {}) });
+  if (t >= 0 && (isAnimated(self) || animatePts || keys.length)) keys.push({ frame: t, d: a, ...(kt?.ease ? { ease: kt.ease } : {}), ...(kt && kt.w !== undefined ? { w: kt.w } : {}), ...(kt?.loop ? { loop: kt.loop } : {}) });
   return withKeys(withGeom(out, a), keys);
 }
 

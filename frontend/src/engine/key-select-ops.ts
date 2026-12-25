@@ -1,6 +1,8 @@
 // Edits of several picked keys at once (the frame grid's key channels): move them together in time, ease them, take
 // them out. A key is named by its block, its lane and its frame in the block. Pure; no DOM.
 import type { Content, Ease, Key, KeyKind, Movie } from './types';
+import { cameraBlock, editCamera } from './camera';
+import { bakeLoops, clearLoops, loopOf, setLoop, type KeyLoop, type LoopRef } from './key-loops';
 import { deleteKey, moveKey, setEase } from './key-ops';
 import { laneFrames } from './keys';
 import { updateAny } from './group-inner-ops';
@@ -114,6 +116,27 @@ export function easeKeys(movie: Movie, refs: KeyRef[], ease: Ease): Movie {
   let out = movie;
   for (const [id, list] of byBlock(refs)) out = updateAny(out, id, (c) => list.reduce((cc, r) => setEase(cc, r.kind, r.frame, ease), c));
   return out;
+}
+
+/** An edit of the block a key is in, or of the camera's stand-in for one (its lane has no block). */
+const editKeyed = (movie: Movie, r: LoopRef, fn: (c: Content) => Content): Movie => (r.kind === 'camera' ? editCamera(movie, fn) : updateAny(movie, r.id, fn));
+
+/** The block a key is in; the camera's lane stands in one as long as the movie. */
+export const keyedBlock = (movie: Movie, r: LoopRef): Content | null => (r.kind === 'camera' ? cameraBlock(movie) : findContent(movie, r.id));
+
+/** A loop on each target key; where the loop names no start, a target's own `back` is it. */
+export function loopKeys(movie: Movie, targets: ReadonlyArray<LoopRef & { back?: number }>, loop: KeyLoop): Movie {
+  return targets.reduce((m, r) => editKeyed(m, r, (c) => setLoop(c, r.kind, r.frame, loop.back === undefined && loop.from === undefined && r.back !== undefined ? { ...loop, back: r.back } : loop, r.channel)), movie);
+}
+
+/** The loop of each target key taken off, or all of its lane's where the key itself has none. */
+export function unloopKeys(movie: Movie, targets: readonly LoopRef[]): Movie {
+  return targets.reduce((m, r) => editKeyed(m, r, (c) => (loopOf(c, r.kind, r.frame, r.channel) ? setLoop(c, r.kind, r.frame, null, r.channel) : clearLoops(c, r.kind))), movie);
+}
+
+/** The loops of the targets' lanes written out as keys to the end of the block. */
+export function writeLoops(movie: Movie, targets: readonly LoopRef[]): Movie {
+  return targets.reduce((m, r) => editKeyed(m, r, (c) => bakeLoops(c, c.duration, r.kind)), movie);
 }
 
 export function deleteKeys(movie: Movie, refs: KeyRef[]): Movie {

@@ -4,12 +4,13 @@
 import type { Content, Movie } from '../engine/types';
 import type { VNode, WidthPoint } from '@formai/vector/engine/types';
 import { drawingItems, editDrawing, updateItem, vecStarts } from '../engine/vector-doc';
-import { geomOf, isAnimated, isKeyable, remapKeys, removeKey, sameShape, setKey, setKeyEase, sortedKeys, type Geom, type KeyedNode, type PathEase, type Samples } from '../engine/vector-keys';
+import { loopStart, type KeyLoop } from '@formai/vector/motion/keys';
+import { geomOf, isAnimated, isKeyable, remapKeys, removeKey, sameShape, setKey, setKeyEase, setKeyLoop, sortedKeys, type Geom, type KeyedNode, type PathEase, type Samples } from '../engine/vector-keys';
 import { keyZero } from '../engine/key-select-ops';
 import { findContent } from '../engine/transform';
 
-/** One animated path of a block: the drawing it is in, and its keys as block frames with their easing. */
-export interface PointRow { path: string; drawing: number; label: string; keys: Array<{ frame: number; at: number; ease: PathEase }> }
+/** One animated path of a block: the drawing it is in and the block frame that drawing ends at, and its keys as block frames with their easing. */
+export interface PointRow { path: string; drawing: number; end: number; label: string; keys: Array<{ frame: number; at: number; ease: PathEase; loop?: KeyLoop }> }
 
 /** A point key picked on the grid. */
 export interface PointKeyRef { block: string; drawing: number; path: string; frame: number }
@@ -22,8 +23,8 @@ export function pointRows(c: Content): PointRow[] {
   c.vec.frames.forEach((f, i) => {
     drawingItems(f).filter(isKeyable).forEach((p, n) => {
       if (!isAnimated(p)) return;
-      const keys = sortedKeys(p).map((k) => ({ frame: k.frame, at: starts[i] + k.frame - c.offset, ease: k.ease ?? 'linear' }));
-      out.push({ path: p.id, drawing: i, label: `${n + 1}`, keys });
+      const keys = sortedKeys(p).map((k) => ({ frame: k.frame, at: starts[i] + k.frame - c.offset, ease: k.ease ?? 'linear', ...(k.loop ? { loop: k.loop } : {}) }));
+      out.push({ path: p.id, drawing: i, end: i + 1 < starts.length ? Math.min(c.duration, starts[i + 1] - c.offset) : c.duration, label: `${n + 1}`, keys });
     });
   });
   return out;
@@ -106,6 +107,25 @@ export function easePointKeys(m: Movie, refs: readonly PointKeyRef[], kind: Path
   let out = m;
   for (const list of byPath(refs).values()) out = editPath(out, list[0], (p) => list.reduce((acc, r) => setKeyEase(acc, r.frame, kind), p));
   return out;
+}
+
+/** A loop on (or off) the last picked key of each path; several picked keys of a path are the stretch that repeats. */
+export function loopPointKeys(m: Movie, refs: readonly PointKeyRef[], loop: KeyLoop | null): Movie {
+  let out = m;
+  for (const list of byPath(refs).values()) {
+    const at = list.map((r) => r.frame), hi = Math.max(...at), lo = Math.min(...at);
+    const own = loop && loop.back === undefined && loop.from === undefined && hi > lo ? { ...loop, back: hi - lo } : loop;
+    out = editPath(out, list[0], (p) => (loop ? setKeyLoop(p, hi, own) : at.reduce((acc, f) => setKeyLoop(acc, f, null), p)));
+  }
+  return out;
+}
+
+/** The loop of the last picked point key, with the frame it begins at, and whether that key has any before it to repeat. */
+export function pointLoop(m: Movie, refs: readonly PointKeyRef[]): { frame: number; loop: KeyLoop | null; start: number; first: number; can: boolean } | null {
+  const list = [...byPath(refs).values()][0], p = list ? pathOf(m, list[0]) : null;
+  if (!p) return null;
+  const ks = sortedKeys(p), frame = Math.max(...list.map((r) => r.frame)), k = ks.find((x) => x.frame === frame);
+  return k ? { frame, loop: k.loop ?? null, start: k.loop ? loopStart(ks, k) : ks[0].frame, first: ks[0].frame, can: ks[0].frame < frame } : null;
 }
 
 /** Point keys kept to paste: each key's points, easing and width profile, its frame counted from the first one copied. */

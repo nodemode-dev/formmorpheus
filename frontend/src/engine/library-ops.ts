@@ -5,7 +5,7 @@ import { findContent } from './transform';
 import { ACTION_MAX_FRAMES } from './types';
 import { cloneContent, OpError, placeContent, updateContent } from './ops';
 import { locate, uid } from './model';
-import { pasteKeys } from './key-ops';
+import { pasteKeys, shifted } from './key-ops';
 import { animate, laneFrames } from './keys';
 import { freshIds } from './vector-doc';
 import { placeRipple } from './frame-ops';
@@ -44,7 +44,7 @@ export function saveAction(movie: Movie, id: string, name: string, only?: { kind
   const first = Math.min(...frames), last = Math.max(...frames);
   const moved: KeyLane[] = lanes.map((l) => {
     const channels: KeyLane['channels'] = {};
-    for (const ch in l.channels) channels[ch] = l.channels[ch].map((k) => ({ ...k, frame: k.frame - first }));
+    for (const ch in l.channels) channels[ch] = l.channels[ch].map((k) => shifted(k, -first));
     return { ...JSON.parse(JSON.stringify(l)) as KeyLane, channels: JSON.parse(JSON.stringify(channels)) as KeyLane['channels'], expanded: false };
   });
   const item: LibItem = { id: uid('lib'), kind: 'action', name: name.trim().slice(0, 80) || c.name, length: Math.max(1, Math.min(ACTION_MAX_FRAMES, last - first)), lanes: moved };

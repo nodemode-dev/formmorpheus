@@ -3,7 +3,8 @@
 import type { Engine } from '../engine/engine';
 import { canSize, SIZE_MODES, sizeContent, type SizeMode } from '../engine/fit-ops';
 import { end } from '../engine/model';
-import { autoOrient, cycleKeys, keyCount, thinKeys } from '../engine/key-fast-ops';
+import { autoOrient, keyCount, thinKeys } from '../engine/key-fast-ops';
+import { lastKeys } from '../engine/key-loops';
 import * as ops from '../engine/ops';
 import { canRetime, isFrozen, SPEED_MAX, SPEED_MIN, speedOf } from '../engine/retime';
 import * as rt from '../engine/retime-ops';
@@ -12,6 +13,7 @@ import type { Content, Movie, TransitionKind } from '../engine/types';
 import { importSize, setImportSize } from '../media/import-size';
 import { el, q, setClass, setHidden, setText } from './dom';
 import { colourSwatch, type ColourSwatch } from './colour';
+import { loopCard } from './key-loop';
 import { Popover, popRow, popSep, type PopRow } from './popover';
 import { toast } from './toast';
 import { t } from './i18n';
@@ -166,10 +168,8 @@ export class EdRows {
       kp.appendChild(r.el);
       return r;
     };
-    act('Loop keys to end of block', 'Loop Keys', (c) => cycleKeys(c, 'loop'));
-    act('Ping-pong keys to end of block', 'Ping-pong Keys', (c) => cycleKeys(c, 'pingpong'));
-    act('Cycle keys with offset', 'Cycle Keys', (c) => cycleKeys(c, 'offset'));
-    kp.appendChild(popSep());
+    const loop = loopCard(this.engine, () => ({ refs: this.engine.selected.flatMap(lastKeys) }), () => this.close());
+    kp.append(...loop.panel.childNodes, popSep());
     for (const pct of [1, 3, 8]) {
       act(`Thin keys (${pct}%)`, 'Thin Keys', (c) => thinKeys(c, pct / 100), (before) => {
         const now = this.engine.selected.reduce((n, c) => n + keyCount(c), 0);
@@ -178,7 +178,7 @@ export class EdRows {
     }
     kp.appendChild(popSep());
     act('Turn along motion path', 'Auto-orient', (c) => autoOrient(c));
-    host.attachSub(this.keyTools.el, kp);
+    host.attachSub(this.keyTools.el, kp, loop.refresh);
 
     this.rows = [this.size.el, this.speed.el, this.freeze.el, this.transition.el, this.keyTools.el];
   }

@@ -6,6 +6,7 @@
 // shape (as many sub-paths and points, or samples). Pure; no DOM.
 import type { Anchor, LayerNode, PathData, PathNode, StrokeNode, VNode, WidthPoint } from '@formai/vector/engine/types';
 import { firstStroke, withFirstStroke } from '@formai/vector/engine/paint';
+import { loopAt, type KeyLoop } from '@formai/vector/motion/keys';
 import { POINT_KEYS } from './vector-doc';
 
 export type PathEase = 'linear' | 'smooth' | 'hold';
@@ -21,7 +22,7 @@ export type KeyedNode = PathNode | StrokeNode;
 
 /** The points of a path or stroke at one frame of its drawing, and, once the Width tool has keyed it, the width
  *  profile of its first stroke there (`null`: no profile, an even line). */
-export interface PointKey { frame: number; d: Geom; ease?: PathEase; w?: WidthPoint[] | null }
+export interface PointKey { frame: number; d: Geom; ease?: PathEase; w?: WidthPoint[] | null; loop?: KeyLoop }
 
 /** The width profile of the node's first stroke (null when it has none, or no stroke). */
 export function profileOf(n: VNode): WidthPoint[] | null {
@@ -138,11 +139,22 @@ export function mixSamples(a: Samples, b: Samples, t: number): Samples {
 const mixGeom = (a: Geom, b: Geom, t: number): Geom =>
   isPathData(a) && isPathData(b) ? mixPath(a, b, t) : !isPathData(a) && !isPathData(b) ? mixSamples(a, b, t) : t < 0.5 ? a : b;
 
+/** `g` moved on by `passes` times the way from `a` to `b`: where an additive loop has brought every point. */
+function movedOn(g: Geom, a: Geom, b: Geom, passes: number): Geom {
+  if (!sameShape(a, b) || !sameShape(g, a)) return g;
+  const A = pointList(a), B = pointList(b), G = pointList(g), to = isPathData(a) || isPathData(b) ? null : pairing(a, b);
+  let i = 0;
+  // a stroke's pressure repeats: only its places move on
+  return withPointValues(g, () => { const p = i++; return G[p].map((v, c) => (to && c === 2 ? v : v + passes * (B[to ? to[p] : p][c] - A[p][c]))); });
+}
+
 /** The points of a path or stroke at drawing frame `frame` (its own when it has no keys, or `frame` is below 0). */
 export function geomAt(n: KeyedNode, frame: number): Geom {
   const keys = keysOf(n);
   if (!keys.length || frame < 0) return geomOf(n);
   const ks = keys.length > 1 ? sortedKeys(n) : keys;
+  const at = loopAt(ks, frame);
+  if (at) { const g = geomAt(n, at.frame); return at.passes ? movedOn(g, geomAt(n, at.start), geomAt(n, at.end), at.passes) : g; }
   if (frame <= ks[0].frame) return ks[0].d;
   const last = ks[ks.length - 1];
   if (frame >= last.frame) return last.d;
@@ -159,6 +171,8 @@ export function profileAt(n: KeyedNode, frame: number): WidthPoint[] | null | un
   const keys = keysOf(n);
   if (!keys.some((k) => k.w !== undefined) || frame < 0) return undefined;
   const ks = sortedKeys(n), own = profileOf(n), w = (k: PointKey): WidthPoint[] | null => (k.w === undefined ? own : k.w);
+  const at = loopAt(ks, frame);
+  if (at) return profileAt(n, at.frame);
   if (frame <= ks[0].frame) return w(ks[0]);
   const last = ks[ks.length - 1];
   if (frame >= last.frame) return w(last);
@@ -187,7 +201,7 @@ export function setKey<N extends KeyedNode>(n: N, frame: number, d: Geom, kind?:
   const f = Math.max(0, Math.round(frame));
   const old = keyAt(n, f);
   const e = kind ?? old?.ease, prof = w !== undefined ? w : old?.w;
-  const key: PointKey = { frame: f, d, ...(e && e !== 'linear' ? { ease: e } : {}), ...(prof !== undefined ? { w: prof } : {}) };
+  const key: PointKey = { frame: f, d, ...(e && e !== 'linear' ? { ease: e } : {}), ...(prof !== undefined ? { w: prof } : {}), ...(old?.loop ? { loop: old.loop } : {}) };
   const own = profileOf(n);
   const rest = keysOf(n).filter((k) => k.frame !== f).map((k) => (w !== undefined && k.w === undefined ? { ...k, w: own } : k));
   return settle(n, [...rest, key]);
@@ -221,6 +235,12 @@ export function setKeyEase<N extends KeyedNode>(n: N, frame: number, kind: PathE
     const { ease: _e, ...rest } = k;
     return kind === 'linear' ? rest : { ...rest, ease: kind };
   }));
+}
+
+/** The key at `frame` with a loop, or without one. */
+export function setKeyLoop<N extends KeyedNode>(n: N, frame: number, loop: KeyLoop | null): N {
+  if (!keyAt(n, frame)) return n;
+  return settle(n, keysOf(n).map((k) => { if (k.frame !== frame) return k; const { loop: _l, ...rest } = k; return loop ? { ...rest, loop } : rest; }));
 }
 
 /**

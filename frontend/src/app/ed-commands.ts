@@ -1,6 +1,7 @@
 // Commands for markers, Timeline snapping, sizing on the Stage and clip retime.
 import type { Engine } from '../engine/engine';
-import { autoOrient, cycleKeys, keyCount, thinKeys } from '../engine/key-fast-ops';
+import { autoOrient, keyCount, thinKeys } from '../engine/key-fast-ops';
+import { keyLoopCommands } from './key-loop-commands';
 import * as ops from '../engine/ops';
 import type { Content } from '../engine/types';
 import { canSize, sizeContent, type SizeMode } from '../engine/fit-ops';
@@ -104,9 +105,7 @@ export function edCommands(engine: Engine): Command[] {
       run: () => { const ids = engine.selection.content; engine.run('Reset Speed', (m) => ids.reduce((acc, id) => rt.resetRetime(acc, id), m)); },
     },
     // the key fast paths also live in the Keyframe menu and the palette, not only in a block's right-click menu
-    keyTool('keys-loop', 'Loop Keys to End of Block', 'Loop Keys', (c) => cycleKeys(c, 'loop')),
-    keyTool('keys-pingpong', 'Ping-pong Keys to End of Block', 'Ping-pong Keys', (c) => cycleKeys(c, 'pingpong')),
-    keyTool('keys-cycle', 'Cycle Keys with Offset', 'Cycle Keys', (c) => cycleKeys(c, 'offset')),
+    ...keyLoopCommands(engine),
     keyTool('keys-thin', 'Thin Keys', 'Thin Keys', (c) => thinKeys(c, 0.03)),
     keyTool('keys-orient', 'Turn Along Motion Path', 'Auto-orient', (c) => autoOrient(c)),
     // a transition between two touching blocks inside the selected group, at the cut nearest the Playhead

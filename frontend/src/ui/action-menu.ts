@@ -5,6 +5,7 @@ import { locate } from '../engine/model';
 import { fitBase, isScaleChannel } from '../engine/fit-base';
 import { setEasePreview, setLaneBase, setLaneShown } from './key-lanes';
 import { hiddenLanes, setLaneHidden } from './frames-grid';
+import { loopCard, type LoopPick } from './key-loop';
 import { dropChannels } from '../engine/key-chan-ops';
 import * as keyOps from '../engine/key-ops';
 import type { KeyClip } from '../engine/key-ops';
@@ -659,6 +660,7 @@ export class LaneMenu {
   private readonly expand: PopRow;
   private readonly setEase: PopRow;
   private readonly setAll: PopRow;
+  private readonly loop: ReturnType<typeof loopCard>;
   private readonly del: PopRow;
   private readonly sepA = popSep();
   private readonly sepB = popSep();
@@ -681,11 +683,13 @@ export class LaneMenu {
     this.expand = popRow(null, 'Expand');
     this.setEase = popRow(null, 'Set easing', { sub: true });
     this.setAll = popRow(null, 'Set all easings', { sub: true });
+    this.loop = loopCard(engine, () => this.loopAt(), () => this.pop.hide());
     this.del = popRow(null, 'Delete', { danger: true });
 
     this.pop.onHide(() => setEasePreview(null));
     this.pop.attachSub(this.setEase.el, this.easePanel(false));
     this.pop.attachSub(this.setAll.el, this.easePanel(true));
+    this.pop.attachSub(this.loop.row.el, this.loop.panel, this.loop.refresh);
     this.reverse.el.addEventListener('click', () => this.edit('Reverse Keyframes', (c, k) => keyOps.reverseKeys(c, k)));
     this.expand.el.addEventListener('click', () => { const x = this.ctx; if (x) this.engine.view((m) => ops.updateContent(m, x.id, (c) => keyOps.setExpanded(c, x.kind, !x.expanded))); });
     this.del.el.addEventListener('click', () => {
@@ -696,7 +700,15 @@ export class LaneMenu {
     });
     for (const r of [this.reverse, this.expand, this.del]) r.el.addEventListener('click', () => this.pop.hide());
 
-    this.pop.body.append(tiles, this.sepA, this.reverse.el, this.expand.el, this.setEase.el, this.setAll.el, this.sepB, this.del.el);
+    this.pop.body.append(tiles, this.sepA, this.reverse.el, this.expand.el, this.setEase.el, this.setAll.el, this.loop.row.el, this.sepB, this.del.el);
+  }
+
+  /** On a key, a loop goes on it; off one, on the lane's last key. */
+  private loopAt(): LoopPick {
+    const x = this.ctx, m = this.engine.movie, c = x && m ? locate(m, x.id)?.content : undefined;
+    if (!x || !c) return { refs: [] };
+    const lane = c.keys.find((l) => l.kind === x.kind), last = lane ? laneFrames(lane, x.channel ?? undefined).pop() : undefined;
+    return { refs: [{ id: x.id, kind: x.kind, frame: x.onKey ? x.at : last ?? 0, ...(x.channel ? { channel: x.channel } : {}) }] };
   }
 
   private easePanel(all: boolean): HTMLElement {
@@ -742,6 +754,7 @@ export class LaneMenu {
     setClass(this.setEase.el, 'is-gone', false);
     this.setEase.setDisabled(ctx.prev === null);
     this.del.setLabel(onKey ? 'Delete keyframe' : `Delete ${label}`);
+    this.loop.refresh();
     // clear of the lane row (its easing name and ticks stay in view): below the pointer, or above it when the screen ends first
     this.pop.showAt(px, py + 22);
     const box = this.pop.el.getBoundingClientRect();

@@ -1,5 +1,6 @@
 // Keyframe lane layout, drawing and hit-testing for the Timeline canvas. No DOM besides the glyph images.
 import { channelSpec, easeAt, easeCurve, evalLane, kindSpec, laneChannels, laneFrames, shownOf, warpChannelIds, warpRows, warpSize } from '../engine/keys';
+import { loopSpans, type LoopMode } from '../engine/key-loops';
 import { EASES, type Content, type KeyKind, type KeyLane } from '../engine/types';
 import { vectorHooks } from '../engine/vector-hooks';
 import { t as tt } from './i18n';
@@ -118,6 +119,45 @@ function round(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
   c.roundRect(x, y, Math.max(0, w), Math.max(0, h), Math.min(r, Math.max(0, w) / 2, h / 2));
 }
 
+/**
+ * A loop from its key at `x0` to where it ends at `x1`: a pale band with a tick at every pass (`step` wide) and, beside
+ * the key, a round arrow, with a plus for an additive one, or two arrows for back and forth.
+ */
+export function drawLoop(c: CanvasRenderingContext2D, x0: number, x1: number, step: number, cy: number, h: number, color: string, mode: LoopMode): void {
+  if (x1 - x0 < 4) return;
+  c.save();
+  c.fillStyle = color;
+  c.strokeStyle = color;
+  const base = c.globalAlpha, right = c.canvas.width;
+  c.globalAlpha = base * 0.13;
+  round(c, x0, cy - h / 2, x1 - x0, h, 4);
+  c.fill();
+  c.globalAlpha = base * 0.6;
+  c.lineWidth = 1;
+  if (step >= 6) {
+    c.beginPath();
+    for (let x = x0 + step * Math.max(1, Math.ceil(-x0 / step)); x < x1 - 1 && x < right; x += step) { c.moveTo(Math.round(x) + 0.5, cy - h / 4); c.lineTo(Math.round(x) + 0.5, cy + h / 4); }
+    c.stroke();
+  }
+  const gx = x0 + 17, wide = Math.min(step, x1 - x0);
+  if (wide >= 26) {
+    c.globalAlpha = base * 0.95;
+    c.lineWidth = 1.3;
+    c.beginPath();
+    if (mode === 'pingpong') {
+      c.moveTo(gx - 5, cy); c.lineTo(gx + 5, cy);
+      c.moveTo(gx - 2, cy - 3); c.lineTo(gx - 5, cy); c.lineTo(gx - 2, cy + 3);
+      c.moveTo(gx + 2, cy - 3); c.lineTo(gx + 5, cy); c.lineTo(gx + 2, cy + 3);
+    } else {
+      c.arc(gx, cy, 3.6, -0.5, Math.PI * 1.5);
+      c.moveTo(gx - 2, cy - 6); c.lineTo(gx + 1, cy - 3.6); c.lineTo(gx - 2, cy - 1.4);
+      if (mode === 'add' && wide >= 38) { c.moveTo(gx + 7.5, cy); c.lineTo(gx + 13.5, cy); c.moveTo(gx + 10.5, cy - 3); c.lineTo(gx + 10.5, cy + 3); }
+    }
+    c.stroke();
+  }
+  c.restore();
+}
+
 /** Key glyph size, and the larger one for the key the Playhead stands on. */
 const KEY_GLYPH = 14;
 const KEY_GLYPH_NOW = 19;
@@ -217,6 +257,7 @@ export function drawLanes(c: CanvasRenderingContext2D, item: Content, top: numbe
           c.globalAlpha = 1;
         }
       }
+      for (const s of loopSpans(slot.lane, item.duration, row.channel ?? undefined)) drawLoop(c, g.x(s.from), g.x(s.to), g.x(s.from) - g.x(s.start), cy, row.h - 6, p.accent, s.mode);
       // too many keys for glyphs at this zoom: one tick per key and a count, instead of a pile of overlapping glyphs
       const span = Math.min(g.x1, g.width) - Math.max(g.x0, 0);
       const dense = frames.length >= 8 && span / frames.length < 7;

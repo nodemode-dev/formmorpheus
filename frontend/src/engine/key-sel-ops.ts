@@ -1,6 +1,6 @@
 // Operations on a chosen set of keyframes of one content (the Timeline's key selection): copy by type, paste,
 // delete and reverse. A key is named by its lane kind and content-local frame; all its channels go with it.
-import { deleteKey, pasteKeys, reverseLane, type KeyClip } from './key-ops';
+import { deleteKey, pasteKeys, reverseLane, shifted, type KeyClip } from './key-ops';
 import { laneOf } from './keys';
 import type { Content, Key, KeyKind, KeyLane } from './types';
 
@@ -21,7 +21,7 @@ export function copyRefs(c: Content, refs: readonly KeyRef[]): KeyClip[] {
     const channels: Record<string, Key[]> = {};
     let last = 0;
     for (const id in lane.channels) {
-      const list = lane.channels[id].filter((k) => frames.has(k.frame)).map((k) => ({ ...k, frame: k.frame - base }));
+      const list = lane.channels[id].filter((k) => frames.has(k.frame)).map((k) => shifted(k, -base));
       if (!list.length) continue;
       channels[id] = list;
       last = Math.max(last, list[list.length - 1].frame);
