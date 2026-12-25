@@ -1,9 +1,10 @@
 // A new frame rate with "Keep timing": every frame number in the movie is scaled so it stays on its second.
+import type { VNode } from '@formai/vector/engine/types';
 import { scaleKeyTimes } from './key-ops';
 import { content } from './model';
 import type { TextAnimSide, TextType } from './text-rich';
 import type { Content, FlipbookFrame, KeyLane, Movie, TextStyle, Track } from './types';
-import { POINT_KEYS } from './vector-doc';
+import { isAnimated, stretchKeys } from './vector-keys';
 
 type Held = { hold: number };
 
@@ -18,13 +19,9 @@ function scaleHolds<T extends Held>(frames: T[], ratio: number): T[] {
   });
 }
 
-function scalePointKeys<N>(node: N, ratio: number): N {
-  const n = node as { children?: unknown[]; ext?: Record<string, unknown> };
-  const keys = n.ext?.[POINT_KEYS];
-  let out = n;
-  if (Array.isArray(keys)) out = { ...out, ext: { ...n.ext, [POINT_KEYS]: (keys as { frame: number }[]).map((k) => ({ ...k, frame: Math.round(k.frame * ratio) })) } };
-  if (Array.isArray(n.children)) out = { ...out, children: n.children.map((c) => scalePointKeys(c, ratio)) };
-  return out as N;
+function scalePointKeys<N extends VNode>(node: N, ratio: number): N {
+  const out: VNode = isAnimated(node) ? stretchKeys(node, (f) => Math.round(f * ratio)) : node;
+  return ('children' in out && Array.isArray(out.children) ? { ...out, children: out.children.map((c) => scalePointKeys(c, ratio)) } : out) as N;
 }
 
 function scaleText(text: TextStyle, ratio: number): TextStyle {

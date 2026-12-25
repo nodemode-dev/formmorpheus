@@ -20,7 +20,7 @@ export function cleanLoop(v: unknown): KeyLoop | undefined {
 }
 
 /** A loop that goes with its key when frames are mapped by `f` (a shift, a stretch). */
-export function mappedLoop(k: Key, f: (frame: number) => number): KeyLoop | undefined {
+export function mappedLoop(k: Pick<Key, 'frame' | 'loop'>, f: (frame: number) => number): KeyLoop | undefined {
   const l = k.loop;
   if (!l) return undefined;
   if (l.from !== undefined) return { ...l, from: f(l.from) };
