@@ -8,7 +8,7 @@ New Movie... (Ctrl+N) · New from Starter Scene... · New Flipbook... · Open...
 
 ## Edit
 
-Undo (Ctrl+Z) · Redo (Shift+Ctrl+Z or Ctrl+Y) · Cut (Ctrl+X) · Copy current frame (Ctrl+C) · Paste (Ctrl+V) · Duplicate (Ctrl+D) · Duplicate After (Alt+Ctrl+D) · Delete Content (Delete or Backspace) · Select All (Ctrl+A) · Deselect (Escape) · Restore Last Recovery Point · Recovery Points... · Recover Lost Movies... · Keyboard Shortcuts... · Pen Link... (where the platform has it) · Preferences... (Ctrl+,)
+Undo (Ctrl+Z) · Redo (Shift+Ctrl+Z or Ctrl+Y) · Cut (Ctrl+X) · Copy current frame (Ctrl+C) · Paste (Ctrl+V) · Duplicate (Ctrl+D) · Duplicate After (Alt+Ctrl+D) · Delete Content (Delete or Backspace) · Select All (Ctrl+A) · Deselect (Escape) · Freehand Selection (v1.2.0, also on the empty Stage's right-click menu) · Restore Last Recovery Point · Recovery Points... · Recover Lost Movies... · Keyboard Shortcuts... · Pen Link... (where the platform has it) · Preferences... (Ctrl+,)
 
 ## Movie
 
@@ -22,7 +22,7 @@ Movie Settings... (Ctrl+J) · Fit Duration to Content · Play or Pause (Space) �
 - **Speed**: Reverse Clip · Freeze Frame at Playhead · Reset Speed and Direction
 - **Keyframe tools**: Reverse Keyframes · Loop Keys to End of Block · Ping-pong Keys to End of Block · Cycle Keys with Offset · Turn Along Motion Path · Thin Keys
 - Group (Ctrl+G) · Ungroup (Shift+Ctrl+G) · Make Character... · Save to Characters · Use as Mouth Chart... · Character Builder... · Edit in Character Builder... · **Actions** (Apply Action..., Swap Action..., Clear Action, Save Action..., Delete Action..., Export Action..., Import Action...)
-- Add Prop... · **Character View** · **Walk** · Vector Drawing · Draw on Vector Drawing · New Blank Drawing · Copy Drawing to Playhead · Convert to Symbol... (F8) · Edit Symbol in Place · Break Apart (Shift+Ctrl+B) · **Symbol Play** (Loop, Play Once, Single Frame) · frame labels · Delete Unused Symbols
+- Add Prop... · **Character View** · **Walk** · Vector Drawing · Draw on Vector Drawing · New Blank Drawing · Copy Drawing to Playhead · **Auto Drawing** (v1.2.0: Auto Drawing Off, on Empty Frames, on Empty and Held Frames) · Convert to Symbol... (F8) · Edit Symbol in Place · Break Apart (Shift+Ctrl+B) · **Symbol Play** (Loop, Play Once, Single Frame) · frame labels · Delete Unused Symbols
 
 ## View
 

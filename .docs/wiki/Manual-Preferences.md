@@ -12,7 +12,7 @@ Open Preferences with Ctrl+, (Edit, **Preferences...**). The pages sit in a rail
 | Symbols | Button symbols (adds Button to the symbol types) |
 | Saving | Autosave every: a safety interval. Every step is written to the movie in the Theater within a moment; this writes it again in case a write was missed. |
 | Applications Menu | Add to the applications menu (AppImage), shown only in the Linux AppImage |
-| Settings Storage | Settings folder and Library folder (read-only paths to copy), and a button to move the library |
+| Settings Storage | Settings folder and Library folder (read-only paths to copy), and a button to move the library. On Android and the iPad, a sentence that says where your files are |
 | Reset | Reset All Preferences (movies and the library are kept) |
 
 ## Interface

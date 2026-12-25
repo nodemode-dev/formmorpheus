@@ -2,10 +2,23 @@
 
 Living log of comment content, rationale, TODOs & removed code for the engine service. Read this first, then edit code surgically.
 
-Current build version: v0.81.0
-Last updated: 2026-12-15 · the key store, providers and the Assistant, the engine on Android
+Current build version: v1.2.0
+Last updated: 2026-12-24 · the window's settings on Android survive a restart; 2026-12-15 · the key store, providers and the Assistant, the engine on Android
 
 ---
+
+## v1.2.0 · the window's settings survive a restart on Android
+
+- refers-to: app/core/runtime.py :: free_port, steady_port; app/services/window_store.py (new) :: save, script, secret_name; app/routers/window_store.py (new); formmorpheus_android.py :: start, window_script; ../android Engine.kt :: windowScript
+- kind: fix
+- logged: 2026-12-24
+
+- **Why:** a WebView keeps its storage by address, and the port is part of the address. The engine took a new port at each start, so the theme, the language and every choice kept by the window were gone.
+- **Two answers:** the last port is in `window-port.txt` in the data folder and is taken again when it is free. When another program holds it, `window-store.json` has a copy of the window's entries, and `script()` puts them back before the page starts, so the first painted frame already has the theme.
+- **What is sent:** only what changed, to `PUT /api/window/store`, behind the window's key; the route answers 404 outside Android. Small entries go in parts that outlive the page, a large one (the clipboard can be 2 MB) alone, so it cannot hold back the theme. Each request carries its page and a number, so an older one that arrives late changes nothing.
+- **What is not kept:** names that look like a secret, values that hold one of the engine's keys, sessionStorage, and IndexedDB, which is a cache and starts empty on a new port. The file is 0600 and at most 8 MB; over that, the largest entries go first.
+- When the copy was written from another port, entries of this address that are not in it are removed: they are from an older time.
+- Checked in Chrome on a computer with one kept profile, the port held by another program and free again. Not seen on a device: whether the last save finishes when Android ends the app at that moment.
 
 ## v0.99.0 · asking whether a key is saved no longer opens the keychain, and the dock tour's flag
 

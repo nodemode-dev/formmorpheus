@@ -21,6 +21,10 @@ Two parts of the library draw no vectors and can be used by any app of the suite
 
 `engine/fx/registry.ts` gives every effect a keyframe lane, `fx:<id>`. A new effect that other apps could use goes in the library; one that needs FormMorpheus's renderer, as Motion Blur does, stays in `engine/fx/`.
 
+## Drawing aids (0.5.0)
+
+The line, the erasing and the snap place shown while drawing, and Freehand selection, are the library's: `tools/live-stroke.ts`, `tools/snap-ends.ts`, `tools/loop.ts` and `extras/erase/live.ts`. FormMorpheus adds Auto Drawing. Before a press reaches the library, `ui/vec-studio/studio.ts` asks the tool's `continues(ctx, p)` whether the press goes on with work that is there, and adds a drawing only when it does not. A new tool that can go on with something needs that method.
+
 ## How it installs
 
 `npm run dev`, `npm run build`, `npm test` and `npm run typecheck` run `setup/formvector.py` first, so `./formmorpheus`, `setup/build_frontend`, `setup/build_android`, `setup/ios`, `./build_app` and a fresh clone need nothing extra. CI also runs it as a step in the frontend, window and tests jobs, before `npm ci`.

@@ -1,7 +1,7 @@
 # FormMorpheus for Android
 
 The same window and the same engine as the desktop app, on Android 14 (API 34) and newer, arm64. Chaquopy runs the
-engine's Python inside the app on a free 127.0.0.1 port; an Android WebView shows the window from it.
+engine's Python inside the app on a port of 127.0.0.1 it keeps between starts; an Android WebView shows the window from it.
 
 ## Build
 

@@ -23,6 +23,7 @@ Real failure modes, taken from `CHANGELOG.md`, the HASHOUT logs and the manual's
 | A GIF is huge | Fewer colors, a smaller size or a lower frame rate in Export. |
 | The picture lags after a loop turn | A full-length video can hold its last picture for about 3 frames. Known. |
 | Lost changes | Edit, Restore Last Recovery Point, or reopen the movie: the undo history is in the `.fmo`. After a crash the next start offers the recovery copy. |
+| A file manager on Android shows no movies | They are in the app's own folder, which Android hides from every other app. File, Share Movie File puts a copy where you like; no permission is needed. |
 | Linux draws wrongly | Start with `FORMMORPHEUS_SAFE_GRAPHICS=1` or `2` for graphics drivers that misdraw. |
 | Everything looks wrong after a setting | Preferences, General, Reset All Preferences. Movies and the library are kept. |
 
@@ -30,6 +31,8 @@ Real failure modes, taken from `CHANGELOG.md`, the HASHOUT logs and the manual's
 
 | Symptom | Fixed in |
 |---|---|
+| On Android, a cancelled save was called saved, and the theme and language were gone after a restart | v1.2.0 |
+| On Android, `.fmo`, `.psd`, `.abr`, `.brush` and font files were greyed out in the file picker | v1.2.0 |
 | Group and Group Picked in Objects made empty groups | v0.88.0 |
 | Grouping picked strokes, fills or paths made them vanish from the Stage and Objects | v0.90.1 (a movie saved since opens with them back) |
 | Dream showed no Stage, and the Build panel and the right column took each other's width | v0.90.1 |

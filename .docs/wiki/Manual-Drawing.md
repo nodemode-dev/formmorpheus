@@ -20,13 +20,19 @@ Add one with Content, **Vector Drawing**, or the Brush in the Frames tools colum
 
 **Which tool works on what.** A tool that cannot act on the selection (or, with nothing selected, on the drawing) is dimmed, with the reason in its tooltip and in the option bar; a press on the Stage shows the reason instead of doing nothing, and where one click helps the option bar offers it (**Convert to Path** for brush strokes). Tools that draw new things dim only while the object layer is hidden or locked.
 
+**While you draw (v1.2.0).** The Pencil, Paintbrush, Blob Brush and Vector Brush show the line in its width, color and brush as you draw it, and a ring at the pointer shows the width before you start. The erasers erase while you drag, one Undo step for each drag; the Eraser cuts brush strokes, paths and shapes, or only what is selected.
+
+**Snap (v1.2.0).** A small box shows where a line will start or end on another line. **Snap** (Off, Low, Medium, High) in the option bar is one setting for the Vector Brush, Pencil, Paintbrush, Eraser and Stroke Eraser. It starts at Low.
+
+**Freehand selection (v1.2.0).** **Select by** Rectangle or Freehand in the option bar of Selection and Direct Selection. A loop picks what lies wholly inside it; Shift adds, Alt takes away, and **Include Intersection** (Selection) also picks what the loop only touches. On the Stage, Edit, **Freehand Selection** picks whole objects with a loop drawn from an empty part of it; Shift adds, and hidden and locked layers are left out.
+
 **Keys.** With the Studio open and the Stage focused, the tool keys are FormPath's; the same letters keep their FormMorpheus meaning everywhere else. Inside the Studio: Shift+Q flips (Q is the Lasso), Animate Points has no key (Shift+K is the Magnet), Alt+, and Alt+. step drawings, F7 and F6 make a new or copied drawing, Shift+X swaps Fill and Stroke, D sets the default, , . / make the active one a color, a gradient or none, Shift+D cycles Draw Normal, Behind and Inside.
 
 **On the block as placed.** The Studio follows the block's Rotation, Scale, Skew and the Stage's turn exactly, so points, handles and the Magnet circle sit on the drawing, at FormPath's size and shape on any block. Free Transform's and the Perspective Grid's widgets sit beside it upright, and the tools' exact-value dialogs (Rotate, Reflect, Scale, Shear, Corners, a shape's size, Width Point Edit, Graph Data and Type, Define Grid) open as in FormPath. One Magnet drag is one **Undo Magnet** step; a drag with no point inside the circle does nothing. The Type tools' **Font** list is FormMorpheus's fonts, each loaded the first time text uses it, and pattern swatches show the pattern itself.
 
 **The panels** dock on the right: **Color**, **Swatches** (with Create Swatch Info), **Swatch Libraries** (FormPath's libraries by folder, User Defined, ASE in and out), **Pattern Options** (Make Pattern and the pattern's tile), **Gradient** (FormPath's, so color fills and gradient fills work as in FormPath, with FormPath's Color Picker), **Linked Palette** (linked palettes), **Style Palette** (the custom styles as thumbnails; a kind under New Style makes one and gives it to the selection, on its line or its fill), **Brush Strokes** (Smooth Lines, Thicker, Thinner, Weld, Split, Convert to Path, Convert to Stroke) and **Objects** (the object layers, as FormPath's Layers panel).
 
-**Where the 0.91.0 tools went.** Select Strokes is Selection, Edit Points is Direct Selection, Line Width is Width, Draw Behind is the drawing mode, Round, Grow, Shrink and Reverse are the shared corners, Offset Path and Reverse Path Direction, Add, Subtract, Intersect, Exclude and Merge are Pathfinder, and Direct Selection keeps its Falloff. Moved into the shared tools: **Fill** (Shift+Y, with Fill gaps) and **Close Gap** (Shift+U) in the Shape Crafter group, the **Stroke Eraser** (Shift+Z, with the Erase menu: Cut Everything, Cut Lines, Cut Fills, Cut Picked, Whole Lines), the Vector Brush's **Snap reach**, and the stroke actions in the Brush Strokes panel.
+**Where the 0.91.0 tools went.** Select Strokes is Selection, Edit Points is Direct Selection, Line Width is Width, Draw Behind is the drawing mode, Round, Grow, Shrink and Reverse are the shared corners, Offset Path and Reverse Path Direction, Add, Subtract, Intersect, Exclude and Merge are Pathfinder, and Direct Selection keeps its Falloff. Moved into the shared tools: **Fill** (Shift+Y, with Fill gaps) and **Close Gap** (Shift+U) in the Shape Crafter group, the **Stroke Eraser** (Shift+Z, with the Erase menu: Cut Everything, Cut Lines, Cut Fills, Cut Picked, Whole Lines), the Vector Brush's snap (the shared **Snap** since v1.2.0), and the stroke actions in the Brush Strokes panel.
 
 **Style kinds** of the Style Palette's custom styles:
 
@@ -45,6 +51,8 @@ Add one with Content, **Vector Drawing**, or the Brush in the Frames tools colum
 Fixed in v0.87.1: a Fill (K) inside shapes drawn with the Line tool now reaches every corner (issue #99), and with Large gaps a thin area between two lines fills.
 
 **Drawings in time.** A vector block holds a sequence of drawings: **New Blank Drawing** (F7) and **Copy Drawing to Playhead** (F6). Hold, Reverse, Onion skin (up to 5 before and after), **Light Table**, Flip (hold Shift+Q) and **In-between** (1 to 5 drawings, Even or eased) are in the animation bar.
+
+**Auto Drawing (v1.2.0).** Move the Playhead and draw: in the middle of a held drawing a new empty one takes the rest of its hold, and before or after the block the block grows to the Playhead. Content, **Auto Drawing** or the button beside New Drawing sets it: **Off**, **Empty Frames** (only before and after the block) or **Empty and Held Frames**, which is how it starts. The new drawing and its first line are one Undo step, and a press that leaves no mark adds nothing. Erasers and fills never add a drawing: on a held frame they change the drawing that holds there. While Animate Points is on you draw into the held drawing.
 
 **Point animation.** Turn on **Animate Points** in the animation bar and change a path at another frame: the path gets point keys and moves point by point. The keys show on a Points row in the Timeline. Since v0.89.0 point keys pick together with a lasso, Shift-click or Ctrl-click, move and Alt-stretch as one, take the easing of the whole pick, and copy and paste.
 
@@ -69,7 +77,7 @@ Since v1.0.5 the Timeline, the Layers panel and Properties stay in use beside it
 
 ## Flipbooks and onion skins
 
-A Flipbook is frame-by-frame animation inside one block, with one or more tracks of frames. Open it to draw; the frame strip floats over the canvas with **Add frame** and **Add track**. A frame can hold for several movie frames. Onion skin settings are on the Onions tab of the Draw and Paint settings. Right-click a row for row masks. **Mini preview** loops the Flipbook in a small window. Content has **Convert to Flipbook** and back.
+A Flipbook is frame-by-frame animation inside one block, with one or more tracks of frames. Open it to draw; the frame strip floats over the canvas with **Add frame** and **Add track**. A frame can hold for several movie frames. Since v1.2.0 Auto Drawing counts here too: a brush stroke in the middle of a held frame, or after the last one, goes on a new empty frame at the Playhead. Onion skin settings are on the Onions tab of the Draw and Paint settings. Right-click a row for row masks. **Mini preview** loops the Flipbook in a small window. Content has **Convert to Flipbook** and back.
 
 ## Symbols
 

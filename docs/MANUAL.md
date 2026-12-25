@@ -150,7 +150,7 @@ The tabs at the start of the Timeline's bar change what it shows; each bar has i
 
 ### Frame by frame
 
-Edit Drawing and Edit Objects open any Vector drawing, in a group or not, and also one on a hidden or locked layer. Hiding or locking the layer of an open drawing does not close the Vector Studio: a hidden drawing leaves the Stage, a locked one cannot be changed, and a note over the Stage says which layer it is, with **Show Layer** or **Unlock Layer**. With the Playhead before or after the open drawing's block, the drawing leaves the Stage in the same way, and the note's **Go to Drawing** moves the Playhead to it. The layers above the drawing stay above it while it is open.
+Edit Drawing and Edit Objects open any Vector drawing, in a group or not, and also one on a hidden or locked layer. Hiding or locking the layer of an open drawing does not close the Vector Studio: a hidden drawing leaves the Stage, a locked one cannot be changed, and a note over the Stage says which layer it is, with **Show Layer** or **Unlock Layer**. With the Playhead before or after the open drawing's block, the drawing leaves the Stage in the same way, and the note's **Go to Drawing** moves the Playhead to it. Where Auto Drawing can add a drawing, the note says **No drawing here** and you can draw at once (see Auto Drawing). The layers above the drawing stay above it while it is open.
 
 While a Vector drawing is open for drawing (double-click it, press Edit Drawing, or make a **New Frame-by-Frame Layer**), the Timeline's bar shows which drawing is under the Playhead and four controls:
 
@@ -159,6 +159,8 @@ While a Vector drawing is open for drawing (double-click it, press Edit Drawing,
 - The interval (1s, 2s, 3s or 4s) is how many frames each new drawing holds: on ones, twos, threes or fours. It is kept for next time.
 
 Each drawing shows in the Channels tab as its own cel, and Onion skin shows the drawings before and after it.
+
+You need none of these to start the next drawing: move the Playhead and draw. **Auto Drawing** adds the new drawing by itself (see Auto Drawing under Vector drawings).
 
 ### Build in Frames
 
@@ -218,7 +220,7 @@ The Vector Studio's tools are formvector's, the vector library FormMorpheus shar
 - **Fill and Stroke** sit at the foot of the rail. Click one to make it the one colors go to; double-click it for the Color Picker. The small arrow (Shift+X) swaps them, the small squares (D) set black on white, and the three buttons under them (, . /) make the active one a color, a gradient or none. The button below them cycles **Draw Normal**, **Draw Behind** and **Draw Inside** (Shift+D).
 - **The option bar** along the top shows the settings of the tool in use, exactly as FormPath's: the Vector Brush's Preset, Size, Steadying, Smoothing, Taper, Brush Style, Auto Close, Auto Fill, Draw as Paths and Convert to Path, the Magnet's Radius, the shape tools' corners, sides and points, and so on. When the window is too narrow, the row scrolls sideways.
 - **Which tool works on what.** Every tool knows what it acts on: paths, brush strokes, live shapes, text, symbols, groups and so on. A tool that cannot act on the selection, or on the drawing when nothing is selected, is dimmed in the rail, and its tooltip says why (for example "Symbol Shifter Tool acts on symbols; this drawing has none"). It can still be picked; the option bar then shows the same reason, and a press on the Stage shows it again instead of doing nothing. Where one click makes it work, the option bar offers it: **Convert to Path** when the tool works on paths and the drawing has brush strokes, **Convert to Stroke** when it works on brush strokes and the drawing has paths. Tools that draw new things are dimmed only while the object layer is hidden or locked.
-- **The animation bar** under the option bar has FormMorpheus's own controls: the previous and next drawing (Alt+, and Alt+.), New Drawing (F7), Copy Drawing (F6), the hold, Reverse, In-between, the onion skin with its Before and After counts, Light Table, Animate Points and Remove Point Key, the panels button and Done.
+- **The animation bar** under the option bar has FormMorpheus's own controls: the previous and next drawing (Alt+, and Alt+.), New Drawing (F7), Copy Drawing (F6), the Auto Drawing list, the hold, Reverse, In-between, the onion skin with its Before and After counts, Light Table, Animate Points and Remove Point Key, the panels button and Done.
 - **The panels** dock down the right of the Stage: **Color**, **Swatches**, **Swatch Libraries**, **Pattern Options**, **Gradient**, **Linked Palette**, **Style Palette**, **Brush Strokes** and **Objects**. See The drawing panels below.
 - **Keys.** While the Studio is open and the Stage has the focus, the tools' keys are FormPath's: V Selection, A Direct Selection, P Pen, N Pencil, B Paintbrush, Shift+F Vector Brush, Shift+E Eraser, Shift+K Magnet, Shift+W Width, I Eyedropper, G Gradient, K Fill Regions Bucket, H Hand, Z Zoom and the rest, as each tooltip shows. These letters keep their FormMorpheus meaning everywhere else (the Timeline, the Stage with no drawing open). Inside the Studio, Shift+Q is the flip (it was Q, now Lasso's) and Animate Points has its button only (Shift+K is the Magnet's). Space held pans the Stage, the arrows nudge a selection, and Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+A copy, cut, paste and select within the drawing.
 - **A turned, stretched or slanted block.** The Studio draws over the block exactly as the movie places it, with its Rotation, Scale X and Y and Skew X and Y and the Stage's own turn, so points, handles, the Magnet circle and the lit line sit on the drawing. Handles, anchor squares, the Magnet circle and the selection lines keep FormPath's size and shape however the block is stretched or slanted; the Free Transform and Perspective Grid widgets sit beside the drawing, upright.
@@ -229,14 +231,17 @@ The Vector Studio's tools are formvector's, the vector library FormMorpheus shar
 The tool groups, top to bottom, as in FormPath:
 
 - **Selection** (V), **Direct Selection** (A) and **Group Selection**; **Magic Wand** (Y) and **Lasso** (Q). Direct Selection picks points and handles and also the lines between them: a line lights up under the pointer, a click picks its two points, a drag moves a straight line and bends a curved one.
+- **Freehand selection.** **Select by** in the option bar of Selection and Direct Selection is **Rectangle** or **Freehand**, the same choice for both, and it is kept. With Freehand, drag a loop from an empty spot: Selection picks the objects that lie wholly inside it, Direct Selection the points. Shift adds to the selection and Alt takes away. A brush stroke counts by its centre line, so its thick edge may cross the loop. **Include Intersection**, on Selection, also picks the objects the loop only touches. A selected brush stroke shows its centre line.
 - **Pen** (P), **Add Anchor Point** (=), **Delete Anchor Point** (-), **Anchor Point** (Shift+C) and **Curvature** (Shift+~); **Line Segment** (\), **Arc**, **Spiral** and the two grids; **Rectangle** (M), **Rounded Rectangle**, **Ellipse** (L), **Polygon**, **Star** and **Flare**. A shape stays a live shape, with its corners, sides or points in the option bar, until a path tool changes its points.
 - **Pencil** (N), **Shaper** (Shift+N), **Smooth**, **Path Eraser** and **Join**; **Paintbrush** (B), **Blob Brush** (Shift+B) and the **Vector Brush** (Shift+F); **Eraser** (Shift+E), **Stroke Eraser** (Shift+Z), **Scissors** (C) and **Knife**.
+- **The line shows as it will be.** The Pencil, the Paintbrush, the Blob Brush and the Vector Brush show the line in its width, color and brush while you draw it, and a ring at the pointer shows the width before you start.
+- **The erasers** erase while you drag, and a ring shows their size ([ and ] change it). One drag is one Undo step, and Escape while you drag puts the drawing back. The Eraser cuts everything it crosses, brush strokes, paths and shapes, or only what is selected. The Stroke Eraser's **Erase** list sets what is cut. A shape with a fill and a line stays closed: its line then runs along the cut too. An eraser never adds a drawing: on a held frame it erases the drawing that holds there, so that drawing changes on all its frames.
 - The **Vector Brush** draws a brush stroke whose width follows pen pressure (with a mouse, speed thins it): **Preset** (Ink, Brush, Pencil, Marker), **Size**, **Steadying** (Smooth, Rope or Off) and **Smoothing**, **Taper**, **Brush Style** (a custom style from Linked Palette), **Auto Close**, **Auto Fill** and **Draw as Paths**. A stroke stays a stroke, with its centre line and widths, until **Convert to Path** in its option bar makes it an editable outline. Shift as you press draws a straight line.
 - **Rotate** (R), **Reflect** (O), **Scale** (S), **Shear**, **Free Transform** (E), **Pin Warp** (J), **Reshape** and **Width** (Shift+W); the warp group: **Warp** (Shift+R), **Twirl**, **Pucker**, **Bloat**, **Scallop**, **Crystallize**, **Wrinkle** and the **Magnet** (Shift+K).
 - The **Magnet** pulls every point inside its circle along with a drag, fully at the centre and less towards the edge, and adds no points (unlike the warp tools, which add points as they push). **Radius** in the option bar, [ and ] or an Alt-drag set the circle. One drag is one undo step, **Undo Magnet**; a drag with no point inside the circle changes nothing and adds no step (a straight brush line has points at its ends only, so press near one). With Animate Points on, a drag keys the moved paths at the Playhead.
 - **Eyedropper** (I), **Measure** and **Dimension** (Shift+I); **Gradient** (G) and **Mesh** (U); **Shape Crafter** (Shift+M), **Fill Regions Bucket** (K), **Fill Regions Selection** (Shift+L), **Fill** (Shift+Y), **Close Gap** (Shift+U) and **Interlace** (Shift+J); **Perspective Grid** (Shift+P) and **Perspective Selection** (Shift+V); **Blend** (W); **Symbol Sprayer** (Shift+S) and the symbol tools; the graph tools; the **Type** tools (T) and **Glyph Touch** (Shift+T); **Artboard** (Shift+O); **Hand** (H), **Rotate View** (Shift+H) and **Zoom** (Z). Hand, Zoom and Rotate View move the FormMorpheus Stage.
 
-**Where the 0.91.0 tools went.** Select Strokes is Selection, Edit Points is Direct Selection, Line Width is Width, Draw Behind is the drawing mode, Round, Grow, Shrink and Reverse are the corners and Offset Path and Reverse Path Direction of the shared tools, Add, Subtract, Intersect, Exclude and Merge are Pathfinder, and Direct Selection keeps its **Falloff** in the option bar. These came into the shared tools from FormMorpheus: **Fill** (Shift+Y) and **Close Gap** (Shift+U) in the Shape Crafter group, where Fill fills the closed area under a click, bounded by brush strokes and paths, with **Fill gaps** for openings, and Close Gap draws the invisible gap line that lets it close one; the **Stroke Eraser** (Shift+Z) in the Eraser group, with the old Eraser's **Erase** menu (Cut Everything, Cut Lines, Cut Fills, Cut Picked, Whole Lines); **Snap reach** (Off, Low, Medium, High) in the Vector Brush's option bar, which joins a new line's ends to nearby points and lines; and the **Brush Strokes** panel with Smooth Lines, Thicker, Thinner, Weld, Split, Merge, Convert to Path and **Convert to Stroke**.
+**Where the 0.91.0 tools went.** Select Strokes is Selection, Edit Points is Direct Selection, Line Width is Width, Draw Behind is the drawing mode, Round, Grow, Shrink and Reverse are the corners and Offset Path and Reverse Path Direction of the shared tools, Add, Subtract, Intersect, Exclude and Merge are Pathfinder, and Direct Selection keeps its **Falloff** in the option bar. These came into the shared tools from FormMorpheus: **Fill** (Shift+Y) and **Close Gap** (Shift+U) in the Shape Crafter group, where Fill fills the closed area under a click, bounded by brush strokes and paths, with **Fill gaps** for openings, and Close Gap draws the invisible gap line that lets it close one; the **Stroke Eraser** (Shift+Z) in the Eraser group, with the old Eraser's **Erase** menu (Cut Everything, Cut Lines, Cut Fills, Cut Picked, Whole Lines); **Snap** in the Vector Brush's option bar, which joins a new line's ends to nearby points and lines (see Snap below); and the **Brush Strokes** panel with Smooth Lines, Thicker, Thinner, Weld, Split, Merge, Convert to Path and **Convert to Stroke**.
 
 - **Frame by frame.** The animation bar's tools for a run of drawings:
   - **Hold.** The minus and plus buttons beside the frame count make the drawing under the Playhead hold one frame less or one frame more; the drawings after it move along.
@@ -245,11 +250,24 @@ The tool groups, top to bottom, as in FormPath:
   - **Light Table** washes out everything else on the Stage, so only the drawing you are working on, and its onion skins, stand out.
   - **Flip.** Hold Shift+Q to roll through the two drawings before this one and this one, over and over, to check the motion. Let go and the Playhead comes back.
   - **In-between.** Makes drawings between the drawing under the Playhead and the next one and puts them after this one. Pick how many (1 to 5) and the spacing: **Even**, **Ease Out of This** (bunched near this drawing, so the move starts slowly), **Ease Into Next** (bunched near the next one, so it arrives slowly) or **Ease Both**. Each line is matched to the line of the next drawing that sits in the same place within the drawing, is about as long, and is a loop if it is a loop; they blend in shape, width, color and taper. Fills and paths blend the same way when their outlines are alike. Anything with no partner fades out or in. When this drawing holds long enough, its frames are shared with the in-betweens so the timing stays the same; otherwise each in-between holds one frame. The in-betweens are ordinary drawings: change them as you like.
-- **Snap.** The shared tools snap as FormPath's do: to points, paths and their crossings, with smart guides showing where.
+- **Snap.** A small box at the pointer shows where a line will start or end on another line. **Snap** in the option bar of the Vector Brush, Pencil, Paintbrush, Eraser and Stroke Eraser sets how near is near enough: **Off**, **Low**, **Medium** or **High**. It is one setting for all five and starts at Low. The ends of lines and the points of paths come first, then the nearest place on a line. A line you bring back to its own start shows the box there too. For an eraser the box shows where the erasing begins, on something that eraser can cut. With Off, no box shows and nothing is pulled.
+- The other shared tools snap as FormPath's do: to points, paths and their crossings, with smart guides showing where.
 
 A vector block can hold a sequence of drawings, one after another in time. **New Drawing** (F7) starts an empty drawing at the Playhead and **Copy Drawing** (F6) starts one with a copy of the drawing before it; each drawing lasts until the next one begins, and the last lasts to the end of the block. The arrows step between drawings, and **Onion skin** shows the drawings before and after, faintly, while you draw. In Frames, F5 on a vector block makes the drawing at the Playhead last one frame longer, and the frame grid shows each drawing as its own exposure. The Frames shape bar adds Clip, Merge, Blend, Weld, Split, Raise and Lower (see The shape bar).
 
 File > SVG as Vector Drawing brings in an SVG file as a new vector block: its filled shapes become fills (holes included) and its outlined shapes become strokes, fitted to the movie. Pictures and text in the file are left out. File > Drawing as SVG (also on the block's right-click menu) saves the drawing at the Playhead as an SVG file.
+
+### Auto Drawing
+
+With **Auto Drawing** on, you make a new drawing by drawing. Move the Playhead and draw with any tool that makes something new:
+
+- In the middle of a held drawing, that drawing ends there and a new, empty one takes the rest of its hold. Your line goes on the new one.
+- Before or after the drawing's block, the block grows to the Playhead and the new drawing starts there. Before the block it holds until the first drawing; after the block, the frames between show nothing. This needs free room on the layer, up to the next block.
+- On a drawing's first frame, and anywhere on an empty drawing, you draw into that drawing.
+
+Set it with Content > **Auto Drawing** or the button beside New Drawing in the animation bar: **Off**, **Empty Frames** (only before and after the block) or **Empty and Held Frames**, which is how it starts. The choice is kept, and it counts for Flipbooks too (see Flipbooks and onion skins).
+
+The new drawing and its first line are one Undo step, and a press that leaves no mark adds nothing. A line that goes on with a path you are drawing stays in its drawing. Erasing, selecting and filling never add one. While Animate Points is on, and in a drawing whose points move, you draw into the held drawing. A retimed block gets no new drawings.
 
 ### Editable paths
 
@@ -393,7 +411,7 @@ A movie is saved as a single `.fmo` file. It holds every track, drawing, picture
 - **Save** (Ctrl+S) writes to the movie library. **Save As** (Shift+Ctrl+S) saves a copy under a new name.
 - **Open** (Ctrl+O) shows your movies. **Open Movie File** (Shift+Ctrl+O) opens a `.fmo` from anywhere.
 - **Open Recent** in the File menu lists your latest movies.
-- **Share Movie File** downloads a `.fmo`; with history, it keeps the undo steps too.
+- **Share Movie File** hands out a `.fmo`: a download on a computer, the save sheet on Android and the iPad. With history, it keeps the undo steps too.
 - **Autosave** can write the open movie every 10 seconds to 5 minutes (Preferences · General).
 - **Movie settings** (Ctrl+J): size up to 3840 pixels a side, frame rate presets from 12 to 120 and custom, duration by timecode, transparent background, and playback as loop, ping pong or one shot. Nothing in it is cut off at the right edge, and long labels wrap. Menus are never taller than the window: a long menu scrolls inside itself and uses compact rows.
 
@@ -417,6 +435,8 @@ In Compose you build the structure of the movie.
 - **Right-click** content on the Stage for the same menu as its block. A right-click on empty Stage opens the Stage's own menu. The menu has Duplicate and Delete, and an **Arrange** group: **Bring to Front**, **Bring Forward**, **Send Backward** and **Send to Back**. They move the content's track in the stack, since the track higher up is drawn in front, and each is one undo step. On a character the menu also has **Apply Action...** (see Actions).
 
 On the Stage, the selection box hugs what is drawn: a character's box is the character, a drawing's box is its ink, and a vector drawing's box is its lines, fills and paths (the shapes drawn with the vector editor's own tools included), not the whole movie frame. A blank vector drawing keeps the frame-sized box, so it can still be found. A click picks the content under the pointer, and a click on empty Stage selects nothing, even inside where an old big box was. A vector drawing is picked only where it draws, so a click in an empty part of its box picks what lies under it. A drag that starts on the selected content moves it and never selects something else; a plain click there picks what is on top. Drag a selected block to move it, drag a corner handle to scale, and drag the rotate handle to turn it. In Compose the corner and rotate handles work about the box's centre. A corner handle scales each way on its own, so you can squash and stretch; hold Shift to keep the proportions. A side node stretches the content one way, groups and drawings included; hold Shift to scale it whole from that side. Hold Ctrl (Cmd on a Mac) and drag a side node to skew: the top and bottom nodes slant it sideways (Skew X), the left and right nodes up and down (Skew Y), and Shift steps the slant by 15 degrees. The node you drag stays under the pointer: in Compose the slant is about the box's centre, in Keyframe and Perform about the anchor. While you drag, the readout beside the pointer shows the size, the turn and the skew. In Keyframe and Perform these write Move keys at the Playhead, so a squash or a slant can be animated. Shift snaps rotation to 15 degrees. Moves snap to the centre and quarter lines.
+
+**Freehand Selection** (Edit menu, or a right-click on empty Stage) selects with a loop. While it is ticked, drag from an empty part of the Stage round the objects you want: on release, every object at the Playhead that lies wholly inside the loop is selected. Shift adds to the selection, and Escape while you draw leaves it as it was. A loop round nothing deselects. Hidden and locked layers are never taken, and a drag that starts on an unlocked object still moves that object, so lock a background that fills the frame first. The choice is kept. The Vector Studio has a Freehand choice of its own, for what is inside a drawing (see Vector drawings).
 
 **Content options**: opacity, 26 blend modes (and passthrough for groups), clipping, alpha and luminance masks with invert, and highlight colors for finding blocks.
 
@@ -516,6 +536,7 @@ A **Flipbook** is frame by frame animation inside one block on the Timeline. It 
 - Open a Flipbook to draw. The **frame strip** floats over the canvas.
 - **Add frame** and **Add track** are the two buttons at its left.
 - On a frame that holds for several movie frames, **Add frame** ends the hold at the Playhead and adds there. **Press and hold** Add frame (or Alt-click it) to jump to the end of the hold and add the new frame after it.
+- **Auto Drawing** adds a frame when you paint. With Content > Auto Drawing on **Empty and Held Frames**, a stroke in the middle of a held frame ends that frame at the Playhead and goes on a new empty one, which takes the rest of the hold. After the last frame, with one track, the block grows to the Playhead (also with **Empty Frames**). A held frame with nothing on it is painted as it is. Undoing the frame's last stroke takes the frame away again. Only the brush adds a frame: Smudge, Erase and fills work on the frame that shows.
 - **Paste** fills the next free (blank) frame of the track, or goes on the end of the track; later frames do not move. Use Duplicate to insert a copy right after a frame.
 - Drag frames into the gap between two tracks, or above the first or below the last, to make a new track; the gap is about 14 px tall and shows a drop line.
 - Select a frame to draw on it. Use the arrow keys or `,` and `.` to step. On a touch screen or with a pen, dragging the strip left moves forward in time, and a flick keeps going and settles on a frame.
@@ -1170,6 +1191,7 @@ A **Save to** row under the Export card's tabs says where the next export goes.
 - **Ask every time** shows a save dialog for each export.
 - **Forget folder** goes back to the download folder.
 - In the desktop app, with no folder chosen, the row says exports are kept in the Exports folder of your data folder.
+- On Android and the iPad the system asks where to save each file, so the row has no buttons. See Where your files are on Android and the iPad.
 
 Where a browser or system has no folder chooser, the row says the browser's download folder is used and shows no buttons. The old Advanced checkbox "Choose a folder to save to" is this row now.
 
@@ -1192,7 +1214,7 @@ Theater is the name of the Home screen, where your movies are kept. FormMorpheus
 
 Open with Ctrl+, (File or Edit menu). The pages:
 
-- **General**: show Home at launch and when the last movie closes, What's New, Autosave, the settings and library folders, Add to the applications menu (only in the Linux AppImage), and Reset All Preferences.
+- **General**: show Home at launch and when the last movie closes, What's New, Autosave, the settings and library folders (on Android and the iPad a sentence that says where your files are), Add to the applications menu (only in the Linux AppImage), and Reset All Preferences.
 - **Interface**: theme (the Form family's 26 themes, then 13 more looks, light and dark, or match the system; FORM-DARK is the first), accent color and intensity, language, text size, interface size (75% to 150%, or your own from 50% to 200%, also in View · Interface Size), animations, notice time. Text on the accent color turns black or white, whichever reads better.
 - **Timeline**: undo steps, scrub speed (Precise, Medium or Fast, which also sets how fast scrubbing the frame strip moves), two and three-finger tap for undo and redo, and ask before deleting.
 - **Pen and Tablet**: the test pad, the pressure curve and what the pen's eraser end and buttons do (see Pen tablets).
@@ -1214,6 +1236,18 @@ Unless you move it, the data folder is named `formmorpheus` and sits here, for t
 Three things move it. The `FORMMORPHEUS_DATA_DIR` variable names another folder. A portable copy, started with `FORMMORPHEUS_PORTABLE=1` (or `--portable` on the desktop app), or an installed app with a file named `portable` or `portable.txt` beside it, keeps it in a `FormmorpheusData` folder beside the program. And the desktop app takes `--user-data-dir` and a folder.
 
 To see where yours is, open Preferences · General: **Settings folder** shows the data folder, and **Library folder** shows where the movies are. Both are read-only text boxes with no open button, so select the path, copy it and paste it into your file manager. No command opens the data folder itself.
+
+### Where your files are on Android and the iPad
+
+**On Android** your movies, characters, scenes, brushes and preferences are in the app's own folder. Android keeps that folder private for every app, so a file manager cannot show it. That is normal: nothing is missing and there is no permission to turn on.
+
+- A file you save, export or share leaves through Android's save sheet. Choose the folder and the name there: Downloads, Documents, an SD card or a cloud drive. FormMorpheus asks for no permission to do it; your choice in the sheet is the permission.
+- FormMorpheus says a file is saved once it is there, with the name it got. Close the sheet and nothing is saved. When the place refuses the file, a message says so.
+- Every export is also kept in the app, under **Exports** on Home.
+- To take movies out, pick them on Home and choose **Save to Files...** (Android asks once for each movie), or use File, **Share Movie File** for the open one.
+- Uninstalling FormMorpheus deletes its folder and everything in it. Keep a copy of a movie that matters somewhere else.
+
+**On the iPad** your files are in the **Files** app, under **On My iPad**, **FormMorpheus**: movies in Library, and Characters, Scenes, Brushes, Fonts and Exports beside it. With iCloud Drive chosen on Home, the movies are in iCloud Drive, FormMorpheus. When you save or export, the iPad asks where the file goes, and a copy of an export stays in Exports.
 
 ## Languages
 
@@ -1321,7 +1355,11 @@ The Assistant is off until you tick Turn on the Assistant. Then Window · Assist
 
 ### FormMorpheus on Android
 
-FormMorpheus for Android (Android 14 and newer) is the same window and engine. On a wide window with a mouse it looks as it does on a computer; on tablets and phones its buttons and menus are touch-sized. Open a movie (`.fmo`) or bring in a picture, video or sound from another app with Open with or Share. Exports go out through Android's save sheet, or Send.
+FormMorpheus for Android (Android 14 and newer) is the same window and engine. On a wide window with a mouse it looks as it does on a computer; on tablets and phones its buttons and menus are touch-sized. Open a movie (`.fmo`) or bring in a picture, video or sound from another app with Open with or Share. File, Open Movie File and the import commands open Android's file picker, where `.fmo`, `.psd`, `.abr`, `.brush` and font files can be chosen too. Exports go out through Android's save sheet (see Where your files are on Android and the iPad). Preferences, the theme and the language are kept when the app closes.
+
+- **Drawing and editing with a finger.** A finger takes the nearest key, handle or edge within reach, so you need not hit it exactly: on the Stage, the Timeline, the frame grid, the Graph and in Draw and Paint. A mouse and a pen are as exact as before.
+- **The keyboard.** The field you type in scrolls into view above the on-screen keyboard. In a short window the panel you type in takes the Timeline's room until you are done.
+- **On a phone** the Vector Studio's panels start as icons beside the canvas; tap one to open it. The Timeline's bar scrolls sideways, with an arrow at the end where more follows.
 
 The terminal panel on Android has three tabs: the Assistant; Termux agents, which starts Claude Code, Codex, OpenCode or Grok Build installed in Termux once you allow FormMorpheus to run commands there (Android settings, Apps, FormMorpheus, Permissions) and add `allow-external-apps=true` to `~/.termux/termux.properties`; and Ollama, which reaches an Ollama server by its address and makes the model you pick the Assistant's. Terminals inside the app, FFmpeg exports and the built-in voice are not on Android.
 
@@ -1741,6 +1779,8 @@ Everything can be done without a mouse. Tab and Shift+Tab move through the contr
 **The picture lags after a loop turn.** A full-length video can hold its last picture for about 3 frames, and scrubbing a long clip can take a moment to show the new frame. This is known.
 
 **I lost changes.** Use Edit · Restore Last Recovery Point, or reopen the movie: the undo history is saved inside the `.fmo`. After a crash, the next start offers the recovery copy.
+
+**I cannot find my movies in a file manager on Android.** They are in the app's own folder, which Android hides from every other app. Use File, Share Movie File to put a copy where you like. See Where your files are on Android and the iPad.
 
 **Reset everything.** Preferences · General · Reset All Preferences. Movies and the library are kept.
 
