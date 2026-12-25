@@ -369,6 +369,7 @@ export class MovieSettings {
     let keepFrames = false;   // an empty movie only keeps its length in seconds
     if (m && m.tracks.some((t) => t.content.length > 0) && fps !== m.fps) {
       keepFrames = true;   // the reference keeps the frames and the speed changes
+      this.pop.hide();
       const ans = await askFpsChange(m.fps, fps, m.duration);
       if (ans === 'cancel') { this.forceCustom = false; this.patch(true); return; }
       keepFrames = ans === 'keep-frames';
