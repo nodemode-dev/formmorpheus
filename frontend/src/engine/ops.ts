@@ -2,7 +2,8 @@ import type { BlendMode, Content, Highlight, MaskMode, Movie, PlaybackMode, Trac
 import { clampSide, content as makeContent, end, fits, relinkCharacter, sourceFrames, sortContent, track as makeTrack, trackName, uid, contentEnd } from './model';
 import { clampFps } from './time';
 import { tidyGuides } from './guides';
-import { scaleKeyTimes, shiftKeys } from './key-ops';
+import { shiftKeys } from './key-ops';
+import { retimedFields } from './retime-movie';
 import * as retime from './retime';
 
 export class OpError extends Error {}
@@ -400,19 +401,7 @@ export function patchMovie(movie: Movie, patch: MoviePatch): Movie {
     // keepFrames: frames stay put and the movie plays faster or slower (the reference's behaviour)
     const ratio = patch.keepFrames ? 1 : fps / movie.fps;
     next.fps = fps;
-    if (ratio !== 1) {
-      const scale = (c: Content): Content => scaleKeyTimes({
-        ...c,
-        start: Math.round(c.start * ratio),
-        // round the end, not the length, so neighbours that touched still touch and never overlap
-        duration: Math.max(1, Math.round((c.start + c.duration) * ratio) - Math.round(c.start * ratio)),
-        offset: Math.round(c.offset * ratio),
-        tracks: c.tracks.map((t) => ({ ...t, content: t.content.map(scale) })),
-        flip: c.flip.map((t) => ({ ...t, frames: t.frames.map((f) => ({ ...f, hold: Math.max(1, Math.round(f.hold * ratio)) })) })),
-      }, ratio);
-      next.tracks = movie.tracks.map((t) => ({ ...t, content: t.content.map(scale) }));
-      next.duration = Math.max(1, Math.round(movie.duration * ratio));
-    }
+    if (ratio !== 1) Object.assign(next, retimedFields(movie, ratio));
   }
   if (patch.duration !== undefined) next.duration = Math.max(1, Math.round(patch.duration));
   if (patch.background !== undefined) next.background = patch.background;
