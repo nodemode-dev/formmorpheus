@@ -22,7 +22,7 @@ export function stepsFor(o: Pick<ExportOptions, 'from' | 'to' | 'pingpong' | 'fp
 /** The movie frame shown by output frame `i`. */
 export function movieFrameAt(i: number, o: Pick<ExportOptions, 'from' | 'to' | 'pingpong' | 'fps'>, movieFps: number): number {
   const n = o.to - o.from;
-  const j = Math.min(baseSteps(o) - 1, Math.max(0, Math.floor((i * movieFps) / outFps(o, movieFps))));
+  const j = Math.min(baseSteps(o) - 1, Math.max(0, Math.floor((i * movieFps) / outFps(o, movieFps) + 1e-6)));
   return j < n ? o.from + j : o.to - 2 - (j - n);
 }
 
