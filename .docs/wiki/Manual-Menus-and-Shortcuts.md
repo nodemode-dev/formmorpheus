@@ -20,7 +20,7 @@ Movie Settings... (Ctrl+J) · Fit Duration to Content · Play or Pause (Space) �
 - Split at Playhead (Ctrl+B) · Fill Duration (Alt+Ctrl+F) · Push Content One Frame Earlier (Shift+Ctrl+,) · Push Content One Frame Later (Shift+Ctrl+.) · Flip Content Order
 - **Size on Stage**: Fit to Stage and the other sizes, and Default on import
 - **Speed**: Reverse Clip · Freeze Frame at Playhead · Reset Speed and Direction
-- **Keyframe tools**: Reverse Keyframes · Loop Keys to End of Block · Ping-pong Keys to End of Block · Cycle Keys with Offset · Turn Along Motion Path · Thin Keys
+- **Keyframe tools**: Reverse Keyframes · Loop: Repeat · Loop: Additive · Loop: Back and Forth · Loop Options · Write Loop as Keys · Remove Loop · Turn Along Motion Path · Thin Keys
 - Group (Ctrl+G) · Ungroup (Shift+Ctrl+G) · Make Character... · Save to Characters · Use as Mouth Chart... · Character Builder... · Edit in Character Builder... · **Actions** (Apply Action..., Swap Action..., Clear Action, Save Action..., Delete Action..., Export Action..., Import Action...)
 - Add Prop... · **Character View** · **Walk** · Vector Drawing · Draw on Vector Drawing · New Blank Drawing · Copy Drawing to Playhead · **Auto Drawing** (v1.2.0: Auto Drawing Off, on Empty Frames, on Empty and Held Frames) · Convert to Symbol... (F8) · Edit Symbol in Place · Break Apart (Shift+Ctrl+B) · **Symbol Play** (Loop, Play Once, Single Frame) · frame labels · Delete Unused Symbols
 

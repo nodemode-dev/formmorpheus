@@ -32,7 +32,11 @@ Pick a block, press Ctrl+3, set the Playhead and change the block: a key is writ
 - **Easing** of the span that leaves a key: Linear, Ease in, Ease out, Ease in and out, Hold.
 - A value typed in Properties on a block without keys starts its Move keys at the Playhead, as a drag does (v0.87.0).
 - **Warp**, **Distort** and **Bones** are effects: on the Action menu in Keyframe mode under Filter (the Deform group), in **Add Effect**, and in the Build panel's **Layer FX**; each drag writes a key. Since v0.96.0 their cards open from every Timeline view (in Channels, Graph and Schematic on the tab strip), a strong bend no longer leaves white lines along the mesh, and the Bones card has a **Bone color** for the skeleton on the Stage (**Accent** goes back to the theme's). Since v0.97.0 the Warp and Distort cards have **Mesh lines**: a grid in a colour you pick, 16, 32 or 64 cells across, drawn on the picture before the bend so it follows it, in exports too.
-- Content, **Keyframe tools**: Reverse Keyframes, Loop Keys to End of Block, Ping-pong Keys to End of Block, Cycle Keys with Offset, Turn Along Motion Path and Thin Keys.
+- **Loops** (v1.3.0): right-click a key, **Loop**. The keys before it play again until the next key or the end of the block, and follow when you change them.
+  - **Loop: Repeat** starts over each time, **Loop: Additive** starts each pass where the last one ended (a step becomes a walk), **Loop: Back and Forth** plays backward and forward.
+  - **Loop Options** sets the start: the first key, a number of frames before the key (relative) or a fixed frame (absolute). Several picked keys of a lane are the part that repeats. In the Graph, drag the tip of the loop's arrow.
+  - **Write Loop as Keys** turns the passes into keys; **Remove Loop** ends it.
+- Content, **Keyframe tools**: Reverse Keyframes, the loop commands, Turn Along Motion Path and Thin Keys.
 
 ## Perform
 

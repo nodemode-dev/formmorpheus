@@ -25,6 +25,12 @@ Two parts of the library draw no vectors and can be used by any app of the suite
 
 The line, the erasing and the snap place shown while drawing, and Freehand selection, are the library's: `tools/live-stroke.ts`, `tools/snap-ends.ts`, `tools/loop.ts` and `extras/erase/live.ts`. FormMorpheus adds Auto Drawing. Before a press reaches the library, `ui/vec-studio/studio.ts` asks the tool's `continues(ctx, p)` whether the press goes on with work that is there, and adds a drawing only when it does not. A new tool that can go on with something needs that method.
 
+## Brushes, shapes and loops (0.6.0)
+
+- The Brushes and Brush Libraries panels, New Brush, Brush Options and New Style are the kit's. FormMorpheus gives `BrushLibraryMenu` a reader and writer for brush files (`io/vec-brush-file.ts`, a FormPath project with brushes only).
+- `extras/fill/shapes.ts` tells which line and fill make one shape, from where they lie. The Selection tool picks both; nothing is grouped.
+- `motion/keys` plays loops: a key's `loop` repeats the keys before it. `engine/key-loops.ts` sets, checks and writes them out, and code that reads keys of its own (the motion path, point keys) asks `loopAt`.
+
 ## How it installs
 
 `npm run dev`, `npm run build`, `npm test` and `npm run typecheck` run `setup/formvector.py` first, so `./formmorpheus`, `setup/build_frontend`, `setup/build_android`, `setup/ios`, `./build_app` and a fresh clone need nothing extra. CI also runs it as a step in the frontend, window and tests jobs, before `npm ci`.
