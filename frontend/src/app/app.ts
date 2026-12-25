@@ -254,7 +254,7 @@ export function startApp(): void {
   const trackMenu = new TrackMenu(engine);
   trackMenu.onRecord = () => { aiVoice.close(); subtitlesPanel.close(); voicePanel.show(); };
   const stageOptions = new StageOptions(engine);
-  const movieSettings = new MovieSettings(engine, stageOptions.picker, () => stage?.snapshot(360) ?? Promise.resolve(null));
+  const movieSettings = new MovieSettings(engine, stageOptions.picker, (to) => renameOpen(to), () => stage?.snapshot(360) ?? Promise.resolve(null));
   const stageAt = (): { x: number; y: number } => { const r = q(root, '.fm-stage').getBoundingClientRect(); return { x: r.right - 360, y: r.top + 24 }; };
   const stageMenu = new PopupMenu(commands, null, true);
   let lastContext: { x: number; y: number } | null = null;
@@ -530,6 +530,22 @@ export function startApp(): void {
     if (asCopy) return saveCopy();
     writeChain = writeChain.then(() => writeOnce(opts), () => writeOnce(opts));
     return writeChain;
+  }
+
+  /** Renames the open movie's file in turn with the saves, so none of them writes the old name again. */
+  function renameOpen(to: string): Promise<void> {
+    const id = engine.movie?.id, was = engine.libraryName;
+    const renamed = writeChain.catch(() => false).then(async () => {
+      const same = engine.movie?.id === id;
+      const from = same ? engine.libraryName : was;
+      if (!from) return;
+      const item = await api.renameMovie(from, to);
+      if (!same || engine.movie?.id !== id) return;
+      engine.libraryName = item.name;
+      engine.nameMovie(item.name);
+    });
+    writeChain = renamed.then(() => true, () => false);
+    return renamed;
   }
 
   async function writeOnce(opts: SaveOpts): Promise<boolean> {
@@ -1139,7 +1155,7 @@ export function startApp(): void {
   enhanceAllSelects();
 
   const docTitle = q(root, '.cv-tb-doc');
-  new TitleName(docTitle, engine);
+  new TitleName(docTitle, engine, renameOpen);
   let windowTitle = '';
   const syncTitle = (): void => {
     const m = engine.movie;

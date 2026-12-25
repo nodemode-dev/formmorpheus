@@ -296,10 +296,23 @@ export function startAgentBridge(d: BridgeDeps): void {
     await answer(item.id, result);
   };
 
+  // the engine refuses an agent's rename or delete of the movie that is open here
+  let told: string | null = null;
+  const tellOpen = (): void => {
+    const movie = d.engine.libraryName ?? '';
+    if (movie === told) return;
+    told = movie;
+    void fetch('/api/mcp/bridge/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ movie }) }).catch(() => { told = null; });
+  };
+  d.engine.on('projects', tellOpen);
+  d.engine.on('movie', tellOpen);
+
   const loop = async (): Promise<void> => {
     for (;;) {
       try {
+        tellOpen();
         const r = await fetch('/api/mcp/bridge/next');
+        if (!r.ok) told = null;
         if (r.status === 200) void take((await r.json()) as Item);
         else if (r.status !== 204) await wait(RETRY_MS);
       } catch {
