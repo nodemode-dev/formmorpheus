@@ -4,6 +4,7 @@ import { clampFps } from './time';
 import { tidyGuides } from './guides';
 import { shiftKeys } from './key-ops';
 import { retimedFields } from './retime-movie';
+import { carryGroup, ungroupLoses } from './ungroup-carry';
 import * as retime from './retime';
 
 export class OpError extends Error {}
@@ -316,7 +317,7 @@ export function groupContent(movie: Movie, ids: string[]): { movie: Movie; group
   return { movie: placed.movie, group: group.id };
 }
 
-export function ungroupContent(movie: Movie, id: string): { movie: Movie; ids: string[] } {
+export function ungroupContent(movie: Movie, id: string): { movie: Movie; ids: string[]; lost: boolean } {
   const t = findTrackOf(movie, id);
   const ti = movie.tracks.indexOf(t);
   const g = t.content.find((c) => c.id === id) as Content;
@@ -326,6 +327,7 @@ export function ungroupContent(movie: Movie, id: string): { movie: Movie; ids: s
   // only a group that plays straight shows a plain window of its blocks that they can be cut to
   const straight = !retime.isRetimed(g) && g.speed !== 0 && !g.symbol;
   const lo = g.start, hi = g.start + g.duration;
+  const members = new Set(g.tracks.flatMap((x) => x.content.map((c) => c.id)));
   g.tracks.forEach((inner, i) => {
     const placedTrack = addTrack(m, ti + i, inner.name);
     m = placedTrack.movie;
@@ -334,7 +336,7 @@ export function ungroupContent(movie: Movie, id: string): { movie: Movie; ids: s
       // a block that would lie wholly before the movie has no place on the Timeline
       if (stop <= 0) continue;
       const unseen = straight && (stop <= lo || at >= hi);
-      const item: Content = { ...c, start: at, ...(unseen ? { hidden: true as const } : {}) };
+      const item = carryGroup(movie, g, { ...c, start: at, ...(unseen ? { hidden: true as const } : {}) }, members);
       m = replaceTrack(m, placedTrack.track.id, (tr) => ({ ...tr, content: sortContent([...tr.content, item]) }));
       const from = straight && !unseen ? lo : 0;
       if (at < from) m = trimContent(m, item.id, 'start', from - at);
@@ -344,7 +346,7 @@ export function ungroupContent(movie: Movie, id: string): { movie: Movie; ids: s
   });
   const hostEmpty = (m.tracks.find((tr) => tr.id === t.id)?.content.length ?? 1) === 0;
   if (hostEmpty) m = withTracks(m, m.tracks.filter((tr) => tr.id !== t.id));
-  return { movie: m, ids };
+  return { movie: m, ids, lost: ungroupLoses(g) };
 }
 
 export interface ContentPatch {

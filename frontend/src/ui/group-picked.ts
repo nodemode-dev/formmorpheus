@@ -62,12 +62,14 @@ export function ungroupTarget(engine: Engine): Content | null {
 export function ungroupPicked(engine: Engine): void {
   const g = ungroupTarget(engine);
   if (!g) return;
-  engine.run('Ungroup', (m) => {
+  let lost = false;
+  const done = engine.run('Ungroup', (m) => {
     let ids: string[] = [];
     const inside = !m.tracks.some((t) => t.content.some((c) => c.id === g.id));
-    const movie = groupInner.withinOwner(m, g.id, (mv) => { const r = ops.ungroupContent(mv, g.id); ids = r.ids; return r.movie; });
+    const movie = groupInner.withinOwner(m, g.id, (mv) => { const r = ops.ungroupContent(mv, g.id); ids = r.ids; lost = r.lost; return r.movie; });
     // inside a group one part is picked at a time
     return { movie, select: inside ? ids.slice(0, 1) : ids };
   });
+  if (done && lost) engine.notice('Some of the group\'s own settings, keys or effects did not carry over to its blocks. Undo brings the group back.');
   layerPick.clear();
 }
