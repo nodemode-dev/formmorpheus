@@ -1,13 +1,33 @@
 import { el, q, setClass, setText } from './dom';
 import { icon } from './icons';
 import './icons-morph';
-import { barFloor, menuCap } from './menu';
+import { barFloor, besideX, isRtl, menuCap, opensSub, ownPresses } from './menu';
 import { onKeyboard } from './typing';
 
 const MARGIN = 8;
 const GAP = 6;
 
 const root = (): HTMLElement => document.getElementById('overlay-root') ?? document.body;
+
+const MORE = '<div class="cv-menu-more" aria-hidden="true"><svg viewBox="0 0 12 8"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>';
+
+/** The rows and tiles a key can reach in a card, in order. */
+const rowsIn = (panel: HTMLElement): HTMLElement[] => Array.from(panel.querySelectorAll<HTMLElement>('.fm-cm-tile, .fm-pop-row')).filter((n) => n instanceof HTMLButtonElement && !n.disabled && !n.classList.contains('is-disabled') && n.getClientRects().length > 0);
+
+const hinted = new WeakMap<HTMLElement, HTMLElement>();
+/** A card that scrolls as a whole (a submenu): the pill stays at its bottom edge while rows remain below. */
+function moreBelow(panel: HTMLElement): void {
+  const left = (): number => panel.scrollHeight - panel.clientHeight - panel.scrollTop;
+  let pill = hinted.get(panel);
+  if (!pill) {
+    if (left() <= 1 || !/auto|scroll/.test(getComputedStyle(panel).overflowY)) return;
+    pill = el<HTMLElement>(MORE);
+    hinted.set(panel, pill);
+    panel.addEventListener('scroll', () => setClass(panel, 'has-more', left() > 1), { passive: true });
+  }
+  if (panel.lastElementChild !== pill) panel.appendChild(pill);
+  setClass(panel, 'has-more', left() > 1);
+}
 
 export class Popover {
   readonly el: HTMLElement;
@@ -35,7 +55,7 @@ export class Popover {
     this.hide();
   };
   private readonly key = (e: KeyboardEvent): void => {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape') { if (this.arrows(e)) { e.preventDefault(); e.stopPropagation(); } return; }
     // Escape in an open dropdown list (dropdown.ts) closes only the list
     if (document.querySelector('.cv-dd-pop:not([hidden])')) return;
     e.preventDefault();
@@ -52,7 +72,7 @@ export class Popover {
     this.body = this.el;
     if (list) {
       this.list = el<HTMLElement>('<div class="cv-menu-list" role="none"></div>');
-      this.el.append(this.list, el<HTMLElement>('<div class="cv-menu-more" aria-hidden="true"><svg viewBox="0 0 12 8"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>'));
+      this.el.append(this.list, el<HTMLElement>(MORE));
       this.body = this.list;
       this.list.addEventListener('scroll', () => this.showMore(), { passive: true });
     }
@@ -60,6 +80,13 @@ export class Popover {
       if (!this.open) return;
       if (!this.anchor) this.el.style.maxHeight = `${menuCap(this.floor)}px`;
       this.place(...this.want);
+    });
+    // a phone turned while a right-click card shows: it stays in the window, and its submenus beside their rows
+    window.addEventListener('resize', () => {
+      if (!this.open || this.anchor) return;
+      this.el.style.maxHeight = `${menuCap(this.floor)}px`;
+      this.place(...this.want);
+      for (const [p, r] of Array.from(this.subs).filter(([s]) => !s.hidden)) this.openSub(r, p);
     });
     this.el.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
     this.el.addEventListener('pointerover', (e) => {
@@ -87,6 +114,7 @@ export class Popover {
     if (this.list) this.list.scrollTop = 0;
     this.place(x, y);
     this.showMore(true);
+    if (!this.list) moreBelow(this.el);
   }
 
   /** A list card: the fade and pill show while rows remain below; `instant` (on opening) sets the state with no fade. */
@@ -128,9 +156,10 @@ export class Popover {
 
   attachSub(row: HTMLElement, panel: HTMLElement, onOpen?: () => void): void {
     row.setAttribute('data-sub', '');
-    const show = (): void => { onOpen?.(); this.openSub(row, panel); };
-    row.addEventListener('pointerenter', show);
-    row.addEventListener('click', show);
+    opensSub(row, () => { onOpen?.(); this.openSub(row, panel); });
+    ownPresses(panel);
+    // as in the card itself: a key pressed in it is not a shortcut of the app
+    panel.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
   }
 
   openSub(row: HTMLElement, panel: HTMLElement): void {
@@ -152,18 +181,48 @@ export class Popover {
     const floor = Math.max(MARGIN, this.floor);
     panel.style.maxHeight = this.floor > MARGIN ? `${menuCap(floor)}px` : '';
     const r = row.getBoundingClientRect(), bw = panel.offsetWidth, bh = panel.offsetHeight;
-    const right = r.right + 2, left = r.left - bw - 2;
-    const toRight = right + bw + MARGIN <= window.innerWidth;
-    const x = toRight ? right : Math.max(MARGIN, left);
+    const { x, toRight } = besideX(r.right + 2, r.left - bw - 2, bw, MARGIN);
     const y = Math.max(floor, Math.min(r.top - 6, window.innerHeight - bh - MARGIN));
     panel.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     // the submenu grows from the row it opened beside
     panel.style.setProperty('--fm-ox', toRight ? '0px' : `${bw}px`);
     panel.style.setProperty('--fm-oy', `${Math.round(Math.max(0, Math.min(bh, r.top + r.height / 2 - y)))}px`);
+    moreBelow(panel);
   }
 
-  closeSubs(): void {
-    for (const [p, r] of this.subs) { p.hidden = true; setClass(r, 'is-open', false); }
+  /** `within`: only the submenus opened from a row inside it. */
+  closeSubs(within?: HTMLElement): void {
+    for (const [p, r] of this.subs) if (!within || within.contains(r)) { p.hidden = true; setClass(r, 'is-open', false); }
+  }
+
+  /** The arrow keys of a card opened by a right-click: down and up go into it, the sideways ones in and out of its submenus. */
+  private arrows(e: KeyboardEvent): boolean {
+    const t = e.target;
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !(t instanceof Element) || t.closest('input, select, textarea, [contenteditable="true"]')) return false;
+    const inside = this.el.contains(t), sub = Array.from(this.subs).find(([p]) => !p.hidden && p.contains(t));
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (inside || sub || this.anchor || this.keep) return false;
+      const rows = rowsIn(this.el);
+      if (!rows.length) return false;
+      rows[e.key === 'ArrowDown' ? 0 : rows.length - 1]?.focus();
+      return true;
+    }
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' || !inside && !sub) return false;
+    if ((e.key === 'ArrowRight') !== isRtl()) {
+      const row = t.closest<HTMLElement>('.fm-pop-row[data-sub]');
+      if (!row) return false;
+      row.click();
+      const panel = Array.from(this.subs).find(([, r]) => r === row)?.[0];
+      if (panel) rowsIn(panel)[0]?.focus();
+      return true;
+    }
+    if (!sub) return false;
+    const [panel, row] = sub;
+    this.closeSubs(panel);
+    panel.hidden = true;
+    setClass(row, 'is-open', false);
+    row.focus();
+    return true;
   }
 
   private closeT = 0;

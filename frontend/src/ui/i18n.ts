@@ -162,6 +162,8 @@ const capAgain = (text: string, at: Node | null): string | undefined => (element
 function tpAt(text: string, at: Node | null): string {
   const cap = capAgain(text, at);
   if (cap !== undefined) return cap;
+  // the H key beside a menu row is not the H of width and height, and the Delete key is not the verb
+  if (/^(?:.|Delete|Home|End)$/u.test(text) && elementOf(at)?.closest('kbd, .cv-menu-keys')) return text;
   if (kitText && current !== 'en') {
     if (elementOf(at)?.closest('.cv-kit')) { const kit = kitText(text); if (kit !== text) return kit; }
   }

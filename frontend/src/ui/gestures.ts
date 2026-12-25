@@ -254,6 +254,8 @@ export class GestureHub {
       this.region = this.regionOf(target);
       this.first = { id: e.pointerId, target };
       this.repeated = false;
+      // a new press: the click that ends an earlier long press is over, and this one's own click counts
+      this.swallowClickUntil = 0;
       this.armHold(e, target);
       return;
     }

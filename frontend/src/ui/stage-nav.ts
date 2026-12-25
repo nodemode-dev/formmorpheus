@@ -11,6 +11,7 @@ import type { View } from '../engine/render';
 import type { Movie } from '../engine/types';
 import { MAX_SCALE, MIN_SCALE, rotPt, snapRotation, wrapAngle } from '../paint/viewmath';
 import { anyDialogOpen } from './dialogs';
+import { menuTakes } from './menu';
 import { el, q, setClass, setHidden, setText, setValue } from './dom';
 import { gesturePrefsNow, gestureRegion } from './gestures';
 import { t } from './i18n';
@@ -454,7 +455,7 @@ export class StageNav {
     if (e.code !== 'Space' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (this.spaceDown) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     const target = e.target instanceof Element ? e.target : null;
-    if (anyDialogOpen() || !this.engine.movie || !this.hovered() || target?.closest('input:not([type="checkbox"]):not([type="range"]), textarea, select, [contenteditable="true"]')) return;
+    if (anyDialogOpen() || menuTakes(e) || !this.engine.movie || !this.hovered() || target?.closest('input:not([type="checkbox"]):not([type="range"]), textarea, select, [contenteditable="true"]')) return;
     // Space held over the Stage is the hand, armed at once (G18: a button left focused by the last click must not block it);
     // keyup decides: a tap with no drag still plays
     e.preventDefault();
