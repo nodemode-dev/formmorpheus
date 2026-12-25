@@ -188,6 +188,31 @@ export function drawnAt(m: Movie, c: Content, frame: number, view: { scale: numb
   return vectorPaints(c, frame - c.start, u, v, scale > 0 ? HIT_SLOP_PX / scale : 0);
 }
 
+/**
+ * Whether all that `c` draws lies where `holds` is true (a selection loop, in Stage pixels): Shapes and Vector drawings by what
+ * they paint, sampled over their box, so the empty corners of a round shape's box do not count; any other kind by its box.
+ */
+export function drawnInside(m: Movie, c: Content, frame: number, view: { scale: number; ox: number; oy: number }, holds: (x: number, y: number) => boolean): boolean {
+  const ls: Array<{ c: Content; box: Rect }> = [];
+  leaves(m, c, frame, ls);
+  let some = false;
+  for (const l of ls) {
+    const s = mul(viewMat(view), worldMatrix(m, l.c, frame)), [x0, y0, x1, y1] = l.box;
+    if ([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].every(([u, v]) => holds(...apply(s, u, v)))) { some = true; continue; }
+    if (l.c.kind !== 'shape' && l.c.kind !== 'vector') return false;
+    const nx = Math.min(48, Math.max(4, Math.ceil((Math.hypot(s[0], s[1]) * (x1 - x0)) / 4))), ny = Math.min(48, Math.max(4, Math.ceil((Math.hypot(s[2], s[3]) * (y1 - y0)) / 4)));
+    const slop = Math.max((Math.hypot(s[0], s[1]) * (x1 - x0)) / nx, (Math.hypot(s[2], s[3]) * (y1 - y0)) / ny) / 2;
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) {
+      const [x, y] = apply(s, x0 + ((x1 - x0) * i) / nx, y0 + ((y1 - y0) * j) / ny), held = holds(x, y);
+      if (held && some) continue;
+      if (!paints(m, l, frame, s, x, y, slop)) continue;
+      if (!held) return false;
+      some = true;
+    }
+  }
+  return some;
+}
+
 /** A group part's box in its own picture space, round what it draws now ({w, h} and the centre's offset from the movie centre). */
 export function partBox(m: Movie, part: Content, frame: number): { w: number; h: number; cx: number; cy: number } | null {
   if (part.kind !== 'group') return null;

@@ -18,7 +18,7 @@ import { drawingToFormvis, frameToFormvis, movieToFormvfx } from '../io/round-tr
 import { characterToSvg } from '../io/svg-export';
 import { canLinkPaths, sourceApi, trustSource } from '../io/source-api';
 import { setSourceLink } from '../engine/source-merge';
-import { pickDestination, saveFileTo } from '../ui/export-where';
+import { pickDestination, saveFileTo, saveSaid } from '../ui/export-where';
 import { AudioEngine } from '../media/audio';
 import { ensureTextFont, evictFonts, fontCatalog, loadTextFonts, registerFont, registerFonts, subtitleFace } from '../media/fonts';
 import { loadLibrary } from '../io/fonts-library';
@@ -88,6 +88,7 @@ import { installNumberFields } from '../ui/number-fields';
 import { applyShellPrefs, loadPrefs, updatePrefs, type Prefs } from '../ui/prefs';
 import { SettingsDialog } from '../ui/settings-dialog';
 import { besidePaint, PaintView } from '../ui/paint-view';
+import { freehandSelect } from '../ui/stage-loop';
 import { StageView } from '../ui/stage-view';
 import { stageHovered } from '../ui/stage-nav';
 import { StageOptions } from '../ui/stage-options';
@@ -279,7 +280,7 @@ export function startApp(): void {
     walker = hit && was && was !== hit ? was : null;
     if (hit) { if (!engine.selection.content.includes(hit)) engine.select([hit]); contentMenu.open(x, y); return; }
     if (held && !selectedCharacter(engine) && engine.movie && findContent(engine.movie, held)) engine.select([held]);
-    stageMenu.setItems(['character.walk-here', '-', 'stage-options', 'stage-background', '-', 'stage-fit', 'stage-zoom-100', '-', 'stage-timecode', 'stage-fullscreen']); stageMenu.openAt(x, y); };
+    stageMenu.setItems(['character.walk-here', '-', 'freehand-select', '-', 'stage-options', 'stage-background', '-', 'stage-fit', 'stage-zoom-100', '-', 'stage-timecode', 'stage-fullscreen']); stageMenu.openAt(x, y); };
   const newMovie = new NewMovieDialog(engine);
   // like New: the movie opens unnamed and the library adopts it under a free "Untitled Movie" name
   const starterScenes = new StarterSceneDialog(async (entry) => {
@@ -632,7 +633,7 @@ export function startApp(): void {
     if (!m) return;
     const poster = stage ? await stage.snapshot(480) : null;
     const blob = await packMovie(m, engine.history.past, engine.history.recovery, engine.assets, poster, withHistory);
-    await platform.files.download(blob, `${m.name}.fmo`);
+    await saveSaid(blob, `${m.name}.fmo`);
   }
 
   // the interval is only a safety net now: steps already write the movie (see scheduleSave)
@@ -819,6 +820,10 @@ export function startApp(): void {
     { id: 'group', label: 'Group', keys: ['Mod+G'], enabled: sel, run: () => groupPicked(engine) },
     { id: 'ungroup', label: 'Ungroup', keys: ['Shift+Mod+G'], enabled: () => !!ungroupTarget(engine) && document.querySelector('[data-act="multi"]')?.getAttribute('aria-pressed') !== 'true', run: () => ungroupPicked(engine) },
     { id: 'select-all', label: 'Select All', keys: ['Mod+A'], enabled: has, run: () => { const m = engine.movie; if (m) engine.select(m.tracks.flatMap((tr) => tr.content.map((c) => c.id))); } },
+    { id: 'freehand-select', label: 'Freehand Selection', enabled: has, group: 'Edit', description: 'A drag from an empty part of the Stage draws a loop and selects the objects inside it. Shift adds to the selection.', checked: () => freehandSelect.on, run: () => {
+      freehandSelect.set(!freehandSelect.on);
+      if (freehandSelect.on) toast(t('Freehand Selection is on: drag a loop round objects, starting from an empty part of the Stage.'));
+    } },
     { id: 'deselect', label: 'Deselect', keys: ['Escape'], enabled: sel, run: () => { if (groupCtx.picked) engine.pick(null); else engine.select([]); } },
     { id: 'add-drawing', label: 'Drawing', icon: 'drawing', enabled: has, run: () => afterCreate(engine.insert('drawing')) },
     { id: 'add-flipbook', label: 'Flipbook', icon: 'flipbook', enabled: has, run: () => afterCreate(engine.insert('flipbook')) },
@@ -893,7 +898,7 @@ export function startApp(): void {
   document.addEventListener('fm:open-settings', (e) => settings.show(String((e as CustomEvent<{ section?: string }>).detail?.section ?? '') || undefined));
   document.addEventListener('fm:command', (e) => { const id = (e as CustomEvent<string>).detail; if (typeof id === 'string') commands.run(id); });
   const mid = (): { x: number; y: number } => { const r = q(root, '.fm-stage-wrap').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
-  const actions = actionCommands({ engine, picker: new ActionPicker(), note: (text) => status.note(text), anchor: mid, download: (blob, name) => platform.files.download(blob, name), pickFile: (accept) => pickFor(accept) });
+  const actions = actionCommands({ engine, picker: new ActionPicker(), note: (text) => status.note(text), anchor: mid, download: saveSaid, pickFile: (accept) => pickFor(accept) });
   commands.add(
     ...add,
     ...actions.commands,
@@ -1022,7 +1027,7 @@ export function startApp(): void {
   setupHelpCenter({ commands, engine, askToKeep, closeHome: () => home.hide() });
   menus.push(
     { label: 'File', items: () => ['new', 'new-from-scene', 'new-flipbook', 'open', 'open-file', ...(prefs.recent.length ? [{ label: 'Open Recent', items: prefs.recent.slice(0, 10).map((r) => `recent:${r}`) }] : []), '-', 'save', 'save-as', '-', 'export', 'export-fmo', 'export-fmo-history', { label: 'Round Trips', items: ['export-fvd', 'export-fvfx', 'export-char-svg', '-', 'import-fvd', 'import-fvfx'] }, '-', 'import-media', 'import-toonz', '-', 'close'] },
-    { label: 'Edit', items: ['undo', 'redo', '-', 'cut', 'copy', 'paste', 'duplicate', 'duplicate-after', 'delete', '-', 'select-all', 'deselect', '-', 'recovery', 'recovery-points', 'recover-lost', '-', 'shortcuts', ...(platform.features.penLink ? ['pen-link'] : []), 'settings'] },
+    { label: 'Edit', items: ['undo', 'redo', '-', 'cut', 'copy', 'paste', 'duplicate', 'duplicate-after', 'delete', '-', 'select-all', 'deselect', 'freehand-select', '-', 'recovery', 'recovery-points', 'recover-lost', '-', 'shortcuts', ...(platform.features.penLink ? ['pen-link'] : []), 'settings'] },
     { label: 'Movie', items: ['movie-settings', 'fit-to-content', '-', 'play', 'prev-frame', 'next-frame', 'go-start', 'go-end', '-', 'loop-in', 'loop-out', 'loop-clear'] },
     { label: 'Content', items: [{ label: 'Add', items: ['add-drawing', 'add-flipbook', FLIP_FPS_MENU, 'add-text', ...SHAPE_CREATE_ITEMS, 'add-track', 'add-starter-scene', '-', 'import-photo', 'import-video', 'import-audio', 'import-file', '-', 'record-audio', 'ai-voice', 'subtitles'] }, '-', 'split', 'fill-duration', 'push-content-left', 'push-content-right', 'flip-order', '-', { label: 'Size on Stage', items: ['size-fit', 'size-fill', 'size-original', '-', { label: 'Default on import', items: ['import-size-fit', 'import-size-fill', 'import-size-original'] }] }, { label: 'Speed', items: ['reverse-clip', 'freeze-frame', 'speed-reset'] }, { label: 'Keyframe tools', items: ['key-reverse', '-', 'keys-loop', 'keys-pingpong', 'keys-cycle', '-', 'keys-orient', 'keys-thin'] }, '-', 'group', 'ungroup', 'character.make', 'character.save', 'character.mouth', 'character.builder', 'character.builder-edit', { label: 'Actions', items: ACTION_MENU_ITEMS }] },
     { label: 'View', items: ['home', '-', 'mode-compose', 'mode-perform', 'mode-keyframe', '-', 'multi-select', 'timeline-in', 'timeline-out', 'timeline-in-h', 'timeline-out-h', 'timeline-in-v', 'timeline-out-v', 'timeline-fit', 'timeline-zoom-selection', 'timeline-zoom-loop', 'timeline-headers', 'timeline-collapse', 'timeline-expand', 'track-lock', 'timeline-snap', 'snap-seconds', 'timeline-ruler-drag', 'preview-sounds', 'marker-add', 'marker-prev', 'marker-next', 'beat-markers', 'marker-clear', '-', 'stage-options', { label: 'Stage', items: ['stage-zoom-in', 'stage-zoom-out', 'stage-fit', 'stage-zoom-100', '-', 'stage-rotate-left', 'stage-rotate-right', 'stage-rotate-reset', '-', 'stage-background', 'stage-timecode'] }, 'stage-fullscreen', SCALE_MENU, '-', 'search', ...(platform.kind === 'ipad' ? [] : ['-', 'chrome-hide-menu', 'chrome-hide-status', ...(onLinuxDesktop() ? ['desktop-titlebar'] : [])])] },
@@ -1262,7 +1267,7 @@ export function startApp(): void {
 
   status.setEngine('Engine: checking');
   const probe = (): void => {
-    void capabilities().then((c) => status.setEngine(c ? `${t('Engine')} ${c.version}${c.desktop ? ` · ${t('desktop')}` : ''}` : 'Engine offline', c ? c.libraryDir : t('The engine service saves and opens movies in the library. Start it with ./formmorpheus.')));
+    void capabilities().then((c) => status.setEngine(c ? `${t('Engine')} ${c.version}${c.desktop ? ` · ${t('desktop')}` : ''}` : 'Engine offline', c ? (onAndroid() ? '' : c.libraryDir) : t('The engine service saves and opens movies in the library. Start it with ./formmorpheus.')));
   };
   probe();
   onServiceChange(() => probe());

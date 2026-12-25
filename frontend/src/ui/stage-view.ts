@@ -23,6 +23,7 @@ import { PathView } from './path-view';
 import { hugBox, inkIndex, mapPt, screenMat, stageMovie, unmapPt } from './stage-world';
 import { CameraOverlay, cameraMode } from './camera-view';
 import { FxStageTools } from './fx-stage-tools';
+import { fingerAt, stageFinger } from './stage-finger';
 import { findContent, type Mat } from '../engine/transform';
 import { splitAround } from '../engine/split-around';
 import * as tops from '../engine/transform-ops';
@@ -52,7 +53,9 @@ import { CameraPanel } from './camera-panel';
 import { Surround } from './stage-surround';
 import { groupCtx } from '../engine/group-ctx';
 import { ownerGroup, updateAny } from '../engine/group-inner-ops';
-import { drawnAt, partAt, partBox, pickedPart, stageFind, stageTargets } from './inner-pick';
+import { drawnAt, drawnInside, partAt, partBox, pickedPart, stageFind, stageTargets } from './inner-pick';
+import { freehandSelect, loopHolds, StageLoop } from './stage-loop';
+import { inPoly, type Pt } from './timeline-extras';
 
 /** The text block's centre as an offset from the movie centre (it sits off-centre for left or right aligned text). */
 function textCentre(s: TextStyle, m: Movie): { x: number; y: number } {
@@ -138,6 +141,7 @@ export class StageView {
   private readonly surround: Surround;
   /** The union box of a multi-selection (Compose). */
   private readonly multi: MultiBox;
+  private readonly loop = new StageLoop(this.space);
   private readonly camera: CameraOverlay;
   /** Grid, thirds, safe areas, guide lines and rulers (ui/stage-guides.ts). */
   private readonly guides: StageGuides;
@@ -240,6 +244,7 @@ export class StageView {
     new CameraPanel(this.root, engine);
     this.guides = new StageGuides(this.space, this.root, engine, { local: (e) => this.nav.local(e), turned: () => this.nav.spaceBox().deg !== 0 });
     this.fxTools = new FxStageTools(this.root, this.space, engine, renderer, this.nav);
+    stageFinger(this.root, this.space);
     cameraMode.onChange(() => this.schedule());
     warpMode.onChange(() => this.schedule());
     this.textStage = new TextStage(this.space, engine, {
@@ -718,7 +723,7 @@ export class StageView {
     const m = this.engine.movie;
     const v = this.view;
     // one gesture at a time: a second finger or pen must not orphan the first grab (or its Perform take)
-    if (!m || !v || e.button !== 0 || this.grab || this.nav.preview) return;
+    if (!m || !v || e.button !== 0 || this.grab || this.loop.held || this.nav.preview) return;
     const [x, y] = this.local(e);
     const target = e.target as Element;
     // content on a locked track is not grabbed, moved or keyed from the Stage in any mode
@@ -737,6 +742,8 @@ export class StageView {
     }
     if (sel.length === 1 && target.classList.contains('fm-box-s') && TextStage.wrapSide(sel[0], Number((target as SVGElement).dataset.s), this.keyed())) {
       this.textStage.beginWrap(e, sel[0].id, Number((target as SVGElement).dataset.s), target);
+      const beside = this.besideHandle(m);
+      if (beside) target.addEventListener('pointerup', (u) => { if (Math.hypot((u as PointerEvent).clientX - e.clientX, (u as PointerEvent).clientY - e.clientY) < 4) queueMicrotask(() => this.engine.select([beside])); }, { once: true });
       e.preventDefault();
       return;
     }
@@ -768,6 +775,16 @@ export class StageView {
       // a press on the selected content's box drags it, even where another content lies over it; a click there with no drag picks the one on top (see up)
       const held = e.shiftKey ? null : this.onSelected(m, sel, x, y);
       const hitId = held ?? top;
+      // Freehand Selection: a drag that starts on nothing, or on a locked track (which would not move), draws a loop
+      if (freehandSelect.on && (!hitId || this.find(m, hitId)?.locked) && !(this.engine.mode === 'perform' && sel.length === 1)) {
+        const was = this.engine.selection.content;
+        this.loop.begin(e.pointerId, [x, y], e.shiftKey ? was.slice() : [], hitId ? (e.shiftKey ? [...new Set([...was, hitId])] : [hitId]) : e.shiftKey ? null : []);
+        if (hitId || e.shiftKey || sel.length !== 1) {
+          (e.currentTarget as Element).setPointerCapture(e.pointerId);
+          e.preventDefault();
+          return;
+        }
+      }
       this.clickTo = held && top && top !== held && this.engine.mode !== 'perform' ? { id: top, x: e.clientX, y: e.clientY } : null;
       if (hitId && !this.engine.selection.content.includes(hitId)) this.engine.select(e.shiftKey ? [...this.engine.selection.content, hitId] : [hitId]);
       // inside a group, a press on it away from every part leaves the part for the whole group
@@ -790,11 +807,21 @@ export class StageView {
       if (!ids.length) return;
       this.grab = this.moveGrab(m, v, ids, x, y, tag);
     }
+    if (this.grab.kind !== 'move') {
+      const beside = this.besideHandle(m);
+      this.clickTo = beside ? { id: beside, x: e.clientX, y: e.clientY } : null;
+    }
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     this.grabPointer = e.pointerId;
     this.slop = e.pointerType === 'touch' ? [e.clientX, e.clientY] : null;
     e.preventDefault();
     this.beginRec(e);
+  }
+
+  /** Another content under a finger that landed beside a handle: a drag takes the handle, a still tap selects that content. */
+  private besideHandle(m: Movie): string | null {
+    const id = fingerAt.point && this.engine.mode !== 'perform' ? this.pick(m, ...this.nav.local(fingerAt.point)) : null;
+    return id && !this.engine.selection.content.includes(id) ? id : null;
   }
 
   /** A press on empty Stage with one content selected, waiting to become a hold-outside move. */
@@ -817,6 +844,7 @@ export class StageView {
   private beginOutside(id: string, tag: string): void {
     const p = this.pend, m = this.engine.movie, v = this.view;
     this.pend = null;
+    this.loop.cancel();
     if (!p || !m || !v || this.grab || !this.find(m, id)) return;
     this.grabPointer = p.pointer;
     this.slop = null;
@@ -1028,6 +1056,10 @@ export class StageView {
 
   private move(e: PointerEvent): void {
     const g = this.grab, m = this.engine.movie, v = this.view;
+    if (this.loop.holds(e.pointerId)) {
+      if (this.loop.move(...this.local(e)) && this.pend) { window.clearTimeout(this.pend.timer); this.pend = null; }
+      return;
+    }
     // moved before the hold was long enough: an ordinary drag on empty Stage, which deselects
     if (this.pend && !g && e.pointerId === this.pend.pointer && Math.hypot(e.clientX - this.pend.x, e.clientY - this.pend.y) > 6) { this.dropPend(true); return; }
     if (!g || !m || !v || e.pointerId !== this.grabPointer) return;
@@ -1315,16 +1347,39 @@ export class StageView {
     if (deselect) this.engine.select([]);
   }
 
+  /** The contents showing now that lie inside the loop, top track first; hidden and locked tracks are left out. */
+  private enclosed(pts: Pt[]): string[] {
+    const m = this.engine.movie, v = this.view, f = this.engine.frame, out: string[] = [];
+    if (!m || !v) return out;
+    const drawn = stageMovie(m, cameraMode.on);
+    for (const t of m.tracks) {
+      const c = t.hidden || t.locked ? undefined : t.content.find((it) => f >= it.start && f < end(it));
+      if (!c || c.hidden || !boxed(c) || this.hollow(m, c)) continue;
+      if (loopHolds(pts, this.corners(m, c)) || drawnInside(drawn, c, f, v, (x, y) => inPoly(pts, x, y))) out.push(c.id);
+    }
+    return out;
+  }
+
   private up(e: PointerEvent): void {
+    if (this.loop.holds(e.pointerId)) {
+      const r = this.loop.end();
+      this.dropPend(false);
+      try { (e.currentTarget as Element).releasePointerCapture(e.pointerId); } catch { /* released */ }
+      if (r && e.type === 'pointerup') {
+        const ids = r.pts ? [...new Set([...r.base, ...this.enclosed(r.pts)])] : r.click;
+        if (ids) this.engine.select(ids);
+      }
+      return;
+    }
     if (this.pend && !this.grab && e.pointerId === this.pend.pointer) { this.dropPend(e.type === 'pointerup'); return; }
     if (!this.grab || e.pointerId !== this.grabPointer) return;
     this.root.style.removeProperty('cursor');
     const g = this.grab;
     const to = this.clickTo;
     this.clickTo = null;
-    if (to && g.kind === 'move' && e.type === 'pointerup' && Math.hypot(e.clientX - to.x, e.clientY - to.y) < 4) queueMicrotask(() => this.engine.select([to.id]));
+    if (to && e.type === 'pointerup' && Math.hypot(e.clientX - to.x, e.clientY - to.y) < 4) queueMicrotask(() => this.engine.select([to.id]));
     // a click on a corner node (no drag) in Keyframe and Perform shows or hides its rotation ring
-    if (g.kind === 'scale' && g.click && this.keyed() && Math.hypot(e.clientX - g.click.x, e.clientY - g.click.y) < 4) {
+    if (!to && g.kind === 'scale' && g.click && this.keyed() && Math.hypot(e.clientX - g.click.x, e.clientY - g.click.y) < 4) {
       this.ringAt = this.ringAt === g.click.i ? null : g.click.i;
       this.hard = true;
     }
