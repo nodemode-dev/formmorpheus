@@ -298,7 +298,7 @@ class MainActivity : AppCompatActivity() {
                 web = null
                 loaded = false
                 shown = false
-                recreate()
+                if ((application as FormmorpheusApp).pageEnded()) say(getString(R.string.page_ends)) else recreate()
                 return true
             }
         }

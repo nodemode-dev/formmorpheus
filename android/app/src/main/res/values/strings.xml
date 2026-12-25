@@ -3,6 +3,7 @@
     <string name="app_name">FormMorpheus</string>
     <string name="engine_failed">FormMorpheus could not start its engine: %1$s</string>
     <string name="webview_old">FormMorpheus needs a newer Android System WebView. Update it from the Play Store, then open FormMorpheus again.</string>
+    <string name="page_ends">FormMorpheus\'s window keeps closing. Update Android System WebView from the Play Store or restart the device, then open FormMorpheus again. Your movies are safe.</string>
     <string name="open_failed">FormMorpheus could not read that file. It takes movies (.fmo), pictures, video and sound of up to 1 GB.</string>
     <string name="share_title">Share</string>
     <string name="saved_as">Saved as %1$s</string>

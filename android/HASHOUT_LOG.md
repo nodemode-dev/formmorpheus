@@ -16,6 +16,9 @@ Current build version: v1.2.0
 - The file picker offers every file when the window asks for an ending. It used to keep only the types, so Import
   greyed out `.fmo`, `.psd` and fonts, and Import brushes greyed out `.abr` and `.brush`.
 - A download listener says when a file was not saved: a net for a forgotten `<a download>`, not a way out.
+- When the page's process ends, the window starts again as before. At the third time within five minutes
+  (`FormmorpheusApp.pageEnded`) it says so instead: a WebView that always fails left a black screen starting over for
+  ever, as an emulated tablet with WebView 113 showed. Android's own HTML Viewer failed the same way there.
 - No permission added.
 
 ## 0.81.0 · The Android shell
