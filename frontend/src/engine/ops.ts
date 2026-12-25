@@ -180,6 +180,7 @@ export function splitContent(movie: Movie, id: string, frame: number): { movie: 
   const offs = retime.isRetimed(c) || c.speed === 0 ? retime.splitOffsets(c, leftLen) : { left: c.offset, right: c.offset + leftLen };
   const right = shiftKeys({ ...cloneContent(c, frame), duration: c.duration - leftLen, offset: offs.right, name: c.name }, -leftLen);
   const left = { ...c, duration: leftLen, offset: offs.left };
+  delete right.transition;
   // a fade belongs to the outer edge of a sound block: the cut is a hard edge
   if (c.kind === 'audio') {
     delete left.fadeOut;
