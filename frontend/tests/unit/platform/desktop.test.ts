@@ -53,7 +53,7 @@ describe('createDesktop', () => {
     vi.useFakeTimers();
     const p = createDesktop(info);
     const blob = new Blob(['abc'], { type: 'text/plain' });
-    await p.files.save(blob, 'scene.fmp');
+    await expect(p.files.download(blob, 'scene.fmp')).resolves.toBe('scene.fmp');
     expect(URL.createObjectURL).toHaveBeenCalledWith(blob);
     expect(clicked).toHaveLength(1);
     expect(clicked[0].download).toBe('scene.fmp');

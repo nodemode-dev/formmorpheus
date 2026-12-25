@@ -145,7 +145,7 @@ export class AudioExportDialog {
       try { await this.deps.saveOutput(res.blob, res.name); } catch { kept = false; }
       const at = await out;
       const lines = [at ? t('Saved {name}').replace('{name}', at) : notSaved(res.name, kept), ...res.warnings];
-      if (at && !kept) lines.push(t('The file was downloaded, but it could not be kept in Exports.'));
+      if (at && !kept) lines.push(t(platform.share.native ? 'The file could not be kept in Exports.' : 'The file was downloaded, but it could not be kept in Exports.'));
       this.say(lines, res.warnings.length || !kept || !at ? 'warn' : 'ok');
     } catch (e) {
       this.say([e instanceof Error && e.message ? e.message : t('The export failed.')], 'error');

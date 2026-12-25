@@ -7,6 +7,8 @@ import { icon } from './icons';
 import { t } from './i18n';
 import { SITE_URL, openExternal } from './external-link';
 import { toast } from './toast';
+import { saveSaid } from './export-where';
+import { onAndroid } from '../platform/android';
 import { tutorialsDone, type TutorialCoach } from './tutorials';
 
 /** The in-app Help Center: Getting started, guided Tutorials, the searchable Manual, Send an idea and Shortcuts and news,
@@ -173,7 +175,7 @@ export class HelpCenter extends Dialog {
   // ---------------------------------------------------------------- Send an idea
   private buildIdea(): void {
     const p = this.pane('idea');
-    p.appendChild(this.lead('Write an idea, a problem or a question. It is saved as a small text file on this computer; nothing is sent anywhere. Share the file or copy the text wherever you like.'));
+    p.appendChild(this.lead(onAndroid() ? 'Write an idea, a problem or a question. It is kept in the app and nothing is sent anywhere. Save it to a file or copy the text wherever you like.' : 'Write an idea, a problem or a question. It is saved as a small text file on this computer; nothing is sent anywhere. Share the file or copy the text wherever you like.'));
     const form = el('<div class="fm-hc-idea"></div>');
     const row = el('<div class="fm-hc-idea-row"></div>');
     const gap = el('<span class="fm-hc-gap"></span>');
@@ -195,9 +197,9 @@ export class HelpCenter extends Dialog {
       const item = await ideasCall<Saved>('', { method: 'POST', body: JSON.stringify({ text, kind }), headers: { 'Content-Type': 'application/json' } });
       this.lastSaved = item;
       this.note.value = '';
-      setText(this.status, t('Saved. Share this file, or copy its text from the list below.'));
+      setText(this.status, t(onAndroid() ? 'Kept in the list below. Save it to a file there, or copy its text.' : 'Saved. Share this file, or copy its text from the list below.'));
       setText(this.where, item.path);
-      setHidden(this.where, false);
+      setHidden(this.where, onAndroid());
       this.addSaved(item, true);
     } catch (err) { setText(this.status, (err as Error).message); }
   }
@@ -216,7 +218,8 @@ export class HelpCenter extends Dialog {
     const note = el('<span class="fm-hc-path"></span>'); note.textContent = item.name;
     row.append(note, el('<span class="fm-hc-gap"></span>'),
       this.btn('Copy text', () => { void copyText(item.text).then((ok) => toast(ok ? 'Copied.' : 'Copy did not work here.')); }),
-      this.btn('Copy file location', () => { void copyText(item.path).then((ok) => toast(ok ? 'Copied.' : 'Copy did not work here.')); }),
+      onAndroid() ? this.btn('Save to a File...', () => { void saveSaid(new Blob([item.text], { type: 'text/plain' }), item.name); })
+      : this.btn('Copy file location', () => { void copyText(item.path).then((ok) => toast(ok ? 'Copied.' : 'Copy did not work here.')); }),
       this.btn('Delete', () => {
         void ideasCall(`/${encodeURIComponent(item.name)}`, { method: 'DELETE' }).then(() => { box.remove(); setHidden(this.savedHead, !this.savedBox.children.length); }, (e: Error) => toast(e.message, 'error'));
       }));
@@ -231,7 +234,7 @@ export class HelpCenter extends Dialog {
       const r = await ideasCall<{ folder: string; items: Saved[] }>('');
       this.loaded = true;
       for (const it of r.items) this.addSaved(it, false);
-      if (r.items.length) { setText(this.where, r.folder); setHidden(this.where, false); }
+      if (r.items.length) { setText(this.where, r.folder); setHidden(this.where, onAndroid()); }
     } catch { /* the engine is not running: the form says so when saving */ }
   }
 

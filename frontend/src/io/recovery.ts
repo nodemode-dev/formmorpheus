@@ -130,6 +130,8 @@ export class Recovery {
     // an open stream tells the engine this window is alive; when the window dies the stream closes and its snapshot is offered at once
     void this.keepLive();
     window.addEventListener('pageshow', (e) => { if (e.persisted) void this.keepLive(); });
+    // the Android app was in front again: a stream frozen in the background can be dead without a close event
+    window.addEventListener('form-resume', () => void this.keepLive());
     this.recheck = window.setInterval(() => { if (!document.hidden) void this.offer('new'); }, RECHECK_MS);
     // a normal quit: nothing was lost, so nothing is kept
     window.addEventListener('pagehide', (e) => {

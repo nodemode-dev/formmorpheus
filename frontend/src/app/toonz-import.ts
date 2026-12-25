@@ -10,6 +10,7 @@ import type { ToonzReport } from '../io/toonz/build';
 import type { PickedFile } from '../io/toonz/files';
 import { pathOf } from '../io/drop-files';
 import { importMedia } from '../media/import';
+import { onAndroid } from '../platform/android';
 import { el } from '../ui/dom';
 import { t } from '../ui/i18n';
 import { tf } from '../ui/i18n-fill';
@@ -42,7 +43,7 @@ export async function toonzFiles(files: File[]): Promise<PickedFile[] | null> {
 export function createToonzImport(d: ToonzDeps): { choose(): void; run(files: PickedFile[]): Promise<void> } {
   const folderPick = el<HTMLInputElement>('<input type="file" hidden multiple webkitdirectory>'), zipPick = el<HTMLInputElement>('<input type="file" hidden accept=".zip,application/zip">');
   document.body.append(folderPick, zipPick);
-  const canFolder = 'webkitdirectory' in folderPick && !matchMedia('(pointer: coarse)').matches;
+  const canFolder = 'webkitdirectory' in folderPick && !matchMedia('(pointer: coarse)').matches && !onAndroid();
   const picked = async (input: HTMLInputElement): Promise<void> => {
     const files = Array.from(input.files ?? []);
     input.value = '';

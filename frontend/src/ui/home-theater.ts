@@ -5,6 +5,7 @@ import { icon } from './icons';
 import { Popover, popRow, popSep, type PopRow } from './popover';
 import { t, tn } from './i18n';
 import { toast } from './toast';
+import { onAndroid } from '../platform/android';
 import { shareMovie } from './theater-share';
 import { editTags, showMovieInfo } from './theater-info';
 import { cloudTarget, copyMoviesToCloud, copyMoviesToFolder } from './theater-storage';
@@ -56,7 +57,7 @@ export class TheaterTools {
       <span class="cv-th-count"></span>
       <button class="cv-th-act" type="button" data-act="stack">${icon('folder', 14)}<span>Stack</span></button>
       <button class="cv-th-act" type="button" data-act="dup">${icon('duplicate', 14)}<span>Duplicate</span></button>
-      <button class="cv-th-act" type="button" data-act="copy">${icon('folder', 14)}<span>Copy to...</span></button>
+      <button class="cv-th-act" type="button" data-act="copy">${icon('folder', 14)}<span>${onAndroid() ? 'Save to Files...' : 'Copy to...'}</span></button>
       <button class="cv-th-act" type="button" data-act="cloud" hidden>${icon('upload', 14)}<span>Copy to Cloud</span></button>
       <button class="cv-th-act is-danger" type="button" data-act="del">${icon('delete', 14)}<span>Delete</span></button>
     </div>
@@ -97,7 +98,7 @@ export class TheaterTools {
       r.el.addEventListener('click', () => { this.menu.hide(); void this.run(id); });
       return r;
     };
-    this.rows = { open: mk('open', 'Open'), rename: mk('rename', 'Rename'), dup: mk('dup', 'Duplicate'), share: mk('share', 'Share / Export'), copy: mk('copy', 'Copy to Folder...'), cloud: mk('cloud', 'Copy to Cloud'),
+    this.rows = { open: mk('open', 'Open'), rename: mk('rename', 'Rename'), dup: mk('dup', 'Duplicate'), share: mk('share', 'Share / Export'), copy: mk('copy', onAndroid() ? 'Save to Files...' : 'Copy to Folder...'), cloud: mk('cloud', 'Copy to Cloud'),
       out: mk('out', 'Remove from stack'), ungroup: mk('ungroup', 'Ungroup'), select: mk('select', 'Select'), del: mk('del', 'Delete', true),
       info: mk('info', 'Info...'), tags: mk('tags', 'Tags...') };
     this.menu.body.append(this.rows.open.el, this.rows.rename.el, this.rows.info.el, this.rows.tags.el, this.rows.dup.el, this.rows.share.el, this.rows.copy.el, this.rows.cloud.el, this.rows.out.el, this.rows.ungroup.el, popSep(), this.rows.select.el, popSep(), this.rows.del.el);

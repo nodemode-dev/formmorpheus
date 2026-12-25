@@ -258,6 +258,6 @@ export async function openOutput(path: string): Promise<boolean> {
   const name = exportName(path);
   if (!name) return false;
   const blob = await api.readPath(path);
-  if (blob) void downloadBlob(blob, name);
+  if (blob) void import('../ui/export-where').then((m) => m.saveSaid(blob, name));
   return !!blob;
 }

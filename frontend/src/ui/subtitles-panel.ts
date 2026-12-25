@@ -4,7 +4,8 @@
 import type { Engine } from '../engine/engine';
 import type { Content, Movie, SubtitleCue, SubtitleStyle } from '../engine/types';
 import { addCues, cueAt, cuesForSound, deleteCues, linesToCues, setCues, setSubtitleShow, setSubtitleStyle, subtitlesOf, updateCue, type TimedLine } from '../engine/subtitles';
-import { ApiError, downloadBlob } from '../io/api';
+import { ApiError } from '../io/api';
+import { saveSaid } from './export-where';
 import { parseSubtitles, writeSubtitles } from '../io/subtitle-files';
 import { voiceApi, type ListenStatus, type VoiceJob } from '../io/voice-api';
 import { soundForSpeech } from '../media/speech-pcm';
@@ -602,7 +603,7 @@ export class SubtitlesPanel {
     const lines: TimedLine[] = cues.map((c) => ({ start: c.start / m.fps, end: c.end / m.fps, text: c.text }));
     const blob = new Blob([writeSubtitles(lines, format)], { type: format === 'vtt' ? 'text/vtt' : 'application/x-subrip' });
     const base = (m.name || t('Subtitles')).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'subtitles';
-    void downloadBlob(blob, `${base}.${format}`);
+    void saveSaid(blob, `${base}.${format}`);
   }
 
   // ---- patching ----

@@ -706,7 +706,7 @@ export class AiVoicePanel {
 
     // where it is kept: shown before and after setup, so the room it takes can be checked and given back
     const b = st?.builtin;
-    setHidden(this.whereBox, !b || IPAD);
+    setHidden(this.whereBox, !b || IPAD || platform.info.os === 'android');
     if (b) {
       setValue(this.wherePath, b.folder);
       const used = t('{size} MB used').replace('{size}', mb(b.bytes));

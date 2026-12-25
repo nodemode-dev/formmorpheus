@@ -7,7 +7,7 @@ import '../styles/rw-extras.css';
 import '../styles/w16-panels.css';
 import { el, q, patchList, setClass, setHidden, setStyleVar, setText, setValue } from './dom';
 import { toast } from './toast';
-import { downloadBlob } from '../io/api';
+import { saveSaid } from './export-where';
 import { exportPalette, FORMAT_EXT, parsePaletteFile, paletteFromPixels, type PaletteFormat, type Rgb } from '../io/palette-io';
 
 type Mode = 'disc' | 'classic' | 'harmony' | 'value' | 'palettes';
@@ -951,7 +951,7 @@ export class ColourPanel {
           const cols = p.colors.filter((c): c is RGB => !!c);
           if (!cols.length) { toast('This palette has no colors to export.', 'error'); return; }
           const bytes = exportPalette({ name: p.name, colors: cols }, f);
-          void downloadBlob(new Blob([bytes.slice().buffer as ArrayBuffer], { type: 'application/octet-stream' }), `${p.name.replace(/[\\/:*?"<>|]/g, '_') || 'Palette'}.${FORMAT_EXT[f]}`);
+          void saveSaid(new Blob([bytes.slice().buffer as ArrayBuffer], { type: 'application/octet-stream' }), `${p.name.replace(/[\\/:*?"<>|]/g, '_') || 'Palette'}.${FORMAT_EXT[f]}`);
           return;
         }
         mode = act === 'image' ? 'image' : 'import';

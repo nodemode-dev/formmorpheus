@@ -1,9 +1,10 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import '../styles/onboarding.css';
-import { api, downloadBlob } from '../io/api';
+import { api } from '../io/api';
 import { MIME } from '../io/fmo';
 import { Dialog } from './dialogs';
 import { el, q, setText } from './dom';
+import { saveSaid } from './export-where';
 import { t } from './i18n';
 import { toast } from './toast';
 
@@ -101,7 +102,7 @@ class ShareDialog extends Dialog {
     const blob = reduced ? this.small : this.full;
     if (!blob) return;
     this.close();
-    await downloadBlob(blob, `${this.name}.fmo`);
+    await saveSaid(blob, `${this.name}.fmo`);
   }
 }
 

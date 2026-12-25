@@ -14,6 +14,7 @@ import { LibraryScreen, wirePinchIn } from './brush-libs';
 import { buildCardCurves, type CardCurves } from './brush-card-curves';
 import { renderStampPreview } from '../paint/stamp-preview';
 import { downloadBlob } from '../io/api';
+import { onAndroid } from '../platform/android';
 import type { Brush } from '../paint/types';
 
 const RECENT_KEY = 'formmorpheus.brushes.recent';
@@ -510,7 +511,7 @@ export class BrushPanel {
     if (target.kind === 'brush') acts = ['edit', 'newbrush', 'pressure', 'rename', 'duplicate', 'export', 'up', 'down', 'delete'];
     else if (target.kind === 'set') acts = ['rename', 'duplicate', 'export', 'up', 'down', 'delete'];
     else if (target.kind === 'add') acts = ['newset', 'newbrush', 'import'];
-    else acts = ['newlib', 'renamelib', 'exportlib', 'showfolder', ...(brushStore.canDeleteLib(brushStore.activeLib()) ? ['deletelib' as Act] : []), 'restore'];
+    else acts = ['newlib', 'renamelib', 'exportlib', ...(onAndroid() ? [] : ['showfolder' as Act]), ...(brushStore.canDeleteLib(brushStore.activeLib()) ? ['deletelib' as Act] : []), 'restore'];
     if (target.kind === 'set' && target.id === IMPORTED_ID) acts = ['export', 'up', 'down'];
     this.menuItems.forEach((b, i) => {
       const a = acts[i];

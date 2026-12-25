@@ -91,7 +91,7 @@ describe('createIpad', () => {
     const posted = installShell();
     const p = await freshIpad();
     let finished = false;
-    const saving = p.files.save(new Blob(['data'], { type: 'text/plain' }), 'notes.txt').then(() => { finished = true; });
+    const saving = p.files.download(new Blob(['data'], { type: 'text/plain' }), 'notes.txt').then(() => { finished = true; });
     await vi.waitFor(() => expect(posted).toHaveLength(1));
     const id = posted[0].payload.id as string;
     expect(posted[0].type).toBe('saveFile');
@@ -108,7 +108,7 @@ describe('createIpad', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fake-2');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     const p = await freshIpad();
-    await p.files.save(new Blob(['x']), 'x.bin');
+    await p.files.download(new Blob(['x']), 'x.bin');
     expect(click).toHaveBeenCalledTimes(1);
   });
 

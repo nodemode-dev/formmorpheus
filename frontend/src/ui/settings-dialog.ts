@@ -178,7 +178,9 @@ export class SettingsDialog extends Dialog {
       grp('Symbols', this.buttonsRow.el, nt('Adds Button to the symbol types. A button has Up, Over, Down and Hit frames; the HTML export makes it answer the pointer, and elsewhere it shows its Up frame.')),
       grp('Saving', this.autosaveRow.el, nt('A movie is in the Theater from the moment you make it, and every step you take is written to it within a moment. There is nothing to save. This interval is a safety net: it writes the open movie again if a write was ever missed.')),
       entryGroup,
-      grp('Settings Storage', pathRow('Settings folder', this.dataPath), pathRow('Library folder', this.libraryPath), this.libraryBtn, nt('The library is where your movies are kept: on this computer, in iCloud Drive or in a folder of your own. Window preferences such as this page, the theme and the interface scale stay in this window\'s own storage.')),
+      platform.kind === 'ipad' ? grp('Settings Storage', nt('Your movies, characters, scenes, brushes, fonts and exports are in the Files app: On My iPad, FormMorpheus. When iCloud Drive is chosen on Home, the movies are in iCloud Drive, FormMorpheus instead. Window preferences such as this page and the theme stay inside the app.'))
+        : onAndroid() ? grp('Settings Storage', nt('Your movies, brushes and preferences are kept inside FormMorpheus on this device. Uninstalling the app deletes them, so keep a copy of a movie that matters: File, Share Movie File.'))
+        : grp('Settings Storage', pathRow('Settings folder', this.dataPath), pathRow('Library folder', this.libraryPath), this.libraryBtn, nt('The library is where your movies are kept: on this computer, in iCloud Drive or in a folder of your own. Window preferences such as this page, the theme and the interface scale stay in this window\'s own storage.')),
       grp('Reset', reset));
     add('Interface',
       grp('Theme', this.grid, nt('Right-click a theme to favorite it. Theme and accent are shared with the other Form apps on this device.'), this.accentRow.el, this.intensityRow.el, nt('Intensity sets how strongly the accent tints what it marks; 100% is the design\'s.'), this.themeAutoRow.el, cols(this.themeLightRow.el, this.themeDarkRow.el), nt('Match System Appearance switches between the light and dark theme chosen here when the appearance of the computer changes.')),
@@ -193,8 +195,11 @@ export class SettingsDialog extends Dialog {
       grp('Editing', this.confirmDeleteRow.el, this.snapAlwaysRow.el, this.showTipsRow.el));
     add('Pen and Tablet', ...this.penPage.groups);
     if (platform.kind !== 'ipad') {
-      this.videoTools = new VideoToolsPage(grp, nt);
-      add(VIDEO_TOOLS, ...this.videoTools.groups);
+      // Android starts no ffmpeg, so there is nothing to find or download
+      if (!onAndroid()) {
+        this.videoTools = new VideoToolsPage(grp, nt);
+        add(VIDEO_TOOLS, ...this.videoTools.groups);
+      }
       this.comfy = new ComfySettingsPage(grp, nt);
       add(COMFY_SECTION, ...this.comfy.groups);
       this.providers = new ProvidersSettingsPage(grp, nt);

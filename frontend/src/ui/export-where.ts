@@ -3,6 +3,7 @@
 import { unzipSync } from 'fflate';
 import { platform } from '../platform';
 import { t } from './i18n';
+import { toast } from './toast';
 
 export type Dest = { kind: 'browser'; dir: FileSystemDirectoryHandle } | { kind: 'engine'; dir: string };
 
@@ -34,6 +35,22 @@ export async function pickDestination(): Promise<Dest | null | 'unavailable'> {
 /** What an export says when no file left the app: the save sheet was closed, or the place refused the file. */
 export const notSaved = (name: string, kept: boolean): string =>
   (kept ? t('Not saved to a file. {name} is kept in Exports.').replace('{name}', name) : t('Not saved.'));
+
+/** Files that belong together as one zip, for a platform that asks about each file it is handed. */
+export async function zipOf(files: readonly (readonly [Blob, string])[]): Promise<Blob> {
+  const { zipSync } = await import('fflate');
+  const parts: Record<string, Uint8Array> = {};
+  for (const [blob, name] of files) parts[name] = new Uint8Array(await blob.arrayBuffer());
+  return new Blob([zipSync(parts, { level: 0 }) as Uint8Array<ArrayBuffer>], { type: 'application/zip' });
+}
+
+/** Hands over a file whose sender has no words of its own. A browser shows its download; Android shows nothing once its
+ *  save sheet closes, so there a notice names the file. Resolves like FilesAdapter.download. */
+export async function saveSaid(blob: Blob, name: string): Promise<string> {
+  const at = await platform.files.download(blob, name);
+  if (at && platform.info.os === 'android') toast(t('{file} saved.').replace('{file}', at));
+  return at;
+}
 
 const bad = /[\\/:*?"<>|\u0000-\u001f]/g;
 const clean = (s: string): string => s.replace(bad, '-').replace(/^\.+/, '') || 'export';
