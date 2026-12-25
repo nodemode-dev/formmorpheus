@@ -274,19 +274,19 @@ export function keyedPose(c: Content, frame: number): Pose {
 
 // ---- Springs ------------------------------------------------------------------------
 
-/** The swing of every springy bone at each frame from the block's first, worked out as far as it has been asked for. */
+/** The swing of every springy bone at each of its steps, worked out as far as it has been asked for. */
 interface Run { bones: number[]; at: Float64Array[]; tip: Float64Array; was: Float64Array }
 
 /** What has been worked out for a block, kept by its rig: a copy of a block shares the rig, its keys and its place tell it apart. */
-interface Kept { keys: Content['keys']; transform: Content['transform']; run: Run | null; frame: number; pose: Pose | null }
+interface Kept { keys: Content['keys']; transform: Content['transform']; sway: Content['sway']; run: Run | null; frame: number; pose: Pose | null }
 const kept = new WeakMap<Rig, Kept[]>();
 const KEPT = 6;
 
 function keptOf(c: Content, rig: Rig): Kept {
   const list = kept.get(rig) ?? [];
-  let k = list.find((x) => x.keys === c.keys && x.transform === c.transform);
+  let k = list.find((x) => x.keys === c.keys && x.transform === c.transform && x.sway === c.sway);
   if (!k) {
-    k = { keys: c.keys, transform: c.transform, run: null, frame: NaN, pose: null };
+    k = { keys: c.keys, transform: c.transform, sway: c.sway, run: null, frame: NaN, pose: null };
     list.unshift(k);
     if (list.length > KEPT) list.pop();
     kept.set(rig, list);
@@ -302,16 +302,21 @@ function carried(c: Content, move: KeyLane | undefined, frame: number): [number,
   return [cs * sx, sn * sx, -sn * sy, cs * sy, v('x', t.x), v('y', t.y)];
 }
 
-function swings(c: Content, rig: Rig, frame: number): Run {
-  const keep = keptOf(c, rig), { order } = rigIndex(rig);
+/** The block's frame its springs set off at, and the frames from one of their steps to the next (Content.sway). */
+function pace(c: Content): { from: number; step: number } {
+  return { from: Math.min(0, num(c.sway?.from)), step: clamp(num(c.sway?.step, 1), 0.01, 100) };
+}
+
+function swings(c: Content, rig: Rig, until: number): Run {
+  const keep = keptOf(c, rig), { order } = rigIndex(rig), { from, step } = pace(c), low = num(c.sway?.down) * RAD;
   if (!keep.run) {
     const bones = order.filter((i) => rig.bones[i].spring);
     keep.run = { bones, at: [], tip: new Float64Array(bones.length * 2), was: new Float64Array(bones.length * 2) };
   }
   const run = keep.run;
   const move = c.keys?.find((l) => l.kind === 'move'), o = rig.bones[order[0]];
-  for (let f = run.at.length; f <= frame; f++) {
-    const pose = settled(rig, keyedPose(c, f)), m = carried(c, move, f), off = new Float64Array(run.bones.length);
+  for (let f = run.at.length; f <= until; f++) {
+    const at = from + f * step, pose = settled(rig, keyedPose(c, at)), m = carried(c, move, at), off = new Float64Array(run.bones.length);
     const out = (p: [number, number]): [number, number] => { const x = p[0] - o.x, y = p[1] - o.y; return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]; };
     const det = m[0] * m[3] - m[1] * m[2] || 1e-9;
     run.bones.forEach((i, k) => {
@@ -319,9 +324,9 @@ function swings(c: Content, rig: Rig, frame: number): Run {
       const h = out(headOf(rig, p, i)), t = out(tipOf(rig, p, i)), len = Math.hypot(t[0] - h[0], t[1] - h[1]) || 1e-6, q = k * 2;
       if (f === 0) { run.tip[q] = run.was[q] = t[0]; run.tip[q + 1] = run.was[q + 1] = t[1]; return; }
       const give = clamp(num(s.give, 0.5), 0, 1), swing = clamp(num(s.swing, 0.5), 0, 1);
-      const pull = 0.65 * Math.pow(1 - give, 2) + 0.012, keep = 0.35 + 0.62 * swing;
-      let nx = run.tip[q] + (run.tip[q] - run.was[q]) * keep + (t[0] - run.tip[q]) * pull;
-      let ny = run.tip[q + 1] + (run.tip[q + 1] - run.was[q + 1]) * keep + (t[1] - run.tip[q + 1]) * pull + clamp(num(s.pull), -1, 1) * len * 0.05;
+      const pull = 0.65 * Math.pow(1 - give, 2) + 0.012, keep = 0.35 + 0.62 * swing, hang = clamp(num(s.pull), -1, 1) * len * 0.05;
+      let nx = run.tip[q] + (run.tip[q] - run.was[q]) * keep + (t[0] - run.tip[q]) * pull - hang * Math.sin(low);
+      let ny = run.tip[q + 1] + (run.tip[q + 1] - run.was[q + 1]) * keep + (t[1] - run.tip[q + 1]) * pull + hang * Math.cos(low);
       const d = Math.hypot(nx - h[0], ny - h[1]) || 1e-6;
       nx = h[0] + ((nx - h[0]) / d) * len; ny = h[1] + ((ny - h[1]) / d) * len;
       run.was[q] = run.tip[q]; run.was[q + 1] = run.tip[q + 1];
@@ -340,6 +345,21 @@ function swings(c: Content, rig: Rig, frame: number): Run {
 
 const SPRING_FRAMES = 20000;
 
+/** What the springs of a block add to their bones' turns at one of its frames, by bone id; empty without springs. */
+export function swayAt(c: Content, local: number): Pose {
+  const rig = c.rig, out: Pose = {};
+  if (!rig?.bones.some((b) => b.spring)) return out;
+  const held = c.sway?.held;
+  if (held) {
+    for (const b of rig.bones) if (b.spring) out[b.id] = num(held[b.id]);
+    return out;
+  }
+  const { from, step } = pace(c), f = clamp((local - from) / step, 0, SPRING_FRAMES), lo = Math.floor(f), u = f - lo;
+  const run = swings(c, rig, u > 0 ? lo + 1 : lo), a = run.at[lo], b = u > 0 ? run.at[lo + 1] : a;
+  run.bones.forEach((i, k) => { out[rig.bones[i].id] = a[k] + (b[k] - a[k]) * u; });
+  return out;
+}
+
 /** The bones of a block at one of its frames, with all the rig adds; null when nothing is turned, moved or stretched. */
 export function bonePose(c: Content, local: number): Pose | null {
   const rig = c.rig;
@@ -349,10 +369,8 @@ export function bonePose(c: Content, local: number): Pose | null {
   let pose = keyedPose(c, local);
   if (live) {
     pose = settled(rig, pose);
-    if (rig.bones.some((b) => b.spring)) {
-      const f = clamp(local, 0, SPRING_FRAMES), lo = Math.floor(f), u = f - lo, run = swings(c, rig, u > 0 ? lo + 1 : lo), a = run.at[lo], b = u > 0 ? run.at[lo + 1] : a;
-      run.bones.forEach((i, k) => { const id = rig.bones[i].id; pose[id] = num(pose[id]) + a[k] + (b[k] - a[k]) * u; });
-    }
+    const swing = swayAt(c, local);
+    for (const id in swing) pose[id] = num(pose[id]) + swing[id];
   }
   const out = Object.values(pose).some((v) => Math.abs(v) > 1e-9) ? pose : null;
   if (hit) { hit.frame = local; hit.pose = out; }

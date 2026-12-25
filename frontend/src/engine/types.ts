@@ -270,6 +270,18 @@ export interface Rig {
   paint?: { step: number; w: Record<string, Record<string, number>> };
 }
 
+/** How the springs of a block go on after an edit moved its start, its frame rate or its place in a turned group. */
+export interface Sway {
+  /** The block's own frame the springs set off at, before 0 where the start was cut away. Absent: its first. */
+  from?: number;
+  /** Frames from one step of the springs to the next. Absent: 1. */
+  step?: number;
+  /** Degrees the way they hang is turned from straight down. */
+  down?: number;
+  /** A held frame: the swing each bone stands still in, in degrees by its id. */
+  held?: Pose;
+}
+
 export interface Content {
   id: string;
   kind: ContentKind;
@@ -295,6 +307,8 @@ export interface Content {
   pivot?: { x: number; y: number };
   /** Bones skinned onto this content; absent when unused. Applied before Warp / Distort. */
   rig?: Rig;
+  /** With springs in the rig: absent, they set off at the block's first frame, a step a frame, and hang straight down. */
+  sway?: Sway;
   /** Id of the content this one follows: its transform is applied inside the parent's. Absent: none. */
   parent?: string;
   /** With `parent`: the bone of the parent's rig it hangs from, so it goes where that bone goes. */

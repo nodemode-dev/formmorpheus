@@ -65,6 +65,8 @@ export function carryGroup(movie: Movie, g: Content, c: Content, inner: Set<stri
         x: now.x + dx, y: now.y + dy, rotation: now.rotation + a.rotation,
         scaleX: (now.scaleX / (t.stretchX ?? 1)) * s, scaleY: (now.scaleY / (t.stretchY ?? 1)) * s,
       });
+      // springs hang down in the group's own space, which was turned with it
+      if (a.rotation && c.rig?.bones.some((b) => b.spring?.pull)) out = { ...out, sway: { ...out.sway, down: (out.sway?.down ?? 0) + a.rotation } };
     }
   }
   if (g.opacity !== 1) out = { ...out, opacity: out.opacity * g.opacity };

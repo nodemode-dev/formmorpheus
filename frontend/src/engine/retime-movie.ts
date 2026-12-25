@@ -50,6 +50,8 @@ export function retimedFields(movie: Movie, ratio: number): Partial<Movie> {
     }, ratio);
     // a Time Remap key's value is a source frame
     next.keys = next.keys.map((l) => (l.kind === 'time' && l.channels.src ? { ...l, channels: { ...l.channels, src: l.channels.src.map((k) => ({ ...k, value: k.value * ratio })) } } : l));
+    // springs move by steps, not by seconds: they keep the steps they had, at another distance
+    if (c.rig?.bones.some((b) => b.spring)) next.sway = { ...next.sway, step: (next.sway?.step ?? 1) * ratio };
     if (c.fadeIn) next.fadeIn = at(c.fadeIn);
     if (c.fadeOut) next.fadeOut = at(c.fadeOut);
     if (c.transition) next.transition = { ...c.transition, duration: Math.max(2, at(c.transition.duration)) };

@@ -1,4 +1,5 @@
 // Movie-level retime operations: speed, reverse, freeze frame. Each returns a new Movie (one undo step when run once).
+import { swayAt } from './bone-pose';
 import { shiftKeys } from './key-ops';
 import { evalChannel, evalLane } from './keys';
 import { end, locate, sortContent, sourceFrames } from './model';
@@ -106,6 +107,7 @@ export function freezeAt(movie: Movie, id: string, frame: number, length: number
     const now = evalLane(c, l, local);
     return { ...l, channels: Object.fromEntries(Object.entries(l.channels).map(([k, ks]) => [k, ks.length ? [{ frame: 0, value: now[k] ?? evalChannel(ks, local) ?? ks[0].value, ease: ks[0].ease }] : []])) };
   });
+  if (c.rig?.bones.some((b) => b.spring)) hold.sway = { held: swayAt(c, local) };
   if (hold.fadeIn !== undefined) delete hold.fadeIn;
   if (hold.fadeOut !== undefined) delete hold.fadeOut;
   const rest = cloneContent(c, frame + len);
@@ -114,7 +116,9 @@ export function freezeAt(movie: Movie, id: string, frame: number, length: number
   rest.name = c.name;
   delete rest.transition;
   // every key stays, local to the right piece's new first frame: those before the cut keep the motion running through it
-  rest.keys = shiftKeys(c, -local).keys;
+  const on = shiftKeys(c, -local);
+  rest.keys = on.keys;
+  if (on.sway) rest.sway = on.sway;
   const left: Content = { ...c, duration: local, offset: leftOff };
   const items = sortContent(at.track.content);
   const out: Content[] = [];

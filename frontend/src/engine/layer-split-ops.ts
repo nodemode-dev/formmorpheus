@@ -78,6 +78,7 @@ export function layersToTracks(movie: Movie, id: string): { movie: Movie; ids: s
     if (src.pivot) extra.pivot = { ...src.pivot };
     if (src.rig) extra.rig = JSON.parse(JSON.stringify(src.rig)) as Content['rig'];
     if (src.onion) extra.onion = { ...src.onion };
+    if (src.sway) extra.sway = src.sway;
     if (src.parent) extra.parent = src.parent;
     const d = makeContent('drawing', src.start, src.duration, extra);
     ids.push(d.id);
