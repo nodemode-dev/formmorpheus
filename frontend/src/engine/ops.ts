@@ -307,8 +307,12 @@ export function groupContent(movie: Movie, ids: string[]): { movie: Movie; group
   if (!inner.length) throw new OpError('That content no longer exists.');
   const start = Math.min(...inner.flatMap((t) => t.content.map((c) => c.start)));
   const stop = Math.max(...inner.flatMap((t) => t.content.map(end)));
-  const rebased = inner.map((t) => ({ ...t, content: t.content.map((c) => ({ ...c, start: c.start - start })) }));
-  const group = makeContent('group', start, stop - start, { tracks: rebased, name: 'Group' });
+  // a block in a group cannot follow one outside it: where all of them follow the same one, or the same bone, the group does
+  const led = inner.flatMap((t) => t.content).filter((c) => !c.parent || !idSet.has(c.parent)), over = led[0]?.parent, bone = led[0]?.parentBone;
+  const link = over && led.every((c) => c.parent === over && c.parentBone === bone) ? { parent: over, ...(bone ? { parentBone: bone } : {}) } : null;
+  const freed = (c: Content): Content => { const { parent: _p, parentBone: _b, ...rest } = c; return rest; };
+  const rebased = inner.map((t) => ({ ...t, content: t.content.map((c) => ({ ...(link && c.parent === over ? freed(c) : c), start: c.start - start })) }));
+  const group = makeContent('group', start, stop - start, { tracks: rebased, name: 'Group', ...link });
   const stripped = deleteContent(movie, ids);
   const host = stripped.tracks[topIndex];
   const emptied = new Set(movie.tracks.filter((t, ti) => ti !== topIndex && t.content.length > 0 && t.content.every((c) => idSet.has(c.id))).map((t) => t.id));
@@ -327,14 +331,18 @@ export function ungroupContent(movie: Movie, id: string): { movie: Movie; ids: s
   // only a group that plays straight shows a plain window of its blocks that they can be cut to
   const straight = !retime.isRetimed(g) && g.speed !== 0 && !g.symbol;
   const lo = g.start, hi = g.start + g.duration;
-  const members = new Set(g.tracks.flatMap((x) => x.content.map((c) => c.id)));
+  const members = new Set(g.tracks.flatMap((x) => x.content.map((c) => c.id))), leads = new Set(g.tracks.flatMap((x) => x.content.map((c) => c.parent)));
+  const unplaced: Content[] = [];
   g.tracks.forEach((inner, i) => {
     const placedTrack = addTrack(m, ti + i, inner.name);
     m = placedTrack.movie;
     for (const c of inner.content) {
       const at = c.start + g.start - g.offset, stop = at + c.duration;
-      // a block that would lie wholly before the movie has no place on the Timeline
-      if (stop <= 0) continue;
+      // a block that would lie wholly before the movie has no place on the Timeline; one that others follow stays for them, out of sight
+      if (stop <= 0) {
+        if (leads.has(c.id)) unplaced.push(shiftKeys({ ...carryGroup(movie, g, { ...c, start: at }, members), start: 0, duration: 1, hidden: true }, at));
+        continue;
+      }
       const unseen = straight && (stop <= lo || at >= hi);
       const item = carryGroup(movie, g, { ...c, start: at, ...(unseen ? { hidden: true as const } : {}) }, members);
       m = replaceTrack(m, placedTrack.track.id, (tr) => ({ ...tr, content: sortContent([...tr.content, item]) }));
@@ -344,9 +352,11 @@ export function ungroupContent(movie: Movie, id: string): { movie: Movie; ids: s
       ids.push(item.id);
     }
   });
+  for (const c of unplaced) m = placeContent(m, null, c, ti + g.tracks.length).movie;
   const hostEmpty = (m.tracks.find((tr) => tr.id === t.id)?.content.length ?? 1) === 0;
   if (hostEmpty) m = withTracks(m, m.tracks.filter((tr) => tr.id !== t.id));
-  return { movie: m, ids, lost: ungroupLoses(g) };
+  const followed = movie.tracks.some((tr) => tr.content.some((c) => c.parent === id));
+  return { movie: m, ids, lost: followed || ungroupLoses(g) };
 }
 
 export interface ContentPatch {

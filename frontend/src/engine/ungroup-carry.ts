@@ -17,7 +17,7 @@ function carriesMove(g: Content): boolean {
 export function ungroupLoses(g: Content): boolean {
   // an effect lane works without any key, so its being there counts
   return !carriesMove(g) || g.keys.some((l) => l.kind !== 'move' && (l.kind !== 'opacity' && l.kind !== 'volume' || hasKeys(g, l.kind)))
-    || g.mask !== 'none' || g.blend !== 'normal' || !!(g.rig || g.parent || g.fx || g.transition || g.character || g.symbol)
+    || g.mask !== 'none' || g.blend !== 'normal' || !!(g.rig || g.fx || g.transition || g.character || g.symbol)
     || g.speed !== undefined && g.speed !== 1 || !!g.reverse;
 }
 
@@ -49,10 +49,14 @@ function steadied(c: Content): Content {
 
 /** Block `c` of group `g` as it must be to look and sound the same outside it. */
 export function carryGroup(movie: Movie, g: Content, c: Content, inner: Set<string>): Content {
-  const a = animate({ ...g, keys: [] }, 0);
+  const a = animate({ ...g, keys: [] }, 0), led = !!c.parent && inner.has(c.parent);
   let out = c;
-  // a block that follows another block of the group gets the move through that one
-  if (carriesMove(g) && !(c.parent && inner.has(c.parent))) {
+  // a block that follows another block of the group gets the move, and what the group follows, through that one
+  if (g.parent && !led) {
+    const { parentBone: _bone, ...rest } = c;
+    out = { ...rest, parent: g.parent, ...(g.parentBone ? { parentBone: g.parentBone } : {}) };
+  }
+  if (carriesMove(g) && !led) {
     const s = a.scaleX, th = (a.rotation * Math.PI) / 180;
     if (a.x || a.y || a.rotation || s !== 1) {
       const now = animate(c, 0), t = c.transform;

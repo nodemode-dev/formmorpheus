@@ -80,6 +80,7 @@ export function layersToTracks(movie: Movie, id: string): { movie: Movie; ids: s
     if (src.onion) extra.onion = { ...src.onion };
     if (src.sway) extra.sway = src.sway;
     if (src.parent) extra.parent = src.parent;
+    if (src.parentBone) extra.parentBone = src.parentBone;
     const d = makeContent('drawing', src.start, src.duration, extra);
     ids.push(d.id);
     const t = makeTrack(head.name, [d]);

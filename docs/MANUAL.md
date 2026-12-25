@@ -449,7 +449,7 @@ In Compose you build the structure of the movie.
 - **Trim** by dragging either edge. Hold Alt for **Free Trim**, which ripples the neighbours.
 - **Split** at the Playhead with Ctrl+B.
 - **Duplicate** (Ctrl+D) copies every picked block; copies from one track share a new track above it. **Duplicate After** (Alt+Ctrl+D) puts the copy behind the block, and **Fill Duration** stretches a block to the next one.
-- **Group** (Ctrl+G) and **Ungroup** (Shift+Ctrl+G). Ungroup gives the blocks the group's place, turn, size, opacity and volume, so nothing moves on the Stage. What they cannot take over, such as the group's own keys, effects or mask, is gone: a notice says so, and Undo brings the group back.
+- **Group** (Ctrl+G) and **Ungroup** (Shift+Ctrl+G). Blocks that all hang on the same block or bone hang there as a group, too. Ungroup gives the blocks the group's place, turn, size, opacity and volume and what it hangs on, so nothing moves on the Stage. What they cannot take over, such as the group's own keys, effects or mask, is gone: a notice says so, and Undo brings the group back.
 - **Copy, Cut, Paste** with Ctrl+C, Ctrl+X, Ctrl+V, or from a block's right-click menu. Paste is at the Playhead on the active track. Blocks copied from several tracks keep their tracks and their distances; where there is no room, they go on a new track above. Keys have a clipboard of their own: see Copying keys, under Keyframes and easing.
 - **Hide** the picked blocks with H, or one block with an Alt-click on its checkbox. A hidden block is neither seen nor heard, on the Stage and in what you export. To keep the sound of a video whose picture you do not want, set its opacity to 0 instead.
 - **Delete** with Delete or Backspace. A Preferences option asks first.
