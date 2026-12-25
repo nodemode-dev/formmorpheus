@@ -12,3 +12,43 @@
 :root[data-platform="android"]:is([data-form="tablet"], [data-form="phone"]) .ft-dock-tab { min-height: var(--ctl-xl); }
 :root[data-platform="android"][data-form="phone"] .cv-titlebar { grid-template-columns: minmax(0, 1fr) auto; }
 :root[data-platform="android"][data-form="phone"] .cv-titlebar :is(.cv-tb-doc, .cv-tb-app) { display: none; }
+
+/* An upright phone or a narrow split window: the menus get a row of their own above the interface switch. */
+@media (max-width: 719px) {
+  :root[data-platform="android"]:is([data-form="tablet"], [data-form="phone"]) { --cv-titlebar-h: calc(var(--ctl-xl) * 2 + var(--space-2)); }
+  :root[data-platform="android"] .cv-titlebar > .cv-menubar { grid-column: 1 / -1; }
+  :root[data-platform="android"] .cv-titlebar > .cv-zoom { grid-area: 2 / 1 / 3 / -1; justify-self: end; }
+  /* with the keyboard up in a short window the menus' row goes to what is typed in */
+  :root[data-platform="android"][data-form].has-keyboard { --cv-titlebar-h: calc(var(--ctl-xl) + var(--space-2)); }
+  :root[data-platform="android"].has-keyboard .cv-titlebar > .cv-menubar { display: none; }
+  /* Play comes first in the Timeline's bar */
+  :root[data-platform="android"] .fm-transport-mid { order: -1; }
+}
+
+/* The Stage's zoom buttons, there but not seen once they fade, sit above Undo and Redo, not over them. */
+@media (min-height: 501px) {
+  :root[data-platform="android"]:is([data-form="tablet"], [data-form="phone"]) .fm-stage .fm-nav { bottom: calc(var(--space-3) + var(--ctl-xl)); }
+}
+
+/* The Timeline's bar scrolls sideways (ui/scroll-hints.ts) when its buttons are wider than it. */
+:root[data-platform="android"] .fm-transport { overflow: auto hidden; scrollbar-width: none; }
+:root[data-platform="android"] .fm-transport::-webkit-scrollbar { display: none; }
+:root[data-platform="android"] .fm-lt-head { gap: 0; overflow: auto hidden; scrollbar-width: none; }
+@media (max-width: 600px) {
+  :root[data-platform="android"] .fm-paint-tools { gap: 0; }
+  :root[data-platform="android"] .fm-paint-tools .fm-paint-tool { min-width: 0; width: 48px; }
+}
+
+/* The AI Voice, Subtitles and Generate cards never reach past the top: their tabs and Close button stay in reach. */
+:root[data-platform="android"] :is(.fm-aiv, .fm-gen) { max-height: calc(100vh - var(--space-4) * 2 - var(--cv-row-h) * 5.5); }
+@media (max-height: 600px) {
+  :root[data-platform="android"] :is(.fm-aiv, .fm-sub, .fm-gen) { bottom: var(--space-4); max-height: calc(100vh - var(--space-4) * 2); }
+}
+
+/* Typing with the keyboard up in a short window (ui/typing.ts): what holds the field takes the room under it. */
+:root.is-typing .cv-app.fm-app { grid-template-rows: var(--cv-titlebar-h) minmax(0, 1fr) 0 var(--cv-status-h); }
+:root.is-typing[data-ft-dock-side="bottom"] .cv-app .ft-dock { visibility: hidden; }
+:root.is-typing .cv-main.fm-main { grid-template-rows: minmax(0, 1fr) 0 0; }
+:root.is-typing .cv-main.fm-main > :is(.fm-split, .fm-tl-host, .fm-fr-grid, .fm-sch) { visibility: hidden; }
+:root.is-typing .fm-stage .fm-nav { visibility: hidden; }
+:root.is-typing .fm-fr-dock .fm-lt:not(:focus-within) { display: none; }

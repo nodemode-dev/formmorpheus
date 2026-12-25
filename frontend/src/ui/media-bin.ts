@@ -12,6 +12,7 @@ import { importScale } from '../media/import-size';
 import { importMedia } from '../media/import';
 import { makeProxy } from '../media/proxy';
 import type { VideoPool } from '../media/video';
+import { onAndroid } from '../platform/android';
 import { el, patchList, q, setClass, setDisabled, setHidden, setText } from './dom';
 import { t } from './i18n';
 import { tf } from './i18n-fill';
@@ -179,6 +180,8 @@ export class MediaBin {
     setDisabled(un, !this.unusedCount);
     const up = q<HTMLButtonElement>(this.root, '[data-act="useproxy"]');
     const on = this.deps.video.proxiesOn;
+    // a proxy is made by the engine's ffmpeg, which Android does not run
+    setHidden(up, onAndroid());
     setText(up, on ? t('Using proxies') : t('Use proxies'));
     up.setAttribute('aria-pressed', String(on));
     setClass(up, 'is-on', on);
@@ -228,7 +231,7 @@ export class MediaBin {
     setHidden(relink, !missing);
     const px = q<HTMLButtonElement>(row, '[data-act="proxy"]');
     const has = this.deps.video.proxyIds.includes(a.id), busy = this.making.has(a.id);
-    setHidden(px, e.kind !== 'video' || missing);
+    setHidden(px, e.kind !== 'video' || missing || onAndroid());
     setText(px, busy ? t('Making proxy...') : has ? t('Remove proxy') : t('Make proxy'));
     setDisabled(px, busy);
     px.title = t('A smaller copy that plays smoothly while you edit. Exports always use the original.');

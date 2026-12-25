@@ -17,6 +17,8 @@ import { TransformRows } from './stage-box-menu';
 import { ArrangeRows, EdRows } from './content-menu-ed';
 import { pickAt } from './action-picker';
 import { groupPicked, groupTargets, ungroupPicked, ungroupTarget } from './group-picked';
+import { confirmAction } from './dialogs';
+import { loadPrefs } from './prefs';
 import '../styles/timeline-menu.css';
 
 const MASKS: Array<[MaskMode, string]> = [['none', 'None'], ['clipping', 'Clipping'], ['alpha', 'Alpha'], ['luminance', 'Luminance']];
@@ -96,10 +98,10 @@ export class ContentMenu {
       return b;
     };
     this.tiles = {
-      cut: tile('cut', 'Cut', () => this.engine.copy(true)),
-      copy: tile('copy', 'Copy', () => this.engine.copy()),
-      duplicate: tile('duplicate', 'Duplicate', () => this.each('Duplicate', (m, id) => ops.duplicateContent(m, id))),
-      paste: tile('paste', 'Paste', () => this.engine.paste()),
+      cut: tile('cut', 'Cut', () => this.engine.copy(true, this.ids)),
+      copy: tile('copy', 'Copy', () => this.engine.copy(false, this.ids)),
+      duplicate: tile('duplicate', 'Duplicate', () => this.engine.duplicatePicked(this.ids)),
+      paste: tile('paste', 'Paste', () => this.engine.paste(false)),
     };
 
     const opacity = el<HTMLElement>('<div class="fm-cm-opacity"><div class="fm-cm-opacity-head"><span>Opacity</span><span class="fm-cm-pct"></span></div><input class="fm-cm-range" type="range" min="0" max="100" step="1" aria-label="Opacity"></div>');
@@ -257,8 +259,12 @@ export class ContentMenu {
     });
     this.del.el.addEventListener('click', () => {
       const ids = this.ids;
-      this.engine.run('Delete', (m) => ops.deleteContent(m, ids));
       this.pop.hide();
+      // asks first when Settings says so, as the Delete key does
+      void (async () => {
+        if (loadPrefs().confirmDelete && !(await confirmAction('Delete content', 'Delete the selected content?', 'Delete', true))) return;
+        this.engine.run('Delete', (m) => ops.deleteContent(m, ids));
+      })();
     });
 
     this.track = new TrackMenu(engine);
@@ -286,8 +292,13 @@ export class ContentMenu {
     const sMore = this.section('layers', 'More', [this.lip.el, this.soundRow.el, this.shapeRow.el, this.formvis.el, keyToolsRow]);
     body.append(tileRow, popSep(), this.applyAct.el, opacity, this.volume, this.name.el, this.highlight.el, this.blend.el, this.mask.el, popSep(),
       sTransform, this.arrange.row.el, sTime, sConvert, sMore, popSep(),
-      this.split.el, this.after.el, this.reverse.el, this.fill.el, this.flipOrder.el, this.group.el, this.ungroup.el, this.makeChar.el, this.saveChar.el, this.mouthChar.el, this.buildChar.el, this.srcUpdate.el, this.srcUnlink.el, this.srcRelink.el, trackRow.el, popSep(), this.del.el);
+      this.split.el, this.after.el, this.reverse.el, this.fill.el, this.flipOrder.el, this.group.el, this.ungroup.el, this.makeChar.el, this.saveChar.el, this.mouthChar.el, this.buildChar.el, this.srcUpdate.el, this.srcUnlink.el, this.srcRelink.el);
+    // Track options and Delete stay in view under the list, however long it is
+    this.foot.append(popSep(), trackRow.el, this.del.el);
+    body.after(this.foot);
   }
+
+  private readonly foot = el<HTMLElement>('<div class="fm-cm-foot"></div>');
 
   private readonly sections: Array<{ row: PopRow; kids: HTMLElement[] }> = [];
   private readonly added: Array<{ row: PopRow; shown: () => boolean }> = [];
@@ -336,6 +347,7 @@ export class ContentMenu {
     this.openY = y;
     this.patchAll();
     this.pop.showAt(x, y);
+    this.pop.el.style.setProperty('--fm-foot', `${this.foot.offsetHeight}px`);
   }
 
   private trackOf(): string | null {

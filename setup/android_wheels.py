@@ -27,7 +27,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 REQUIREMENTS = REPO / "backend" / "requirements_android.txt"
 CHAQUOPY_PYTHON = "3.13.16-0"
-TARGET_URL = "https://repo.maven.apache.org/maven2/com/chaquo/python/target/{v}/target-{v}-arm64-v8a.zip"
+TARGET_SHA256 = "fae8cfd4d3910b6f978b22279fe820c0c6ba49d0ea20f7b106aa6130f1c8f355"
+TARGET_PATH = "com/chaquo/python/target/{v}/target-{v}-arm64-v8a.zip"
+MAVEN = ("https://maven-central.storage-download.googleapis.com/maven2/", "https://repo.maven.apache.org/maven2/")
+BUSY = (429, 500, 502, 503, 504)
 ABI = "arm64-v8a"
 TRIPLE = "aarch64-linux-android"
 API = 24
@@ -49,15 +52,36 @@ def fetch(url: str, tries: int = 6) -> bytes:
             with urllib.request.urlopen(url, timeout=300) as response:
                 return response.read()
         except urllib.error.HTTPError as err:
-            if err.code not in (429, 500, 502, 503, 504) or attempt == tries - 1:
+            if err.code not in BUSY or attempt == tries - 1:
+                raise
+            time.sleep(15 * (attempt + 1))
+        except OSError:
+            if attempt == tries - 1:
                 raise
             time.sleep(15 * (attempt + 1))
     raise SystemExit(f"could not fetch {url}")
 
 
+def from_maven(path: str, sha256: str) -> bytes:
+    """A file of Maven Central: Google's mirror first (Central refuses busy addresses with 429), then Central itself, and
+    only the exact file the pin names is taken from either."""
+    said = []
+    for base in MAVEN:
+        try:
+            data = fetch(base + path, tries=4)
+        except OSError as err:
+            said.append(f"{base}: {err}")
+            continue
+        found = hashlib.sha256(data).hexdigest()
+        if found == sha256:
+            return data
+        said.append(f"{base}: sha256 {found}, expected {sha256}")
+    raise SystemExit(f"could not fetch {path}\n  " + "\n  ".join(said))
+
+
 def runtime(work: Path) -> Path:
     folder = work / "chaquopy-target"
-    with zipfile.ZipFile(io.BytesIO(fetch(TARGET_URL.format(v=CHAQUOPY_PYTHON)))) as bundle:
+    with zipfile.ZipFile(io.BytesIO(from_maven(TARGET_PATH.format(v=CHAQUOPY_PYTHON), TARGET_SHA256))) as bundle:
         bundle.extractall(folder)
     libs = folder / "jniLibs" / ABI
     if not (libs / "libpython3.13.so").is_file():

@@ -23,6 +23,7 @@ import { t } from '../../ui/i18n';
 import { tf } from '../../ui/i18n-fill';
 import { toast } from '../../ui/toast';
 import { platform } from '../../platform';
+import type { EditRun } from '../edit-targets';
 
 /** What the Frames Library needs from symbols: placing one, its row menu, and a small picture of it. */
 export interface SymbolsKit {
@@ -31,6 +32,8 @@ export interface SymbolsKit {
   /** An object URL of the symbol's first frame, or null until it is drawn; `onPreview` runs when one is ready. */
   preview(sid: string): string | null;
   onPreview(fn: () => void): void;
+  /** Duplicate Symbol or Delete Symbol of the row menu, on symbol `sid`. */
+  edit(sid: string, id: 'symbol-duplicate' | 'symbol-delete'): EditRun;
 }
 
 export function installSymbols(kit: FeatureKit): SymbolsKit {
@@ -91,9 +94,8 @@ export function installSymbols(kit: FeatureKit): SymbolsKit {
       if (b) blobs.set(id, b);
     }
     const blob = await packMovie({ ...shell, assets }, [], [], blobs, null, false);
-    const name = `${def.name || 'Symbol'}.fmsym`;
-    platform.files.download(blob, name);
-    toast(t('{file} saved.').replace('{file}', name), 'info', { ms: 2000 });
+    const name = await platform.files.download(blob, `${def.name || 'Symbol'}.fmsym`);
+    if (name) toast(t('{file} saved.').replace('{file}', name), 'info', { ms: 2000 });
   };
   picker.addEventListener('change', () => {
     const file = picker.files?.[0];
@@ -285,5 +287,10 @@ export function installSymbols(kit: FeatureKit): SymbolsKit {
     menu: (sid, x, y) => { fromRow = sid; rowMenu.openAt(x, y); },
     preview: (sid) => urls.get(sid)?.url ?? null,
     onPreview: (fn) => { listeners.push(fn); },
+    edit: (sid, id) => {
+      const cmd = commands.get(id);
+      const on = <T>(fn: () => T): T => { fromRow = sid; try { return fn(); } finally { done(); } };
+      return { can: () => on(() => !!cmd && commands.enabled(cmd)), run: () => { on(() => commands.run(id)); }, label: cmd ? commands.label(cmd) : undefined };
+    },
   };
 }

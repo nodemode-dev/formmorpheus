@@ -9,6 +9,7 @@ import type { Asset, CanvasRect, Content, DrawingLayer } from '../engine/types';
 import { Dialog } from './dialogs';
 import { el, q, setClass, setHidden, setText } from './dom';
 import { t } from './i18n';
+import { FINGER_HIT } from './key-lanes';
 
 export type CropMode = 'crop' | 'resample';
 export type Interp = 'nearest' | 'bilinear';
@@ -27,6 +28,18 @@ export interface CropAsk {
 
 type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'move';
 const HANDLES: Handle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+
+/** The handle a finger at (x, y) means: the nearest one in its reach, unless the middle of them all is nearer still (a small box then moves). */
+export function fingerHandle<H>(handles: Array<[H, [number, number]]>, x: number, y: number): H | null {
+  const n = handles.length;
+  const cx = handles.reduce((s, h) => s + h[1][0], 0) / n, cy = handles.reduce((s, h) => s + h[1][1], 0) / n;
+  let best: H | null = null, bd = Math.min(FINGER_HIT, Math.hypot(cx - x, cy - y));
+  for (const [h, at] of handles) {
+    const d = Math.hypot(at[0] - x, at[1] - y);
+    if (d <= bd) { bd = d; best = h; }
+  }
+  return best;
+}
 
 const int = (v: string, lo: number, hi: number, def: number): number => {
   const n = Math.round(Number(v));
@@ -294,10 +307,11 @@ export class CropResizeDialog extends Dialog {
     return [cx, cy];
   }
 
-  private hit(px: number, py: number): Handle | null {
+  private hit(px: number, py: number, finger = false): Handle | null {
     if (this.mode !== 'crop') return null;
     const b = this.box;
     const x = this.ox + b.x * this.k, y = this.oy + b.y * this.k, w = b.w * this.k, h = b.h * this.k;
+    if (finger) return fingerHandle(HANDLES.map((hd) => [hd, this.handlePt(hd, x, y, w, h)]), px, py) ?? (px >= x && px <= x + w && py >= y && py <= y + h ? 'move' : null);
     for (const hd of HANDLES) {
       const p = this.handlePt(hd, x, y, w, h);
       if (Math.abs(px - p[0]) <= 8 && Math.abs(py - p[1]) <= 8) return hd;
@@ -327,7 +341,7 @@ export class CropResizeDialog extends Dialog {
           return;
         }
       }
-      const h = e.button === 1 || e.button === 2 || e.altKey ? null : this.hit(px, py);
+      const h = e.button === 1 || e.button === 2 || e.altKey ? null : this.hit(px, py, e.pointerType === 'touch');
       if (!h) {
         // empty space, the middle or right button, or Alt: the picture pans
         this.panning = { id: e.pointerId, x: px, y: py, px: this.panX, py: this.panY };

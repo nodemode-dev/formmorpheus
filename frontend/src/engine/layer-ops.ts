@@ -11,15 +11,16 @@ import type { Content, Highlight, Movie, Track } from './types';
 export type LayerColor = Exclude<Highlight, 'none'>;
 
 /** What a layer holds, for its glyph in the Layers panel. */
-export type LayerKind = 'empty' | 'vector' | 'fbf' | 'drawing' | 'image' | 'video' | 'sound' | 'text' | 'shape' | 'group' | 'character' | 'symbol' | 'mixed';
+export type LayerKind = 'empty' | 'vector' | 'fbf' | 'flipbook' | 'drawing' | 'image' | 'video' | 'sound' | 'text' | 'shape' | 'group' | 'character' | 'symbol' | 'mixed';
 
 /** A layer of the tree: its track, the group block it sits in (null at the top) and how deep it is. */
 export interface LayerNode { track: Track; group: Content | null; depth: number; base: number }
 
-const kindOf = (c: Content): LayerKind => {
+/** The kind of one block; `fbf` is a Vector drawing of several drawings. */
+export const kindOf = (c: Content): LayerKind => {
   switch (c.kind) {
     case 'vector': return (c.vec?.frames.length ?? 0) > 1 ? 'fbf' : 'vector';
-    case 'flipbook': return 'fbf';
+    case 'flipbook': return 'flipbook';
     case 'drawing': return 'drawing';
     case 'image': return 'image';
     case 'video': return 'video';
@@ -39,7 +40,7 @@ export function layerKind(t: Track): LayerKind {
     const k = [...kinds][0];
     return k === 'vector' && t.content.length > 1 ? 'fbf' : k;
   }
-  if ([...kinds].every((k) => k === 'vector' || k === 'fbf')) return 'fbf';
+  if ([...kinds].every((k) => k === 'vector' || k === 'fbf' || k === 'flipbook')) return 'fbf';
   return 'mixed';
 }
 

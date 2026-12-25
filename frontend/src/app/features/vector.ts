@@ -2,6 +2,7 @@
 // copied drawing at the Playhead (F7 and F6 while it is open, or the commands), and SVG in and out.
 import type { FeatureKit } from '../feature-kit';
 import { docSvg, lowerDoc } from '@formai/vector';
+import { autoDrawingMode, setAutoDrawingMode, type AutoDrawing } from '../../engine/auto-drawing';
 import { docForFrame, drawingIndexAt } from '../../engine/formvector-adapter';
 import { insertDrawing, newVectorDoc, withDoc } from '../../engine/vector-doc';
 import { srcFrame } from '../../engine/retime';
@@ -100,16 +101,15 @@ export function installVector(kit: FeatureKit): VectorKit {
     {
       id: 'vector-export-svg', label: 'Drawing as SVG...', enabled: () => !!target(), group: 'File',
       description: 'Saves the drawing of the picked Vector drawing under the Playhead as an SVG file of the movie\'s size.',
-      run: () => {
+      run: async () => {
         const c = target(), m = engine.movie;
         if (!c || !c.vec || !m) return;
         const i = drawingIndexAt(m, c.id, engine.frame), doc = docForFrame(m, c.id, engine.frame);
         if (i < 0 || !doc) return;
         // brush strokes and styled lines lowered to plain paths and groups first, so the file holds every one of them
         const blob = new Blob([docSvg(lowerDoc(doc), { width: m.width, height: m.height })], { type: 'image/svg+xml' });
-        const name = `${c.name || 'Drawing'} ${i + 1}.svg`;
-        platform.files.download(blob, name);
-        toast(t('{file} saved.').replace('{file}', name), 'info', { ms: 2000 });
+        const name = await platform.files.download(blob, `${c.name || 'Drawing'} ${i + 1}.svg`);
+        if (name) toast(t('{file} saved.').replace('{file}', name), 'info', { ms: 2000 });
       },
     },
   );
@@ -119,7 +119,13 @@ export function installVector(kit: FeatureKit): VectorKit {
     description: 'Opens the picked Vector drawing in the Vector Studio at its Objects panel: layers, groups, masks, locks and order.',
     run: () => { const c = chosen(); if (c) editor.openObjects(c.id); },
   });
-  kit.menu('Content', ['-', 'add-vector', 'vector-edit', 'vector-blank', 'vector-copy']);
+  const auto = (id: string, label: string, mode: AutoDrawing, description: string) => ({ id, label, group: 'Animate', description, checked: () => autoDrawingMode() === mode, run: () => setAutoDrawingMode(mode) });
+  commands.add(
+    auto('auto-drawing-off', 'Auto Drawing Off', 'off', 'Auto Drawing off: drawing goes into the drawing that shows at the Playhead, and never adds one.'),
+    auto('auto-drawing-empty', 'Auto Drawing on Empty Frames', 'empty', 'Drawing before or after a Vector drawing\'s block adds a new drawing at the Playhead.'),
+    auto('auto-drawing-held', 'Auto Drawing on Empty and Held Frames', 'held', 'Drawing in the middle of a held drawing, or before or after the block, adds a new drawing at the Playhead.'),
+  );
+  kit.menu('Content', ['-', 'add-vector', 'vector-edit', 'vector-blank', 'vector-copy', { label: 'Auto Drawing', items: ['auto-drawing-off', 'auto-drawing-empty', 'auto-drawing-held'] }]);
   kit.menu('File', ['-', 'import-svg-vector', 'vector-export-svg']);
   kit.contentMenu(['vector-edit', 'vector-export-svg']);
 

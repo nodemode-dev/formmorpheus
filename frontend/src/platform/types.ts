@@ -28,10 +28,10 @@ export interface PickOptions { accept?: string; multiple?: boolean }
 export interface FilesAdapter {
   /** Opens the system chooser and resolves with the chosen files (empty when cancelled). */
   pick(opts?: PickOptions): Promise<File[]>;
-  /** Hands a finished file to the person: a download on the desktop, the export picker or share sheet on iPad. */
-  download(blob: Blob, name: string): void;
-  /** Same as download, resolving when the file has been handed over. */
-  save(blob: Blob, name: string): Promise<void>;
+  /** Hands a finished file to the person: a download on the desktop, the system's save sheet on iPad and Android.
+   *  Resolves with the name it was saved under once it is there, or with '' when the person cancelled or it could not be
+   *  saved (the platform has then said why). Nothing may be called saved before that. */
+  download(blob: Blob, name: string): Promise<string>;
 }
 
 export interface ShareRequest { text?: string; url?: string; file?: { blob: Blob; name: string } }

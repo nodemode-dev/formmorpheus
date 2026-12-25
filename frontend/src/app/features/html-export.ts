@@ -32,8 +32,8 @@ export function installHtmlExport(kit: FeatureKit): void {
           },
         });
         close();
-        const name = `${m.name || 'Movie'}.html`;
-        platform.files.download(blob, name);
+        const name = await platform.files.download(blob, `${m.name || 'Movie'}.html`);
+        if (!name) return;
         const n = pageButtons(m).length;
         const said = n === 0 ? t('{file} saved.').replace('{file}', name) : n === 1 ? tf('{file} saved, with 1 button.', { file: name }) : tf('{file} saved, with {n} buttons.', { file: name, n });
         toast(said, 'info', { ms: 2600 });

@@ -6,6 +6,7 @@ import '../../styles/colour-picker.css';
 import { el, patchList, q, setClass, setHidden, setStyleVar, setText } from '../dom';
 import { t } from '../i18n';
 import { toast } from '../toast';
+import { typingIn } from '../typing';
 import { clamp, cssOf, fromHsv, hexaOf, parseHex, toHsv, type HSV, type RGB } from './maths';
 import { loadState, RECENT_MAX, savedFull, saveState } from './store';
 import {
@@ -115,7 +116,7 @@ class Picker {
   /** Canvas work waiting for the next frame: at most one paint of each canvas a frame, however fast the pointer. */
   private raf = 0;
   private readonly due = new Map<string, () => void>();
-  private readonly seen = new IntersectionObserver((es) => { if (es.some((x) => !x.isIntersecting && x.target === this.anchor)) this.close(false); });
+  private readonly seen = new IntersectionObserver((es) => { if (es.some((x) => !x.isIntersecting && x.target === this.anchor) && !typingIn(this.root)) this.close(false); });
   private readonly n: {
     title: HTMLElement; eye: HTMLButtonElement; hint: HTMLElement; tabs: HTMLButtonElement[]; panes: HTMLElement[];
     ring: HTMLCanvasElement; tri: HTMLCanvasElement; ringMk: HTMLElement; triMk: HTMLElement;
@@ -474,7 +475,11 @@ class Picker {
 
   private at(x: number, y: number): void {
     const w = this.root.offsetWidth, h = this.root.offsetHeight;
-    const nx = Math.round(clamp(x, 8, Math.max(8, window.innerWidth - w - 8))), ny = Math.round(clamp(y, 8, Math.max(8, window.innerHeight - h - 8)));
+    const nx = Math.round(clamp(x, 8, Math.max(8, window.innerWidth - w - 8)));
+    let ny = Math.round(clamp(y, 8, Math.max(8, window.innerHeight - h - 8)));
+    // a card taller than what the keyboard leaves: the field being typed in stays in view
+    const f = typingIn(this.root);
+    if (f) ny = Math.min(ny, Math.round(window.innerHeight - 8 - (f.getBoundingClientRect().bottom - this.root.getBoundingClientRect().top)));
     this.root.style.transform = `translate(${nx}px, ${ny}px)`;
   }
 

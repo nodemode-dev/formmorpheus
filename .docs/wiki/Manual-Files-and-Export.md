@@ -49,7 +49,7 @@ Export... (Ctrl+E) has **Quick share** tiles (MP4 video, Animated GIF, PNG frame
 | PNG still | The current frame |
 | Sprite sheet, sound only | From the Quick share tiles |
 
-**Where exports go.** The **Save to** row under the tabs: the download folder, **Choose...** (a folder; a taken name becomes "name 2"), **Ask every time**, or **Forget folder**. In the desktop app, with no folder chosen, exports stay in the Exports folder of the data folder. Every export is also kept in the engine's Exports, listed on Home. On Android an export goes out through Android's save sheet (ACTION_CREATE_DOCUMENT) or Send; see [[Manual-Desktop-Android-and-iPad]].
+**Where exports go.** The **Save to** row under the tabs: the download folder, **Choose...** (a folder; a taken name becomes "name 2"), **Ask every time**, or **Forget folder**. In the desktop app, with no folder chosen, exports stay in the Exports folder of the data folder. Every export is also kept in the engine's Exports, listed on Home. On Android and the iPad the system asks where to save each file, and a copy stays in Exports; see [[Manual-Desktop-Android-and-iPad]].
 
 ## The HTML page
 
@@ -68,6 +68,8 @@ The settings file, Characters, Scenes, Exports, Recently Deleted, Brushes, the v
 - Linux: `~/.local/share/formmorpheus`, or under `XDG_DATA_HOME`
 
 `FORMMORPHEUS_DATA_DIR` moves it, and a portable copy (`FORMMORPHEUS_PORTABLE=1`, `--portable`, or a `portable` file beside the app) keeps it beside the app. Preferences, General shows the **Settings folder** and **Library folder**.
+
+On Android this folder is private to the app, which is normal: files leave through the save sheet. On the iPad it is in the Files app, On My iPad, FormMorpheus. See [[Manual-Desktop-Android-and-iPad]].
 
 ## Recovery
 

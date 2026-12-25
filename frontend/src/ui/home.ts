@@ -1,6 +1,7 @@
 import type { ShellModel } from './shell-model';
 import { modifierLabel } from './commands';
 import { platform } from '../platform';
+import { onAndroid } from '../platform/android';
 import { el, q, setClass, setHidden, setText } from './dom';
 import { HomeFiles } from './home-files';
 import { HomeTrash } from './home-trash';
@@ -65,7 +66,7 @@ export class HomeScreen {
       ${cmdItem('new', 'newFile', 'New movie')}${cmdItem('new-flipbook', 'flipbook', 'New flipbook')}${cmdItem('open', 'folderOpen', 'Open')}
       ${platform.kind === 'ipad' ? '' : `<div class="cv-home-nav-sep"></div>
       <div class="cv-home-nav-title">Agents</div>
-      <button class="cv-home-nav-item cv-home-nav-agents" type="button" data-cmd="agent-settings">${icon('agent', 16)}<span translate="no">Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity</span></button>`}
+      <button class="cv-home-nav-item cv-home-nav-agents" type="button" data-cmd="agent-settings">${icon('agent', 16)}<span translate="no">Claude Code, Codex, OpenCode, Grok Build${onAndroid() ? '' : ', Cursor, Antigravity'}</span></button>`}
       <div class="cv-home-nav-foot"><button class="cv-home-nav-item cv-home-back" type="button" data-back hidden>${icon('chevronLeft', 16)}<span>Back to Movie</span></button>
         <button class="cv-home-nav-item cv-home-storage" type="button" data-storage>${icon('folder', 16)}<span>Library folder</span></button>
         <button class="cv-home-nav-item cv-home-storage" type="button" data-cloud>${icon('upload', 16)}<span>Cloud folder</span></button>

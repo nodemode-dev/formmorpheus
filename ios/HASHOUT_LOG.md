@@ -2,6 +2,17 @@
 
 Decisions and removed code for the iPad app (MorpheusMobile). Plan: `MOBILE_PLAN.md` in the planning sidecar. Newest entries first.
 
+## v1.2.0 · every save is answered
+
+- refers-to: Web/FileBridge.swift :: saveFile; ../frontend/src/platform/ipad.ts :: save, saveOne
+- kind: fix
+- logged: v1.2.0 · 2026-12-24
+
+- **Not compiled or run** (no Swift toolchain in the workspace). The window's side was tested with a stand-in for the bridge.
+- `saveFile` always answers with `fileSaved`. `failed: true` beside `ok: false` says that the file could not be put together, that there is no window, or that the picker was not on screen two seconds after `present`. Before, those cases gave no answer and the window waited ten minutes. A cancel stays `ok: false` alone.
+- The window has no time limit any more and sends one file at a time, 800 ms after the last answer, because iOS answers before the closed sheet has slid away and refuses a new one until then.
+- Nothing changed in the folders: Documents is shown in the Files app (`UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace`), and `EngineConfig.ensureTree` makes them at the first request.
+
 ## v0.38.0 · the iPad brought up to 0.37.0: scenes, AI Voice, listening
 
 - refers-to: Engine/ScenesRoutes.swift; Engine/TrashRoutes.swift (`meta`, `restore`); Engine/VoiceRoutes.swift; Engine/VoiceRemote.swift; Engine/VoiceKeychain.swift; Engine/VoiceListen.swift; Engine/EngineRouter.swift; App/Info.plist; App/*.lproj/InfoPlist.strings; setup/api_contract_check; docs/ios/BUILD.md (`## Check on the iPad (0.38.0)`)

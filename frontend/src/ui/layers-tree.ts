@@ -9,7 +9,7 @@ import { el, q, setClass, setHidden, setTitle } from './dom';
 import { promptName } from './dialogs';
 import { layerPick } from './layer-pick';
 import { folderFold } from './folder-fold';
-import { t } from './i18n';
+import { t, tn } from './i18n';
 import { icon } from './icons';
 import { openGroups } from './group-open';
 import { followPick } from './follow-pick';
@@ -29,11 +29,11 @@ export interface LayersTreeHooks {
 export const LT_DROP_TYPES = ['application/x-formmorpheus-lib', 'application/x-formmorpheus-symbol'];
 
 const KIND_ICON: Record<LayerKind, string> = {
-  empty: 'layers', vector: 'penTool', fbf: 'paintbrush', drawing: 'brush', image: 'image', video: 'film', sound: 'play',
+  empty: 'layers', vector: 'penTool', fbf: 'penTool', flipbook: 'flipbook', drawing: 'brush', image: 'image', video: 'film', sound: 'play',
   text: 'typeTool', shape: 'shape', group: 'folder', character: 'folderOpen', symbol: 'smartObject', mixed: 'layers',
 };
-const KIND_LABEL: Record<LayerKind, string> = {
-  empty: 'Empty layer', vector: 'Vector layer', fbf: 'Frame-by-frame layer', drawing: 'Drawing layer', image: 'Picture layer', video: 'Video layer',
+export const KIND_LABEL: Record<LayerKind, string> = {
+  empty: 'Empty layer', vector: 'Vector layer', fbf: 'Frame-by-frame layer', flipbook: 'Frame-by-frame layer', drawing: 'Drawing layer', image: 'Picture layer', video: 'Video layer',
   sound: 'Sound layer', text: 'Text layer', shape: 'Shape layer', group: 'Group', character: 'Character', symbol: 'Symbol', mixed: 'Layer of clips',
 };
 
@@ -65,7 +65,6 @@ export class LayersTree {
   constructor(private readonly engine: Engine, private readonly run: (id: string) => void) {
     this.root = el(`<section class="fm-lt" aria-label="${t('Layers')}">
 <header class="fm-lt-head"><button class="fm-lt-hb fm-lt-foldall" type="button" aria-expanded="true" title="${t('Collapse Layers')}" aria-label="${t('Collapse Layers')}">${icon('chevronDown', 14)}</button><span class="fm-lt-title">${t('Layers')}</span><span class="fm-lt-gap"></span>
-<button class="fm-lt-hb" type="button" data-run="frames-new-fbf-layer" title="${t('New Frame-by-Frame Layer')}">${icon('paintbrush', 14)}</button>
 <button class="fm-lt-hb" type="button" data-run="folder-new" title="${t('New Folder: the active layer and the picked ones')}">${icon('folder', 14)}</button>
 <button class="fm-lt-hb" type="button" data-add aria-haspopup="menu" title="${t('New Layer')}">${icon('plus', 15)}</button>
 <button class="fm-lt-hb" type="button" data-run="frames-delete-layer" title="${t('Delete Layer')}">${icon('delete', 15)}</button>
@@ -518,6 +517,9 @@ export class LayersTree {
     this.nodes.clear();
     const seen = new Set<string>();
     const active = this.activeId();
+    // the bin takes the picked layers too, and says how many
+    const many = m && layerPick.size && active ? new Set([active, ...layerPick.ids()].filter((id) => listOf(m.tracks, id))).size : 1;
+    setTitle(q(this.root, '[data-run="frames-delete-layer"]'), many > 1 ? tn(many, 'Delete Layer', 'Delete {n} Layers') : t('Delete Layer'));
     let prev: Element | null = null;
     const place = (row: HTMLElement): void => {
       const want: Element | null = prev ? prev.nextElementSibling : this.list.firstElementChild;

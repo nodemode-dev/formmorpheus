@@ -18,7 +18,7 @@ import { drawingToFormvis, frameToFormvis, movieToFormvfx } from '../io/round-tr
 import { characterToSvg } from '../io/svg-export';
 import { canLinkPaths, sourceApi, trustSource } from '../io/source-api';
 import { setSourceLink } from '../engine/source-merge';
-import { pickDestination, saveFileTo } from '../ui/export-where';
+import { pickDestination, saveFileTo, saveSaid } from '../ui/export-where';
 import { AudioEngine } from '../media/audio';
 import { ensureTextFont, evictFonts, fontCatalog, loadTextFonts, registerFont, registerFonts, subtitleFace } from '../media/fonts';
 import { loadLibrary } from '../io/fonts-library';
@@ -88,6 +88,7 @@ import { installNumberFields } from '../ui/number-fields';
 import { applyShellPrefs, loadPrefs, updatePrefs, type Prefs } from '../ui/prefs';
 import { SettingsDialog } from '../ui/settings-dialog';
 import { besidePaint, PaintView } from '../ui/paint-view';
+import { freehandSelect } from '../ui/stage-loop';
 import { StageView } from '../ui/stage-view';
 import { stageHovered } from '../ui/stage-nav';
 import { StageOptions } from '../ui/stage-options';
@@ -131,7 +132,9 @@ import { pushCommands } from './push-commands';
 import { loopCommands } from './loop-commands';
 import { ACTION_MENU_ITEMS, actionCommands, importActionFile } from './action-commands';
 import { ActionPicker } from '../ui/action-picker';
+import { EditTargets, type EditAct } from './edit-targets';
 import { deleteChosenKeys, keyCommands } from './key-commands';
+import { keyChosen } from '../ui/key-state';
 import { edCommands } from './ed-commands';
 import { installHeldZoom, timelineViewCommands } from './timeline-view-commands';
 import { shuttleCommands } from './shuttle-commands';
@@ -279,7 +282,7 @@ export function startApp(): void {
     walker = hit && was && was !== hit ? was : null;
     if (hit) { if (!engine.selection.content.includes(hit)) engine.select([hit]); contentMenu.open(x, y); return; }
     if (held && !selectedCharacter(engine) && engine.movie && findContent(engine.movie, held)) engine.select([held]);
-    stageMenu.setItems(['character.walk-here', '-', 'stage-options', 'stage-background', '-', 'stage-fit', 'stage-zoom-100', '-', 'stage-timecode', 'stage-fullscreen']); stageMenu.openAt(x, y); };
+    stageMenu.setItems(['character.walk-here', '-', 'paste', '-', 'freehand-select', '-', 'stage-options', 'stage-background', '-', 'stage-fit', 'stage-zoom-100', '-', 'stage-timecode', 'stage-fullscreen']); stageMenu.openAt(x, y); };
   const newMovie = new NewMovieDialog(engine);
   // like New: the movie opens unnamed and the library adopts it under a free "Untitled Movie" name
   const starterScenes = new StarterSceneDialog(async (entry) => {
@@ -329,7 +332,9 @@ export function startApp(): void {
     renderer,
     audio: () => audio,
     commitOpen: () => (paint.isOpen() ? paint.done(true) : Promise.resolve()),
-    saveOutput: async (blob, name) => { try { await api.writeOutput(name, blob); home.sync(); } catch { /* the download already happened; the Exports list is the engine's */ } },
+    // on the desktop the download already happened, and the Exports list is the engine's; where a save sheet can be
+    // cancelled the copy in Exports may be the only one, so a failure is told
+    saveOutput: async (blob, name) => { try { await api.writeOutput(name, blob); home.sync(); } catch (e) { if (platform.kind === 'ipad' || onAndroid()) throw e; } },
     exportFmo: (withHistory) => { void exportFile(withHistory); },
   });
   // the Movie settings Share tab: one-click exports with the default settings
@@ -630,7 +635,7 @@ export function startApp(): void {
     if (!m) return;
     const poster = stage ? await stage.snapshot(480) : null;
     const blob = await packMovie(m, engine.history.past, engine.history.recovery, engine.assets, poster, withHistory);
-    platform.files.download(blob, `${m.name}.fmo`);
+    await saveSaid(blob, `${m.name}.fmo`);
   }
 
   // the interval is only a safety net now: steps already write the movie (see scheduleSave)
@@ -679,10 +684,11 @@ export function startApp(): void {
       const out = what === 'movie' ? await movieToFormvfx(m, blobOf)
         : what === 'drawing' || (drawing && drawing.kind === 'drawing') ? await drawingToFormvis(m, drawing as Content, blobOf)
         : await frameToFormvis(m, engine.frame, renderer);
-      platform.files.download(out.blob, out.name);
-      if (what === 'movie') toast(`${out.name}: ${out.note ?? ''} Unzip it and open the .fvxproj in formvfx.`);
-      else if (drawing && drawing.kind === 'drawing') toast(`${out.name} saved. Edit it in formvis, save it, then drop the file here to bring the layers back.`);
-      else toast(`${out.name}: ${out.note ?? ''}`);
+      const at = await platform.files.download(out.blob, out.name);
+      if (!at) return;
+      if (what === 'movie') toast(`${at}: ${out.note ?? ''} Unzip it and open the .fvxproj in formvfx.`);
+      else if (drawing && drawing.kind === 'drawing') toast(`${at} saved. Edit it in formvis, save it, then drop the file here to bring the layers back.`);
+      else toast(`${at}: ${out.note ?? ''}`);
     } catch (e) {
       toast(e instanceof Error ? e.message : 'The export failed.', 'error');
     } finally {
@@ -717,8 +723,9 @@ export function startApp(): void {
           toast(`${saved(path)}${note} ${why}`);
           return;
         }
-      } else platform.files.download(out.blob, out.name);
-      toast(`${saved(out.name)}${note}`);
+      }
+      const at = dest === 'unavailable' ? await platform.files.download(out.blob, out.name) : out.name;
+      if (at) toast(`${saved(at)}${note}`);
     } catch (e) {
       toast(e instanceof Error ? e.message : t('The export failed.'), 'error');
     } finally {
@@ -756,6 +763,13 @@ export function startApp(): void {
   const penLink = new PenLink(paint);
   const has = (): boolean => !!engine.movie;
   const sel = (): boolean => engine.selection.content.length > 0;
+  const askDelete = async (ids: string[]): Promise<void> => {
+    if (prefs.confirmDelete && !(await confirmAction('Delete content', 'Delete the selected content?', 'Delete', true))) return;
+    engine.deletePicked(ids);
+  };
+  const edits = new EditTargets(engine, commands);
+  // the Theater over an open movie hides every block
+  edits.add(() => (home.isShown ? null : undefined));
   /** A new Drawing or Flipbook stays on the Timeline, selected with its Edit pill; the choice in the Create menu goes straight into Draw & Paint. */
   const afterCreate = (id: string | null): void => { if (id && openPaintOnCreate()) void paint.open(id); };
   const add: Command[] = [
@@ -803,18 +817,22 @@ export function startApp(): void {
     { id: 'search', label: 'Search Commands...', keys: ['Mod+K'], run: () => palette.show() },
     { id: 'undo', label: () => (engine.history.canUndo ? `${t('Undo')} ${historyLabel(engine.history.undoLabel ?? '')}` : 'Undo'), keys: ['Mod+Z'], enabled: () => engine.history.canUndo, run: () => engine.undo() },
     { id: 'redo', label: () => (engine.history.canRedo ? `${t('Redo')} ${historyLabel(engine.history.redoLabel ?? '')}` : 'Redo'), keys: ['Shift+Mod+Z', 'Mod+Y'], enabled: () => engine.history.canRedo, run: () => engine.redo() },
-    { id: 'cut', label: 'Cut', keys: ['Mod+X'], enabled: sel, run: () => engine.copy(true) },
-    { id: 'copy', label: 'Copy', keys: ['Mod+C'], enabled: sel, run: () => engine.copy(false) },
-    { id: 'paste', label: 'Paste', keys: ['Mod+V'], enabled: () => has() && engine.hasClipboard, run: () => engine.paste() },
-    { id: 'duplicate', label: 'Duplicate', keys: ['Mod+D'], enabled: sel, run: () => { const id = engine.selection.content[0]; engine.run('Duplicate', (m) => { const r = ops.duplicateContent(m, id); return { movie: r.movie, select: [r.copy] }; }); } },
-    { id: 'duplicate-after', label: 'Duplicate After', keys: ['Alt+Mod+D'], enabled: sel, run: () => { const id = engine.selection.content[0]; engine.run('Duplicate After', (m) => { const r = ops.duplicateAfter(m, id); return { movie: r.movie, select: [r.copy] }; }); } },
+    { id: 'cut', label: 'Cut', keys: ['Mod+X'], ...edits.command('cut', () => sel() && !engine.editLocked, () => engine.copy(true)) },
+    { id: 'copy', label: 'Copy', keys: ['Mod+C'], ...edits.command('copy', sel, () => engine.copy(false)) },
+    { id: 'paste', label: 'Paste', keys: ['Mod+V'], ...edits.command('paste', () => has() && engine.hasClipboard && !engine.pasteLocked, () => engine.paste()) },
+    { id: 'duplicate', label: 'Duplicate', keys: ['Mod+D'], ...edits.command('duplicate', () => sel() && !(groupCtx.picked && engine.editLocked), () => { engine.duplicatePicked(); }) },
+    { id: 'duplicate-after', label: 'Duplicate After', keys: ['Alt+Mod+D'], enabled: () => sel() && edits.taker('duplicate') === undefined, run: () => { const id = engine.selection.content[0]; engine.run('Duplicate After', (m) => { const r = ops.duplicateAfter(m, id); return { movie: r.movie, select: [r.copy] }; }); } },
     { id: 'split', label: 'Split at Playhead', keys: ['Mod+B'], enabled: () => canSplit(engine), run: () => splitAtPlayhead(engine) },
-    ...partCommands(engine),
+    ...partCommands(engine, askDelete),
     { id: 'fill-duration', label: 'Fill Duration', keys: ['Alt+Mod+F'], enabled: sel, run: () => { const id = engine.selection.content[0]; engine.run('Fill Duration', (m) => ops.fillDuration(m, id)); } },
-    { id: 'delete', label: 'Delete Content', keys: ['Delete', 'Backspace'], enabled: sel, run: () => { if (deleteChosenKeys(engine)) return; void (async () => { if (prefs.confirmDelete && !(await confirmAction('Delete content', 'Delete the selected content?', 'Delete', true))) return; const ids = engine.selection.content.slice(); engine.run('Delete Content', (m) => ops.deleteContent(m, ids)); })(); } },
+    { id: 'delete', label: () => edits.taker('delete')?.label ?? 'Delete Content', keys: ['Delete', 'Backspace'], ...edits.command('delete', () => sel() && !engine.editLocked, () => { void askDelete(engine.editIds()); }) },
     { id: 'group', label: 'Group', keys: ['Mod+G'], enabled: sel, run: () => groupPicked(engine) },
     { id: 'ungroup', label: 'Ungroup', keys: ['Shift+Mod+G'], enabled: () => !!ungroupTarget(engine) && document.querySelector('[data-act="multi"]')?.getAttribute('aria-pressed') !== 'true', run: () => ungroupPicked(engine) },
     { id: 'select-all', label: 'Select All', keys: ['Mod+A'], enabled: has, run: () => { const m = engine.movie; if (m) engine.select(m.tracks.flatMap((tr) => tr.content.map((c) => c.id))); } },
+    { id: 'freehand-select', label: 'Freehand Selection', enabled: has, group: 'Edit', description: 'A drag from an empty part of the Stage draws a loop and selects the objects inside it. Shift adds to the selection.', checked: () => freehandSelect.on, run: () => {
+      freehandSelect.set(!freehandSelect.on);
+      if (freehandSelect.on) toast(t('Freehand Selection is on: drag a loop round objects, starting from an empty part of the Stage.'));
+    } },
     { id: 'deselect', label: 'Deselect', keys: ['Escape'], enabled: sel, run: () => { if (groupCtx.picked) engine.pick(null); else engine.select([]); } },
     { id: 'add-drawing', label: 'Drawing', icon: 'drawing', enabled: has, run: () => afterCreate(engine.insert('drawing')) },
     { id: 'add-flipbook', label: 'Flipbook', icon: 'flipbook', enabled: has, run: () => afterCreate(engine.insert('flipbook')) },
@@ -889,7 +907,7 @@ export function startApp(): void {
   document.addEventListener('fm:open-settings', (e) => settings.show(String((e as CustomEvent<{ section?: string }>).detail?.section ?? '') || undefined));
   document.addEventListener('fm:command', (e) => { const id = (e as CustomEvent<string>).detail; if (typeof id === 'string') commands.run(id); });
   const mid = (): { x: number; y: number } => { const r = q(root, '.fm-stage-wrap').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
-  const actions = actionCommands({ engine, picker: new ActionPicker(), note: (text) => status.note(text), anchor: mid, download: (blob, name) => platform.files.download(blob, name), pickFile: (accept) => pickFor(accept) });
+  const actions = actionCommands({ engine, picker: new ActionPicker(), note: (text) => status.note(text), anchor: mid, download: saveSaid, pickFile: (accept) => pickFor(accept) });
   commands.add(
     ...add,
     ...actions.commands,
@@ -1018,7 +1036,7 @@ export function startApp(): void {
   setupHelpCenter({ commands, engine, askToKeep, closeHome: () => home.hide() });
   menus.push(
     { label: 'File', items: () => ['new', 'new-from-scene', 'new-flipbook', 'open', 'open-file', ...(prefs.recent.length ? [{ label: 'Open Recent', items: prefs.recent.slice(0, 10).map((r) => `recent:${r}`) }] : []), '-', 'save', 'save-as', '-', 'export', 'export-fmo', 'export-fmo-history', { label: 'Round Trips', items: ['export-fvd', 'export-fvfx', 'export-char-svg', '-', 'import-fvd', 'import-fvfx'] }, '-', 'import-media', 'import-toonz', '-', 'close'] },
-    { label: 'Edit', items: ['undo', 'redo', '-', 'cut', 'copy', 'paste', 'duplicate', 'duplicate-after', 'delete', '-', 'select-all', 'deselect', '-', 'recovery', 'recovery-points', 'recover-lost', '-', 'shortcuts', ...(platform.features.penLink ? ['pen-link'] : []), 'settings'] },
+    { label: 'Edit', items: ['undo', 'redo', '-', 'cut', 'copy', 'paste', 'duplicate', 'duplicate-after', 'delete', '-', 'select-all', 'deselect', 'freehand-select', '-', 'recovery', 'recovery-points', 'recover-lost', '-', 'shortcuts', ...(platform.features.penLink ? ['pen-link'] : []), 'settings'] },
     { label: 'Movie', items: ['movie-settings', 'fit-to-content', '-', 'play', 'prev-frame', 'next-frame', 'go-start', 'go-end', '-', 'loop-in', 'loop-out', 'loop-clear'] },
     { label: 'Content', items: [{ label: 'Add', items: ['add-drawing', 'add-flipbook', FLIP_FPS_MENU, 'add-text', ...SHAPE_CREATE_ITEMS, 'add-track', 'add-starter-scene', '-', 'import-photo', 'import-video', 'import-audio', 'import-file', '-', 'record-audio', 'ai-voice', 'subtitles'] }, '-', 'split', 'fill-duration', 'push-content-left', 'push-content-right', 'flip-order', '-', { label: 'Size on Stage', items: ['size-fit', 'size-fill', 'size-original', '-', { label: 'Default on import', items: ['import-size-fit', 'import-size-fill', 'import-size-original'] }] }, { label: 'Speed', items: ['reverse-clip', 'freeze-frame', 'speed-reset'] }, { label: 'Keyframe tools', items: ['key-reverse', '-', 'keys-loop', 'keys-pingpong', 'keys-cycle', '-', 'keys-orient', 'keys-thin'] }, '-', 'group', 'ungroup', 'character.make', 'character.save', 'character.mouth', 'character.builder', 'character.builder-edit', { label: 'Actions', items: ACTION_MENU_ITEMS }] },
     { label: 'View', items: ['home', '-', 'mode-compose', 'mode-perform', 'mode-keyframe', '-', 'multi-select', 'timeline-in', 'timeline-out', 'timeline-in-h', 'timeline-out-h', 'timeline-in-v', 'timeline-out-v', 'timeline-fit', 'timeline-zoom-selection', 'timeline-zoom-loop', 'timeline-headers', 'timeline-collapse', 'timeline-expand', 'track-lock', 'timeline-snap', 'snap-seconds', 'timeline-ruler-drag', 'preview-sounds', 'marker-add', 'marker-prev', 'marker-next', 'beat-markers', 'marker-clear', '-', 'stage-options', { label: 'Stage', items: ['stage-zoom-in', 'stage-zoom-out', 'stage-fit', 'stage-zoom-100', '-', 'stage-rotate-left', 'stage-rotate-right', 'stage-rotate-reset', '-', 'stage-background', 'stage-timecode'] }, 'stage-fullscreen', SCALE_MENU, '-', 'search', ...(platform.kind === 'ipad' ? [] : ['-', 'chrome-hide-menu', 'chrome-hide-status', ...(onLinuxDesktop() ? ['desktop-titlebar'] : [])])] },
@@ -1057,6 +1075,8 @@ export function startApp(): void {
     addCharacter: (key) => charactersPanel.addToMovie(key),
     importFiles: (files) => importFiles(files),
     editKind: (kind, open) => { kindEditors.set(kind, open); },
+    editTarget: (target) => edits.add(target),
+    graph: graphEditor,
   };
   installCharacterViews(kit);
   installPropsLibrary(kit);
@@ -1074,6 +1094,9 @@ export function startApp(): void {
   installStudios(kit, vectorKit, paint);
   installWorkspaces(kit, vectorKit.editor);
   installHtmlExport(kit);
+  // last, after what was pressed itself: the keys chosen in the Sequencer, while it is the view that shows them
+  edits.add((act) => (act === 'delete' && keyChosen.size && engine.mode !== 'compose' && !graphEditor.isOpen && timeline?.root.getClientRects().length
+    ? { can: () => true, run: () => { deleteChosenKeys(engine); }, label: 'Delete Chosen Keys' } : undefined));
 
   setMenuStyle(prefs.menuHidden, prefs.menuColors);
   const menubar = new MenuBar(q(root, '.cv-menubar'), commands, menus);
@@ -1156,11 +1179,14 @@ export function startApp(): void {
     if (e.key === 'Tab' && target?.closest('button, a[href], [tabindex]:not(.fm-stage-wrap):not(.fm-stage), [role="button"], [role="tab"], [role="option"]')) return;
     if (home.isShown && e.key !== 'Escape' && e.key !== 'F1' && !(e.metaKey || e.ctrlKey)) return;
     const cmd = commands.forEvent(e);
-    if (!cmd) return;
+    // a Raster Studio tool key means nothing outside it, so the Vector Studio may have it
+    if (!cmd || (cmd.id.startsWith('paint-') && !paint.isOpen() && !e.ctrlKey && !e.metaKey)) return;
     // full-screen preview only plays and scrubs, as the reference: no key may change the movie
     if (stage.nav.preview && !/^(play|play-pause|toggle-play|prev-frame|next-frame|stage-fullscreen|stage-full-screen|stage-preview|first-frame|last-frame|back-one-second|forward-one-second)$/.test(cmd.id)) return;
     e.preventDefault();
-    if (!e.repeat || /^(undo|redo|prev-frame|next-frame)$/.test(cmd.id)) commands.run(cmd.id);
+    if (e.repeat && !/^(undo|redo|prev-frame|next-frame)$/.test(cmd.id)) return;
+    // the menus dim these on a locked layer; their keys say why nothing happened
+    if (!commands.run(cmd.id) && edits.taker(cmd.id as EditAct) === undefined && (cmd.id === 'paste' ? engine.hasClipboard && engine.pasteLocked : /^(cut|delete|split)$/.test(cmd.id) && engine.editLocked)) engine.notice('Track is locked', 'error');
   });
   installHeldZoom((e) => commands.forEvent(e)?.id, (f) => { if (stageHovered()) stage?.nav.zoomBy(f); else if (!graphEditor.zoomAct(f > 1 ? 'zh-in' : 'zh-out', f)) timeline?.zoomBy(f); });
   // two-finger tap undoes, three-finger tap redoes (held: repeats); pinch, hold and the rest live in ui/gestures.ts
@@ -1258,7 +1284,7 @@ export function startApp(): void {
 
   status.setEngine('Engine: checking');
   const probe = (): void => {
-    void capabilities().then((c) => status.setEngine(c ? `${t('Engine')} ${c.version}${c.desktop ? ` · ${t('desktop')}` : ''}` : 'Engine offline', c ? c.libraryDir : t('The engine service saves and opens movies in the library. Start it with ./formmorpheus.')));
+    void capabilities().then((c) => status.setEngine(c ? `${t('Engine')} ${c.version}${c.desktop ? ` · ${t('desktop')}` : ''}` : 'Engine offline', c ? (onAndroid() ? '' : c.libraryDir) : t('The engine service saves and opens movies in the library. Start it with ./formmorpheus.')));
   };
   probe();
   onServiceChange(() => probe());

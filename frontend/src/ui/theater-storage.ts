@@ -6,6 +6,8 @@ import { tf } from './i18n-fill';
 import { toast } from './toast';
 import { flipHome, flipToCloud, inCloudTheater } from './theater-flip';
 import { platform } from '../platform';
+import { onAndroid } from '../platform/android';
+import { setHidden } from './dom';
 
 /** Storage choices of the Theater: the side panel button that opens the library folder choice (its tooltip shows the
  *  folder in use) and Copy to Folder for movies (a second storage). Desktop picks the folder with the system dialog;
@@ -16,6 +18,8 @@ let dialog: LibraryFolderDialog | null = null;
 /** Wires the side panel button: click opens Library Folder, the tooltip follows the folder in use. */
 export function mountStorageButton(btn: HTMLElement): void {
   if (platform.kind === 'ipad') { mountIpadPlace(btn, 'ipad'); return; }
+  // Android keeps the library in the app's own storage: there is no other folder to point it at
+  if (onAndroid()) { setHidden(btn, true); return; }
   const tip = async (): Promise<void> => {
     const caps = await capabilities();
     const label = t('Library folder');
@@ -37,6 +41,7 @@ export function mountStorageButton(btn: HTMLElement): void {
 /** The second storage entry of the side panel (G08): named for the cloud folder, "Cloud folder" while none is set; a click opens the Library Folder window where it is chosen. */
 export function mountCloudButton(btn: HTMLElement): void {
   if (platform.kind === 'ipad') { mountIpadPlace(btn, 'icloud'); return; }
+  if (onAndroid()) { setHidden(btn, true); return; }
   const paint = async (): Promise<void> => {
     const to = await cloudTarget();
     const name = to ? to.name : t('Cloud folder');
@@ -137,9 +142,24 @@ async function pickFolder(): Promise<string | null> {
 export async function copyMoviesToFolder(names: string[]): Promise<void> {
   if (!names.length) return;
   try {
+    if (onAndroid()) {
+      // one save sheet per movie; closing one is the way out of the rest
+      let out = 0, last = '';
+      for (const n of names) {
+        const at = await downloadBlob(await api.readMovie(n), `${n}.fmo`);
+        if (!at) break;
+        out++;
+        last = at;
+      }
+      if (!out) return;
+      if (names.length === 1) toast(tf('{file} saved.', { file: last })); else toast(tf('{done} of {n} movies saved.', { done: out, n: names.length }));
+      return;
+    }
     if (!('__TAURI_INTERNALS__' in window)) {
-      for (const n of names) downloadBlob(await api.readMovie(n), `${n}.fmo`);
-      toast(names.length === 1 ? 'Movie file downloaded.' : `${names.length} movie files downloaded.`);
+      let out = 0;
+      for (const n of names) if (await downloadBlob(await api.readMovie(n), `${n}.fmo`)) out++;
+      if (out && platform.share.native) toast(out === 1 ? t('Movie file saved.') : tf('{n} movie files saved.', { n: out }));
+      else if (out) toast(out === 1 ? 'Movie file downloaded.' : `${out} movie files downloaded.`);
       return;
     }
     const dir = await pickFolder();

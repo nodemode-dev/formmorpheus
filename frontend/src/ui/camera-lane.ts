@@ -8,7 +8,7 @@ import { laneFrames } from '../engine/keys';
 import { cameraLane } from '../engine/transform';
 import { EASES, type Content, type Movie } from '../engine/types';
 import { cameraMode } from './camera-view';
-import { drawLanes, LANE_H, type LaneGeom } from './key-lanes';
+import { drawLanes, keyReach, LANE_H, type LaneGeom } from './key-lanes';
 import type { TimelineView } from './timeline';
 import { redrawOnLanguage, word } from './canvas-words';
 import { el, setClass } from './dom';
@@ -128,11 +128,11 @@ export class CameraLane {
     c.stroke();
   }
 
-  private keyAt(m: Movie, x: number): number | null {
+  private keyAt(m: Movie, x: number, reach: number): number | null {
     const lane = cameraLane(m);
     if (!lane) return null;
     const ax = this.timeline.axis();
-    let best: number | null = null, d = HIT + 0.001;
+    let best: number | null = null, d = reach + 0.001;
     for (const f of laneFrames(lane)) {
       const dist = Math.abs(ax.x(f) - x);
       if (dist < d) { d = dist; best = f; }
@@ -149,7 +149,7 @@ export class CameraLane {
     if (!m || e.button !== 0) return;
     this.engine.stop();
     const x = this.xOf(e);
-    const key = this.keyAt(m, x);
+    const key = this.keyAt(m, x, keyReach(e, HIT));
     this.canvas.setPointerCapture(e.pointerId);
     if (key !== null) {
       this.engine.seek(key);
@@ -190,7 +190,7 @@ export class CameraLane {
     const m = this.engine.movie;
     if (!m) return;
     e.preventDefault();
-    const key = this.keyAt(m, this.xOf(e));
+    const key = this.keyAt(m, this.xOf(e), keyReach(e, HIT));
     if (key === null) return;
     this.menuAt = key;
     this.engine.seek(key);

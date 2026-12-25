@@ -54,8 +54,8 @@
 .fm-fs.is-collapsed [data-act="hide"] .icon { transform: rotate(180deg); }
 .fm-fs.is-collapsed .fm-fs-body { display: none; }
 .fm-fs.is-collapsed { padding-bottom: var(--space-2); }
-/* a fixed mark where the open frame sits */
-.fm-fs-ruler::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent-color); opacity: 0.6; pointer-events: none; border-radius: 1px; }
+/* the Playhead's mark, over its column */
+.fm-fs-ruler::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; margin-left: -1px; transform: translateX(var(--head, 0px)); background: var(--accent-color); opacity: 0.6; pointer-events: none; border-radius: 1px; }
 
 .fm-fs-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .fm-fs-rulerrow { display: flex; height: 20px; }

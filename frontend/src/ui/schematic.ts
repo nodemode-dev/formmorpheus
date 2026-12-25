@@ -12,6 +12,7 @@ import { icon } from './icons';
 
 /** What the Schematic asks of the window: the right-click menus of a node and of a link. */
 export interface SchematicHooks {
+  /** An empty `id` is a right-click beside every node. */
   nodeMenu(id: string, x: number, y: number): void;
   /** `child` is the block whose parent link it is, or 'camera' for the camera's follow link. */
   wireMenu(child: string, x: number, y: number): void;
@@ -313,10 +314,16 @@ export class SchematicView {
     const wire = this.modeNow === 'stage' ? (e.target as Element).closest<SVGElement>('[data-wire]') : null;
     if (wire && this.hooks) { e.preventDefault(); this.selWire = wire.getAttribute('data-wire'); this.patchWires(); this.hooks.wireMenu(this.selWire ?? '', e.clientX, e.clientY); return; }
     const id = this.nodeAt(e.target);
-    if (!id || !this.hooks) return;
+    if (!this.hooks || !this.engine.movie) return;
     e.preventDefault();
+    if (this.selWire) { this.selWire = null; this.patchWires(); }
+    if (!id) { this.hooks.nodeMenu('', e.clientX, e.clientY); return; }
     const n = this.graph?.byId.get(id);
-    if ((n?.kind === 'block' || n?.kind === 'fx') && n.track && n.block) this.engine.select([n.block.id], n.track.id);
+    if ((n?.kind === 'block' || n?.kind === 'fx') && n.track && n.block) {
+      // several picked blocks stay picked, the clicked one first: Focus and Duplicate work on the first
+      const own = n.block.id, all = this.engine.selection.content;
+      this.engine.select(n.kind === 'block' && all.includes(own) ? [own, ...all.filter((x) => x !== own)] : [own], n.track.id);
+    }
     if (this.modeNow === 'fx') { this.selNode = n?.kind === 'fx' ? id : null; this.layout(); }
     this.hooks.nodeMenu(id, e.clientX, e.clientY);
   }

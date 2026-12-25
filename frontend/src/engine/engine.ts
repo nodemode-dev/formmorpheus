@@ -6,6 +6,9 @@ import { content as makeContent, contentEnd, defaultName, end, flipTrack, locate
 import * as ops from './ops';
 import * as groupInner from './group-inner-ops';
 import { findGroup } from './group-inner-ops';
+import { findDeep } from './character-ops';
+import { lockedAt } from './lock-ops';
+import { localFrame } from './span';
 import { firstSpan } from './frame-ops';
 import { groupCtx } from './group-ctx';
 import type { Asset, Content, ContentKind, Mode, Movie, Selection } from './types';
@@ -60,13 +63,17 @@ export class Engine extends Emitter<EngineEvents> {
   revision = 0;
   jobs: EngineJob[] = [];
   private clipboard: Content[] = Engine.loadClip();
+  /** The layer each copied block came from, beside `clipboard`. */
+  private clipRows = Engine.loadClip('fm.clipboard.rows.v1') as unknown as ops.ClipRow[];
+  /** The group and layer a part was cut from, for a paste that follows with nothing else picked since. */
+  private cutHome: { selection: Selection; group: string; track: string } | null = null;
   private readonly clipAssets = new Map<string, { asset: Asset; blob: Blob }>();
   private static readonly CLIP_KEY = 'fm.clipboard.v1';
 
   /** The copied blocks of the last session, so a reload keeps the clipboard (blocks only: pictures and sounds come back by their ids when the same movie opens). */
-  private static loadClip(): Content[] {
+  private static loadClip(key = 'fm.clipboard.v1'): Content[] {
     try {
-      const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(Engine.CLIP_KEY);
+      const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(key);
       const v = raw ? (JSON.parse(raw) as unknown) : null;
       return Array.isArray(v) ? (v as Content[]) : [];
     } catch { return []; }
@@ -76,6 +83,7 @@ export class Engine extends Emitter<EngineEvents> {
     try {
       const raw = JSON.stringify(this.clipboard);
       if (raw.length < 2_000_000) localStorage.setItem(Engine.CLIP_KEY, raw); else localStorage.removeItem(Engine.CLIP_KEY);
+      localStorage.setItem('fm.clipboard.rows.v1', JSON.stringify(this.clipRows));
     } catch { /* storage blocked or full: the clipboard still works this session */ }
   }
   private ticker: Ticker = defaultTicker;
@@ -474,10 +482,50 @@ export class Engine extends Emitter<EngineEvents> {
     return ok ? item.id : null;
   }
 
-  copy(cut = false): void {
-    const items = this.selected;
+  /** What Cut, Copy, Duplicate and Delete act on: the part picked inside a group, else every picked block. */
+  editIds(): string[] {
+    const m = this.movie, part = groupCtx.picked;
+    return m && part && findDeep(m, part)?.groups.length ? [part] : this.selection.content.slice();
+  }
+
+  /** Whether any of what Cut and Delete would take away is locked. */
+  get editLocked(): boolean {
+    const m = this.movie;
+    return !!m && this.editIds().some((id) => lockedAt(m, id));
+  }
+
+  /** Runs `fn` where the picked part lives (its group's own layers), or on the movie; refuses what is locked. */
+  private editPicked(label: string, ids: string[], fn: (m: Movie) => OpResult): boolean {
+    return this.run(label, (m) => {
+      if (ids.some((id) => lockedAt(m, id))) throw new ops.OpError('Track is locked');
+      return ids.length === 1 && !locate(m, ids[0]) ? groupInner.withinOwner(m, ids[0], (mm) => { const r = fn(mm); return 'tracks' in r ? r : r.movie; }) : fn(m);
+    });
+  }
+
+  deletePicked(ids = this.editIds(), label = 'Delete Content'): boolean {
+    return !!ids.length && this.editPicked(label, ids, (m) => ops.deleteContent(m, ids));
+  }
+
+  /** Copies of what is picked, at the same times on new layers above theirs; the copies are picked. */
+  duplicatePicked(ids = this.editIds()): boolean {
+    if (!ids.length) return false;
+    let made: string[] = [];
+    const part = !!this.movie && ids.length === 1 && !locate(this.movie, ids[0]);
+    return this.run('Duplicate', (m) => {
+      // a locked layer is not touched by a duplicate above it; a part's copy goes inside the group, which is
+      if (part && lockedAt(m, ids[0])) throw new ops.OpError('Track is locked');
+      const movie = groupInner.withinOwner(m, ids[0], (mm) => { const r = ops.duplicateContents(mm, ids); made = r.copies; return r.movie; });
+      return { movie, select: made };
+    });
+  }
+
+  copy(cut = false, ids = this.editIds()): void {
+    const at = this.movie, found = at ? ids.map((id) => findDeep(at, id)).filter((f) => f !== null) : [];
+    const items = found.map((f) => f.content);
     if (!items.length) return;
     this.clipboard = JSON.parse(JSON.stringify(items)) as Content[];
+    this.clipRows = found.map((f) => ({ track: f.track.id, row: (f.groups[f.groups.length - 1] ?? at)?.tracks.indexOf(f.track) ?? 0 }));
+    this.cutHome = null;
     // the blocks' pictures and sounds ride along in memory, so a paste into another movie of this session brings them over
     this.clipAssets.clear();
     const m = this.movie;
@@ -487,14 +535,33 @@ export class Engine extends Emitter<EngineEvents> {
       if (a && blob) this.clipAssets.set(id, { asset: a, blob });
     }
     this.saveClip();
-    if (cut) this.run('Cut', (m) => ops.deleteContent(m, items.map((c) => c.id)));
+    const owner = found[0].groups[found[0].groups.length - 1];
+    if (cut && this.deletePicked(items.map((c) => c.id), 'Cut') && owner) this.cutHome = { selection: this.selection, group: owner.id, track: found[0].track.id };
   }
 
-  paste(): void {
+  /** Where a paste goes: the layer of the part picked (or just cut) inside a group, else the active layer. */
+  private pasteSpot(inside: boolean): { group: Content | null; track: string | null; locked: boolean } {
+    const m = this.movie, track = this.selection.track;
+    if (m && inside) {
+      const part = groupCtx.picked ? findDeep(m, groupCtx.picked) : null, cut = this.cutHome;
+      const group = part?.groups.length ? part.groups[part.groups.length - 1] : cut && cut.selection === this.selection ? findGroup(m.tracks, cut.group) : null;
+      const tid = part?.groups.length ? part.track.id : cut?.track ?? null;
+      if (group) return { group, track: tid, locked: lockedAt(m, group.id) || !!group.tracks.find((t) => t.id === tid)?.locked };
+    }
+    return { group: null, track, locked: !!m?.tracks.find((t) => t.id === track)?.locked };
+  }
+
+  get pasteLocked(): boolean { return this.pasteSpot(true).locked; }
+
+  /** Pastes at the Playhead; with `inside` false always on the movie's own layers, whatever part is picked. */
+  paste(inside = true): void {
     if (!this.clipboard.length) return;
+    const spot = this.pasteSpot(inside);
     // blocks from another movie bring their pictures and sounds from the in-memory clipboard; after a reload those are gone, so such blocks are left out and the count is said
     const have = this.movie?.assets ?? {};
-    const items = this.clipboard.filter((c) => [...usedAssetIds([], [c])].every((id) => have[id] || this.clipAssets.has(id)));
+    const here = (c: Content): boolean => [...usedAssetIds([], [c])].every((id) => have[id] || this.clipAssets.has(id));
+    const items = this.clipboard.filter(here);
+    const rows = this.clipRows.length === this.clipboard.length ? this.clipRows.filter((_, i) => here(this.clipboard[i])) : undefined;
     const left = this.clipboard.length - items.length;
     if (left > 0) this.notice(left === 1 ? 'One block was left out: its picture or sound is not in this movie.' : '{count} blocks were left out: their pictures or sounds are not in this movie.', 'error', { count: left });
     if (!items.length) return;
@@ -506,7 +573,17 @@ export class Engine extends Emitter<EngineEvents> {
       const add: Record<string, Asset> = {};
       for (const id of need) { const e = this.clipAssets.get(id); if (e) add[id] = e.asset; }
       const base = need.length ? { ...m, assets: { ...m.assets, ...add } } : m;
-      const r = ops.pasteContent(base, items, this.frame, this.selection.track);
+      const g = spot.group;
+      if (g) {
+        if (spot.locked) throw new ops.OpError('Track is locked');
+        // the Playhead in the group's own frames, inside the part of them that shows
+        const f = localFrame(m, g.id, this.frame) - g.start + g.offset;
+        let ids: string[] = [];
+        const movie = groupInner.viaGroupId(base, g.id, (mm) => { const r = ops.pasteContent(mm, items, Math.max(g.offset, Math.min(g.offset + g.duration - 1, f)), spot.track, rows); ids = r.ids; return r.movie; });
+        // one part is picked at a time inside a group
+        return { movie, select: ids.slice(-1) };
+      }
+      const r = ops.pasteContent(base, items, this.frame, spot.track, rows);
       return { movie: r.movie, select: r.ids };
     });
     if (ok) for (const id of added) this.pasteBlobs.add(id);
@@ -528,6 +605,8 @@ export class Engine extends Emitter<EngineEvents> {
   get hasClipboard(): boolean {
     return this.clipboard.length > 0;
   }
+  /** Another value after every copy of blocks, to tell whether something else was copied later. */
+  get clipStamp(): unknown { return this.clipboard; }
 
   contentEnd(): number {
     return this.movie ? contentEnd(this.movie) : 0;

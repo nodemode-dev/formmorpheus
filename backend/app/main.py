@@ -18,6 +18,7 @@ from app.routers import voice
 from app.routers import comfy
 from app.services import comfy_bridge
 from app.routers import scenes
+from app.routers import window_store
 from app.services import claude_code
 from app.services import terminal as terminals
 
@@ -38,6 +39,7 @@ app.add_middleware(CORSMiddleware, allow_origins=config.window_origins(), allow_
 app.add_middleware(GuardMiddleware)   # added last, so it runs first on every request
 
 app.include_router(window_key.router)
+app.include_router(window_store.router)
 app.include_router(system.router, prefix="/api")
 app.include_router(library.router, prefix="/api/library")
 app.include_router(characters.router, prefix="/api/characters")

@@ -33,12 +33,12 @@ const contents = (m: Movie | null): Content[] => (m ? m.tracks.flatMap((tr) => t
 const visible = (n: Element | null): boolean => !!n && (n as HTMLElement).offsetParent !== null;
 const shown = (sel: string): boolean => visible(document.querySelector(sel));
 
-/** A menu or popover row by its words (the English label or its translation); the Create menu and the File menu use it. */
+/** A menu row or a Create tile by its words (the English label or its translation); the Create menu and the File menu use it. */
 function rowByLabel(english: string, tr: (s: string) => string): HTMLElement | null {
   const want = new Set([english, tr(english)]);
-  for (const n of document.querySelectorAll<HTMLElement>('.fm-pop-row, .cv-menu-item')) {
+  for (const n of document.querySelectorAll<HTMLElement>('.fm-pop-row, .fm-cr-tile, .cv-menu-item')) {
     if (!visible(n)) continue;
-    const lab = n.querySelector('.fm-pop-label, .cv-menu-label')?.textContent?.trim() ?? '';
+    const lab = n.querySelector('.fm-pop-label, .fm-cr-label, .cv-menu-label')?.textContent?.trim() ?? '';
     if (want.has(lab)) return n;
   }
   return null;
@@ -90,7 +90,7 @@ export function buildTutorials(engine: Engine, tr: (s: string) => string): Tutor
         { title: 'Move the Playhead', text: 'Click or drag along the ruler at the top of the Timeline to a later moment, about one second in.', target: '.fm-tl-ruler', enter: () => { f0.v = engine.frame; }, until: () => engine.frame >= 12 && engine.frame !== f0.v },
         { title: 'Drag the block', text: 'Drag the word to a new place on the Stage. A Keyframe is written here and at the start, so the word travels between them.', target: '.fm-stage', until: () => keyed(2) },
         playStep('Press Play to watch the word glide from its first place to its new one.'),
-        { title: 'Choose an ease', text: 'Tap the clapperboard pill on the Playhead to open the Action menu. Set easing there to make the motion start slowly or end softly. When you are ready, finish this step by pressing Play again, or skip it.', target: '.fm-key-pill', click: true },
+        { title: 'Choose an ease', text: 'Press Pause, then tap the clapperboard pill on the Playhead to open the Action menu. Set easing there to make the motion start slowly or end softly.', target: () => (engine.playing ? null : document.querySelector<HTMLElement>('.fm-key-pill')), click: true },
       ],
     },
     {
@@ -101,11 +101,11 @@ export function buildTutorials(engine: Engine, tr: (s: string) => string): Tutor
         { title: 'Open the Create menu', text: 'The plus button adds new content to the Timeline.', target: '[data-act="create"]', click: true },
         { title: 'Choose Flipbook', text: 'A Flipbook is a block made of drawings that play one after another.', target: () => rowByLabel('Flipbook', tr), until: () => !!first('flipbook') },
         { title: 'Draw the first frame', text: 'Drag on the canvas to draw a short line. Any mark will do.', target: '.fm-paint-canvas', enter: markStroke, until: gotStroke },
-        { title: 'Add a frame', text: 'Frame adds a new empty drawing after this one.', target: '.fm-fs-ib[data-act="frame"]', enter: () => { n0.v = first('flipbook')?.flip[0]?.frames.length ?? 0; }, until: () => (first('flipbook')?.flip[0]?.frames.length ?? 0) > n0.v },
+        { title: 'Add a frame', text: 'The plus on the frame strip adds a new empty drawing after this one.', target: '.fm-fs-ib[data-act="frame"]', enter: () => { n0.v = first('flipbook')?.flip[0]?.frames.length ?? 0; }, until: () => (first('flipbook')?.flip[0]?.frames.length ?? 0) > n0.v },
         { title: 'Draw the second frame', text: 'The pink ghost is the Onion skin: the frame before, shown faintly. Draw the line a little further along from it.', target: '.fm-paint-canvas', enter: markStroke, until: gotStroke },
         { title: 'Open Settings', text: 'Onion skins are set in Settings.', target: '.fm-paint-word[data-w="settings"]', until: () => shown('.fm-ps-tabs') },
         { title: 'Choose Onions', text: 'Here you choose how many frames show before and after, their opacity and their color.', target: '.fm-ps-tab[data-tab="onions"]', until: () => shown('.fm-ps-pane[data-pane="onions"]') },
-        { title: 'Play the Flipbook', text: 'Press Play on the frame strip to see the two drawings in a loop.', target: '.fm-fs-play', click: true },
+        { title: 'Play the Flipbook', text: 'Click Settings again to close it, then press Play on the frame strip to see the two drawings in a loop.', target: () => document.querySelector<HTMLElement>(shown('.fm-ps-tabs') ? '.fm-paint-word[data-w="settings"]' : '.fm-fs-play'), until: () => shown('.fm-fs-play.is-playing') },
         { title: 'Finish drawing', text: 'Double-click the name at the top left, or open it and choose Finish, to go back to the Stage.', target: '.fm-paint-mode', until: () => !shown('.fm-paint') },
       ],
     },
@@ -147,7 +147,7 @@ export function buildTutorials(engine: Engine, tr: (s: string) => string): Tutor
         { title: 'Choose Export', text: 'Export opens the sharing window.', target: () => rowByLabel('Export...', tr), until: () => shown('.fm-ex-seg') },
         { title: 'Pick a way to share', text: 'The tiles are the common choices. Click the first one, a video.', target: '.fm-ex-tile', click: true },
         { title: 'Look at the options', text: 'Advanced holds size, quality, frame range and format. Open it to see what can be changed.', target: '.fm-ex-segbtn:last-child', click: true },
-        { title: 'Close the window', text: 'You can export when you have a movie of your own. Close this window for now.', target: '.cv-dialog [data-close]', until: () => !shown('.fm-ex-seg') },
+        { title: 'Close the window', text: 'You can export when you have a movie of your own. Close this window for now.', target: () => document.querySelector('.fm-ex-seg')?.closest('.cv-dialog')?.querySelector<HTMLElement>('[data-close]') ?? null, until: () => !shown('.fm-ex-seg') },
       ],
     },
   ];

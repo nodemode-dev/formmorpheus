@@ -21,7 +21,7 @@ export interface ActionDeps {
   note(text: string): void;
   anchor(): { x: number; y: number };
   /** Hands a file to the person (a download, or the share sheet on iPad). */
-  download(blob: Blob, name: string): void;
+  download(blob: Blob, name: string): Promise<string>;
   /** Opens the file picker for these types; picked files go through Import. */
   pickFile(accept: string): void;
 }
@@ -210,7 +210,7 @@ export function actionCommands(d: ActionDeps): { commands: Command[]; openStrip(
         const ch = g?.character;
         if (!ch) return;
         const p = at();
-        picker.open(p.x, p.y, ch, 'export', null, (id) => { const a = findAction(ch, id); if (a) d.download(fmactBlob(a), fmactName(a)); });
+        picker.open(p.x, p.y, ch, 'export', null, (id) => { const a = findAction(ch, id); if (a) void d.download(fmactBlob(a), fmactName(a)); });
       },
     },
     {

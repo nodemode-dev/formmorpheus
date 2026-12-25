@@ -5,7 +5,7 @@ import type { RecoveryPoint } from '../engine/history';
 import { Dialog } from './dialogs';
 import { el, patchList, q, setDisabled, setHidden, setText } from './dom';
 import { t } from './i18n';
-import { downloadBlob } from '../io/api';
+import { saveSaid } from './export-where';
 import { packMovie } from '../io/fmo';
 import { toast } from './toast';
 import './../styles/shortcuts.css';
@@ -37,7 +37,7 @@ export class RecoveryDialog extends Dialog {
     if (!p) return;
     try {
       const blob = await packMovie({ ...p.movie, id: `m${Date.now().toString(36)}` }, [], [], this.engine.assets, null, false);
-      downloadBlob(blob, `${(p.movie.name || 'Movie').replace(/[\\/:*?"<>|]+/g, ' ').trim()} recovery ${new Date(p.time).toISOString().slice(0, 16).replace(/[T:]/g, '-')}.fmo`);
+      await saveSaid(blob, `${(p.movie.name || 'Movie').replace(/[\\/:*?"<>|]+/g, ' ').trim()} recovery ${new Date(p.time).toISOString().slice(0, 16).replace(/[T:]/g, '-')}.fmo`);
     } catch (err) {
       toast(err instanceof Error ? err.message : t('The recovery point could not be shared.'), 'error');
     }

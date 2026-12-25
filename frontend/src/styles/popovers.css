@@ -47,6 +47,8 @@
   .fm-pop:not([hidden]), .cv-menu:not([hidden]) { animation: none; }
 }
 .fm-pop-sub { z-index: var(--z-context); min-width: 188px; }
+/* a card that scrolls as a whole: the more-below pill (popover.ts) sticks to its bottom edge and takes no room of its own */
+.fm-pop:not(.fm-pop-scroll) > .cv-menu-more { position: sticky; left: auto; bottom: 2px; margin: -12px auto 0; box-sizing: border-box; background: var(--surface-2); }
 
 .fm-pop-row {
   display: flex;
@@ -60,7 +62,7 @@
   background: transparent;
   color: var(--text-primary);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: default;
 }
 .fm-pop-row:hover, .fm-pop-row:focus-visible, .fm-pop-row.is-open { background: var(--surface-raised); outline: none; }
@@ -77,6 +79,7 @@
 .fm-pop-val:empty { display: none; }
 .fm-pop-tail { display: inline-flex; flex: none; width: 14px; height: 14px; color: var(--text-muted); }
 .fm-pop-tail:empty { display: none; }
+html[dir='rtl'] .fm-pop-row[data-sub] .fm-pop-tail svg { transform: scaleX(-1); }
 .fm-pop-row.has-check .fm-pop-tail { display: inline-flex; visibility: hidden; color: var(--accent-color); }
 .fm-pop-row.has-check.is-checked .fm-pop-tail { visibility: visible; }
 .fm-pop-sep { height: 1px; margin: var(--space-1) var(--space-3); background: var(--glass-border); }

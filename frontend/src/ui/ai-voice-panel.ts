@@ -10,12 +10,17 @@ import { el, patchList, q, setClass, setDisabled, setHidden, setStyleVar, setTex
 import { enhanceSelect } from './dropdown';
 import { t } from './i18n';
 import { platform } from '../platform';
+import { onAndroid } from '../platform/android';
 import '../styles/ai-voice.css';
 
 // the built-in voice is a Python runtime the iPad cannot run: there the offline voice is a speech server on the network
 const IPAD = platform.kind === 'ipad';
+// nor can the Android app start one; a voice app in Termux on the same device answers on its loopback address
+const ANDROID = onAndroid();
+const NO_BUILTIN = IPAD || ANDROID;
 const KEY_NOTE = IPAD
   ? 'Your own ElevenLabs key. It is kept in this iPad\'s keychain and sent only to that service.'
+  : ANDROID ? 'Your own ElevenLabs key. It is kept on this device and sent only to that service.'
   : 'Your own ElevenLabs key. It is kept in this computer\'s keychain and sent only to that service.';
 
 type Tab = 'offline' | 'online';
@@ -33,8 +38,8 @@ const X = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="c
 function loadOpts(): Opts {
   try {
     const raw = JSON.parse(localStorage.getItem(STORE) ?? '{}') as Partial<Opts>;
-    return { ...DEFAULTS, ...raw, ...(IPAD ? { engine: 'local' as const } : {}), voice: { ...(raw.voice ?? {}) }, local: { ...DEFAULTS.local, ...(raw.local ?? {}) } };
-  } catch { return { ...DEFAULTS, ...(IPAD ? { engine: 'local' as const } : {}), voice: {}, local: { ...DEFAULTS.local } }; }
+    return { ...DEFAULTS, ...raw, ...(NO_BUILTIN ? { engine: 'local' as const } : {}), voice: { ...(raw.voice ?? {}) }, local: { ...DEFAULTS.local, ...(raw.local ?? {}) } };
+  } catch { return { ...DEFAULTS, ...(NO_BUILTIN ? { engine: 'local' as const } : {}), voice: {}, local: { ...DEFAULTS.local } }; }
 }
 
 const mb = (bytes: number): string => (bytes / 1048576).toFixed(0);
@@ -243,12 +248,15 @@ export class AiVoicePanel {
       this.modelList, this.voiceList,
       IPAD
         ? para('fm-aiv-note', 'Give the address of a speech server on a computer on the same network. Any app there that answers the common speech API works, a cloned voice included. Start it first.')
+        : ANDROID ? para('fm-aiv-note', 'A voice app here, in Termux for example, has to answer the common speech API at an address on this device. Start it first.')
         : para('fm-aiv-note', 'Any voice app on this computer that answers the common speech API works here, a cloned voice included. Start the app first.'),
     );
     const sourceRow = row('Voice from', this.source);
-    if (IPAD) {
+    if (NO_BUILTIN) {
       setHidden(sourceRow, true);
-      this.panels.offline.append(para('fm-aiv-note', 'The built-in voice needs a computer. On iPad, use a speech server on the same network, or an online voice.'));
+      this.panels.offline.append(para('fm-aiv-note', IPAD
+        ? 'The built-in voice needs a computer. On iPad, use a speech server on the same network, or an online voice.'
+        : 'The built-in voice needs a computer. On Android, use a voice app that runs on this device, or an online voice with your own key.'));
     }
     this.panels.offline.append(sourceRow, this.builtinBox, this.localBox);
 
@@ -706,7 +714,7 @@ export class AiVoicePanel {
 
     // where it is kept: shown before and after setup, so the room it takes can be checked and given back
     const b = st?.builtin;
-    setHidden(this.whereBox, !b || IPAD);
+    setHidden(this.whereBox, !b || NO_BUILTIN);
     if (b) {
       setValue(this.wherePath, b.folder);
       const used = t('{size} MB used').replace('{size}', mb(b.bytes));

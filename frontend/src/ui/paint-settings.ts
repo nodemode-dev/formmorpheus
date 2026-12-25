@@ -3,6 +3,7 @@ import type { CursorMode, OutlineStyle, PenButton, ScalingMode } from '../paint/
 import { loadPrefs, updatePrefs } from './prefs';
 import { ColourPanel } from './colour-panel';
 import { brushStore } from './brush-store';
+import { onAndroid } from '../platform/android';
 import '../styles/w16-panels.css';
 import { el, q, setChecked, setClass, setDisabled, setHidden, setStyleVar, setText } from './dom';
 
@@ -460,7 +461,7 @@ export class PaintSettings {
     // then the desktop pen and input rows under their own headings
     pr.append(cur.row, out.row, this.advRow, this.curveRow, this.curveWrap, this.smooth.el, this.dynTog.el, scl.row, sideRow, this.finger.el, spd.row,
       sect('Pen and input'), this.eraser.el, pen.row, qs.row, hp.row, this.motion.el, this.expr.el, this.undoDelay.el, this.hideUndo.el, this.hideExtras.el,
-      sect('Files'), folder.el, this.folderNote);
+      ...(onAndroid() ? [] : [sect('Files'), folder.el, this.folderNote]));
     // the panel has no scrollbar (a house rule): a fade at the foot says there is more below
     const more = (): void => { const p = this.panes.get('prefs'); if (p) setClass(p, 'is-more', p.scrollTop + p.clientHeight < p.scrollHeight - 6); };
     this.panes.get('prefs')?.addEventListener('scroll', more, { passive: true });

@@ -6,7 +6,8 @@
 // Saving: a blob has no URL the shell can reach, so it travels over the bridge in base64 chunks of 3 MB:
 //   { id, name, mime, size, index, count, data }  for `saveFile` and for `share` with a file.
 // The shell collects the chunks of one id and presents the export picker (saveFile) or the share sheet (share)
-// when the last one (index === count - 1) has arrived.
+// when the last one (index === count - 1) has arrived. One save sheet at a time: a second file waits for the answer, however
+// long the person takes to choose (the shell answers every sheet, also one iOS refused to show).
 import { createBridge } from './bridge';
 import { anchorDownload, capabilities, clipboard, pickWithInput } from './common';
 import type { BridgePayload, HapticKind, Platform, PlatformInfo, PickOptions } from './types';
@@ -14,6 +15,8 @@ import type { BridgePayload, HapticKind, Platform, PlatformInfo, PickOptions } f
 const USE_NATIVE_PICKER = false;
 const CHUNK = 3 * 1024 * 1024;
 const PICK_WAIT_MS = 10 * 60 * 1000;
+/** iOS answers before the closed sheet has slid away, and refuses a new one until it has. */
+const SHEET_GAP_MS = 800;
 
 let serial = 0;
 const uid = (): string => `m${Date.now().toString(36)}${(serial++).toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -32,6 +35,11 @@ function fromBase64(b64: string): Uint8Array {
 }
 
 const turn = (): Promise<void> => new Promise((r) => window.setTimeout(r, 0));
+
+async function sayFailed(): Promise<void> {
+  const [{ toast }, { t }] = await Promise.all([import('../ui/toast'), import('../ui/i18n')]);
+  toast(t('The file could not be saved.'), 'error');
+}
 
 export function createIpad(info: PlatformInfo): Platform {
   const bridge = createBridge(true);
@@ -69,13 +77,36 @@ export function createIpad(info: PlatformInfo): Platform {
     return out;
   }
 
-  const save = async (blob: Blob, name: string): Promise<void> => {
-    // without a shell (a plain browser tab on the iPad) the download stands
-    if (!bridge.available) { anchorDownload(blob, name); return; }
+  let queue: Promise<unknown> = Promise.resolve();
+  let sheetGone = -SHEET_GAP_MS;
+
+  /** One save sheet, until the shell answers: `ok` false is a cancel, with `failed` the file could not be saved. */
+  const saveOne = async (blob: Blob, name: string): Promise<string> => {
+    const wait = sheetGone + SHEET_GAP_MS - performance.now();
+    if (wait > 0) await new Promise((r) => window.setTimeout(r, wait));
     const id = uid();
-    const done = bridge.once('fileSaved', (p) => p.id === id, PICK_WAIT_MS);
-    if (!(await sendBlob('saveFile', blob, name, {}, id))) { anchorDownload(blob, name); return; }
-    await done;
+    let stop = (): void => undefined;
+    const done = new Promise<BridgePayload>((r) => { stop = bridge.on('fileSaved', (p) => { if (p.id === id) r(p); }); });
+    try {
+      const said = (await sendBlob('saveFile', blob, name, {}, id)) ? await done : { failed: true };
+      if (said.failed === true) await sayFailed();
+      if (said.ok !== true) return '';
+      return typeof said.name === 'string' && said.name ? said.name : name;
+    } catch {
+      await sayFailed();
+      return '';
+    } finally {
+      stop();
+      sheetGone = performance.now();
+    }
+  };
+
+  const save = (blob: Blob, name: string): Promise<string> => {
+    // without a shell (a plain browser tab on the iPad) the download stands
+    if (!bridge.available) { anchorDownload(blob, name); return Promise.resolve(name); }
+    const mine = queue.then(() => saveOne(blob, name));
+    queue = mine.catch(() => undefined);
+    return mine;
   };
 
   let lastTap = 0;
@@ -92,8 +123,7 @@ export function createIpad(info: PlatformInfo): Platform {
     bridge,
     files: {
       pick: (opts = {}) => (USE_NATIVE_PICKER ? pickNative(opts) : pickWithInput(opts)),
-      download(blob, name) { void save(blob, name); },
-      save,
+      download: save,
     },
     share: {
       native: true,

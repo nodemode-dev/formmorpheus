@@ -200,6 +200,10 @@ function unposeLayers(after: LayerNode[], shown: LayerNode[], stored: LayerNode[
   return walk(after) as LayerNode[];
 }
 
+/** The layers with nothing on them. */
+const bareLayers = (list: LayerNode[]): LayerNode[] =>
+  list.map((l) => ({ ...l, children: bareLayers(l.children.filter((n): n is LayerNode => n.kind === 'layer')) }));
+
 export interface DrawingBinding {
   /** Stops following; the library project stays open. */
   unbind(): void;
@@ -207,6 +211,12 @@ export interface DrawingBinding {
   animatePoints: boolean;
   /** The drawing the library holds: its index in the block and its own frame, or null when the Playhead is outside it. */
   readonly at: { index: number; t: number } | null;
+  /** Shows `next` with no undo step yet: the next edit makes one step of both, back to the movie before `next`. */
+  offer(next: Movie): void;
+  /** Whether an offered movie still waits for its first edit. */
+  readonly offered: boolean;
+  /** Puts the movie back as it was before `offer`, when nothing was edited since. */
+  withdraw(): void;
 }
 
 /**
@@ -215,15 +225,32 @@ export interface DrawingBinding {
  * merge, as the library merges them), named as the library names them.
  */
 export function bindDrawing(lib: VEngine, fm: Engine, contentId: string, opts: { name?: string; animatePoints?: boolean } = {}): DrawingBinding {
-  let shown: { vec: VectorDoc; index: number; t: number; layers: LayerNode[]; doc: Doc } | null = null;
+  // `away`: the Playhead is outside the block, and the library holds the nearest drawing emptied, with nothing unseen to snap to or pick
+  let shown: { vec: VectorDoc; index: number; t: number; layers: LayerNode[]; doc: Doc; away: boolean } | null = null;
+  let kept: string[] = [];
   let writing = false;
+  let offer: { before: Movie; next: Movie; modified: boolean } | null = null;
   const merge = `vec-lib-${contentId}`;
   // every anchor and stroke sample keeps an id across edits, so a stroke's keyed samples pair up by id
   lib.pointIds = true;
   const binding: DrawingBinding = {
-    unbind: () => { offs.forEach((f) => f()); lib.commitHook = null; },
+    unbind: () => { binding.withdraw(); offs.forEach((f) => f()); lib.commitHook = null; },
     animatePoints: !!opts.animatePoints,
     get at() { return shown ? { index: shown.index, t: shown.t } : null; },
+    offer: (next) => {
+      binding.withdraw();
+      if (!fm.movie || next === fm.movie) return;
+      offer = { before: fm.movie, next, modified: fm.modified };
+      fm.view(() => next);
+    },
+    get offered() { return offer !== null; },
+    withdraw: () => {
+      const o = offer;
+      offer = null;
+      if (!o || fm.movie !== o.next) return;
+      fm.view(() => o.before);
+      if (!o.modified) { fm.modified = false; fm.emit('projects', undefined); }
+    },
   };
 
   const load = (): void => {
@@ -231,13 +258,16 @@ export function bindDrawing(lib: VEngine, fm: Engine, contentId: string, opts: {
     const v = m ? vectorAt(m, contentId, fm.frame) : null;
     if (!v || !m) { shown = null; return; }
     const { at } = v;
-    if (shown && shown.vec === at.vec && shown.index === at.index && shown.t === at.t) return;
-    const doc = docFor(at.vec, at.layers, m);
+    const away = nearestShown(m, contentId, fm.frame) !== null;
+    if (shown && shown.vec === at.vec && shown.index === at.index && shown.t === at.t && shown.away === away) return;
+    const doc = docFor(at.vec, away ? bareLayers(at.layers) : at.layers, m);
+    const picked = [...(lib.current?.selection ?? [])];
+    if (away && !shown?.away) kept = picked;
     if (!lib.current) lib.addProject(doc, opts.name ?? v.c.name ?? 'Drawing');
-    else lib.replaceDocument(doc, { selection: [...lib.current.selection], keepAnchors: true });
+    else lib.replaceDocument(doc, { selection: shown?.away && !away ? kept : picked, keepAnchors: true });
     // the layers as the library holds them (point ids given, text reflowed), so a commit's untouched nodes match them
     const held = lib.current?.doc ?? doc;
-    shown = { vec: at.vec, index: at.index, t: at.t, layers: held.layers, doc: held };
+    shown = { vec: at.vec, index: at.index, t: at.t, layers: held.layers, doc: held, away };
   };
 
   const commit = (e: { name: string; doc: Doc; merge: boolean; points?: PointMap }): void => {
@@ -247,22 +277,28 @@ export function bindDrawing(lib: VEngine, fm: Engine, contentId: string, opts: {
     const c = findContent(m, contentId);
     if (!c?.vec || c.vec !== was.vec) { load(); return; }
     const stored = c.vec.frames[was.index]?.layers ?? [];
-    const layers = unposeLayers(e.doc.layers, was.layers, stored, was.t, binding.animatePoints, e.points);    const next = putDrawing(sharedFrom(c.vec, e.doc), was.index, layers);
+    const layers = was.away ? stored : unposeLayers(e.doc.layers, was.layers, stored, was.t, binding.animatePoints, e.points);
+    const next = putDrawing(sharedFrom(c.vec, e.doc), was.index, layers);
     if (next === c.vec) return;
-    if (!e.merge) fm.endGesture();
+    const o = offer;
+    offer = null;
+    if (!e.merge || o) fm.endGesture();
     writing = true;
     try { fm.run(e.name || 'Edit Drawing', (mv) => withDoc(mv, contentId, () => next), merge); } finally { writing = false; }
+    // the step just made begins before the offered drawing, so one Undo takes the edit and the drawing back
+    const step = fm.history.past[fm.history.past.length - 1];
+    if (o && step?.movie === o.next) step.movie = o.before;
     const after = findContent(fm.movie as Movie, contentId);
     if (after?.vec === next) {
       const now = vectorAt(fm.movie as Movie, contentId, fm.frame);
-      if (now && now.at.index === was.index) shown = { vec: next, index: was.index, t: now.at.t, layers: e.doc.layers, doc: e.doc };
+      if (now && now.at.index === was.index) shown = { vec: next, index: was.index, t: now.at.t, layers: e.doc.layers, doc: e.doc, away: was.away };
     }
   };
 
   const offs = [
     lib.on('commit', commit),
-    fm.on('movie', () => { if (!writing) load(); }),
-    fm.on('time', () => load()),
+    fm.on('movie', (m) => { if (offer && m !== offer.next) offer = null; if (!writing) load(); }),
+    fm.on('time', () => { if (!writing) binding.withdraw(); load(); }),
   ];
   load();
   return binding;

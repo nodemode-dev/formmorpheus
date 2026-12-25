@@ -32,7 +32,7 @@ On macOS read Cmd where these pages say Ctrl.
 
 **Animate something moving across the frame.** Pick the block, switch to Keyframe (Ctrl+3), drag it on the Stage at the first frame, move the Playhead, and drag it again. Each drag writes a key. See [[Manual-Animating]].
 
-**Draw frame by frame.** In Frames (Ctrl+Alt+2) press **New Frame-by-Frame Layer** in the Layers panel, draw, then **New Frame** (Alt+F7) for the next drawing. Onion skin shows the drawings around this one. See [[Manual-Drawing]].
+**Draw frame by frame.** In Frames (Ctrl+Alt+2) press the plus button in the Layers panel and choose **Vector Drawing**, draw, then **New Frame** (Alt+F7) for the next drawing. Onion skin shows the drawings around this one. See [[Manual-Drawing]].
 
 **Make a character talk.** Add a starter character from the Build panel's Characters tab, put a voice on the Timeline (Record sound..., Import, or AI Voice...), then choose **Lip-sync from Sound...** on the sound block's menu. See [[Manual-Characters-and-Scenes]].
 

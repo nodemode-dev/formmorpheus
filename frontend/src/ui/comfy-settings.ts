@@ -1,5 +1,6 @@
 import { ApiError } from '../io/api';
 import { comfyApi, type ComfyStatus } from '../io/comfy-api';
+import { onAndroid } from '../platform/android';
 import { el, setDisabled, setText, setValue } from './dom';
 import { onLanguage, t } from './i18n';
 import '../styles/comfy-generate.css';
@@ -35,7 +36,7 @@ export class ComfySettingsPage {
     keyRow.append(this.key, this.saveKey, this.forget);
     this.groups = [
       group('Comfy server', urlRow, this.result, note('Generate sends pictures to this Comfy server and brings the results back. It needs Comfy-FormBridge-Suite in the server\'s custom_nodes folder.')),
-      group('Sign-in key', keyRow, this.keyLine, note('Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.')),
+      group('Sign-in key', keyRow, this.keyLine, note(onAndroid() ? 'Only for a server that asks for one. It is kept on this device and sent only to that server.' : 'Only for a server that asks for one. It is kept in this computer\'s keychain and sent only to that server.')),
     ];
     this.test.addEventListener('click', () => void this.save());
     this.url.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); void this.save(); } });

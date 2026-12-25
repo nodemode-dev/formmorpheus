@@ -5,12 +5,14 @@ import type { Engine } from '../engine/engine';
 import { locate } from '../engine/model';
 import * as ops from '../engine/ops';
 import * as keyOps from '../engine/key-ops';
+import type { KeyClip } from '../engine/key-ops';
 import * as gOps from '../engine/graph-ops';
 import { evalChannel, kindSpec, laneChannels, laneOf, shownOf } from '../engine/keys';
 import type { ChannelSpec } from '../engine/keys';
 import type { Content, Ease, Key, KeyKind } from '../engine/types';
 import { el, q, setClass, setHidden, setText } from './dom';
 import { t } from './i18n';
+import { keyReach } from './key-lanes';
 import { SpacePan } from './timeline-nav';
 import { wheelAlong, wheelPixels } from './wheel-delta';
 
@@ -92,6 +94,10 @@ export class GraphEditor {
   private id: string | null = null;
   private kind: KeyKind = 'move';
   private sel: Sel | null = null;
+  /** `sel` was picked by a press; a key the Graph chose itself, for its handles and channel, is not picked. */
+  private held = false;
+  /** A picked key's right-click menu, at client pixels. */
+  onMenu: ((x: number, y: number) => void) | null = null;
   /** Keys picked together by a box (or Shift-click); empty means just `sel`. */
   private multi = new Map<string, Sel>();
   private mode: Mode = 'value';
@@ -131,6 +137,7 @@ export class GraphEditor {
     this.canvas.addEventListener('pointerup', (e) => this.up(e));
     this.canvas.addEventListener('pointercancel', (e) => this.up(e));
     this.canvas.addEventListener('wheel', (e) => this.wheel(e), { passive: false });
+    this.canvas.addEventListener('contextmenu', (e) => this.context(e));
     this.canvas.addEventListener('dblclick', () => this.fit());
     new ResizeObserver(() => this.schedule()).observe(this.plot);
     const refresh = (): void => { if (this.isOpen) this.schedule(); };
@@ -142,6 +149,44 @@ export class GraphEditor {
   }
 
   get isOpen(): boolean { return !this.root.hidden; }
+  /** Open and on show: another view can hide it with the Timeline it lies over. */
+  get isShown(): boolean { return this.isOpen && this.root.getClientRects().length > 0; }
+
+  /** The block, the lane and the keys picked in it; null when none is picked. */
+  get picked(): { id: string; kind: KeyKind; keys: Key[] } | null {
+    const c = this.isShown ? this.content() : null, refs = c ? this.pickedIn(c) : [];
+    return c && refs.length ? { id: c.id, kind: this.kind, keys: refs.map((r) => r.key) } : null;
+  }
+
+  private pickedIn(c: Content): Array<Sel & { key: Key }> {
+    const want = this.multi.size ? [...this.multi.values()] : this.held && this.sel ? [this.sel] : [];
+    return want.flatMap((s) => { const key = this.keys(c, s.channel).find((k) => k.frame === s.frame); return key ? [{ ...s, key }] : []; });
+  }
+
+  /** The block shown, for a paste of keys. */
+  get shownId(): string | null { return this.isShown ? this.content()?.id ?? null : null; }
+
+  copyPicked(): KeyClip | null {
+    const c = this.content(), refs = c ? this.pickedIn(c) : [];
+    if (!refs.length) return null;
+    const first = Math.min(...refs.map((r) => r.frame)), channels: Record<string, Key[]> = {};
+    for (const r of refs.sort((a, b) => a.frame - b.frame)) (channels[r.channel] ??= []).push({ ...r.key, frame: r.frame - first });
+    return { kind: this.kind, span: refs[refs.length - 1].frame - first, channels };
+  }
+
+  deletePicked(): void {
+    const c = this.content(), refs = c ? this.pickedIn(c) : [], kind = this.kind;
+    if (!c || !refs.length) return;
+    if (!this.engine.run(refs.length > 1 ? 'Delete Keys' : 'Delete Key', (m) => ops.updateContent(m, c.id, (x) => refs.reduce((acc, r) => keyOps.deleteKey(acc, kind, r.frame, r.channel), x)))) return;
+    this.multi.clear();
+    this.held = false;
+    this.schedule();
+  }
+
+  easePicked(ease: Ease): void {
+    const c = this.content(), refs = c ? this.pickedIn(c) : [], kind = this.kind;
+    if (c && refs.length) this.engine.run('Key Easing', (m) => ops.updateContent(m, c.id, (x) => refs.reduce((acc, r) => gOps.setKeyEase(acc, kind, r.channel, r.frame, ease), x)));
+  }
 
   toggle(): void { if (this.isOpen) this.close(); else this.open(); }
 
@@ -158,6 +203,7 @@ export class GraphEditor {
     this.id = c.id;
     this.kind = k;
     this.sel = null;
+    this.held = false;
     this.multi.clear();
     this.chanKey = '';
     const lane = laneOf(c, k);
@@ -211,6 +257,7 @@ export class GraphEditor {
     if (!lane || !Object.values(lane.channels).some((x) => x.length)) return;
     this.id = s[0].id;
     this.sel = null;
+    this.held = false;
     this.multi.clear();
     this.chanKey = '';
     this.fitted = false;
@@ -375,41 +422,39 @@ export class GraphEditor {
     if (e.button === 1) { this.beginPan(e); return; }
     if (this.space.held) { this.space.take(); this.beginPan(e); return; }
     if (y < PT) { this.drag = { kind: 'scrub' }; this.scrubTo(x); return; }
-    if (this.mode === 'value') {
+    const reach = keyReach(e, HIT);
+    let grip: HandlePt | null = null, gripD = HIT;
+    if (this.mode === 'value' && this.sel) {
+      gripD = reach;
       for (const hp of this.handles) {
-        if (Math.hypot(hp.x - x, hp.y - y) <= HIT && this.sel) {
-          this.drag = { kind: 'handle', base: c, channel: this.sel.channel, owner: hp.owner, side: hp.side, tag: `graph-h-${Date.now()}`, moved: false };
-          return;
-        }
+        const d = Math.hypot(hp.x - x, hp.y - y);
+        if (d <= gripD && (!grip || d < gripD)) { grip = hp; gripD = d; }
       }
     }
+    const takeGrip = (): void => {
+      if (grip && this.sel) this.drag = { kind: 'handle', base: c, channel: this.sel.channel, owner: grip.owner, side: grip.side, tag: `graph-h-${Date.now()}`, moved: false };
+    };
+    if (grip && gripD <= HIT) { takeGrip(); return; }
     const lane = laneOf(c, this.kind);
     if (lane) {
-      let best: { ch: string; k: Key; d: number } | null = null;
-      for (const id in lane.channels) {
-        if (!this.visible(id)) continue;
-        const isActive = this.sel?.channel === id;
-        const keys = lane.channels[id];
-        for (const k of keys) {
-          const p = this.pointOf(c, id, k);
-          const dist = Math.hypot(p[0] - x, p[1] - y) - (isActive ? 2 : 0);
-          if (dist <= HIT && (!best || dist < best.d)) best = { ch: id, k, d: dist };
-        }
-      }
+      const best = this.nearKey(c, x, y, reach);
+      if (grip && (!best || gripD < best.d)) { takeGrip(); return; }
       if (best) {
         const hit: Sel = { channel: best.ch, frame: best.k.frame };
         const hk = `${hit.channel}|${hit.frame}`;
         if (e.shiftKey && this.mode === 'value') {
           // Shift-click adds or removes a key from the picked set
-          if (!this.multi.size && this.sel) this.multi.set(`${this.sel.channel}|${this.sel.frame}`, { ...this.sel });
+          if (!this.multi.size && this.sel && this.held) this.multi.set(`${this.sel.channel}|${this.sel.frame}`, { ...this.sel });
           if (this.multi.has(hk)) this.multi.delete(hk); else this.multi.set(hk, hit);
           this.sel = hit;
+          this.held = false;
           this.schedule();
           return;
         }
         const together = this.mode === 'value' && this.multi.size > 1 && this.multi.has(hk);
         if (!together) this.multi.clear();
         this.sel = hit;
+        this.held = true;
         this.engine.seek(c.start + best.k.frame);
         if (together) {
           this.drag = { kind: 'keys', base: c, items: Array.from(this.multi.values()), anchor: hit, x0: e.clientX, y0: e.clientY, moved: false, tag: `graph-m-${Date.now()}`, shift: 0 };
@@ -423,11 +468,44 @@ export class GraphEditor {
     if (this.mode === 'value' && !e.altKey) {
       const add = e.shiftKey;
       if (!add) this.multi.clear();
+      // Shift keeps what is picked and the box adds to it
+      if (add && this.held && this.sel && !this.multi.size) this.multi.set(`${this.sel.channel}|${this.sel.frame}`, { ...this.sel });
+      this.held = false;
       this.drag = { kind: 'box', x0: x, y0: y, x1: x, y1: y, add };
       this.schedule();
       return;
     }
     this.beginPan(e);
+  }
+
+  /** The key drawn nearest a point of the canvas, within `reach`. */
+  private nearKey(c: Content, x: number, y: number, reach: number): { ch: string; k: Key; d: number } | null {
+    const lane = laneOf(c, this.kind);
+    let best: { ch: string; k: Key; d: number } | null = null;
+    for (const id in lane?.channels) {
+      if (!this.visible(id)) continue;
+      const isActive = this.sel?.channel === id;
+      for (const k of lane.channels[id]) {
+        const p = this.pointOf(c, id, k);
+        const dist = Math.hypot(p[0] - x, p[1] - y) - (isActive ? 2 : 0);
+        if (dist <= reach && (!best || dist < best.d)) best = { ch: id, k, d: dist };
+      }
+    }
+    return best;
+  }
+
+  /** A right-click on a key picks it (several picked stay picked when it is one of them) and opens its menu; the Playhead stays, for a paste there. */
+  private context(e: MouseEvent): void {
+    const c = this.content(), [x, y] = this.local(e);
+    const best = c && y >= PT ? this.nearKey(c, x, y, keyReach(e, HIT)) : null;
+    if (!best || !this.onMenu) return;
+    e.preventDefault();
+    if (this.drag) { this.drag = null; this.engine.endGesture(); }
+    if (!this.multi.has(`${best.ch}|${best.k.frame}`)) this.multi.clear();
+    this.sel = { channel: best.ch, frame: best.k.frame };
+    this.held = true;
+    this.schedule();
+    this.onMenu(e.clientX, e.clientY);
   }
 
   private boxPick(d: Extract<Drag, { kind: 'box' }>): void {
@@ -594,7 +672,7 @@ export class GraphEditor {
             b.addEventListener('click', () => {
               const cc = this.content();
               const list = cc ? this.keys(cc, ch) : [];
-              if (list.length) { this.sel = { channel: ch, frame: list[0].frame }; this.fitted = false; this.schedule(); }
+              if (list.length) { this.sel = { channel: ch, frame: list[0].frame }; this.held = false; this.fitted = false; this.schedule(); }
             });
             this.chips.set(s.id, b);
             this.chans.appendChild(b);
@@ -625,11 +703,12 @@ export class GraphEditor {
     if (!this.sel || !lane.channels[this.sel.channel]?.length) {
       const f = laneChannels(lane).find((s) => lane.channels[s.id]?.length);
       this.sel = f ? { channel: f.id, frame: lane.channels[f.id][0].frame } : null;
+      this.held = false;
       if (!this.sel) return;
     }
     const sel = this.sel;
     const keysA = this.keys(c, sel.channel);
-    if (!keysA.some((k) => k.frame === sel.frame)) sel.frame = keysA[0].frame;
+    if (!keysA.some((k) => k.frame === sel.frame)) { sel.frame = keysA[0].frame; this.held = false; }
     const rect = this.plot.getBoundingClientRect();
     const w = Math.max(100, Math.floor(rect.width)), h = Math.max(60, Math.floor(rect.height));
     const dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -750,15 +829,16 @@ export class GraphEditor {
       for (const k of lane.channels[id]) {
         const [x, y] = this.pointOf(c, id, k);
         if (x < PL - 8 || x > PL + pw + 8) continue;
-        const picked = this.multi.has(`${id}|${k.frame}`);
-        const on = (act && k.frame === sel.frame) || picked;
+        // the key whose handles show is ringed; only a picked one is filled, since Delete takes those
+        const cur = act && k.frame === sel.frame;
+        const on = this.multi.size ? this.multi.has(`${id}|${k.frame}`) : cur && this.held;
         ctx.beginPath();
         ctx.rect(x - (on ? 5 : 4), y - (on ? 5 : 4), on ? 10 : 8, on ? 10 : 8);
         ctx.fillStyle = on ? P.accent : act ? P.hi : P.text2;
         ctx.globalAlpha = act ? 1 : 0.6;
         ctx.fill();
         ctx.globalAlpha = 1;
-        if (on) { ctx.strokeStyle = P.hi; ctx.lineWidth = 1.5; ctx.stroke(); }
+        if (on || cur) { ctx.strokeStyle = on ? P.hi : P.accent; ctx.lineWidth = 1.5; ctx.stroke(); }
       }
     }
     ctx.restore();

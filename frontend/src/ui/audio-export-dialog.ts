@@ -9,6 +9,7 @@ import { jobCapabilities } from '../export/engine-jobs';
 import { LUFS_PRESETS } from '../media/loudness';
 import { Dialog } from './dialogs';
 import { el, q, setDisabled, setHidden, setText } from './dom';
+import { notSaved } from './export-where';
 import { t } from './i18n';
 import { toast } from './toast';
 import { MP3_MISSING, VIDEO_TOOLS_CHANGED, ffmpegChip } from './video-tools';
@@ -139,12 +140,13 @@ export class AudioExportDialog {
       const res = await exportAudio(audio, m, { format: this.state.format, from: 0, to: Math.max(1, m.duration), stems: this.state.stems, sampleRate: this.state.rate, mp3Kbps: this.state.kbps, ...(this.state.lufs ? { lufs: this.state.lufs } : {}) }, (d, n) => {
         q<HTMLElement>(this.bar, 'i').style.transform = `scaleX(${n > 0 ? d / n : 0})`;
       });
-      downloadBlob(res.blob, res.name);
+      const out = downloadBlob(res.blob, res.name);
       let kept = true;
       try { await this.deps.saveOutput(res.blob, res.name); } catch { kept = false; }
-      const lines = [t('Saved {name}').replace('{name}', res.name), ...res.warnings];
-      if (!kept) lines.push(t('The file was downloaded, but it could not be kept in Exports.'));
-      this.say(lines, res.warnings.length || !kept ? 'warn' : 'ok');
+      const at = await out;
+      const lines = [at ? t('Saved {name}').replace('{name}', at) : notSaved(res.name, kept), ...res.warnings];
+      if (at && !kept) lines.push(t(platform.share.native ? 'The file could not be kept in Exports.' : 'The file was downloaded, but it could not be kept in Exports.'));
+      this.say(lines, res.warnings.length || !kept || !at ? 'warn' : 'ok');
     } catch (e) {
       this.say([e instanceof Error && e.message ? e.message : t('The export failed.')], 'error');
     } finally {

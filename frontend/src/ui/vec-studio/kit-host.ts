@@ -1,6 +1,6 @@
 import { onVectorText, useVectorLanguage, vf, vt } from '@formai/vector';
 import { installKit, keyLabel, type KitMenuCommand, type KitMenuItem } from '@formai/vector/ui/kit';
-import { downloadBlob } from '../../io/api';
+import { saveSaid } from '../export-where';
 import { Commands, setKeyLabel } from '../commands';
 import { anyDialogOpen, Dialog } from '../dialogs';
 import { isMac } from '../dom';
@@ -66,7 +66,7 @@ function installStudioKit(): void {
     },
     enhanceSelect: (select, opts) => { enhanceSelect(select, { search: opts.search }); },
     notify: (text, kind) => toast(text, kind === 'error' ? 'error' : 'info', { ms: 2400 }),
-    save: (blob, name) => downloadBlob(blob, name),
+    save: async (blob, name) => { await saveSaid(blob, name); },
     commands: { undo: () => movieHistory.undo(), redo: () => movieHistory.redo() },
   });
 }

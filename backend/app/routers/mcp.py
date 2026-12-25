@@ -689,6 +689,8 @@ MAX_VOICES = 100
 def _voice_state(engine: str, listing: bool) -> dict:
     """Whether one engine can speak now and, when listing, its voices. Blocks: the local probe and the online list go out."""
     if engine == "builtin":
+        if config.ANDROID:
+            return {"engine": engine, "ready": False, "reason": voice_runtime.ANDROID_NOTE}
         st = voice_runtime.status()
         if not st.get("ready"):
             busy = (st.get("job") or {}).get("state") == "running"

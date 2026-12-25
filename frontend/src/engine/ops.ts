@@ -199,6 +199,25 @@ export function duplicateContent(movie: Movie, id: string): { movie: Movie; copy
   return { movie: m, copy: copy.id };
 }
 
+/** Duplicates several blocks at their own times: the copies of one layer's blocks share one new layer above it. */
+export function duplicateContents(movie: Movie, ids: string[]): { movie: Movie; copies: string[] } {
+  const idSet = new Set(ids), copies: string[] = [];
+  let m = movie;
+  for (const t of movie.tracks) {
+    let tid: string | null = null;
+    for (const c of t.content) {
+      if (!idSet.has(c.id)) continue;
+      const copy = cloneContent(c, c.start);
+      const placed = placeContent(m, tid, copy, m.tracks.findIndex((x) => x.id === t.id));
+      copies.push(copy.id);
+      m = placed.movie;
+      tid = placed.trackId;
+    }
+  }
+  if (!copies.length) throw new OpError('That content no longer exists.');
+  return { movie: m, copies };
+}
+
 export function duplicateAfter(movie: Movie, id: string): { movie: Movie; copy: string } {
   const t = findTrackOf(movie, id);
   const items = sortContent(t.content);
@@ -229,20 +248,43 @@ export function deleteContent(movie: Movie, ids: string[]): Movie {
   return withTracks(movie, movie.tracks.map((t) => (t.content.some((c) => idSet.has(c.id)) ? { ...t, content: t.content.filter((c) => !idSet.has(c.id)) } : t)));
 }
 
-export function pasteContent(movie: Movie, items: Content[], frame: number, trackId: string | null): { movie: Movie; ids: string[] } {
+/** The layer a copied block came from: its id, and its place from the top. */
+export interface ClipRow { track: string; row: number }
+
+/**
+ * Pastes at `frame`, keeping the blocks' distances and layers. `rows` says which layer each came from: when `trackId` is
+ * one of those, every block goes back to its own; else the top one's blocks go on `trackId` and the others on the layers
+ * below, as far apart as they were. The blocks of a layer stay together: with no room (or a lock) they get a new layer above.
+ */
+export function pasteContent(movie: Movie, items: Content[], frame: number, trackId: string | null, rows?: ClipRow[]): { movie: Movie; ids: string[] } {
   if (!items.length) return { movie, ids: [] };
   if (trackId && movie.tracks.some((t) => t.id === trackId && t.locked)) throw new OpError('Track is locked');
   const base = Math.min(...items.map((c) => c.start));
+  const from = rows?.length === items.length ? rows : null;
+  const home = !!trackId && !!from?.some((r) => r.track === trackId);
+  const top = from ? Math.min(...from.map((r) => r.row)) : 0;
+  const ti = trackId ? Math.max(0, movie.tracks.findIndex((t) => t.id === trackId)) : 0;
+  const sets = new Map<number, { want: string | null; items: Content[] }>();
+  items.forEach((c, i) => {
+    const row = from ? from[i].row : 0;
+    const set = sets.get(row) ?? { want: !trackId ? null : home && from ? from[i].track : movie.tracks[ti + row - top]?.id ?? null, items: [] };
+    set.items.push(cloneContent(c, frame + (c.start - base)));
+    sets.set(row, set);
+  });
   let m = movie;
   const ids: string[] = [];
-  let tid = trackId;
-  const ti = tid ? Math.max(0, m.tracks.findIndex((t) => t.id === tid)) : 0;
-  for (const c of items) {
-    const copy = cloneContent(c, frame + (c.start - base));
-    const placed = placeContent(m, tid, copy, ti);
-    m = placed.movie;
-    tid = placed.trackId;
-    ids.push(copy.id);
+  // the active layer's blocks go last, so that layer stays the active one
+  const order = [...sets].sort(([a, x], [b, y]) => Number(x.want === trackId) - Number(y.want === trackId) || a - b);
+  for (const [row, set] of order) {
+    const i = m.tracks.findIndex((t) => t.id === set.want), t = m.tracks[i];
+    const at = i >= 0 ? i : !trackId ? 0 : home ? Math.max(0, m.tracks.findIndex((x) => x.id === trackId)) : row > top ? m.tracks.length : ti;
+    let tid = t && !t.locked && set.items.every((c) => fits(t, c.start, c.duration)) ? t.id : null;
+    for (const c of set.items) {
+      const placed = placeContent(m, tid, c, at);
+      m = placed.movie;
+      tid = placed.trackId;
+      ids.push(c.id);
+    }
   }
   return { movie: m, ids };
 }

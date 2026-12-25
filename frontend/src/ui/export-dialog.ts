@@ -11,7 +11,7 @@ import type { AudioKind, ExportFormat, ExportJob, ExportOptions, ExportProgress,
 import { ExportPreview, type PreviewSpec } from './export-preview';
 import { parseTime, timecode } from '../engine/time';
 import { askSaveFile, canAskSaveFile, downloadBlob, folderWritable, keepExportFolder, keptExportFolder, writeSavedFile } from '../io/api';
-import { canPickFolder, pickDestination, saveFileTo, saveFramesTo, type Dest } from './export-where';
+import { canPickFolder, notSaved, pickDestination, saveFileTo, saveFramesTo, zipOf, type Dest } from './export-where';
 import { Dialog } from './dialogs';
 import { colourSwatch } from './colour';
 import { ExportExtras } from './export-extra';
@@ -414,10 +414,10 @@ export class ExportDialog {
   /** The sentence says where the next export goes; the buttons show only where the platform can choose. */
   private paintWhere(): void {
     const s = this.state, can = canPickFolder(), desk = inDesktop();
-    // iPad hands every export to its own save sheet
-    setHidden(this.whereRow, platform.kind === 'ipad');
     const folder = desk ? s.folder : this.dir ? this.dir.name : '';
-    const text = !can ? t('Exports go to this browser\'s download folder.')
+    const text = platform.info.os === 'android' ? t('Android asks where to save each export. A copy stays in Exports.')
+      : platform.kind === 'ipad' ? t('The iPad asks where to save each export. A copy stays in the Files app: On My iPad, FormMorpheus, Exports.')
+      : !can ? t('Exports go to this browser\'s download folder.')
       : s.askWhere ? t('You choose where each export goes.')
       : folder ? t('Exports go to {folder}.').replace('{folder}', folder)
       : desk ? t('Exports are kept in the Exports folder of your data folder.') : t('Exports go to this browser\'s download folder.');
@@ -774,7 +774,7 @@ export class ExportDialog {
     const still = s.kind === 'still' || s.kind === 'psd', gif = s.kind === 'gif' || s.kind === 'webp-anim' || s.kind === 'apng', video = s.kind === 'video', frames = s.kind === 'frames';
     const pic = s.kind === 'still' || frames;
     show('codec', video);
-    setHidden(this.noFfmpeg, !(video && platform.kind !== 'ipad' && this.caps?.ffmpeg === false));
+    setHidden(this.noFfmpeg, !(video && platform.kind !== 'ipad' && platform.info.os !== 'android' && this.caps?.ffmpeg === false));
     show('profile', video && s.codec === 'prores');
     show('container', video);
     show('picture', pic);
@@ -925,11 +925,22 @@ export class ExportDialog {
         return;
       }
       const r = await exportSpriteSheet(deps, { from: 0, to: Math.max(1, m.duration), alpha: m.transparent }, (d, n) => this.paintBusy(true, 'Frames', n ? d / n : 0, `${d} / ${n}`));
-      for (const [blob, name] of [[r.png, `${r.name} sprites.png`], [r.json, `${r.name} sprites.json`]] as const) {
-        downloadBlob(blob, name);
-        try { await this.deps.saveOutput(blob, name); } catch { /* the download stands */ }
+      let away = '', kept = true;
+      const files = [[r.png, `${r.name} sprites.png`], [r.json, `${r.name} sprites.json`]] as const;
+      // Android asks once: both files leave in one zip
+      const zipName = `${r.name} sprites.zip`;
+      const zip = platform.info.os === 'android' ? downloadBlob(await zipOf(files), zipName) : null;
+      for (const [blob, name] of files) {
+        const out = zip ? null : downloadBlob(blob, name);
+        try { await this.deps.saveOutput(blob, name); } catch { kept = false; }
+        if (out && !(await out)) away = name;
       }
-      toast(t('Sprite sheet: {n} frames in {cols} by {rows}, cells {w} x {h}.').replace('{n}', String(r.frames)).replace('{cols}', String(r.cols)).replace('{rows}', String(r.rows)).replace('{w}', String(r.cell[0])).replace('{h}', String(r.cell[1])), 'info');
+      const at = zip ? await zip : '';
+      // Exports keeps the two files themselves, not the zip
+      if (zip && !at) away = files[0][1];
+      if (at) toast(`${t('Saved {name}').replace('{name}', at)}${kept ? '' : `. ${t('The file could not be kept in Exports.')}`}`, kept ? 'info' : 'error');
+      else if (away) toast(notSaved(away, kept), kept ? 'info' : 'error');
+      else toast(t('Sprite sheet: {n} frames in {cols} by {rows}, cells {w} x {h}.').replace('{n}', String(r.frames)).replace('{cols}', String(r.cols)).replace('{rows}', String(r.rows)).replace('{w}', String(r.cell[0])).replace('{h}', String(r.cell[1])), 'info');
     } catch (e) {
       toast(e instanceof Error && e.message ? e.message : t('The export failed.'), 'error');
     } finally {
@@ -1031,11 +1042,19 @@ export class ExportDialog {
         }
       }
       // a zip that became a folder is not kept again as a zip in Exports
-      if (!landed) downloadBlob(res.blob, res.name);
+      const out = landed ? null : downloadBlob(res.blob, res.name);
       if (!res.kept && !unpacked) { try { await this.deps.saveOutput(res.blob, res.name); } catch { kept = false; } }
-      if (!kept) lines.push(landed ? 'The file could not be kept in Exports.' : 'The file was downloaded, but it could not be kept in Exports.');
       const took = clock(meter.read().elapsedMs);
+      const at = out ? await out : shown;
+      if (at && !landed) shown = at;
+      if (at && !kept) lines.push(landed || platform.share.native ? 'The file could not be kept in Exports.' : 'The file was downloaded, but it could not be kept in Exports.');
       this.finish(off, ej);
+      if (!at) {
+        const said = notSaved(res.name, kept);
+        if (this.dlg.isOpen) this.note([said, ...lines], 'warn');
+        else toast([said, ...lines].join(' '), kept ? 'info' : 'error', kept ? { actions: [{ label: t('Show in Exports'), run: () => document.dispatchEvent(new CustomEvent('fm:show-exports')) }] } : undefined);
+        return;
+      }
       if (this.dlg.isOpen) this.note([t('Saved {name}').replace('{name}', shown) + ` · ${took}`, ...lines], lines.length ? 'warn' : 'ok');
       else toast(t('Exported {name} in {time}.').replace('{name}', shown).replace('{time}', took) + (lines.length ? ` ${lines.join(' ')}` : ''), kept ? 'info' : 'error', kept ? { actions: [{ label: t('Show in Exports'), run: () => document.dispatchEvent(new CustomEvent('fm:show-exports')) }] } : undefined);
     }, (e: unknown) => {

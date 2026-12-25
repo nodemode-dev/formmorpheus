@@ -11,6 +11,10 @@ export const LANE_SPACING = 3;
 export const LANES_GAP = 4;
 const GLYPH = 16;
 const KEY_HIT = 9;
+export const FINGER_HIT = 22;
+
+/** How far from a key a press still takes it: a finger covers more than a mouse or a pen (`fine`) points at. */
+export const keyReach = (e: object, fine = KEY_HIT): number => ((e as { pointerType?: string }).pointerType === 'touch' ? FINGER_HIT : fine);
 
 /** `whose`: the object an object's Line boil lane is for. */
 export interface LaneRow { channel: string | null; label: string; whose?: string; y: number; h: number }
@@ -408,21 +412,21 @@ function hasGraphPill(slot: LaneSlot, row: LaneRow, g: LaneGeom): boolean {
 
 /**
  * Hit-test a point against the lanes of `item`. `top` is the y of the first lane, `x` and `y` are
- * canvas coordinates, `local` converts an x to a content-local frame (fractional).
+ * canvas coordinates, `local` converts an x to a content-local frame (fractional), `reach` is how far a key catches.
  */
-export function hitLanes(item: Content, top: number, x: number, y: number, g: LaneGeom, local: (x: number) => number): LaneHit | null {
+export function hitLanes(item: Content, top: number, x: number, y: number, g: LaneGeom, local: (x: number) => number, reach = KEY_HIT): LaneHit | null {
   if (x < g.x0 - KEY_HIT || x > g.x1 + KEY_HIT || !laneShown(item)) return null;
   for (const slot of laneSlots(item)) {
     for (const row of slot.rows) {
       const ry = top + slot.y + row.y;
       if (y < ry || y >= ry + row.h) continue;
       if (hasGraphPill(slot, row, g) && x >= graphPillX(g) && x <= graphPillX(g) + GRAPH_PILL_W) return { slot, row, key: null, at: Math.round(local(x)), graph: true };
-      let key: number | null = null, best = KEY_HIT + 0.001;
+      let key: number | null = null, best = reach + 0.001;
       for (const f of laneFrames(slot.lane, row.channel ?? undefined)) {
         const d = Math.abs(g.x(f) - x);
         if (d < best) { best = d; key = f; }
       }
-      if (key === null && hasChev(slot, row, g) && Math.abs(x - chevX(slot, g)) <= CHEV_W / 2) return { slot, row, key: null, at: Math.round(local(x)), toggle: true };
+      if ((key === null || best > KEY_HIT) && hasChev(slot, row, g) && Math.abs(x - chevX(slot, g)) <= CHEV_W / 2) return { slot, row, key: null, at: Math.round(local(x)), toggle: true };
       return { slot, row, key, at: Math.round(local(x)) };
     }
   }

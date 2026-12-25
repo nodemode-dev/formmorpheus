@@ -15,6 +15,45 @@ export const menuCap = (top: number): number => Math.max(0, Math.min(Math.floor(
 /** The line a menu opened at a point may not go above: under the in-window menu bar when one shows, else the window's top. */
 export const barFloor = (): number => { const r = document.querySelector('.cv-menubar')?.getBoundingClientRect(); return r && r.height > 0 ? r.bottom + MENU_PAD : MENU_PAD; };
 
+/** An open menu will use this key (PopupMenu.onKey): the studios and the Stage, which hear keys before it, leave it alone. */
+export const menuTakes = (e: KeyboardEvent): boolean => !e.ctrlKey && !e.metaKey && !e.altKey
+  && (/^(Arrow(Up|Down|Left|Right)|Home|End|Enter|Escape|Tab| )$/.test(e.key) || (e.key.length === 1 && !e.shiftKey))
+  && !!document.querySelector('.cv-menu:not([hidden])');
+
+/** Right to left: submenus open to the left, and the sideways arrow keys trade places. */
+export const isRtl = (): boolean => document.documentElement.dir === 'rtl';
+/** Where a submenu `w` wide goes beside its row: on the reading side when it fits, else on the other, else over the side with more room. */
+export function besideX(right: number, left: number, w: number, pad: number): { x: number; toRight: boolean } {
+  const fitsRight = right + w <= window.innerWidth - pad, fitsLeft = left >= pad;
+  const toRight = fitsRight && fitsLeft ? !isRtl() : fitsRight || (!fitsLeft && window.innerWidth - right > left + w);
+  return { x: Math.max(pad, Math.min(toRight ? right : left, window.innerWidth - w - pad)), toRight };
+}
+
+let pressedAt: EventTarget | null = null, touchedAt = -Infinity, watching = false;
+function watchPresses(): void {
+  if (watching) return;
+  watching = true;
+  const touch = (e: PointerEvent): void => { if (e.pointerType === 'touch') touchedAt = performance.now(); };
+  window.addEventListener('pointerdown', (e) => { pressedAt = e.target; touch(e); }, true);
+  window.addEventListener('pointerup', touch, true);
+}
+/** A press counts in a submenu only when it began there: on a narrow window it opens over its row, under the finger that opened it. */
+export function ownPresses(panel: HTMLElement): void {
+  watchPresses();
+  panel.addEventListener('click', (e) => {
+    if (e.detail > 0 && !(pressedAt instanceof Node && panel.contains(pressedAt))) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+}
+
+/** A row opens its submenu under the pointer or on a click; for a finger on the press, so that a submenu opening under it opens none of its own. */
+export function opensSub(row: HTMLElement, show: () => void): void {
+  watchPresses();
+  // a tap leaves the browser's own mouse where the finger was, and that enters rows too
+  row.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch' && performance.now() - touchedAt > 1000) show(); });
+  row.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') show(); });
+  row.addEventListener('click', show);
+}
+
 /** Edit > Menus: command ids left out of the menu bar's menus, and the colour name each item is drawn in. */
 let hiddenIds = new Set<string>();
 let itemColors: Record<string, string> = {};
@@ -45,6 +84,9 @@ export class PopupMenu {
   private openSub: PopupMenu | null = null;
   private subTop = 0;
   private floor: number | null = null;
+  private at: [number, number] = [0, 0];
+  private typed = '';
+  private typedAt = 0;
   onClose: (() => void) | null = null;
 
   constructor(private readonly commands: Commands, private readonly parent: PopupMenu | null = null, standalone = false) {
@@ -56,7 +98,45 @@ export class PopupMenu {
     this.list.addEventListener('scroll', () => { if (this.list.scrollTop !== this.subTop) this.closeSub(); this.showMore(); }, { passive: true });
     // A menu opened on its own (the layers' right-click menu) closes on a press anywhere outside it; the menubar's
     // menus are closed by the menubar, which also owns their buttons.
-    if (standalone) document.addEventListener('pointerdown', (e) => { if (this.isOpen && !this.contains(e.target as Node)) this.close(); }, true);
+    if (!standalone) return;
+    document.addEventListener('pointerdown', (e) => { if (this.isOpen && !this.contains(e.target as Node)) this.close(); }, true);
+    window.addEventListener('keydown', (e) => {
+      if (!this.isOpen || /^(Shift|Control|Alt|AltGraph|Meta|CapsLock)$/.test(e.key)) return;
+      // a shortcut pressed over the menu still runs, and the menu goes
+      if (e.ctrlKey || e.metaKey || e.altKey || !this.onKey(e, () => this.close())) this.close();
+    }, true);
+    // a phone turned while the menu shows
+    window.addEventListener('resize', () => { if (this.isOpen) { this.closeSub(); this.openAt(...this.at); } });
+  }
+
+  /** The keys of an open menu: the arrows move through it and in and out of its submenus, Enter runs a row, Escape steps
+   *  back, and letters jump to the next row that starts with them; `aside` goes to the menu beside it, where there is one.
+   *  False for a key that is not the menu's. */
+  onKey(e: KeyboardEvent, close: () => void, aside?: (by: 1 | -1) => void): boolean {
+    const cur = this.deepest(), items = cur.items(), at = items.findIndex((n) => n === document.activeElement);
+    const go = (i: number): void => { if (items.length) items[(i + items.length) % items.length].focus(); };
+    const into = (): boolean => { const sub = at >= 0 ? cur.openSubAt(items[at]) : null; sub?.items()[0]?.focus(); return !!sub; };
+    const letter = e.key.length === 1 && /\S/.test(e.key) && !e.shiftKey;
+    if (e.key === 'ArrowDown') go(at + 1);
+    else if (e.key === 'ArrowUp') go(at < 0 ? -1 : at - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(-1);
+    else if (e.key === (isRtl() ? 'ArrowLeft' : 'ArrowRight')) { if (!into()) aside?.(1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { if (!cur.leave()) aside?.(-1); }
+    else if (e.key === 'Enter' || e.key === ' ') { if (at >= 0 && !into()) items[at].click(); }
+    else if (e.key === 'Escape') { if (!cur.leave()) close(); }
+    else if (e.key === 'Tab') close();
+    else if (letter) {
+      const now = performance.now(), word = now - this.typedAt < 700 ? this.typed + e.key.toLowerCase() : e.key.toLowerCase();
+      this.typed = word;
+      this.typedAt = now;
+      const starts = (n: HTMLElement): boolean => (n.querySelector('.cv-menu-label')?.textContent ?? '').trim().toLowerCase().startsWith(word);
+      const from = word.length === 1 ? at + 1 : Math.max(0, at);
+      for (let k = 0; k < items.length; k++) { const n = items[(from + k) % items.length]; if (starts(n)) { n.focus(); break; } }
+    } else return false;
+    e.preventDefault();
+    e.stopPropagation();
+    return true;
   }
 
   get isOpen(): boolean { return !this.panel.hidden; }
@@ -79,8 +159,8 @@ export class PopupMenu {
         else {
           const node = el<HTMLButtonElement>(`<button class="cv-menu-item cv-menu-sub" role="menuitem" aria-haspopup="menu" type="button"><span class="cv-menu-check"></span><span class="cv-menu-label"></span><span class="cv-menu-keys">${icon('chevronRight', 12)}</span></button>`);
           const menu = new PopupMenu(this.commands, this);
-          node.addEventListener('pointerenter', () => this.showSub(menu, node));
-          node.addEventListener('click', () => this.showSub(menu, node));
+          ownPresses(menu.panel);
+          opensSub(node, () => this.showSub(menu, node));
           s = { sub: item, node, menu };
         }
         setText(q(s.node, '.cv-menu-label'), t(item.label));
@@ -170,6 +250,7 @@ export class PopupMenu {
   /** Refreshes labels, checks and enabled states, then shows the menu at `x, y`, kept within the window and never above
    *  the menu bar; at most three quarters of the window tall, the rest scrolls. */
   openAt(x: number, y: number): void {
+    this.at = [x, y];
     this.floor = barFloor();
     this.refresh();
     this.panel.style.visibility = 'hidden';
@@ -180,8 +261,8 @@ export class PopupMenu {
     const w = this.panel.offsetWidth, h = this.panel.offsetHeight;
     // As native menus: below and right of the pointer when it fits, otherwise above or to the left of it, so the
     // pointer sits at a corner and never over an item (clamping alone could put a submenu under it, opening it).
-    const fitsRight = x + w <= window.innerWidth - 4, fitsBelow = y + h <= window.innerHeight - 4;
-    const left = Math.max(4, Math.min(fitsRight ? x : x - w, window.innerWidth - w - 4));
+    const toRight = isRtl() ? x - w < 4 : x + w <= window.innerWidth - 4, fitsBelow = y + h <= window.innerHeight - 4;
+    const left = Math.max(4, Math.min(toRight ? x : x - w, window.innerWidth - w - 4));
     const top = Math.max(this.floor, Math.min(fitsBelow ? y : y - h, window.innerHeight - h - 4));
     this.panel.style.left = `${Math.round(left)}px`;
     this.panel.style.top = `${Math.round(top)}px`;
@@ -192,7 +273,7 @@ export class PopupMenu {
     this.panel.style.visibility = '';
   }
 
-  /** A menubar menu: its top on `y` just under the bar, never moved up over it; capped like `openAt`, the rest scrolls. */
+  /** A menubar menu hanging from `x` (its button's leading edge): its top on `y` just under the bar, never moved up over it; capped like `openAt`, the rest scrolls. */
   openUnder(x: number, y: number): void {
     this.floor = y;
     this.refresh();
@@ -201,7 +282,7 @@ export class PopupMenu {
     this.panel.style.maxHeight = `${menuCap(y)}px`;
     this.list.scrollTop = 0;
     const w = this.panel.offsetWidth;
-    const left = Math.max(MENU_PAD, Math.min(x, window.innerWidth - w - MENU_PAD));
+    const left = Math.max(MENU_PAD, Math.min(isRtl() ? x - w : x, window.innerWidth - w - MENU_PAD));
     this.panel.style.left = `${Math.round(left)}px`;
     this.panel.style.top = `${Math.round(y)}px`;
     this.panel.style.setProperty('--fm-ox', `${Math.round(Math.max(0, Math.min(w, x - left)))}px`);
@@ -210,7 +291,7 @@ export class PopupMenu {
     this.panel.style.visibility = '';
   }
 
-  /** A submenu beside its row: to the right, or to the left when the right has no room; below the floor of the menu it
+  /** A submenu beside its row: to the right (right to left: to the left), or to the other side when that has no room; below the floor of the menu it
    *  hangs from and to the same cap. */
   private openBeside(row: DOMRect): void {
     this.refresh();
@@ -220,8 +301,7 @@ export class PopupMenu {
     this.panel.style.maxHeight = floor === null ? '' : `${menuCap(floor)}px`;
     this.list.scrollTop = 0;
     const w = this.panel.offsetWidth, h = this.panel.offsetHeight;
-    const right = row.right - 2, left = row.left - w + 2;
-    const x = right + w <= window.innerWidth - pad ? right : Math.max(pad, left);
+    const { x } = besideX(row.right - 2, row.left - w + 2, w, pad);
     const y = Math.max(floor ?? pad, Math.min(row.top - pad, window.innerHeight - h - pad));
     this.panel.style.left = `${Math.round(x)}px`;
     this.panel.style.top = `${Math.round(y)}px`;
@@ -315,8 +395,6 @@ export class MenuBar {
   get isOpen(): boolean { return this.openIndex >= 0; }
 
   private returnTo: HTMLElement | null = null;
-  private typed = '';
-  private typedAt = 0;
   private altLone = false;
   private barBack: HTMLElement | null = null;
 
@@ -355,8 +433,8 @@ export class MenuBar {
       const at = this.bars.findIndex((b) => b.btn === document.activeElement);
       if (at >= 0 && !e.altKey && !e.shiftKey) {
         const focus = (i: number): void => this.bars[(i + this.bars.length) % this.bars.length].btn.focus();
-        if (e.key === 'ArrowRight') { stop(); focus(at + 1); return; }
-        if (e.key === 'ArrowLeft') { stop(); focus(at - 1); return; }
+        if (e.key === 'ArrowRight') { stop(); focus(isRtl() ? at - 1 : at + 1); return; }
+        if (e.key === 'ArrowLeft') { stop(); focus(isRtl() ? at + 1 : at - 1); return; }
         if (e.key === 'Home') { stop(); focus(0); return; }
         if (e.key === 'End') { stop(); focus(-1); return; }
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') { stop(); this.open(at, true); return; }
@@ -376,26 +454,7 @@ export class MenuBar {
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const cur = this.bars[this.openIndex].menu.deepest(), items = cur.items(), row = document.activeElement, at = items.findIndex((n) => n === row);
-    const go = (i: number): void => { if (items.length) items[(i + items.length) % items.length].focus(); };
-    if (e.key === 'ArrowDown') { stop(); go(at + 1); }
-    else if (e.key === 'ArrowUp') { stop(); go(at < 0 ? -1 : at - 1); }
-    else if (e.key === 'Home') { stop(); go(0); }
-    else if (e.key === 'End') { stop(); go(-1); }
-    else if (e.key === 'ArrowRight') { stop(); const sub = at >= 0 ? cur.openSubAt(items[at]) : null; if (sub) sub.items()[0]?.focus(); else this.open((this.openIndex + 1) % this.bars.length, true); }
-    else if (e.key === 'ArrowLeft') { stop(); if (!cur.leave()) this.open((this.openIndex + this.bars.length - 1) % this.bars.length, true); }
-    else if ((e.key === 'Enter' || e.key === ' ') && at >= 0) { stop(); const sub = cur.openSubAt(items[at]); if (sub) sub.items()[0]?.focus(); else items[at].click(); }
-    else if (e.key === 'Escape') { stop(); if (!cur.leave()) this.close(); }
-    else if (e.key === 'Tab') { stop(); this.close(); }
-    else if (e.key.length === 1 && /\S/.test(e.key) && !e.shiftKey) {
-      stop();
-      const now = performance.now(), word = now - this.typedAt < 700 ? this.typed + e.key.toLowerCase() : e.key.toLowerCase();
-      this.typed = word;
-      this.typedAt = now;
-      const starts = (n: HTMLElement): boolean => (n.querySelector('.cv-menu-label')?.textContent ?? '').trim().toLowerCase().startsWith(word);
-      const from = word.length === 1 ? at + 1 : Math.max(0, at);
-      for (let k = 0; k < items.length; k++) { const n = items[(from + k) % items.length]; if (starts(n)) { n.focus(); break; } }
-    }
+    this.bars[this.openIndex].menu.onKey(e,() => this.close(), (by) => this.open((this.openIndex + by + this.bars.length) % this.bars.length, true));
   }
 
   open(i: number, keyboard = false): void {
@@ -407,7 +466,7 @@ export class MenuBar {
     this.openIndex = i;
     setClass(b.btn, 'is-open', true);
     const r = b.btn.getBoundingClientRect();
-    b.menu.openUnder(r.left, r.bottom + 4);
+    b.menu.openUnder(isRtl() ? r.right : r.left, r.bottom + 4);
     if (keyboard) b.menu.items()[0]?.focus();
   }
 

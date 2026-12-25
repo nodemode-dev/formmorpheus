@@ -45,15 +45,24 @@ export class BackgroundPicker {
     if (this.panel.isOpen()) { this.panel.close(); return; }
     this.panel.set(parseHex(m.background));
     this.panel.open(anchor);
-    // beside the options, not over them
-    const host = anchor.closest<HTMLElement>('.fm-pop');
-    if (host) {
-      const r = host.getBoundingClientRect(), w = this.panel.root.offsetWidth || 280;
-      const left = r.left - w - 8 >= 8 ? r.left - w - 8 : Math.min(window.innerWidth - w - 8, r.right + 8);
-      this.panel.root.style.left = `${Math.round(left)}px`;
-      this.panel.root.style.top = `${Math.max(8, Math.round(r.top))}px`;
-    }
+    this.anchor = anchor;
+    this.beside();
+    // taken off first, so that it runs after the panel's own listener, which hangs it from the swatch, over the options
+    window.removeEventListener('resize', this.beside);
+    window.addEventListener('resize', this.beside);
   }
+
+  private anchor: HTMLElement | null = null;
+
+  /** Beside the options, not over them, and with its foot in the window: a keyboard on a tablet makes that short. */
+  private readonly beside = (): void => {
+    const host = this.anchor?.closest<HTMLElement>('.fm-pop'), root = this.panel?.root;
+    if (!host || !root || !this.panel?.isOpen() || this.panel.isDetached()) return;
+    const r = host.getBoundingClientRect(), w = root.offsetWidth || 280;
+    const left = r.left - w - 8 >= 8 ? r.left - w - 8 : Math.min(window.innerWidth - w - 8, r.right + 8);
+    root.style.left = `${Math.round(left)}px`;
+    root.style.top = `${Math.max(8, Math.min(Math.round(r.top), window.innerHeight - root.offsetHeight - 8))}px`;
+  };
 
   close(): void { this.panel?.close(); }
 }

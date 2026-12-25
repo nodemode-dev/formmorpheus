@@ -4,6 +4,7 @@
 import type { Engine } from '../engine/engine';
 import { t } from '../ui/i18n';
 import { toast } from '../ui/toast';
+import { keepFieldInView } from '../ui/typing';
 import { onAndroid } from './android';
 
 interface Handed { path: string; name: string; movie: boolean }
@@ -21,6 +22,7 @@ export function installAndroidShell(opts: AndroidShellOptions): void {
     const next = form === 'desktop' || form === 'tablet' ? form : 'phone';
     if (root.getAttribute('data-form') !== next) root.setAttribute('data-form', next);
   });
+  keepFieldInView();
   let chain: Promise<void> = Promise.resolve();
   const take = async (item: Handed): Promise<void> => {
     if (item.movie) { await opts.openFromPath(item.path); return; }

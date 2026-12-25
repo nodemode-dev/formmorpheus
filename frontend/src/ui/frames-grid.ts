@@ -3,6 +3,8 @@ import * as ops from '../engine/ops';
 import { setTrackLocked } from '../engine/lock-ops';
 import { easeCurve, isBoilLane, isBoilStop, kindSpec, laneFrames, laneRank } from '../engine/keys';
 import { layerPick } from './layer-pick';
+import { kindOf } from '../engine/layer-ops';
+import { KIND_LABEL } from './layers-tree';
 import { followPick } from './follow-pick';
 import { blockOfLayer } from '../engine/span';
 import { keyEase, keyZero, moveKeysBy, type KeyRef } from '../engine/key-select-ops';
@@ -21,6 +23,7 @@ import { promptName } from './dialogs';
 import { formatKeys } from './commands';
 import { onLanguage, t } from './i18n';
 import { icon } from './icons';
+import { FINGER_HIT, keyReach } from './key-lanes';
 import { wheelAlong, wheelPixels } from './wheel-delta';
 import { movePointKeysBy, pointRows, samePoint, type PointKeyRef, type PointRow } from './frames-points';
 import { tf } from './i18n-fill';
@@ -111,11 +114,13 @@ type Line =
   | ({ kind: 'points'; track: Track; owner: Content; row: PointRow } & Where);
 
 /** The icon of a block row in the layer tree, by what the block is. */
-const BLOCK_ICON: Partial<Record<Content['kind'], string>> = { vector: 'paintbrush', flipbook: 'paintbrush', image: 'image', video: 'film', shape: 'shape', text: 'typeTool' };
+const BLOCK_ICON: Partial<Record<Content['kind'], string>> = { vector: 'penTool', flipbook: 'flipbook', image: 'image', video: 'film', shape: 'shape', text: 'typeTool' };
 
 /** What the grid asks of the Frames interface: the right-click menus of a layer (with `inner` for one inside a group) and of a key. */
 export interface FrameGridHooks {
   layerMenu(trackId: string, x: number, y: number, inner?: boolean): void;
+  /** The menu of a layer's name: the layer's options first, as in the Layers panel. */
+  nameMenu?(trackId: string, x: number, y: number, inner: boolean): void;
   keyMenu(key: { id: string; kind: KeyKind; frame: number }, x: number, y: number): void;
   /** A Library row dropped on a layer (null: on a new layer at the bottom) at frame `frame` of that layer, with the
    *  block under it (and its own frame) if any. */
@@ -290,12 +295,17 @@ export class FrameGrid {
       if (line.kind === 'folder') { folderFold.menu?.(line.folder.id, e.clientX, e.clientY); return; }
       if (line.kind === 'lane') { this.pickBlock(line, line.owner); this.hooks.channelMenu?.(line.lane, e.clientX, e.clientY, line.track.id); return; }
       if (line.kind === 'points') { this.pickBlock(line, line.owner); return; }
+      const m = this.engine.movie, id = line.track.id;
+      // a right-click on one of several picked layers keeps the pick; on another layer it is that layer alone
+      const inPick = layerPick.size > 0 && !!m && (id === this.activeLayer(m) || layerPick.has(id));
+      if (!inPick) layerPick.clear();
       if (line.kind === 'group') this.pickBlock(line, line.group);
-      else if (!line.inner) {
-        const c = this.blockOn({ ...line, kind: 'track' } as Line, this.engine.frame);
+      else if (!inPick || !line.track.content.some((x) => this.engine.selection.content.includes(x.id))) {
+        const c = this.blockOn({ ...line, kind: 'track' } as Line, this.engine.frame) ?? (line.inner && m ? blockOfLayer(m, id, this.engine.frame) : null);
         if (c) this.pickBlock(line, c);
+        else if (!inPick && !line.inner) this.engine.select([], id);
       }
-      this.hooks.layerMenu(line.track.id, e.clientX, e.clientY, line.inner);
+      (this.hooks.nameMenu ?? this.hooks.layerMenu)(id, e.clientX, e.clientY, line.inner);
     });
     // Delete after a press in the grid takes out the picked key; the window's own Delete would take the picked block
     window.addEventListener('pointerdown', (e) => { this.armed = this.root.contains(e.target as Node); }, true);
@@ -409,11 +419,11 @@ export class FrameGrid {
   }
 
   /** The point key on a Points row under the pointer. */
-  private pointAt(line: Line | undefined, clientX: number): PointKeyRef | null {
+  private pointAt(line: Line | undefined, clientX: number, reach = KEY_R + 3): PointKeyRef | null {
     if (!line || line.kind !== 'points') return null;
     const r = this.body.getBoundingClientRect();
     const x = clientX - r.left + this.scroller.scrollLeft;
-    let best: PointKeyRef | null = null, bestD = KEY_R + 3;
+    let best: PointKeyRef | null = null, bestD = reach;
     for (const k of line.row.keys) {
       const d = Math.abs((line.base + line.owner.start + k.at) * CELL + CELL / 2 - x);
       if (d < bestD) { bestD = d; best = { block: line.owner.id, drawing: line.row.drawing, path: line.row.path, frame: k.frame }; }
@@ -467,7 +477,7 @@ export class FrameGrid {
     };
     if (active) find(m.tracks, []);
     const shows = (track: Track): boolean => this.all || track.id === active || !!track.pinned || layerPick.has(track.id) || around.has(track.id);
-    const visit = (tracks: Track[], base: number, inner: boolean): void => {
+    const visit = (tracks: Track[], base: number, inner: boolean, asked = false): void => {
       // a folder's row comes before the first of its layers shown, and its layers sit under it with its color; a folded
       // folder keeps its row and hides its layers, as in the Layers panel
       let head: string | null = null;
@@ -479,8 +489,8 @@ export class FrameGrid {
           if (first) out.push({ kind: 'folder', track: first, folder: f, depth: 0, base, inner });
         } else if (!f) head = null;
         if (f && folderFold.isShut(f.id)) continue;
-        if (shows(track)) this.flatLayer(out, track, base, inner, f ?? undefined);
-        for (const c of track.content) if (c.kind === 'group' && c.tracks.length) visit(c.tracks, base + c.start, true);
+        if (asked || shows(track)) this.flatLayer(out, track, base, inner, f ?? undefined);
+        for (const c of track.content) if (c.kind === 'group' && c.tracks.length) visit(c.tracks, base + c.start, true, this.inside.has(c.id));
       }
     };
     visit(m.tracks, 0, false);
@@ -526,17 +536,18 @@ export class FrameGrid {
 
   /** With every layer shown, a layer opens when asked; with the active and pinned ones, it is open unless shut. */
   private readonly shut = new Set<string>();
-  private readonly shutBlocks = new Set<string>();
+  /** Groups whose own layers are asked for (Show Its Layers) next to the active and pinned ones. */
+  private readonly inside = new Set<string>();
   private layerOpen(id: string): boolean { return this.scope ? this.open.has(id) : !this.shut.has(id); }
-  private blockOpen(id: string): boolean { return this.all || this.scope ? this.tree.has(id) : !this.shutBlocks.has(id); }
+  private blockOpen(id: string): boolean { return this.tree.has(id); }
 
   /** Groups opened in the layer tree. */
   private readonly tree = new Set<string>();
 
   /** Opens or closes a group's own layers in the tree (opening its layer too, so it shows). */
   toggleTree(groupId: string): void {
-    if (!this.all && !this.scope) {
-      if (this.shutBlocks.has(groupId)) this.shutBlocks.delete(groupId); else this.shutBlocks.add(groupId);
+    if (!this.scope) {
+      if (!this.inside.delete(groupId)) this.inside.add(groupId);
       this.schedule();
       return;
     }
@@ -550,7 +561,7 @@ export class FrameGrid {
     this.schedule();
   }
 
-  isTreeOpen(groupId: string): boolean { return this.blockOpen(groupId); }
+  isTreeOpen(groupId: string): boolean { return this.scope ? this.blockOpen(groupId) : this.all || this.inside.has(groupId); }
 
   /** The part last revealed, so a pick made on the Stage opens its place in the tree once. */
   private revealed: string | null = null;
@@ -748,11 +759,11 @@ export class FrameGrid {
   }
 
   /** The key diamond of a channel row under the pointer: its block, lane and frame in the block. */
-  private keyAt(line: Line | undefined, clientX: number): { c: Content; kind: KeyKind; frame: number } | null {
+  private keyAt(line: Line | undefined, clientX: number, reach = KEY_R + 3): { c: Content; kind: KeyKind; frame: number } | null {
     if (!line || line.kind !== 'lane') return null;
     const r = this.body.getBoundingClientRect();
     const x = clientX - r.left + this.scroller.scrollLeft;
-    let best: { c: Content; kind: KeyKind; frame: number } | null = null, bestD = KEY_R + 3;
+    let best: { c: Content; kind: KeyKind; frame: number } | null = null, bestD = reach;
     for (const c of line.owners) {
       const lane = c.keys.find((l) => l.kind === line.lane);
       if (!lane) continue;
@@ -765,13 +776,15 @@ export class FrameGrid {
   }
 
   /** The block of a layer row whose right edge is under the pointer (within a few pixels of it). */
-  private edgeAt(line: Line, clientX: number): Content | null {
+  private edgeAt(line: Line, clientX: number, finger = false): Content | null {
     if (line.kind !== 'track') return null;
     const r = this.body.getBoundingClientRect();
     const x = clientX - r.left + this.scroller.scrollLeft;
     for (const c of line.track.content) {
       const ex = (line.base + c.start + c.duration) * CELL;
-      if (x >= ex - EDGE_GRIP && x <= ex + 2) return c;
+      // a finger reaches further in, but at most a third of the block, so the block itself can still be taken
+      const grip = finger ? Math.max(EDGE_GRIP, Math.min(FINGER_HIT, (c.duration * CELL) / 3)) : EDGE_GRIP;
+      if (x >= ex - grip && x <= ex + 2) return c;
     }
     return null;
   }
@@ -779,6 +792,9 @@ export class FrameGrid {
   private cellMenu(e: MouseEvent): void {
     if (this.scope || !this.hooks) return;
     e.preventDefault();
+    // a finger's long press began as a tap or a drag: that ends here, so lifting the finger moves nothing
+    if (this.drag?.moved || this.keyDrag?.moved || this.span?.done) this.engine.endGesture();
+    this.drag = this.keyDrag = this.span = this.lasso = this.tap = null;
     const line = this.lines()[this.rowAt(e.clientY)];
     // with keys picked (a lasso, say), a right-click on an empty spot offers what can be done with them
     if ((this.keys.length || this.points.length) && (!line || (!this.pointAt(line, e.clientX) && !this.keyAt(line, e.clientX) && (line.kind === 'points' || !this.blockOn(line, this.frameAt(e.clientX)))))) {
@@ -811,19 +827,23 @@ export class FrameGrid {
       return;
     }
     const c = this.blockOn(line, this.frameAt(e.clientX));
-    if (c) this.pickBlock(line, c);
+    if (c) this.pickBlock(line, c, true);
     else if (!line.inner) this.engine.select([], line.track.id);
     this.hooks.layerMenu(line.track.id, e.clientX, e.clientY, line.inner);
   }
 
-  /** Picks a block of a line: a top-level block with its layer, a block inside a group through that group. */
-  private pickBlock(line: Line, c: Content): void {
+  /** Picks a block of a line: a top-level block with its layer, a block inside a group through that group. With `keep`,
+   *  a block that is one of several picked keeps them all picked. */
+  private pickBlock(line: Line, c: Content, keep = false): void {
     // with several layers picked, moving the active one inside the Timeline keeps the others (the old active one too) showing
     const m = this.engine.movie;
     const was = m ? this.activeLayer(m) : null;
     if (layerPick.size && was && was !== line.track.id && !layerPick.has(was)) layerPick.toggle(was);
     if (line.inner) this.engine.select([c.id]);
-    else this.engine.selectOwn([c.id], line.track.id);
+    else {
+      const ids = this.engine.selection.content;
+      this.engine.selectOwn(keep && !groupCtx.picked && ids.includes(c.id) ? ids : [c.id], line.track.id);
+    }
   }
 
   private frameAt(clientX: number): number {
@@ -859,7 +879,7 @@ export class FrameGrid {
     const line = this.lines()[this.rowAt(e.clientY)];
     const track = line?.track;
     this.engine.stop();
-    const pk = this.scope || line?.kind !== 'points' ? null : this.pointAt(line, e.clientX);
+    const pk = this.scope || line?.kind !== 'points' ? null : this.pointAt(line, e.clientX, keyReach(e, KEY_R + 3));
     if (pk && line?.kind === 'points') {
       // a point key: picked, moved, Shift- and Ctrl-picked and Alt-stretched as a lane key is, together with any lane keys picked
       const toggle = isMac ? e.metaKey : e.ctrlKey;
@@ -876,7 +896,7 @@ export class FrameGrid {
       this.schedule();
       return;
     }
-    const key = this.scope ? null : this.keyAt(line, e.clientX);
+    const key = this.scope ? null : this.keyAt(line, e.clientX, keyReach(e, KEY_R + 3));
     if (key && track && line) {
       // a key in a channel row: a plain press picks it (or keeps the pick it belongs to), goes to it, and a drag moves
       // every picked key together; Ctrl (Cmd on a Mac) adds it to the pick or takes it out; Shift picks every key from
@@ -911,13 +931,15 @@ export class FrameGrid {
     this.keys = [];
     this.points = [];
     // the right edge of a block: drag to lengthen or shorten its span; with Alt, to retime it (keys and drawings in proportion)
-    const edge = !this.scope && line && line.kind === 'track' ? this.edgeAt(line, e.clientX) : null;
+    const edge = !this.scope && line && line.kind === 'track' ? this.edgeAt(line, e.clientX, e.pointerType === 'touch') : null;
     if (edge && line && !line.track.locked) {
-      this.pickBlock(line, edge);
+      this.pickBlock(line, edge, e.pointerType === 'touch');
       this.span = { id: edge.id, from: f, orig: edge, retime: e.altKey, inner: line.inner, pointer: e.pointerId, done: false };
       return;
     }
-    this.engine.seek(f);
+    // a finger on a block may be the start of a long press, which leaves the Playhead alone: a tap goes there on release
+    if (e.pointerType === 'touch' && !this.scope && !!line) this.tap = { frame: f, pointer: e.pointerId };
+    else this.engine.seek(f);
     if (this.scope) { this.engine.pick(this.blockAt(e.clientX, e.clientY)?.id ?? null); return; }
     if (!track || !line) { this.engine.select([]); return; }
     const c = this.blockOn(line, f);
@@ -1026,6 +1048,7 @@ export class FrameGrid {
     for (const x of Array.from(document.querySelectorAll('.is-droptarget'))) setClass(x, 'is-droptarget', false);
     const delta = this.frameAt(e.clientX) - d.from - d.moved;
     if (!delta) return;
+    this.tapGo(e);
     if (d.inner) {
       if (this.engine.run('Move in Time', (mv) => moveInner(mv, [d.id], delta), `frames-move-${d.id}`)) d.moved += delta;
       return;
@@ -1083,7 +1106,18 @@ export class FrameGrid {
     this.hooks.dropItem({ item, track: line.track.id, frame: frame - line.base, block: c?.id ?? null, local: c ? frame - line.base - c.start : 0, inner: line.inner });
   }
 
+  /** A finger's press on a block whose Playhead move waits for its release or its drag. */
+  private tap: { frame: number; pointer: number } | null = null;
+
+  private tapGo(e?: PointerEvent): void {
+    const p = this.tap;
+    if (!p || !e || e.pointerId !== p.pointer) return;
+    this.tap = null;
+    this.engine.seek(p.frame);
+  }
+
   private up(e?: PointerEvent): void {
+    this.tapGo(e);
     const d0 = this.drag;
     // a block let go over the Library (its pane or its tab) goes back where it was and is saved there as a clip
     const over = e && d0 && !d0.inner && this.hooks ? document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-pane="lib"], .fm-fr-tab[data-tab="lib"]') : null;
@@ -1105,6 +1139,8 @@ export class FrameGrid {
       this.schedule();
     }
     if (this.span?.done) this.engine.endGesture();
+    // a finger's tap near the edge that dragged nothing goes to its frame, as a tap elsewhere on the block does
+    else if (this.span && e?.pointerType === 'touch' && e.type === 'pointerup') this.engine.seek(this.span.from);
     this.span = null;
     const lz = this.lasso;
     if (lz) {
@@ -1116,6 +1152,10 @@ export class FrameGrid {
         if (!shift && line?.kind !== 'lane' && line?.kind !== 'folder') {
           if (!line) this.engine.select([]);
           else if (!line.inner) this.engine.select([], line.track.id);
+        } else if (line?.kind === 'track' && !line.inner) {
+          // a Ctrl-click on a block adds it to the picked blocks or takes it out, as in the Sequencer and as Shift does here
+          const c = this.blockOn(line, frame);
+          if (c) this.engine.toggleSelect(c.id);
         }
       }
       this.schedule();
@@ -1144,7 +1184,9 @@ export class FrameGrid {
     const m = this.engine.movie, vw = this.scroller.clientWidth;
     if (!m || vw <= 0 || this.root.offsetParent === null) return false;
     const x = (this.engine.frame + 0.5) * CELL - this.scroller.scrollLeft;
-    if (act === 'fit') this.setCell(fitScale(m.duration, vw, CELL_MAX), 0);
+    // down to the step below: setCell rounds to the nearest, which can leave the last frames out of view
+    const all = fitScale(m.duration, vw, CELL_MAX);
+    if (act === 'fit') this.setCell(all >= CELL_MIN ? Math.floor(all * 4) / 4 : all, 0);
     else this.setCell(CELL * (act === 'in' ? 1.4 : 1 / 1.4), x >= 0 && x <= vw ? x : vw / 2);
     return true;
   }
@@ -1370,6 +1412,7 @@ export class FrameGrid {
         const gi = q(row, '.fm-fr-gicon');
         const gk = !isGroup ? g.kind : g.character ? 'character' : g.symbol ? 'symbol' : 'group';
         if (gi.dataset.kind !== gk) { gi.dataset.kind = gk; gi.innerHTML = icon(!isGroup ? BLOCK_ICON[g.kind] ?? 'layers' : g.character ? 'character' : g.symbol ? 'smartObject' : 'group', 12); }
+        setTitle(gi, t(KIND_LABEL[kindOf(g)]));
         setText(q(row, '.fm-fr-name'), g.name);
         row.classList.toggle('is-current', !picked && sel.has(g.id));
         continue;
