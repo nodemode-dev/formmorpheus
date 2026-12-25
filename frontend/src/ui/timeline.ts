@@ -56,6 +56,8 @@ import { blockFrame, resizeAction } from '../engine/action-ops';
 type SavedViewArgs = SavedView & { id: string };
 import { rulerDrag, SpacePan } from './timeline-nav';
 import { toast } from './toast';
+import { onAndroid } from '../platform/android';
+import { scrollHints } from './scroll-hints';
 import { wheelAlong, wheelPixels } from './wheel-delta';
 import { openGroups } from './group-open';
 import { dragBar, type DragBar } from './drag-bar';
@@ -362,6 +364,7 @@ export class TimelineView {
       const y = Math.min(r.bottom - 1, Math.max(r.top, this.keyPill.classList.contains('is-keyed') ? p.top + 49 : p.top + p.height / 2));
       this.contextMenu(new MouseEvent('contextmenu', { clientX: p.left + p.width / 2, clientY: y, bubbles: false, cancelable: true }));
     });
+    if (onAndroid()) scrollHints(q(this.root, '.fm-transport'));
     const ro = new ResizeObserver(() => this.resize());
     ro.observe(this.lanes);
     ro.observe(this.ruler);
@@ -1750,7 +1753,7 @@ export class TimelineView {
   }
 
   /** A bar of an opened group under the pointer (its edges count when the bar is wide enough). */
-  private innerHit(e: { clientX: number; clientY: number }): InnerHit | null {
+  private innerHit(e: { clientX: number; clientY: number; pointerType?: string }): InnerHit | null {
     const m = this.engine.movie;
     if (!m) return null;
     const r = this.tracksCanvas.getBoundingClientRect();
@@ -1760,14 +1763,14 @@ export class TimelineView {
     if (!t) return null;
     for (const g of t.content) {
       if (g.kind !== 'group' || !this.opened.has(g.id)) continue;
-      const found = this.innerFind(g, g.start, this.innerTop(lane), x, y);
+      const found = this.innerFind(g, g.start, this.innerTop(lane), x, y, e.pointerType === 'touch');
       if (found) return { ...found, lane };
     }
     return null;
   }
 
   /** The inner block under (x, y) in group `g` whose first frame sits at movie frame `gStart`; `top` is where its first inner track begins. */
-  private innerFind(g: Content, gStart: number, top: number, x: number, y: number): Omit<InnerHit, 'lane'> | null {
+  private innerFind(g: Content, gStart: number, top: number, x: number, y: number, finger = false): Omit<InnerHit, 'lane'> | null {
     const gx0 = this.fx(gStart), gx1 = this.fx(gStart + g.duration);
     if (x < gx0 || x > gx1) return null;
     for (const tr of g.tracks) {
@@ -1776,12 +1779,14 @@ export class TimelineView {
         const a = this.fx(gStart + it.start - g.offset), b = this.fx(gStart + end(it) - g.offset);
         if (x < a - 2 || x > b + 2) continue;
         if (y >= top && y <= top + BLOCK_H) {
-          const wide = b - a > 24;
-          const edge = wide && x - a <= 7 ? 'start' : wide && b - x <= 7 ? 'end' : null;
+          // the wide grip of a finger only on the picked bar, as on a top-level block
+          const grip = finger && it.id === this.innerSel ? 18 : 7;
+          const wide = b - a > Math.max(24, grip * 3);
+          const edge = wide && x - a <= grip ? 'start' : wide && b - x <= grip ? 'end' : null;
           return { group: g, item: it, edge, rowTop: top, x0: a, x1: b, track: tr };
         }
         if (it.kind === 'group' && this.opened.has(it.id) && y > top + BLOCK_H && y <= top + STRIDE + ex) {
-          const deeper = this.innerFind(it, gStart + it.start - g.offset, top + BLOCK_H + 4, x, y);
+          const deeper = this.innerFind(it, gStart + it.start - g.offset, top + BLOCK_H + 4, x, y, finger);
           if (deeper) return deeper;
         }
       }
@@ -1794,7 +1799,7 @@ export class TimelineView {
   private actEdge(h: { item: Content | null; index: number; x: number; y: number }, e: PointerEvent): ReturnType<typeof actEdgeAt> {
     const it = h.item;
     if (!it?.character?.acts || !this.engine.selection.content.includes(it.id)) return null;
-    return actEdgeAt(it, h.x - this.fx(it.start), h.y - this.laneTop(h.index), BLOCK_H, this.ppf, e.pointerType === 'touch' ? 14 : 6);
+    return actEdgeAt(it, h.x - this.fx(it.start), h.y - this.laneTop(h.index), BLOCK_H, this.ppf, keyReach(e, 6));
   }
 
   private hover(e: PointerEvent): void {
@@ -1931,7 +1936,8 @@ export class TimelineView {
         }
       }
     }
-    if (!h?.edge && Math.abs(x - this.fx(m.duration) - 4) < 6) {
+    // the movie's end: a finger's wider reach leaves blocks and lanes alone
+    if (!h?.edge && Math.abs(x - this.fx(m.duration) - 4) < (h?.item || this.laneHit(e) ? 6 : keyReach(e, 6))) {
       this.tracksCanvas.setPointerCapture(e.pointerId);
       this.drag = { kind: 'duration', x0: e.clientX, d0: m.duration, tag: `dur-${Date.now()}` };
       return;

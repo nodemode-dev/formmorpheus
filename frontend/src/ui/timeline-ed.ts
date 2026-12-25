@@ -8,6 +8,7 @@ import { edgesOf, reachFrames, snapDelta, snapTargets } from '../engine/snap';
 import { halves, MIN_TRANSITION, windowOf } from '../engine/transitions';
 import type { Content, Highlight, Movie } from '../engine/types';
 import { el, q, setClass } from './dom';
+import { keyReach } from './key-lanes';
 import { Popover, popRow } from './popover';
 
 export interface EdGeo {
@@ -141,13 +142,13 @@ export class TimelineEd {
 
   // ---- markers ----
 
-  private markerAt(clientX: number, clientY: number): { id: string; frame: number } | null {
+  private markerAt(clientX: number, clientY: number, reach = 8): { id: string; frame: number } | null {
     const m = this.engine.movie;
     if (!m?.markers?.length) return null;
     const r = this.geo.ruler.getBoundingClientRect();
     const x = clientX - r.left, y = clientY - r.top;
     if (y > FLAG_H + 6) return null;
-    let best: { id: string; frame: number } | null = null, bd = 8;
+    let best: { id: string; frame: number } | null = null, bd = reach;
     for (const k of m.markers) {
       const d = Math.abs(this.geo.fx(k.frame) - x);
       if (d <= bd) { bd = d; best = k; }
@@ -158,8 +159,10 @@ export class TimelineEd {
   /** Ruler pointer-down: true when a marker took it (a drag moves it, a click goes to it). */
   rulerDown(e: PointerEvent): boolean {
     if (e.button !== 0) return false;
-    const hit = this.markerAt(e.clientX, e.clientY);
-    if (!hit) return false;
+    const hit = this.markerAt(e.clientX, e.clientY, keyReach(e, 8));
+    // a finger that lands on the Playhead and only near a marker means the Playhead
+    const from = (f: number): number => Math.abs(this.geo.fx(f) - (e.clientX - this.geo.ruler.getBoundingClientRect().left));
+    if (!hit || (from(hit.frame) > 8 && from(this.engine.frame) < from(hit.frame))) return false;
     const id = hit.id, x0 = e.clientX, f0 = hit.frame, tag = `marker-${Date.now()}`;
     let moved = false;
     this.engine.stop();
@@ -306,7 +309,9 @@ export class TimelineEd {
       if (y < top || y > top + bh) continue;
       for (const b of m.tracks[i].content) {
         const w = windowOf(b);
-        if (w && Math.abs(this.geo.fx(w.to) - x) <= 6) { hit = b; break; }
+        // a finger's reach stops halfway into a short transition, so the block under it can still be taken
+        const reach = w ? Math.max(6, Math.min(keyReach(e, 6), (this.geo.fx(w.to) - this.geo.fx(w.from)) / 2)) : 0;
+        if (w && Math.abs(this.geo.fx(w.to) - x) <= reach) { hit = b; break; }
       }
     }
     if (!hit) return false;

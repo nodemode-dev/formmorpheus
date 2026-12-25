@@ -7,7 +7,7 @@ import { MAX_CANVAS_AREA, MAX_CANVAS_SIDE, clampCanvas } from '../engine/canvas'
 import type { CanvasRect } from '../engine/types';
 import { el, q, setClass, setHidden, setText, setValue } from './dom';
 import { t } from './i18n';
-import type { CropAsk, CropMode, CropResult, Interp } from './paint-crop';
+import { fingerHandle, type CropAsk, type CropMode, type CropResult, type Interp } from './paint-crop';
 
 type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'move';
 const HANDLES: Handle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
@@ -414,10 +414,11 @@ export class CropSurface {
   private hit(px: number, py: number, touch: boolean): Handle | null {
     const b = this.target();
     const x = this.ox + b.x * this.k, y = this.oy + b.y * this.k, w = b.w * this.k, h = b.h * this.k;
-    const tol = touch ? 18 : 10;
-    for (const hd of HANDLES) {
+    const near = touch ? fingerHandle(HANDLES.map((hd) => [hd, this.handlePt(hd, x, y, w, h)]), px, py) : null;
+    if (near) return near;
+    if (!touch) for (const hd of HANDLES) {
       const p = this.handlePt(hd, x, y, w, h);
-      if (Math.abs(px - p[0]) <= tol && Math.abs(py - p[1]) <= tol) return hd;
+      if (Math.abs(px - p[0]) <= 10 && Math.abs(py - p[1]) <= 10) return hd;
     }
     if (this.mode !== 'crop') return null;
     return px >= x && px <= x + w && py >= y && py <= y + h ? 'move' : null;

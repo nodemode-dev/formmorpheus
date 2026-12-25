@@ -3,6 +3,7 @@ import { icon } from './icons';
 import { t } from './i18n';
 import { attachSizer } from './panel-sizer';
 import { scrollerBars } from './drag-bar';
+import { onKeyboard } from './typing';
 
 const FOLD_KEY = 'formmorpheus.vecDock.folds';
 const OPEN_KEY = 'formmorpheus.vecDock.open';
@@ -39,7 +40,9 @@ export class VecDock {
     this.end = q(this.root, '.fm-vec-dock-end');
     this.strip = q(this.root, '.fm-vec-strip');
     this.strip.setAttribute('aria-label', t('Drawing panels'));
-    try { this.open = localStorage.getItem(OPEN_KEY) !== '0'; } catch { this.open = true; }
+    // on a phone the panels would cover the whole canvas, so they start as their icons
+    const first = document.documentElement.dataset.form !== 'phone';
+    try { const kept = localStorage.getItem(OPEN_KEY); this.open = kept === null ? first : kept !== '0'; } catch { this.open = first; }
     this.body.addEventListener('click', (e) => {
       const head = (e.target as HTMLElement).closest<HTMLElement>('.fm-vec-pnl-head');
       if (!head || !this.body.contains(head)) return;
@@ -92,6 +95,7 @@ export class VecDock {
     if (!this.fly) {
       this.fly = el('<div class="fm-vec-fly cv-kit" role="dialog" hidden></div>');
       (document.getElementById('overlay-root') ?? document.body).appendChild(this.fly);
+      onKeyboard(this.fly, () => this.flyTop());
       document.addEventListener('pointerdown', (e) => { const n = e.target as Node; if (this.flown && !this.fly?.contains(n) && !this.strip.contains(n) && !(n as Element).closest?.(`${ABOVE}, .fm-vec-paint`)) this.closeFly(); }, true);
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.flown && !openAbove()) { e.stopPropagation(); this.closeFly(); } }, true);
     }
@@ -105,9 +109,15 @@ export class VecDock {
     setClass(btn, 'is-on', true);
     const b = btn.getBoundingClientRect(), s = this.strip.getBoundingClientRect(), rtl = getComputedStyle(this.root).direction === 'rtl';
     this.fly.style.setProperty('--fly-x', `${Math.round(rtl ? s.right + 4 : s.left - 4)}px`);
-    this.fly.style.setProperty('--fly-y', `${Math.round(Math.max(8, Math.min(b.top, window.innerHeight - 160)))}px`);
+    this.flyAt = b.top;
+    this.flyTop();
     setClass(this.fly, 'is-rtl', rtl);
     setHidden(this.fly, false);
+  }
+
+  private flyAt = 0;
+  private flyTop(): void {
+    this.fly?.style.setProperty('--fly-y', `${Math.round(Math.max(8, Math.min(this.flyAt, window.innerHeight - 160)))}px`);
   }
 
   /** Puts the panel shown beside the icon column back in the dock, folded as it was. */

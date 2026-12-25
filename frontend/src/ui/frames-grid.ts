@@ -21,6 +21,7 @@ import { promptName } from './dialogs';
 import { formatKeys } from './commands';
 import { onLanguage, t } from './i18n';
 import { icon } from './icons';
+import { FINGER_HIT, keyReach } from './key-lanes';
 import { wheelAlong, wheelPixels } from './wheel-delta';
 import { movePointKeysBy, pointRows, samePoint, type PointKeyRef, type PointRow } from './frames-points';
 import { tf } from './i18n-fill';
@@ -409,11 +410,11 @@ export class FrameGrid {
   }
 
   /** The point key on a Points row under the pointer. */
-  private pointAt(line: Line | undefined, clientX: number): PointKeyRef | null {
+  private pointAt(line: Line | undefined, clientX: number, reach = KEY_R + 3): PointKeyRef | null {
     if (!line || line.kind !== 'points') return null;
     const r = this.body.getBoundingClientRect();
     const x = clientX - r.left + this.scroller.scrollLeft;
-    let best: PointKeyRef | null = null, bestD = KEY_R + 3;
+    let best: PointKeyRef | null = null, bestD = reach;
     for (const k of line.row.keys) {
       const d = Math.abs((line.base + line.owner.start + k.at) * CELL + CELL / 2 - x);
       if (d < bestD) { bestD = d; best = { block: line.owner.id, drawing: line.row.drawing, path: line.row.path, frame: k.frame }; }
@@ -748,11 +749,11 @@ export class FrameGrid {
   }
 
   /** The key diamond of a channel row under the pointer: its block, lane and frame in the block. */
-  private keyAt(line: Line | undefined, clientX: number): { c: Content; kind: KeyKind; frame: number } | null {
+  private keyAt(line: Line | undefined, clientX: number, reach = KEY_R + 3): { c: Content; kind: KeyKind; frame: number } | null {
     if (!line || line.kind !== 'lane') return null;
     const r = this.body.getBoundingClientRect();
     const x = clientX - r.left + this.scroller.scrollLeft;
-    let best: { c: Content; kind: KeyKind; frame: number } | null = null, bestD = KEY_R + 3;
+    let best: { c: Content; kind: KeyKind; frame: number } | null = null, bestD = reach;
     for (const c of line.owners) {
       const lane = c.keys.find((l) => l.kind === line.lane);
       if (!lane) continue;
@@ -765,13 +766,15 @@ export class FrameGrid {
   }
 
   /** The block of a layer row whose right edge is under the pointer (within a few pixels of it). */
-  private edgeAt(line: Line, clientX: number): Content | null {
+  private edgeAt(line: Line, clientX: number, finger = false): Content | null {
     if (line.kind !== 'track') return null;
     const r = this.body.getBoundingClientRect();
     const x = clientX - r.left + this.scroller.scrollLeft;
     for (const c of line.track.content) {
       const ex = (line.base + c.start + c.duration) * CELL;
-      if (x >= ex - EDGE_GRIP && x <= ex + 2) return c;
+      // a finger reaches further in, but at most a third of the block, so the block itself can still be taken
+      const grip = finger ? Math.max(EDGE_GRIP, Math.min(FINGER_HIT, (c.duration * CELL) / 3)) : EDGE_GRIP;
+      if (x >= ex - grip && x <= ex + 2) return c;
     }
     return null;
   }
@@ -859,7 +862,7 @@ export class FrameGrid {
     const line = this.lines()[this.rowAt(e.clientY)];
     const track = line?.track;
     this.engine.stop();
-    const pk = this.scope || line?.kind !== 'points' ? null : this.pointAt(line, e.clientX);
+    const pk = this.scope || line?.kind !== 'points' ? null : this.pointAt(line, e.clientX, keyReach(e, KEY_R + 3));
     if (pk && line?.kind === 'points') {
       // a point key: picked, moved, Shift- and Ctrl-picked and Alt-stretched as a lane key is, together with any lane keys picked
       const toggle = isMac ? e.metaKey : e.ctrlKey;
@@ -876,7 +879,7 @@ export class FrameGrid {
       this.schedule();
       return;
     }
-    const key = this.scope ? null : this.keyAt(line, e.clientX);
+    const key = this.scope ? null : this.keyAt(line, e.clientX, keyReach(e, KEY_R + 3));
     if (key && track && line) {
       // a key in a channel row: a plain press picks it (or keeps the pick it belongs to), goes to it, and a drag moves
       // every picked key together; Ctrl (Cmd on a Mac) adds it to the pick or takes it out; Shift picks every key from
@@ -911,7 +914,7 @@ export class FrameGrid {
     this.keys = [];
     this.points = [];
     // the right edge of a block: drag to lengthen or shorten its span; with Alt, to retime it (keys and drawings in proportion)
-    const edge = !this.scope && line && line.kind === 'track' ? this.edgeAt(line, e.clientX) : null;
+    const edge = !this.scope && line && line.kind === 'track' ? this.edgeAt(line, e.clientX, e.pointerType === 'touch') : null;
     if (edge && line && !line.track.locked) {
       this.pickBlock(line, edge);
       this.span = { id: edge.id, from: f, orig: edge, retime: e.altKey, inner: line.inner, pointer: e.pointerId, done: false };
@@ -1105,6 +1108,8 @@ export class FrameGrid {
       this.schedule();
     }
     if (this.span?.done) this.engine.endGesture();
+    // a finger's tap near the edge that dragged nothing goes to its frame, as a tap elsewhere on the block does
+    else if (this.span && e?.pointerType === 'touch' && e.type === 'pointerup') this.engine.seek(this.span.from);
     this.span = null;
     const lz = this.lasso;
     if (lz) {

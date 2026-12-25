@@ -55,7 +55,7 @@ export class Tips {
       const sb = document.querySelector<HTMLElement>('.cv-status')?.getBoundingClientRect();
       best = sb && sb.height >= 24 && sb.top > 0 && sb.top < window.innerHeight ? [Math.max(8, (window.innerWidth - w) / 2), sb.top + (sb.height - h) / 2] : spots.slice().sort((a, b) => hit(a) - hit(b))[0];
     }
-    setStyleVar(this.root, '--x', `${Math.round(best[0])}px`);
+    setStyleVar(this.root, '--x', `${Math.round(Math.max(8, Math.min(best[0], window.innerWidth - w - 8)))}px`);
     setStyleVar(this.root, '--y', `${Math.round(best[1])}px`);
   }
 

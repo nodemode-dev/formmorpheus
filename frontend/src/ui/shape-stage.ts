@@ -13,6 +13,7 @@ import type { BezNode, ShapeType } from '../engine/shape-types';
 import type { Content } from '../engine/types';
 import { el, q, setHidden, setClass } from './dom';
 import { icon } from './icons';
+import { keyReach } from './key-lanes';
 import '../styles/shape.css';
 
 export type ShapeTool = ShapeType | 'pen';
@@ -251,7 +252,7 @@ export class ShapeStage {
     // clicking the first node closes the outline
     if (pen.nodes.length >= 2) {
       const f = pen.nodes[0];
-      if (Math.hypot(p[0] - f.x, p[1] - f.y) * v.scale < 10) { this.finishPen(true); return; }
+      if (Math.hypot(p[0] - f.x, p[1] - f.y) * v.scale < keyReach(e, 10)) { this.finishPen(true); return; }
     }
     pen.nodes.push({ x: p[0], y: p[1], ix: 0, iy: 0, ox: 0, oy: 0 });
     pen.pull = pen.nodes.length - 1;

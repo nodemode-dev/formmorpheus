@@ -11,6 +11,7 @@ import { MESH_MAX, MESH_MIN, bendFor, bendHandles, makeGrid, nudgePoints, refine
 import type { CombineMode, Interpolation, Mask, PaintLayer, Point, Raster, Rect, RGB, SelectMode, TransformMode } from '../paint/types';
 import { el, q, setClass, setHidden, setText } from './dom';
 import { t as tr } from './i18n';
+import { fingerHandle } from './paint-crop';
 import { HoldRepeat } from './paint-gestures';
 import { sampleAll } from './paint-sample-all';
 import { popRow, popSep, Popover, type PopRow } from './popover';
@@ -908,6 +909,7 @@ export class PaintTools {
     const rel = { x: e.clientX - r.left, y: e.clientY - r.top };
     const m = this.host.unrotate ? this.host.unrotate(rel.x, rel.y) : rel;
     const near = (p: Point): boolean => Math.hypot(p.x - m.x, p.y - m.y) < 14;
+    if (e.pointerType === 'touch') return this.fingerHit(f, S, m);
     if (f.grid && this.transformMode === 'warp') {
       const n = this.node;
       if (n && f.grid[n.i]?.[n.j]) {
@@ -924,6 +926,23 @@ export class PaintTools {
     for (let i = 0; i < 4; i++) if (near(q4[i])) return { kind: 'corner', i, j: -1 };
     for (let i = 0; i < 4; i++) if (near(mid(q4[i], q4[(i + 1) % 4]))) return { kind: this.transformMode === 'distort' ? 'shear' : 'edge', i, j: -1 };
     return { kind: 'move', i: -1, j: -1 };
+  }
+
+  /** A finger takes the nearest of the same handles, from further away. */
+  private fingerHit(f: Float, S: (p: Point) => Point, m: Point): { kind: string; i: number; j: number } {
+    const all: Array<[{ kind: string; i: number; j: number }, [number, number]]> = [];
+    const add = (p: Point, kind: string, i = -1, j = -1): void => { all.push([{ kind, i, j }, [p.x, p.y]]); };
+    if (f.grid && this.transformMode === 'warp') {
+      f.grid.forEach((row, i) => row.forEach((p, j) => add(S(p), 'grid', i, j)));
+      const n = this.node;
+      if (n && f.grid[n.i]?.[n.j]) { const h = bendHandles(f.grid, f.bend, n.i, n.j); add(S(h.u), 'bendu', n.i, n.j); add(S(h.v), 'bendv', n.i, n.j); }
+    } else {
+      const q4 = f.quad.map(S);
+      add(fitNode(q4), 'fit');
+      if (this.transformMode !== 'distort') add(this.rotateHandle(q4).at, 'rotate');
+      q4.forEach((p, i) => { add(p, 'corner', i); add(mid(p, q4[(i + 1) % 4]), this.transformMode === 'distort' ? 'shear' : 'edge', i); });
+    }
+    return fingerHandle(all, m.x, m.y) ?? { kind: 'move', i: -1, j: -1 };
   }
 
   private rotateHandle(q4: Point[]): { from: Point; at: Point } {

@@ -2,6 +2,7 @@ import { el, q, setClass, setText } from './dom';
 import { icon } from './icons';
 import './icons-morph';
 import { barFloor, menuCap } from './menu';
+import { onKeyboard } from './typing';
 
 const MARGIN = 8;
 const GAP = 6;
@@ -55,6 +56,11 @@ export class Popover {
       this.body = this.list;
       this.list.addEventListener('scroll', () => this.showMore(), { passive: true });
     }
+    onKeyboard(this.el, () => {
+      if (!this.open) return;
+      if (!this.anchor) this.el.style.maxHeight = `${menuCap(this.floor)}px`;
+      this.place(...this.want);
+    });
     this.el.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
     this.el.addEventListener('pointerover', (e) => {
       const row = (e.target as HTMLElement).closest<HTMLElement>('.fm-pop-row, .fm-cm-tile');
@@ -185,8 +191,11 @@ export class Popover {
     window.addEventListener('blur', this.blur);
   }
 
+  private want: [number, number, number, number] = [0, 0, 0, 0];
+
   /** `ox, oy` is the point the card grows from (the anchor's edge, or the press point); it defaults to `x, y`. */
   private place(x: number, y: number, ox = x, oy = y): void {
+    this.want = [x, y, ox, oy];
     const w = this.el.offsetWidth, h = this.el.offsetHeight;
     const nx = Math.round(Math.max(MARGIN, Math.min(x, window.innerWidth - w - MARGIN)));
     const ny = Math.round(Math.max(this.floor, Math.min(y, window.innerHeight - h - MARGIN)));

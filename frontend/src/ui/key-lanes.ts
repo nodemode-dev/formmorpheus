@@ -11,7 +11,7 @@ export const LANE_SPACING = 3;
 export const LANES_GAP = 4;
 const GLYPH = 16;
 const KEY_HIT = 9;
-const FINGER_HIT = 22;
+export const FINGER_HIT = 22;
 
 /** How far from a key a press still takes it: a finger covers more than a mouse or a pen (`fine`) points at. */
 export const keyReach = (e: object, fine = KEY_HIT): number => ((e as { pointerType?: string }).pointerType === 'touch' ? FINGER_HIT : fine);
