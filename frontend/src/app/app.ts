@@ -13,7 +13,7 @@ import type { Asset, Content } from '../engine/types';
 import { api, ApiError, capabilities, onServiceChange, serviceReady } from '../io/api';
 import { packMovie, unpackMovie } from '../io/fmo';
 import { Recovery } from '../io/recovery';
-import { freeName } from '../io/library-name';
+import { cleanName, freeName } from '../io/library-name';
 import { drawingToFormvis, frameToFormvis, movieToFormvfx } from '../io/round-trip';
 import { characterToSvg } from '../io/svg-export';
 import { canLinkPaths, sourceApi, trustSource } from '../io/source-api';
@@ -523,7 +523,7 @@ export function startApp(): void {
   let lastCost = 0;
   let failedOnce = false;
   const freeLibraryName = async (base: string): Promise<string> =>
-    freeName(base, (await api.library().catch(() => [])).map((i) => i.name));
+    freeName(cleanName(base) || base, (await api.library().catch(() => [])).map((i) => i.name));
 
   /** Writes the open movie now. `poster` takes a fresh poster from the Playhead frame (leaving); otherwise one up to 5 s old is reused. */
   function save(asCopy: boolean, opts: SaveOpts = {}): Promise<boolean> {
