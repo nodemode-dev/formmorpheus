@@ -616,7 +616,46 @@ Both are effects now, with Bones: on the **Action** menu in Keyframe mode they a
 - The card opens from any Timeline view. In the Sequencer it hangs on the Playhead's pill; in Channels, Graph and Schematic, where that pill is not shown, it opens on the Timeline's tab strip.
 - A bend, a skew or a posed bone draws the picture in one piece. Before 0.96.0, a strong squeeze left thin white lines along the mesh.
 - **Mesh lines** on the card draws a square grid on the picture, only where it is drawn, before the bend, so the lines follow the Warp or Distort like contour lines. The swatch beside it sets their colour, and 16, 32 or 64 sets how many cells fit across the box's longer side. The lines are part of the picture: the Stage, the preview and every export show them. Turn the button off to remove them; undo works too.
-- The **Bones** card has a **Bone color** swatch for the skeleton on the Stage, for a drawing in the same colour as the accent. **Accent** goes back to the theme's colour. The choice is kept for the next session and is never part of the movie.
+
+### Bones
+
+![A figure on the Stage with its skeleton, one arm raised and one knee bent, beside the Bones card.](img/bones-pose.webp)
+
+Bones pose a drawing, a picture, a video or a text block with a skeleton. Pick the block in Keyframe mode and open **Bones** from the Action menu (Filter, Deform group), Add Effect or Layer FX. The card has three parts: **Rig**, **Pose** and **Weights**. Drag it by its title when it covers the picture.
+
+1. In **Rig**, choose **Person** or **Chain** and press **Add Skeleton**. It is laid into what the block shows, and its joints go to the middle of the arms, legs or tail they land on. Or draw bones yourself with **Draw**: each drag adds a bone to the end of the last one, and Alt starts a new chain.
+2. Still in Rig, press **Move Joints** and drag the joints that are off. The picture stays as it is while you rig.
+3. In **Pose**, put the Playhead where you want it and drag. A bone turns, and its tip pulls the bones before it along, so pulling a hand bends the elbow. Each drag writes keys at the Playhead. In Perform mode the drag plays the movie and records.
+
+**In Pose:**
+
+- **Tips Pull the Chain** off: a tip turns its own bone only.
+- Shift and a drag on a tip makes the bone longer or shorter.
+- Drag the joint of a bone that stands free to move it, such as the hips.
+- **Save Pose** keeps the pose on the card, and a press on its name puts it at the Playhead. **Flip Pose** changes left and right over. **Reset pose** goes back to rest.
+- **Smart Pose** ties the other bones to one bone. Turn that bone, shape the others to go with it, then press Smart Pose: a knee that bends as the thigh rises, a shoulder that lifts with the arm. One smart pose can be made for each direction the bone turns in.
+
+**What a bone does by itself**, in Rig with a bone picked:
+
+- **Name** and **Parent**: what it is called and what it hangs from. Names that end in L and R are what Flip Pose goes by.
+- **Keeps Its Own Angle**: it goes along with its parent but does not turn with it, as a foot does on the ground.
+- **Turn Limits**: how far it may turn, shown as a fan on the Stage in Pose. Pulling a tip keeps to them.
+- **Stretch**: how much longer the bone may get to reach something.
+- **Turns With**: it follows another bone's turn by an **Amount**. Below zero it turns the other way, so a head can stay level as the chest leans.
+- **Reaches For**: the bones up to this one reach for the start of another bone. Draw a bone by itself at a foot, pick the shin and choose that bone: the foot stays there while the hips move.
+- **Springs**: the bone swings behind the motion, as hair, tails and ears do. **Looseness**, **Swing** and **Pull Down** set how. It needs no keys and is the same every time the movie plays.
+- **Delete bone** hangs what was on it from its parent. Shift and Delete takes that out too.
+
+**Weights** say what goes with which bone.
+
+- In a **Vector drawing** every shape bends by itself. A bone moves the shapes it runs through, so an arm in front of a body leaves the body as it is, and small shapes such as eyes go with the bone nearest to them. Turn **Shapes Bend One by One** off in Rig to bend the drawing as one picture.
+- In a drawing made of pixels, bones follow what is painted: an arm that hangs beside a body does not take the body along across the gap. An arm painted on top of the body is one piece with it, so put it on a block of its own for wide moves.
+- Red moves with the picked bone, blue does not. **Reach** is how much it takes along; at 0 it moves nothing and only leads other bones. **Moves as One Piece** keeps what lies nearest to the bone from bending, for a head or a shoe.
+- Paint on the picture to give the bone more, and hold Alt or pick **Subtract** to take away. **Clear Painting** undoes the painting of that bone.
+
+**With other blocks:** right-click a block and open Transform, **Parent**. Under a block that has a skeleton its bones are listed. A hat hung on the head or a cup on the hand goes along with it.
+
+Bones have keys like everything else: they are in the Timeline and the Graph by their names, and they loop. Skeletons made before 1.4.0 bend exactly as they did. **Bone color** changes the skeleton's colour on the Stage, for a drawing in the same colour as the accent, and **Accent** goes back to the theme's. That choice is kept for the next session and is never part of the movie.
 
 ## Camera
 
