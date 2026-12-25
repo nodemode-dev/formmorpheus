@@ -727,7 +727,7 @@ Perform records a gesture instead of placing keys by hand.
 
 1. Select a block and switch to Perform (Ctrl+2). A banner says Ready.
 2. Press on the block on the Stage and drag. The movie plays and your motion is recorded as keys at the movie's frame rate. The banner says Recording.
-3. Lift to pause. Press and drag again to continue. A take stops at the movie's end.
+3. Lift to pause. Press and drag again to continue. A take stops where playback ends: at the movie's end, or at the end of the loop range or of the visible part of the Timeline when playback loops those.
 4. Undo once to remove the whole take.
 
 **Modifications** (the gear in the banner): **Motion filtering** thins the keys while keeping the visible motion, and **Roll sensitivity** sets how much a pen's barrel roll turns the block. Sliders on the block's card (opacity, blur and the other filters) also record while the movie plays.

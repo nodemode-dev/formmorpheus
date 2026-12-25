@@ -885,10 +885,10 @@ export class StageView {
       g.rec.leadBase = this.pose(at.content);
     }
     perform.setRecording(true);
-    // a take ends at the movie's end (or the punch-out): playback stops there instead of looping under the pen
+    // a take ends where playback ends (or at the punch-out): playback stops there instead of looping under the pen
     this.offWrap?.();
     this.offWrap = this.engine.on('wrap', () => {
-      const last = punchTo ?? (this.engine.movie?.duration ?? 1) - 1;
+      const last = punchTo ?? this.engine.playSpan().last;
       this.engine.stop();
       queueMicrotask(() => this.engine.seek(last));
     });
