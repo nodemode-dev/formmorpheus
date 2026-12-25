@@ -2,10 +2,238 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v1.1.3
-Last updated: 2026-12-24 · v1.1.3: the Vector Studio hides the open drawing while the Playhead is outside its block; v1.1.2: Fill, Stroke color and Stroke in the Vector Studio's Properties open pop-ups; v1.1.1: the empty title bar drags the window on Windows and Linux; v1.1.0: Tahoma2D and OpenToonz projects, the Vector switch refuses what is not a Vector drawing, one Add new list; v1.0.8: one rule for the browser's right-click menu, and Refresh, Back and closing the window ask before a take is lost; v1.0.7: a long Flipbook in the Sequencer without lag, the styles of the selected objects; v1.0.6: every way into the Raster Studio, no tool column there; 2026-12-22 · v1.0.5: Stage, Vector and Raster studios over one Timeline, Rasterize, groups inside groups, Channels zoom and loop, the Vector Studio in groups, motion and effects in formvector; 2026-12-22 · v0.99.1: Line boil keys for each object, and clicking a clipping mask picks the mask; 2026-12-21 · v0.99.0: Home's side panel, the dock tour once, all 26 family themes, the gear last in the title bar; 2026-12-21 · v0.98.1: Boil Start and Stop beside Line boil, Remove from Stroke, and the Build panel's button in the title bar; 2026-12-21 · v0.98.0: Line boil plays in the open Vector Studio, and Start and Stop keys time it on one channel, each Start with its own Style Palette; 2026-12-21 · v0.97.0: Mesh lines on Warp and Distort; 2026-12-21 · v0.96.0: Warp and Distort from every Timeline view; no white lines on a warped, distorted or posed picture; a Bone color on the Bones card; 2026-12-21 · v0.95.0: clipping masks as in Rive, the same from Ctrl+7 and the Objects panel, and Release gives every object back; the Vector Studio closes with its movie; a drawing on a hidden or locked layer does not open; workspaces leave the drawing panels alone; 2026-12-20 · v0.94.0: the Style Palette with Moho's Stroke Brush settings, stamps on fills and Line boil; Properties and Stroke in the Vector Studio's drawing panels, the same as FormPath's, Properties first; the panels' icon column, which scrolls a panel to the top or opens it beside the column with the panels hidden; one Objects panel for a Vector drawing; every string in its language, also after a switch; Window, Workspace with Canvas Only; Form Patterns back under Swatch Libraries > Patterns; Done readable in light themes; menus above floating panels; 2026-12-19 · v0.93.0: the Vector Studio is built from formvector 0.3.0's UI kit, shared with FormPath, with the Objects panel's layer menu; Escape never closes it; its rail takes the tools column's spot so nothing moves when it opens; point keys survive edits that add or drop points, the Width tool keys widths, stroke keys paste on any stroke; every language, right to left included; 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the vector library FormMorpheus shares with FormPath (its tools, option bars and panels, Vector drawings stored as its nodes in project format 2, older movies migrated on open, the pin fetched by hash and followed by a daily update workflow); 2026-12-19 · v0.91.0: the Magnet tool in the Vector studio, and Direct Selection grabs the lines between the points (two user requests); 2026-12-18 · v0.90.1: Dream shows the Stage again and the side panels leave it room, the panels button in Frames, a smaller Movie FX and Layer FX switch, grouping picked objects keeps them and Group and Group Picked leave the Objects bar (Discord, Morpheus), and a new movie no longer freezes the window with the engine down; 2026-12-18 · Warp, Distort and Bones under Add Effect, Movie FX and Layer FX, Warp and Distort on the drawing's box, bone weights on the drawing (Discord, Morpheus), and the loose ends of 0.89.0; 2026-12-18 · Palette styles, vector fills and strokes, the docked Vector studio and gradient points, the colour picker from FormVis, Board tools, timeline folders (issue #103) and point keys picked together (Discord Bug 2.2); 2026-12-17 · Ripple keys missing from Channels and Properties (Discord Batch 2, Bug 2.1); 2026-12-17 · The Objects panel and the tablet panels from the second Discord round; 2026-12-17 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
+Current build version: v1.2.0
+Last updated: 2026-12-24 · v1.2.0: the line, the erasing and the snap place shown while drawing, Freehand selection in the Studio and on the Stage, Auto Drawing, and on Android files called saved only when they are, finger reach, the keyboard and the layout; right-click menus for blocks in Channels, the edit commands on what is seen, no New Frame-by-Frame Layer button, the studios' keys after a dialog; v1.1.3: the Vector Studio hides the open drawing while the Playhead is outside its block; v1.1.2: Fill, Stroke color and Stroke in the Vector Studio's Properties open pop-ups; v1.1.1: the empty title bar drags the window on Windows and Linux; v1.1.0: Tahoma2D and OpenToonz projects, the Vector switch refuses what is not a Vector drawing, one Add new list; v1.0.8: one rule for the browser's right-click menu, and Refresh, Back and closing the window ask before a take is lost; v1.0.7: a long Flipbook in the Sequencer without lag, the styles of the selected objects; v1.0.6: every way into the Raster Studio, no tool column there; 2026-12-22 · v1.0.5: Stage, Vector and Raster studios over one Timeline, Rasterize, groups inside groups, Channels zoom and loop, the Vector Studio in groups, motion and effects in formvector; 2026-12-22 · v0.99.1: Line boil keys for each object, and clicking a clipping mask picks the mask; 2026-12-21 · v0.99.0: Home's side panel, the dock tour once, all 26 family themes, the gear last in the title bar; 2026-12-21 · v0.98.1: Boil Start and Stop beside Line boil, Remove from Stroke, and the Build panel's button in the title bar; 2026-12-21 · v0.98.0: Line boil plays in the open Vector Studio, and Start and Stop keys time it on one channel, each Start with its own Style Palette; 2026-12-21 · v0.97.0: Mesh lines on Warp and Distort; 2026-12-21 · v0.96.0: Warp and Distort from every Timeline view; no white lines on a warped, distorted or posed picture; a Bone color on the Bones card; 2026-12-21 · v0.95.0: clipping masks as in Rive, the same from Ctrl+7 and the Objects panel, and Release gives every object back; the Vector Studio closes with its movie; a drawing on a hidden or locked layer does not open; workspaces leave the drawing panels alone; 2026-12-20 · v0.94.0: the Style Palette with Moho's Stroke Brush settings, stamps on fills and Line boil; Properties and Stroke in the Vector Studio's drawing panels, the same as FormPath's, Properties first; the panels' icon column, which scrolls a panel to the top or opens it beside the column with the panels hidden; one Objects panel for a Vector drawing; every string in its language, also after a switch; Window, Workspace with Canvas Only; Form Patterns back under Swatch Libraries > Patterns; Done readable in light themes; menus above floating panels; 2026-12-19 · v0.93.0: the Vector Studio is built from formvector 0.3.0's UI kit, shared with FormPath, with the Objects panel's layer menu; Escape never closes it; its rail takes the tools column's spot so nothing moves when it opens; point keys survive edits that add or drop points, the Width tool keys widths, stroke keys paste on any stroke; every language, right to left included; 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the vector library FormMorpheus shares with FormPath (its tools, option bars and panels, Vector drawings stored as its nodes in project format 2, older movies migrated on open, the pin fetched by hash and followed by a daily update workflow); 2026-12-19 · v0.91.0: the Magnet tool in the Vector studio, and Direct Selection grabs the lines between the points (two user requests); 2026-12-18 · v0.90.1: Dream shows the Stage again and the side panels leave it room, the panels button in Frames, a smaller Movie FX and Layer FX switch, grouping picked objects keeps them and Group and Group Picked leave the Objects bar (Discord, Morpheus), and a new movie no longer freezes the window with the engine down; 2026-12-18 · Warp, Distort and Bones under Add Effect, Movie FX and Layer FX, Warp and Distort on the drawing's box, bone weights on the drawing (Discord, Morpheus), and the loose ends of 0.89.0; 2026-12-18 · Palette styles, vector fills and strokes, the docked Vector studio and gradient points, the colour picker from FormVis, Board tools, timeline folders (issue #103) and point keys picked together (Discord Bug 2.2); 2026-12-17 · Ripple keys missing from Channels and Properties (Discord Batch 2, Bug 2.1); 2026-12-17 · The Objects panel and the tablet panels from the second Discord round; 2026-12-17 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
 
 ---
+
+## 1.2.0 · The line, the erasing and the snap place are shown while drawing
+
+- refers-to: formvector 0.5.0 (tools/live-stroke.ts, tools/snap-ends.ts, tools/loop.ts, extras/erase/live.ts); ui/vec-studio/studio.ts
+- kind: feature (asked for on Discord, with Tahoma2D as the reference)
+- logged: 2026-12-24
+
+The live Pencil, Paintbrush, Blob Brush and erasers, the snap box with its one Snap setting, and Select by Freehand are the library's, so FormPath can have them too; the reasons are in formvector's own logs. Nothing here draws them.
+
+Erasing runs as a library drag, and a drag reaches the movie once, at its commit. So an erase that is redrawn on every frame is still one Undo step.
+
+Snap starts at Low. The old Snap reach started at Off, and a chosen Off cannot be told from an untouched one, so it is not carried over.
+
+## 1.2.0 · Auto Drawing: the movie side
+
+- refers-to: engine/auto-drawing.ts (new) :: planAutoDrawing, autoDrawing, autoDrawingMode, addInside, addBefore, addAfter; engine/formvector-adapter.ts :: bindDrawing (offer, withdraw); app/features/vector-host.ts :: autoDraw, autoRoom, settle; app/features/vector.ts :: auto-drawing-off, auto-drawing-empty, auto-drawing-held
+- kind: feature (asked for on Discord, with Tahoma2D as the reference)
+- logged: 2026-12-24
+
+Drawing on a frame with no drawing of its own adds one there. The plan is pure: it answers the new movie, `none` when the drawing that shows is drawn into, or `blocked`. It starts at `held`, as Tahoma2D does it, because that is what was asked for; `formmorpheus.auto-drawing` keeps the choice.
+
+- In a held drawing the new one takes the rest of the hold. Before the block, its start moves and its keys stay on their movie frames. After it, an empty drawing fills the gap; an empty last drawing is held longer instead.
+- An empty drawing is drawn into wherever it is held. So is a drawing whose points move, and any drawing while Animate Points is on: cut short, it would lose its motion.
+- `blocked`: other content in the way, a hidden or locked layer, a retimed or frozen block, a group that does not play at the frame. A group is never made longer.
+- `offer` shows the new drawing with no undo step, and the next library edit writes one step that goes back to the movie before it. A press that leaves no mark takes it back 50 ms after release, later while text is being typed or a size dialog is open. A Playhead move takes it back too.
+
+## 1.2.0 · Auto Drawing: the Studio side
+
+- refers-to: ui/vec-studio/studio.ts :: press, unmake, hold, idle, makesMarks; ui/vec-studio/lib.ts :: autoDrawing; styles/vec-studio-layout.css :: .fm-vs-auto; engine/formvector-adapter.ts :: bindDrawing (shown.away, bareLayers); formvector tools/registry.ts :: Tool.continues
+- kind: feature
+- logged: 2026-12-24
+
+`press` runs in the capture phase of the Stage's `pointerdown`, so the drawing is there before the library sees the press. It acts only for tools that make something (`canvas` in their acts, without Artboard, Fill and Close Gap, which draw nothing new), never for Space, a second finger, another button or playback. `continues` lets a tool say that the press goes on with a path or text that is there. A path begun in a drawing goes on in it also after the Playhead moves inside the same hold.
+
+`unmake` takes the drawing back when a second finger lands or the pointer is cancelled, with the pen's first point.
+
+1.1.3 made the canvas idle with the Playhead outside the block. `room` lifts that where a drawing can be added: the bars work, the note reads "No drawing here", and the canvas takes the pointer for the tools that make something only, so a click with Selection still reaches the Stage. The library then holds the nearest drawing emptied, or its lines would be snapped to and picked unseen.
+
+## 1.2.0 · Auto Drawing in Flipbooks
+
+- refers-to: engine/flip-auto.ts (new) :: planFlipDrawing; ui/paint-view.ts :: planAuto, addAuto, undoAuto, redoAuto, dropEmptyAuto, autoMoved, docKey, QueuedDown
+- kind: feature
+- logged: 2026-12-24
+
+The same choice counts in the Raster Studio. A new Flipbook already has a frame for each movie frame, so this matters for held frames and past the end. The new frame and its first save are one movie step; undoing its last stroke takes the frame away and Redo brings both back.
+
+The held frame is saved before the new one is added. A stroke begun meanwhile waits and keeps its moves and its lift. That also mends strokes begun while frames switch, whose moves were lost before.
+
+Only the brush adds a frame; Smudge, Erase, fills and masks work on what shows. Left out: a Drawing block, which has one picture; the part before a block; the end of a block with several tracks, where the shorter ones would loop into the new part; retimed blocks.
+
+## 1.2.0 · Freehand Selection on the Stage
+
+- refers-to: ui/stage-loop.ts (new) :: freehandSelect, StageLoop, loopHolds; ui/stage-view.ts :: down, move, up, enclosed; ui/inner-pick.ts :: drawnInside; styles/stage-loop.css (new); app/app.ts :: freehand-select
+- kind: feature (asked for on Discord)
+- logged: 2026-12-24
+
+A drag from an empty part of the Stage only deselected before, so the loop takes no gesture away. It is a choice, off at first, because Shift and a drag there moves the selection. A loop may start on a locked layer, since a drag there moved nothing; an unlocked background that fills the frame has to be locked first.
+
+What counts is what is drawn: `drawnInside` samples a shape's or a vector drawing's paint, so a loop close round a circle need not take in the empty corners of its box. Other kinds go by their box. The Vector Studio's Select by is a separate choice, for what is inside a drawing.
+
+## 1.2.0 · A file is called saved only when it is
+
+- refers-to: platform/android.ts :: handOver, askShell, fileName, mimeFor; platform/ipad.ts :: save, saveOne; platform/types.ts :: FilesAdapter.download; ui/export-where.ts :: saveSaid, zipOf, notSaved; ui/export-dialog.ts; ui/theater-storage.ts; ui/settings-dialog.ts; ui/help-center.ts
+- kind: fix
+- logged: 2026-12-24
+
+`files.save` said nothing back, so a cancelled save sheet was called saved. `files.download` now answers the name the file got, or an empty string, and every sender waits for it. On a computer it still answers at once, because a browser does not tell how its download ended.
+
+- **Android.** One sheet at a time. A name another system would refuse is cleaned first. The save sheet adds the type's own ending to a name that has another one ("Wave.fmact.json"), so such files go as plain bytes. A sprite sheet leaves as one zip instead of two sheets.
+- **iPad.** Sheets wait for each other, 800 ms apart, because iOS answers before the closed sheet has slid away and refuses the next one until then. The ten minute limit is gone: the person may still be choosing. A failure is told apart from a cancel.
+- Where a sheet can be cancelled, the copy in Exports may be the only one, so a failure to keep it is told there.
+- What cannot work on Android is not shown: folder paths, Show folder, Change Library Folder, Video Tools. Where a path was, a sentence says where the files are.
+
+## 1.2.0 · A finger's reach
+
+- refers-to: ui/key-lanes.ts :: FINGER_HIT, keyReach; ui/stage-finger.ts (new) :: stageFinger, fingerAt; ui/paint-crop.ts :: fingerHandle; ui/paint-tools.ts :: fingerHit; ui/timeline.ts; ui/timeline-ed.ts; ui/frames-grid.ts; ui/graph-editor.ts; ui/camera-lane.ts; ui/shape-stage.ts
+- kind: fix
+- logged: 2026-12-24
+
+A finger covers more than it points at, so it takes the nearest key or handle within 22 px. The press decides, not the device: a mouse or a pen on the same tablet keeps its old reach.
+
+Every handle on the Stage takes the press on itself, which a finger beside it never reached. `stageFinger` hands that press to the nearest handle, on its middle, and the rest of the drag keeps the distance, so nothing jumps under the finger. A press nearer to the middle of a box than to its handles stays a press on the content. Edges reach at most a third of a block, or a short block could not be taken any more.
+
+Left as they were: sound fades, or the lower half of a sound could not be trimmed; the harmony wheel's dots, where a press near a dot could not drag it; guide lines, which would take presses along their whole length.
+
+## 1.2.0 · The keyboard and the layout on Android
+
+- refers-to: ui/typing.ts (new) :: keepFieldInView, onKeyboard, revealField, typingIn; ui/popover.ts; ui/vector-dock.ts :: flyTop, open; ui/colour/picker.ts :: seen; ui/tips.ts; ui/timeline.ts :: scrollHints; styles/android.css
+- kind: fix
+- logged: 2026-12-24
+
+The on-screen keyboard makes the window shorter, and the field being typed in went out of view. `keepFieldInView` scrolls only what a person could scroll, so nothing stays shifted when the keyboard goes. Under 500 px of height the panel that is typed in takes the Timeline's room (`is-typing`); the panels come back only once no finger is down, or a button would move away under the tap that ended the typing. An upright phone's menu row gives way as well while any field is typed in (`has-keyboard`).
+
+Layout: on an upright phone the menus have a row of their own; the Timeline's bar scrolls, with Play first; the zoom buttons no longer lie over Undo and Redo; the drawing panels start as icons on a phone. All of it is behind `data-platform="android"`, so a computer's window has not changed.
+
+## 1.2.0 · The right-click menu of a block in Channels
+
+- refers-to: app/features/interfaces.ts :: blockItems, moreItems, layerSub, ownsPick, grid.hooks.layerMenu; ui/frames-grid.ts :: cellMenu, pickBlock, tap, tapGo
+- kind: feature (asked for on Discord)
+- logged: 2026-12-24
+
+The menu had the layer's options only, so Delete Layer was the one delete in it. Now the block's options come first and the layer's are in one submenu at the bottom, as the Sequencer does with its track options. The block's row says "Delete Content", the Sequencer's words, so it cannot be taken for Delete Layer. With several blocks picked the menu has only what works on all of them.
+
+- **More** opens the Sequencer's own card (Content Options) for opacity, blend mode, mask and convert. Rows of their own would be a second list to keep.
+- The menu clears keys still chosen in the Sequencer: Delete would have taken those in the block's place.
+- A finger's tap on a block moves the Playhead on release, or when its drag begins, so a long press for the menu leaves it alone.
+- Left out: Cut for keys, and a menu under the last row.
+
+## 1.2.0 · The right-click menu of a layer's name
+
+- refers-to: app/features/interfaces.ts :: layers.hooks.layerMenu, layersOf, frames-paste-layer, frames-delete-layer; ui/frames-grid.ts :: nameMenu, names contextmenu
+- kind: decision
+- logged: 2026-12-24
+
+On a name the layer comes first and its block goes in a submenu, the other way round from the menu on a block. The submenu is named after the block and shows only when that block is picked and at the Playhead, so no menu acts on a block of another layer. The Layers panel and the names column of Channels share the menu.
+
+Paste there goes on the clicked layer. An empty layer inside a group has it dimmed, since a paste in a group goes by a block on the layer. Delete Layer takes all the layers picked with it, in one Undo step, and says how many.
+
+## 1.2.0 · What Cut, Copy, Paste and Duplicate do with several blocks and with a part
+
+- refers-to: engine/engine.ts :: editIds, editLocked, editPicked, deletePicked, duplicatePicked, copy, pasteSpot, paste, clipRows, cutHome; engine/ops.ts :: pasteContent, duplicateContents, ClipRow; engine/lock-ops.ts :: lockedAt; app/part-commands.ts
+- kind: fix
+- logged: 2026-12-24
+
+With a part picked inside a group, these commands took its whole group. `editIds` is now the one answer to what they act on. A part's copy stays on its layer inside the group, in the group's own frames, also right after a cut.
+
+Copy remembers the layer of each block (`fm.clipboard.rows.v1`). Pasted with one of those layers active, every block goes back to its own; else the top layer's blocks go on the active layer and the rest below it, as far apart as they were. The blocks of a layer stay together: with no room they get a new layer above. Duplicate took the first block only; it takes all, and the copies of one layer share one new layer.
+
+The menus dim these commands on a locked layer, and the keys say "Track is locked", because a key that does nothing looks broken.
+
+## 1.2.0 · The five edit commands act on what is seen
+
+- refers-to: app/edit-targets.ts (new) :: EditTargets, taker, command; app/app.ts :: edits, askDelete; app/feature-kit.ts :: editTarget, graph; app/features/board.ts, scene-strip.ts, schematic.ts, symbols.ts, interfaces.ts; ui/graph-editor.ts :: held, picked, copyPicked, deletePicked, context, onMenu
+- kind: fix
+- logged: 2026-12-24
+
+Delete on the Board or with keys picked in the Graph took the picked block, which could be out of sight. A view with something of its own picked now adds a target, and the commands ask it first. The keys and the Edit menu share that answer, and the menu names what Delete takes.
+
+- **Graph:** it marks a first key by itself to show its handles. That key counts as shown, not picked: a ring, where a picked key is filled. Delete, Copy and Easing work on the picked channel only.
+- **Board:** Cut, Copy and Paste do nothing; there is no clipboard for panels.
+- **Scene card:** its menu has two ways to delete and neither asks, so the key deletes nothing and says where they are.
+- **Layers panel, not changed:** Delete on a row removes the picked block, never the layer.
+- Known: in Channels, with keys picked and the last press outside the grid, Delete still takes the block. Split and Group still reach a picked block from the Board.
+
+## 1.2.0 · New Frame-by-Frame Layer is one with Vector Drawing
+
+- refers-to: app/features/interfaces.ts :: onOwnLayer, addNew, frames-new-fbf-layer; ui/layers-tree.ts :: kindOf, KIND_LABEL; ui/frames-grid.ts :: BLOCK_ICON; ui/whats-new-data.ts; ui/tour.ts
+- kind: removed (asked on Discord)
+- logged: 2026-12-24
+
+The button made the same layer and opened the same Studio as Vector Drawing under the plus button, with another icon and name. It is gone from the panel and the menus. Vector Drawing there took over the one useful difference: it runs to the end of the movie, not for 10 frames. From the Create menu, the Brush or F7 it is still a short clip.
+
+The command stays under its old name, because a shortcut can be bound to it and the command search finds it. Both run one code path: one Undo step, and a locked empty layer counts as taken, where the drawing went onto it before.
+
+Row icons: a pen for a Vector drawing with one or many drawings, stacked pages for a Flipbook, the same in the panel, the grid and the Add new list. The icon changed from pen to roller with the second drawing, which read as another kind of layer.
+
+## 1.2.0 · The Sequencer's menus, and the other empty places
+
+- refers-to: ui/content-menu.ts :: foot, del; ui/track-menu.ts :: paste, depth, depthPanel, open; ui/timeline-inner.ts; ui/timeline.ts :: contextMenu, autoFit; app/features/schematic.ts :: CLIP_ITEMS, nodeMenu; ui/schematic.ts :: context; app/app.ts :: stageMenu; ui/vec-studio/studio.ts :: contextmenu
+- kind: decision
+- logged: 2026-12-24
+
+Track options and Delete stay in view under the block menu's scrolling list; Delete was below the fold. In the track menu "Paste at Playhead" comes first and apart from the row that pastes a whole track, since two rows called Paste were mixed up. Depth is one submenu in place of six rows. Under the last track a short menu opens. These Delete rows ask first when Preferences says so, as the key does. Record sound in a block's Track options did nothing and now runs the command.
+
+Schematic, its empty part and the empty Stage have the existing commands. Delete in the Vector Studio's two menus is formvector's own row. The right-click on the canvas no longer opens the Stage's menu behind it, and with the drawing hidden, locked or not at the Playhead no menu opens.
+
+`autoFit` waits until the Sequencer shows: a movie made while it was hidden was fitted to a width of 1 px.
+
+## 1.2.0 · Right-click menus by keyboard and by finger
+
+- refers-to: ui/menu.ts :: PopupMenu.onKey, opensSub, ownPresses, besideX, isRtl; ui/popover.ts :: arrows, moreBelow; styles/panels.css, popovers.css
+- kind: fix
+- logged: 2026-12-24
+
+No key did anything in a right-click menu, Escape included. The menu bar's key handling moved into `PopupMenu`, so both have the same one. A shortcut pressed over a right-click menu runs and closes it. The Sequencer's card takes the arrows but no letters, because it has fields.
+
+On a narrow window a submenu opens over its row, and the tap that opened it ran the entry under the finger. A click counts in a submenu only when its press began there. Menus go back into the window when it changes size, and open to the left in right-to-left languages.
+
+## 1.2.0 · The studios' keys after a dialog
+
+- refers-to: ui/a11y.ts :: keysHome; ui/vec-studio/studio.ts :: open, key, leaveField, timelineKey, tabbed; ui/dropdown.ts; ui/paint-view.ts :: key; app/app.ts (keydown)
+- kind: fix
+- logged: 2026-12-24
+
+A press on the drawing leaves the focus on the page, so a dialog had nothing to hand it back to and gave it to the Timeline, where the Studio leaves the keys alone. `keysHome` gives it to the open studio instead.
+
+- Check boxes and sliders are not typing. Enter and Escape leave a number field.
+- A button reached with Tab takes Enter and Space; after a click, Space still pans.
+- Delete with nothing picked on the drawing stops there: it went on to the app and removed the whole block.
+- With the focus on the Timeline its own keys win; a tool key it has no use for picks the tool. P and U always do, or they would leave the Studio for the Stage's shape tools.
+
+## 1.2.0 · The frame strip follows the Playhead
+
+- refers-to: ui/flip-strip.ts :: headIn, keepHead, follow; ui/paint-view.ts :: stripHost.playhead, atPlayhead; styles/flip-strip.css
+- kind: fix
+- logged: 2026-12-24
+
+The strip centered the held frame, so in a long hold the Playhead could be out of view. It now goes by the Playhead's own column and scrolls only when that leaves the view: to the middle on a step or jump, a page further while it plays, which is half as many moves. A drag across the cells still moves the frames with the finger.
+
+## 1.2.0 · Android offers only what works there
+
+- refers-to: ui/ai-voice-panel.ts :: NO_BUILTIN; ui/subtitles-panel.ts; ui/media-bin.ts; media/transcode.ts; export/route.ts; ui/settings-dialog.ts; ui/home.ts; ui/stage-options.ts :: BackgroundPicker.beside; styles/android.css
+- kind: decision
+- logged: 2026-12-24
+
+The built-in voice, listening, proxies and conversions start a program, which the engine does not do on Android, so each offer ended in a refusal. They are hidden, and one sentence says what works instead. Comfy stays: it reaches a server by its address, and any address is accepted. A voice app has to be on the device, since only a loopback address is.
+
+The AI Voice, Subtitles and Generate cards fit a low window, where Close could not be tapped.
+
+## 1.2.0 · The tour and the tutorials point at what is there
+
+- refers-to: ui/tour.ts; ui/onboarding.ts :: startTour; ui/tutorial-steps.ts :: rowByLabel
+- kind: fix
+- logged: 2026-12-24
+
+The tour named a pin that is a box now, and in Channels two steps had no target. Taken again from the Board, a studio or Schematic, it first goes where its targets are. Tutorial steps find the tiles of the Create menu and the Export window's own close button.
+
+## 1.2.0 · Found on a walk through the whole version
+
+- refers-to: ui/paint-view.ts :: begun, planAuto, atPlayhead; app/features/vector-host.ts :: begun, plan; ui/frames-grid.ts :: up, toggleTree, inside, zoomAct; app/part-commands.ts :: canSplit; ui/i18n.ts :: tpAt; ui/gestures.ts :: onDown
+- kind: fix
+- logged: 2026-12-24
+
+- In the middle of an empty held drawing the first stroke went into the held drawing and the second into a new one, which cut one picture in two. The drawing begun there now takes every stroke until the Playhead moves.
+- An open Flipbook drops its kept document when Undo takes a painted frame back from outside the studio; the canvas kept strokes the movie no longer had.
+- In Channels, Ctrl-click adds a block to the pick, Show Its Layers opens a group's layers, Split is off on a block's first frame, and Fit Timeline shows the last frames too.
+- The key beside a menu row is not a word: the H of Hide or Show Content was translated as the H of height, and the Delete key as the verb.
+- The click that ends a long press is swallowed only until the next press, so the first tap in the menu it opened always counts.
 
 ## 1.1.3 · The open drawing leaves the canvas with the Playhead outside its block
 

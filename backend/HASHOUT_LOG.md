@@ -3,7 +3,7 @@
 Living log of comment content, rationale, TODOs & removed code for the engine service. Read this first, then edit code surgically.
 
 Current build version: v1.2.0
-Last updated: 2026-12-24 · the window's settings on Android survive a restart; 2026-12-15 · the key store, providers and the Assistant, the engine on Android
+Last updated: 2026-12-24 · the window's settings on Android survive a restart, and what the engine says there about voice and listening; 2026-12-15 · the key store, providers and the Assistant, the engine on Android
 
 ---
 
@@ -19,6 +19,15 @@ Last updated: 2026-12-24 · the window's settings on Android survive a restart; 
 - **What is not kept:** names that look like a secret, values that hold one of the engine's keys, sessionStorage, and IndexedDB, which is a cache and starts empty on a new port. The file is 0600 and at most 8 MB; over that, the largest entries go first.
 - When the copy was written from another port, entries of this address that are not in it are removed: they are from an older time.
 - Checked in Chrome on a computer with one kept profile, the port held by another program and free again. Not seen on a device: whether the last save finishes when Android ends the app at that moment.
+
+## v1.2.0 · what the engine says on Android about voice, listening and video frames
+
+- refers-to: app/services/voice_runtime.py :: ANDROID_NOTE; app/services/voice_transcribe.py :: start_setup; app/services/comfy_bridge.py :: extract_source; app/routers/mcp.py :: _voice_state
+- kind: fix
+- logged: 2026-12-24
+
+- **The voice note** said "a voice app on your network", but only an address on the device is accepted. It now says "on this device", and the MCP voice state gives the same sentence, so an agent is not told to set up a voice that cannot run.
+- **Listening and frames from a video** need a program the engine does not start on Android. Both refuse at the start with a sentence of their own, before a job begins.
 
 ## v0.99.0 · asking whether a key is saved no longer opens the keychain, and the dock tour's flag
 

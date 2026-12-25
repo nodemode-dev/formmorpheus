@@ -45,4 +45,5 @@ manager cannot show it, so everything meant for the person leaves through the sa
 ## What is not on Android
 
 Terminals and the agent programs (Termux runs Claude Code, Codex, OpenCode and Grok Build instead), FFmpeg (exports
-that need it are made on a computer), and the built-in voice (a voice app on the network and online voices work).
+that need it are made on a computer), subtitles made from a sound, and the built-in voice (a voice app on the same device
+and online voices work).

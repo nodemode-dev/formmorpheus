@@ -53,7 +53,7 @@ Inside a Vector drawing, the Select Strokes transform box (`boxAffine` in `ui/ve
 
 ## Checking a change
 
-- Draw a small Vector drawing in Frames (new frame-by-frame layer, a scribble and a rectangle, Done): its box must hug the ink, and a click on content beside it must pick that content.
+- Draw a small Vector drawing in Frames (Vector Drawing under the Layers panel's plus button, a scribble and a rectangle, Done): its box must hug the ink, and a click on content beside it must pick that content.
 - Animate a group (Keyframe mode, move it between two frames), pick a part from the Layers panel at the later frame: the part's box must sit on the part.
 - Drag a corner sideways: only the width changes; with Shift both do. Ctrl-drag a side node: the picture and its box slant together, and Undo puts both back. Do it in Compose and Keyframe, and on a content with an anchor away from its centre.
 - Run the layout audit and `npx vitest run` from `frontend/`.

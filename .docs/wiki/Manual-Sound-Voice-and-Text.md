@@ -20,7 +20,7 @@ Content, Add, **AI Voice...**: type what to say, choose a voice and press **Spea
 | **Voice app on this computer** (Offline tab) | A local speech server that answers the common speech API, at an address on this computer (default `http://127.0.0.1:8080`). **Check** lists its models and voices. This is how a cloned voice is used. |
 | **Online voice** (Online tab) | Your own ElevenLabs key, kept in the system keychain. The text goes to that service only when you press Speak. |
 
-The card shows where the built-in voice is kept, its size and the free room, with **Show folder**, **Change folder...** and **Remove the built-in voice**. A dropped download carries on where it stopped. The line under Speak says why Speak cannot run yet.
+The card shows where the built-in voice is kept, its size and the free room, with **Show folder**, **Change folder...** and **Remove the built-in voice**. A dropped download carries on where it stopped. The line under Speak says why Speak cannot run yet. On Android there is no built-in voice: use a voice app that runs on the same device, or an online voice.
 
 ## Subtitles
 
@@ -29,7 +29,7 @@ Content, Add, **Subtitles...**. Every change in the card is one undo step.
 - Tick **Show subtitles in the video**: the line under the Playhead is drawn on the Stage and in every export, after the camera.
 - **The look**, one for all lines: Font, Size (2 to 15 percent of the height), Position (Top, Middle, Bottom), Text color and **Dark band behind the words**.
 - An AI voice adds its own lines, one per sentence. **From AI voices** makes them again after you trim or move a block.
-- **Subtitles from this sound**: pick a recording, sound file or video block and the words are heard on this computer by Whisper base, a one-time download of about 80 MB (**Download the listening model**). Nothing is sent anywhere.
+- **Subtitles from this sound**: pick a recording, sound file or video block and the words are heard on this computer by Whisper base, a one-time download of about 80 MB (**Download the listening model**). Nothing is sent anywhere. Not on Android: type the lines, take them from AI voices, or import a file there.
 - Edit a line's start, end and words in its row; **Add line at the playhead**; the bin deletes a line.
 - **Import .srt or .vtt...**, **Export .srt** and **Export .vtt**.
 

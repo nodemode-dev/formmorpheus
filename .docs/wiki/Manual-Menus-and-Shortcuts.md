@@ -58,8 +58,10 @@ Help Center... · FormMorpheus Manual (F1) · Tutorials... · Send an Idea... ·
 | Draw and Paint | Nudge the Transform | arrows, Shift+arrows for 10 pixels |
 | Touch | Undo, Redo | two-finger tap, three-finger tap |
 
+Delete acts on what is picked in the view you see (v1.2.0): keys in the Graph, panels on the Board, a saved item in the Library, one part inside a group, else the picked blocks. Cut, Copy and Paste do the same for keys in the Graph and for parts. On the Board they do nothing, and Duplicate copies the picked panels.
+
 ## Keyboard and screen readers
 
-Tab and Shift+Tab move through the controls with a focus ring; Escape closes a menu, popover or dialog and returns focus. The Timeline is one labelled region, "Tracks", and each block move is spoken. Icon-only buttons are named after their tooltip. Reduced motion in the system stops the reveals and transitions.
+Tab and Shift+Tab move through the controls with a focus ring; Escape closes a menu, popover or dialog and returns focus. Since v1.2.0 the arrows, Enter, Escape and first letters work in right-click menus too. The Timeline is one labelled region, "Tracks", and each block move is spoken. Icon-only buttons are named after their tooltip. Reduced motion in the system stops the reveals and transitions.
 
 Related: [[User-Manual]] · [[Manual-Preferences]]

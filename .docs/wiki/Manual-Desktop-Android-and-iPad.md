@@ -27,7 +27,7 @@ FormMorpheus for Android runs on Android 14 or later, arm64. The APK is built by
 - **Preferences, theme and language** stay when the app is closed and opened again (v1.2.0).
 - **The keyboard.** The field you type in stays above it (v1.2.0).
 - **The terminal panel** has the Assistant, **Termux Agents** and **Ollama**. To start agents in Termux, allow FormMorpheus to run commands in Termux (Android settings, Apps, FormMorpheus, Permissions) and follow the two steps the panel shows.
-- **Not on Android:** terminals and agent programs inside the app, FFmpeg exports (ProRes, ProRes 4444, HEVC, MP3 and the sound and picture conversions; make them on a computer), the built-in voice (a voice app on the network and online voices work), the Save to folder chooser in Export, and Pen Link.
+- **Not on Android:** terminals and agent programs inside the app, FFmpeg exports (ProRes, ProRes 4444, HEVC, MP3 and the sound and picture conversions; make them on a computer), the built-in voice (a voice app on the same device, in Termux for example, and online voices work), subtitles made from a sound (type them, take them from AI voices, or import a .srt or .vtt file), video proxies, the Save to folder chooser in Export, and Pen Link. Since v1.2.0 these are not offered there, and where one was, a line says what to do instead.
 
 ## iPad
 

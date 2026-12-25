@@ -53,7 +53,7 @@ In a release, formcompiler runs `setup/build_android "$FORMCOMPILER_VERSION"` on
 | Agents | Termux Agents: Claude Code, Codex, OpenCode or Grok Build installed in Termux, started there once the person allows FormMorpheus to run commands in Termux. Ollama by its address. |
 | Terminals and agent programs in the app | No |
 | FFmpeg exports (ProRes, HEVC), MP3, sound and picture conversions | No; the engine starts no program on Android, so nothing goes into `jniLibs` |
-| Built-in voice | No; a voice app on the network and online voices work |
+| Built-in voice, subtitles from a sound | No, and the cards do not offer them; a voice app on the same device (only a loopback address is accepted) and online voices work, and lines can be typed, taken from AI voices or imported |
 | Pen Link, Save to a chosen folder | No |
 | The v0.88.0 pen and touch panels | Built for pointer events, which the WebView supports; not tried on a device |
 

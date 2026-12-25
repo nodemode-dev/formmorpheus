@@ -19,7 +19,8 @@ Switching to Frames from Compose starts you in Keyframe.
 - Click a block to pick it; Shift, Ctrl or Cmd adds; **Multi-select** (Shift+M) makes every click add; drag an empty area to box select.
 - Drag a block along its track to move it in time, or to another track. Drag an edge to trim; hold Alt for Free Trim, which ripples the neighbours.
 - **Split at Playhead** (Ctrl+B), **Duplicate** (Ctrl+D), **Duplicate After** (Alt+Ctrl+D), **Fill Duration** (Alt+Ctrl+F), **Group** (Ctrl+G), **Ungroup** (Shift+Ctrl+G), Delete or Backspace.
-- Right-click a block for opacity, volume, rename, highlight color, blend mode, mask, invert, reverse keyframes, convert to Flipbook, group, track options and **Arrange** (Bring to Front, Bring Forward, Send Backward, Send to Back). The track at the top is in front.
+- **Cut, Copy, Paste** (Ctrl+X, Ctrl+C, Ctrl+V) take every picked block, or the one part picked inside a group, which stays in its group. Paste is at the Playhead on the active track; blocks from several tracks keep their tracks and distances (v1.2.0).
+- Right-click a block for cut, copy, paste, duplicate, opacity, volume, rename, highlight color, blend mode, mask, invert, reverse keyframes, convert to Flipbook, group, track options, delete and **Arrange** (Bring to Front, Bring Forward, Send Backward, Send to Back). The track at the top is in front. A right-click on an empty part of a track starts with **Paste at Playhead**.
 - Content options: opacity, 26 blend modes, clipping, alpha and luminance masks, highlight colors.
 - Shift-drag a corner keeps proportions; Shift-drag a side node scales the whole from one side; Ctrl-drag a side node skews (Shift steps 15 degrees).
 
@@ -43,10 +44,17 @@ Pick a block, press Ctrl+2 (the banner says Ready), press on the block and drag:
 |---|---|---|
 | Channels | Alt+1 | The frame grid: the blocks and key channels of the active, ticked and picked layers |
 | Sequencer | Alt+2 | Every layer's blocks on a time ruler, with sound, markers, scenes, transitions and the Camera lane |
-| Graph | Alt+3 | The curves of the picked block |
+| Graph | Alt+3 | The curves of the picked block. Delete, Copy, Cut and Paste act on the keys picked there, and a right-click on a key has Easing, Copy Keys, Paste Keys and Delete Key (v1.2.0) |
 | Schematic | Alt+4 | Who follows whom, as nodes; **FX** switches to the effect order of each block |
 
 Moving around: the wheel scrolls tracks, Shift+wheel moves in time, Ctrl+wheel zooms time, Alt+wheel changes the track height. Ctrl+=, Ctrl+- and Ctrl+0 zoom and fit, in Channels too since v1.0.5, which zooms out to the whole movie and loops playback in the frames you see; Z zooms to the selection, Shift+Z to the loop range. Since v0.88.0 the Timeline also has drag bars across and down, a pen slide on the ruler scales time, and a strip at the right edge sets the track height.
+
+## Blocks in the frame grid (v1.2.0)
+
+- Right-click a block for its own options: Edit Drawing (or Edit Flipbook, Show Its Layers), Cut, Copy, Paste, Duplicate, **Delete Content**, Split at Playhead, Add Effect, Save Clip and **More**. The options of its layer, **Delete Layer** among them, are in the **Layer** submenu at the bottom.
+- A right-click on one of several picked blocks keeps them all picked, and Cut, Copy, Duplicate and Delete Content take them all.
+- Right-click an empty part of a layer for **Paste** and the layer's options. On a touch screen, press and hold.
+- Schematic has Cut, Copy, Paste, Duplicate and Delete Content on a block's menu too, and Paste on its empty part; so has the empty Stage.
 
 ## Keys in the frame grid
 
