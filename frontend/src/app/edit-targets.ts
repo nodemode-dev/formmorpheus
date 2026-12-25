@@ -8,18 +8,20 @@ export interface EditRun { can: () => boolean; run: () => void; label?: string }
 /**
  * What `act` does in a view: a command id or a run; null for nothing at all; undefined when it is not the view's to say.
  * `at` is the element last pressed or focused, menus and dialogs left out; null once other blocks were picked since.
+ * `last` is that element also when the press itself picked another block, as a press on a key of one does.
  */
-export type EditTarget = (act: EditAct, at: Element | null) => string | EditRun | null | undefined;
+export type EditTarget = (act: EditAct, at: Element | null, last: Element | null) => string | EditRun | null | undefined;
 
 export class EditTargets {
   private readonly targets: EditTarget[] = [];
   private at: Element | null = null;
+  private last: Element | null = null;
   private picked = '';
 
   constructor(engine: Engine, private readonly commands: Commands) {
     const note = (e: Event): void => {
       const n = e.target instanceof Element ? e.target : null;
-      if (n && !n.closest('#overlay-root, .cv-menubar')) this.at = n;
+      if (n && !n.closest('#overlay-root, .cv-menubar')) this.at = this.last = n;
     };
     window.addEventListener('pointerdown', note, true);
     window.addEventListener('focusin', note, true);
@@ -35,7 +37,7 @@ export class EditTargets {
   /** Who takes `act`: null for nobody, undefined for the picked block. */
   taker(act: EditAct): EditRun | null | undefined {
     for (const target of this.targets) {
-      const r = target(act, this.at);
+      const r = target(act, this.at, this.last);
       if (r === undefined) continue;
       const cmd = typeof r === 'string' ? this.commands.get(r) : undefined;
       if (typeof r !== 'string' || !cmd) return typeof r === 'string' ? null : r;

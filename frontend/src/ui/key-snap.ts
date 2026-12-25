@@ -2,7 +2,7 @@
 // pixels, Alt turns the snapping off, and a small tooltip names the frame. Built once, patched while dragging.
 import type { Engine } from '../engine/engine';
 import { laneFrames } from '../engine/keys';
-import type { Content, KeyKind } from '../engine/types';
+import type { Content, KeyKind, Track } from '../engine/types';
 import { el, setHidden, setText } from './dom';
 import '../styles/stage-hud.css';
 
@@ -13,7 +13,7 @@ export interface KeySnap { frame: number; to: 'playhead' | 'key' | null }
 /** Where the Playhead stood when the key was picked up (the drag moves it along with the key, so it cannot be read later). */
 export const keyHome = { frame: -1 };
 
-/** The content-local frame a dragged key lands on: `raw` (already rounded) or the nearest Playhead or key frame within reach. */
+/** The content-local frame a dragged key lands on: `raw` (already rounded) or the nearest Playhead or key frame within reach. `c` has its start in movie frames. */
 export function snapKeyFrame(engine: Engine, c: Content, kind: KeyKind, raw: number, ppf: number, off: boolean): KeySnap {
   if (off) return { frame: raw, to: null };
   const tol = SNAP_PX / Math.max(ppf, 0.01);
@@ -25,15 +25,18 @@ export function snapKeyFrame(engine: Engine, c: Content, kind: KeyKind, raw: num
   if (keyHome.frame >= 0) consider(keyHome.frame - c.start, 'playhead');
   const m = engine.movie;
   if (!m) return best;
-  for (const t of m.tracks) {
-    for (const o of t.content) {
+  // `base`: the movie frame the tracks' own frame 0 plays at
+  const walk = (tracks: Track[], base: number): void => {
+    for (const t of tracks) for (const o of t.content) {
       for (const lane of o.keys ?? []) {
         // the dragged lane is skipped: its own keys are what the drag moves among
         if (o.id === c.id && lane.kind === kind) continue;
-        for (const f of laneFrames(lane)) consider(o.start + f - c.start, 'key');
+        for (const f of laneFrames(lane)) consider(base + o.start + f - c.start, 'key');
       }
+      if (o.kind === 'group') walk(o.tracks, base + o.start - o.offset);
     }
-  }
+  };
+  walk(m.tracks, 0);
   return best;
 }
 

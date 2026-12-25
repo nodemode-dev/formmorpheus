@@ -7,7 +7,7 @@ import { kindOf } from '../engine/layer-ops';
 import { KIND_LABEL } from './layers-tree';
 import { followPick } from './follow-pick';
 import { blockOfLayer } from '../engine/span';
-import { keyEase, keyZero, moveKeysBy, type KeyRef } from '../engine/key-select-ops';
+import { keyEase, keyZero, liveKeys, moveKeysBy, type KeyRef } from '../engine/key-select-ops';
 import { KeyStretch } from './key-stretch';
 import type { Content, KeyKind, LayerFolder, Mode, Movie, Track } from '../engine/types';
 import { renameFolder } from '../engine/folder-ops';
@@ -27,7 +27,7 @@ import { loopSpans } from '../engine/key-loops';
 import { loopStart } from '@formai/vector/motion/keys';
 import { drawLoop, FINGER_HIT, keyReach } from './key-lanes';
 import { wheelAlong, wheelPixels } from './wheel-delta';
-import { movePointKeysBy, pointRows, samePoint, type PointKeyRef, type PointRow } from './frames-points';
+import { livePoints, movePointKeysBy, pointRows, samePoint, type PointKeyRef, type PointRow } from './frames-points';
 import { tf } from './i18n-fill';
 import { vectorHooks } from '../engine/vector-hooks';
 import { channelsView, type ZoomAct } from './channels-view';
@@ -376,10 +376,20 @@ export class FrameGrid {
     return [...track.content].filter((c) => c.kind === 'group' || this.blockLanes(c).length > 0 || pointRows(c).length > 0).sort((a, b) => a.start - b.start);
   }
 
+  /** Lets go of picked keys that an Undo or an edit elsewhere took away (not while a drag of them is on its way). */
+  private prune(): void {
+    const m = this.engine.movie;
+    if (!m || m === this.pruned || this.keyDrag || this.stretch) return;
+    this.pruned = m;
+    this.keys = liveKeys(m, this.keys);
+    this.points = livePoints(m, this.points);
+  }
+  private pruned: Movie | null = null;
+
   /** The point key picked on a Points row, or null. */
-  get pickedPoint(): PointKeyRef | null { return this.points[0] ?? null; }
+  get pickedPoint(): PointKeyRef | null { return this.pickedPoints[0] ?? null; }
   /** Every point key picked (a click, Shift or Ctrl-clicks, a lasso, or a Points row's name). */
-  get pickedPoints(): PointKeyRef[] { return this.points; }
+  get pickedPoints(): PointKeyRef[] { this.prune(); return this.points; }
 
   clearPoint(): void { this.points = []; this.schedule(); }
   setPickedPoints(refs: PointKeyRef[]): void { this.points = refs; this.schedule(); }
@@ -632,10 +642,10 @@ export class FrameGrid {
   }
 
   /** The key the grid has picked, or null. */
-  get pickedKey(): KeyRef | null { return this.keys[0] ?? null; }
+  get pickedKey(): KeyRef | null { return this.pickedKeys[0] ?? null; }
 
   /** Every key the grid has picked (a click, Shift-clicks, or a lasso over the key channels). */
-  get pickedKeys(): KeyRef[] { return this.keys; }
+  get pickedKeys(): KeyRef[] { this.prune(); return this.keys; }
 
   clearKey(): void { this.keys = []; this.schedule(); }
 
@@ -1471,6 +1481,7 @@ export class FrameGrid {
   private draw(): void {
     const m = this.engine.movie;
     if (!m) return;
+    this.prune();
     const open = this.scoped();
     const pick = this.scope ? null : groupCtx.picked;
     if (pick !== this.revealed) { this.revealed = pick; if (pick) this.reveal(m, pick); }

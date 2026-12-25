@@ -4,7 +4,8 @@ import type { Engine } from '../engine/engine';
 import { fitBase, isScaleChannel } from '../engine/fit-base';
 import { channelSpec, laneOf, shownOf, storedOf } from '../engine/keys';
 import * as keyOps from '../engine/key-ops';
-import * as ops from '../engine/ops';
+import { updateFree } from '../engine/lock-ops';
+import { findContent } from '../engine/transform';
 import type { KeyKind } from '../engine/types';
 import { el, q, setHidden, setText } from './dom';
 import { t as tt } from './i18n';
@@ -60,7 +61,7 @@ const field = new KeyField();
 /** Open the numeric field for the key of `channel` at content-local `frame`; (x, y) is where the key sits on screen. */
 export function openKeyField(engine: Engine, id: string, kind: KeyKind, channel: string, frame: number, x: number, y: number): boolean {
   const m = engine.movie;
-  const c = engine.selected.find((it) => it.id === id);
+  const c = m ? findContent(m, id) : null;
   if (!m || !c) return false;
   const lane = laneOf(c, kind), ch = channelSpec(kind, channel);
   const key = lane?.channels[channel]?.find((k) => k.frame === frame);
@@ -71,7 +72,7 @@ export function openKeyField(engine: Engine, id: string, kind: KeyKind, channel:
   field.open(x, y, tt(ch.label), u, String(shown), (n) => {
     const v = Math.min(ch.max, Math.max(ch.min, storedOf(ch, n, base)));
     if (v === key.value) return;
-    engine.run('Edit Keyframe', (mv) => ops.updateContent(mv, id, (cc) => keyOps.setKeys(cc, kind, frame, { [channel]: v })));
+    engine.run('Edit Keyframe', (mv) => updateFree(mv, id, (cc) => keyOps.setKeys(cc, kind, frame, { [channel]: v })));
   });
   return true;
 }

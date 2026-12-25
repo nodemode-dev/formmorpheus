@@ -10,16 +10,16 @@ import { timecode } from '../engine/time';
 import type { Content, Highlight, KeyKind, LayerFolder, Mode, Movie, Track } from '../engine/types';
 import { folderFold } from './folder-fold';
 import * as keyOps from '../engine/key-ops';
+import { liveKeys } from '../engine/key-select-ops';
 import { kindSpec, laneFrames } from '../engine/keys';
 import { contentName, redrawOnLanguage, secondsLabel } from './canvas-words';
 import { t } from './i18n';
 import { t as tr } from './i18n';
-import { ActionMenu, CLAPPER, LaneMenu, newKeyState } from './action-menu';
+import { ActionMenu, CLAPPER, easePanel, LaneMenu, newKeyState } from './action-menu';
 import { keyHome, keyTip, snapKeyFrame } from './key-snap';
 import { openKeyField } from './key-inline';
 import { KeyGroupDrag } from './key-group';
 import { KeyStretch } from './key-stretch';
-import { findContent } from '../engine/transform';
 import { keyChosen } from './key-state';
 import { mods, perform, REC_GLYPH } from './perform-ui';
 import { el, isMac, q, setClass, setHidden, setHtml, setText, setTitle } from './dom';
@@ -97,6 +97,11 @@ function lightInk(css: string): boolean {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 170;
 }
 
+/** A block with its key lanes on show: `c` has its start in movie frames, `top` is the y of its first lane, `row` its top-level track; its groups let it show from `x0` to `x1`. */
+interface LaneBlock { c: Content; track: Track; top: number; row: number; x0: number; x1: number; locked: boolean; inner: boolean }
+/** What a press on a lane hit. */
+type LaneAt = Pick<LaneBlock, 'c' | 'track' | 'locked' | 'inner'> & { hit: LaneHit };
+
 interface InnerHit { group: Content; item: Content; edge: 'start' | 'end' | null; lane: number; rowTop: number; x0: number; x1: number; track: Track }
 
 export interface TimelineHooks {
@@ -123,7 +128,7 @@ type Drag =
   | { kind: 'fade'; id: string; which: 'in' | 'out'; tag: string }
   /** An action strip's edge: `field` of span `index`, from `v0`; every step is placed again from `base`, the movie as the drag began. */
   | { kind: 'actspan'; id: string; index: number; field: 'from' | 'to'; v0: number; from0: number; to0: number; x0: number; here: number; rate: number; lo: number; hi: number; cur: number; base: Movie; tag: string }
-  | { kind: 'inner'; id: string; mode: 'move' | 'start' | 'end'; x0: number; y0: number; applied: number; appliedRow: number; moved: boolean; tag: string; lane0: number; gx: number; itemStart: number; w: number; out: { lane: number; insert: number | null } | null }
+  | { kind: 'inner'; id: string; mode: 'move' | 'start' | 'end'; x0: number; y0: number; applied: number; appliedRow: number; offs: number[]; moved: boolean; tag: string; lane0: number; gx: number; itemStart: number; w: number; out: { lane: number; insert: number | null } | null }
   | { kind: 'box'; x0: number; y0: number; x1: number; y1: number; base: string[] }
   | { kind: 'lasso'; pts: Pt[]; base: string[] }
   | { kind: 'keylasso'; pts: Pt[]; base: Map<string, KeyRef[]> }
@@ -317,8 +322,8 @@ export class TimelineView {
     });
     new MasterMeter(q<HTMLCanvasElement>(this.root, '.fm-master-meter'), () => this.audio);
     this.actionMenu = new ActionMenu(engine, this.keyState);
-    this.laneMenu = new LaneMenu(engine, this.keyState);
-    this.keyMenu = new KeySelMenu(engine, this.keySel, () => this.schedule());
+    this.laneMenu = new LaneMenu(engine);
+    this.keyMenu = new KeySelMenu(engine, this.keySel, () => this.schedule(), easePanel);
     this.endMenu = new EndBarMenu(engine, () => this.fit());
     setGlyphLoadHandler(() => this.schedule());
     // Alt held is Free Trim for the next edge drag: the banner shows while it is down
@@ -398,6 +403,8 @@ export class TimelineView {
     this.editPill.addEventListener('click', () => { const c = this.engine.selected[0]; if (c) this.hooks.edit(c); });
     // While a block is dragged or trimmed only its position changes: the thumbnails are kept and renewed once at the drop.
     engine.on('movie', () => {
+      // chosen keys that an Undo took away are not chosen any more
+      if (this.keySel.size && engine.movie) { const all = this.keySel.all(), live = liveKeys(engine.movie, all); if (live !== all) this.keySel.pick(live); }
       const k = this.drag?.kind;
       if (k === 'move' || k === 'trim' || k === 'inner' || k === 'key' || k === 'actspan') this.thumbStale = true; else this.thumbGen++;
       this.schedule();
@@ -410,7 +417,7 @@ export class TimelineView {
       if (now.join() !== this.lastSel.join()) {
         if (this.lastSel.length) this.prevSel = this.lastSel;
         this.lastSel = now.slice();
-        this.keySel.keepOnly(new Set(now));
+        this.keySel.keepOnly(new Set(this.keySel.ids().filter((id) => now.includes(this.outerOf(id)))));
         this.lastWhere = where;
         this.revealSelected();
       } else if (where !== this.lastWhere) {
@@ -492,7 +499,7 @@ export class TimelineView {
         out.push({ track: tr, y: top, depth });
         // one opened group per track shows its layers' names: a second one would sit on the same rows
         const inner = tr.content.find((c) => c.kind === 'group' && this.opened.has(c.id));
-        if (inner) walk(inner, top + BLOCK_H + 4, depth + 1);
+        if (inner) walk(inner, top + BLOCK_H + 4 + this.lanesOf(tr), depth + 1);
         top += STRIDE + this.rowExtra(tr);
       }
     };
@@ -510,7 +517,7 @@ export class TimelineView {
       for (const it of tr.content) {
         const s = gStart + it.start - g.offset;
         if (it.id === id) return { y: top, start: s, end: s + it.duration };
-        if (it.kind === 'group') { const deeper = this.innerSpot(it, s, top + BLOCK_H + 4, id); if (deeper) return deeper; }
+        if (it.kind === 'group') { const deeper = this.innerSpot(it, s, top + BLOCK_H + 4 + this.lanesOf(tr), id); if (deeper) return deeper; }
       }
       top += STRIDE + this.rowExtra(tr);
     }
@@ -641,10 +648,7 @@ export class TimelineView {
       const f = t.folder ? m.folders?.find((x) => x.id === t.folder) : undefined;
       if (f && m.tracks[i - 1]?.folder !== f.id) { this.folderHeads.push({ folder: f, y, first: i }); y += FOLDER_H; }
       if (f && folderFold.isShut(f.id)) { this.tops.push(y); this.rowH.push(0); continue; }
-      let lh = 0;
-      if (lanes) for (const c of t.content) lh = Math.max(lh, lanesHeight(this.laneItem(c)));
-      if (lh) this.lanesH.set(t.id, lh);
-      const extra = lh + this.rowExtra(t);
+      const extra = this.rowExtra(t);
       this.tops.push(y);
       this.rowH.push(STRIDE + extra);
       y += STRIDE + extra;
@@ -668,17 +672,30 @@ export class TimelineView {
     return null;
   }
 
-  /** Height an opened group adds under its block: its tracks as full tracks, nested open groups included. */
+  /** Height an opened group adds under its block: its tracks as full tracks, their key lanes and nested open groups included. */
   private groupH(g: Content): number {
     let h = 8;
     for (const t of g.tracks) h += STRIDE + this.rowExtra(t);
     return h;
   }
 
+  /** What a track adds under its blocks, at the top level or in a group: the key lanes, then the layers of an opened group. */
   private rowExtra(t: Track): number {
     let x = 0;
     for (const c of t.content) if (c.kind === 'group' && this.opened.has(c.id)) x = Math.max(x, this.groupH(c));
-    return x;
+    return this.lanesOf(t) + x;
+  }
+
+  /** Room the key lanes of a track take under its blocks: that of the block with the most (none in Compose). */
+  private lanesOf(t: Track): number {
+    if (this.engine.mode === 'compose') return 0;
+    let h = this.lanesH.get(t.id);
+    if (h === undefined) {
+      h = 0;
+      for (const c of t.content) h = Math.max(h, lanesHeight(this.laneItem(c)));
+      this.lanesH.set(t.id, h);
+    }
+    return h;
   }
 
   private laneTop(i: number): number {
@@ -687,14 +704,14 @@ export class TimelineView {
     return TOP_PAD + (this.tops[i] ?? i * STRIDE) - this.scrollY;
   }
 
-  /** Keyframe lane height of each track by id (Keyframe and Perform; none in Compose). */
+  /** Keyframe lane height of each track by id, in opened groups too (Keyframe and Perform; none in Compose). */
   private readonly lanesH = new Map<string, number>();
 
   /** Where the first own layer of an opened group on track `i` begins: under its block, and under its key lanes when shown. */
   private innerTop(i: number): number {
     const y = this.laneTop(i);
     const t = this.engine.movie?.tracks[i];
-    return y + BLOCK_H + 4 + (t ? this.lanesH.get(t.id) ?? 0 : 0);
+    return y + BLOCK_H + 4 + (t ? this.lanesOf(t) : 0);
   }
 
   private laneAt(y: number): number {
@@ -1089,8 +1106,6 @@ export class TimelineView {
     const endX = this.fx(m.duration);
     const sel = new Set(this.engine.selection.content);
     const rows = this.visibleRows(m);
-    const lanes = this.engine.mode !== 'compose';
-    const lp = { bar: p.keyBar, row: p.keyRow, accent: p.accent, text: p.text, onAccent: p.onAccent };
     this.drawFolders(c, m, p, endX);
     for (let i = 0; i < rows; i++) {
       const y = this.laneTop(i);
@@ -1109,19 +1124,8 @@ export class TimelineView {
       if (this.drag?.kind === 'lane' && this.drag.id === t.id) { c.fillStyle = p.accent; c.globalAlpha = 0.22; c.fill(); c.globalAlpha = 1; c.strokeStyle = p.accent; c.lineWidth = 1.5; c.stroke(); c.lineWidth = 1; }
       for (const item of t.content) this.drawBlock(c, m, t, item, y, sel.has(item.id), p);
       if (this.audio && this.engine.playing) drawTrackMeter(c, this.audio.meter(t.id), 1, y, 4, BLOCK_H, p.accent);
-      if (lanes && laneFocus.id) {
-        // the ring on the lane Up and Down have reached
-        const f = t.content.find((it) => it.id === laneFocus.id), slot = f ? laneSlots(f).find((s) => s.lane.kind === laneFocus.kind) : undefined;
-        if (f && slot) {
-          c.strokeStyle = p.accent;
-          c.lineWidth = 1.5;
-          this.round(c, this.fx(f.start) - 2, y + BLOCK_H + LANES_GAP + slot.y - 1.5, Math.max(8, this.fx(end(f)) - this.fx(f.start)) + 4, slot.h + 3, 5);
-          c.stroke();
-          c.lineWidth = 1;
-        }
-      }
-      if (lanes) for (const blk of t.content) { const item = this.laneItem(blk); if (item.keys.length) drawLanes(c, item, y + BLOCK_H + LANES_GAP, this.geom(item), lp, this.height, Math.max(0, Math.min(item.duration - 1, this.engine.frame - item.start)), this.keySel.size ? (k, f) => this.keySel.has(item.id, k, f) : undefined, (it, lf) => this.laneThumb(m, it, lf)); }
     }
+    for (const b of this.laneBlocks()) if (b.top < this.height && b.top + lanesHeight(b.c) > 0) this.drawBlockLanes(c, m, b, p);
     this.drawLinks(c, m, p.accent);
     if (endX < this.width) {
       c.fillStyle = p.end;
@@ -1478,7 +1482,33 @@ export class TimelineView {
         c.fill();
       }
     }
-    if (item.kind === 'group' && this.opened.has(item.id)) this.drawInner(c, m, item, x0, w, y + BLOCK_H + 4 + (this.lanesH.get(t.id) ?? 0), p);
+    if (item.kind === 'group' && this.opened.has(item.id)) this.drawInner(c, m, item, x0, w, y + BLOCK_H + 4 + this.lanesOf(t), p);
+  }
+
+  /** The key lanes of a block: in the accent color for the picked block and one with chosen keys, in grey for the others. */
+  private drawBlockLanes(c: CanvasRenderingContext2D, m: Movie, b: LaneBlock, p: Palette): void {
+    const item = b.c, a = this.fx(item.start), z = this.fx(end(item));
+    c.save();
+    if (Number.isFinite(b.x0)) {
+      // in a group: no farther than the group shows, but a key on its first or last frame shows whole
+      const from = b.x0 - (a > b.x0 - 1 ? 11 : 0), to = b.x1 + (z < b.x1 + 1 ? 11 : 0);
+      c.beginPath();
+      c.rect(from, b.top - 3, Math.max(0, to - from), lanesHeight(item) + 3);
+      c.clip();
+    }
+    const lit = groupCtx.picked ? groupCtx.picked === item.id : this.engine.selection.content.includes(item.id), any = lit || this.keySel.refs(item.id).length > 0;
+    const colors = { bar: p.keyBar, row: p.keyRow, accent: any ? p.accent : p.muted, text: any ? p.text : p.muted, onAccent: p.onAccent };
+    const slot = laneFocus.id === item.id ? laneSlots(item).find((s) => s.lane.kind === laneFocus.kind) : undefined;
+    if (slot) {
+      // the ring on the lane Up and Down have reached
+      c.strokeStyle = p.accent;
+      c.lineWidth = 1.5;
+      this.round(c, a - 2, b.top + slot.y - 1.5, Math.max(8, z - a) + 4, slot.h + 3, 5);
+      c.stroke();
+      c.lineWidth = 1;
+    }
+    drawLanes(c, item, b.top, this.geom(item), colors, this.height, Math.max(0, Math.min(item.duration - 1, this.engine.frame - item.start)), this.keySel.size ? (k, f) => this.keySel.has(item.id, k, f) : undefined, (it, lf) => this.laneThumb(m, it, lf));
+    c.restore();
   }
 
   /** The tracks inside an opened group, as thin bars in the group's own frames, under its block. */
@@ -1496,9 +1526,7 @@ export class TimelineView {
         const a = x0 + (it.start - g.offset) * this.ppf, b = x0 + (end(it) - g.offset) * this.ppf;
         if (b < x0 || a > x0 + w) continue;
         // the same block drawing as the top level: shifted so its start lands on the group's frames
-        const want = g.start + it.start - g.offset;
-        let shown = this.proxies.get(it);
-        if (!shown || shown.start !== want) { shown = { ...it, start: want }; this.proxies.set(it, shown); }
+        const shown = this.inMovie(it, g.start + it.start - g.offset);
         this.drawBlock(c, m, tr, shown, y, groupCtx.picked === it.id || (!!groupCtx.picked && layerPick.has(tr.id)), p);
       }
       y += STRIDE + this.rowExtra(tr);
@@ -1627,27 +1655,58 @@ export class TimelineView {
   private laneThumbs = new WeakMap<Content, HTMLCanvasElement>();
 
   /**
-   * Keyframe and Perform: a part picked inside the selected group shows its own lanes under the group's block, in
-   * place of the group's, as a copy whose start is in movie frames (kept while the part and its place are unchanged).
+   * Keyframe and Perform: a picked part that is out of sight in a closed group shows its own lanes under that group's
+   * block, in place of the group's, as a copy whose start is in movie frames. In an opened group each block has its own.
    */
   private laneItem(c: Content): Content {
-    if (c.kind !== 'group' || this.engine.mode === 'compose') return c;
-    const p = pickedPart(this.engine);
-    if (!p || p.group.id !== c.id) return c;
-    const m = this.engine.movie as Movie, f = findDeep(m, p.part.id);
-    const start = f ? movieStart(f) : c.start;
-    const was = this.laneProxy;
-    if (was && was.src === p.part && was.out.start === start) return was.out;
-    this.laneProxy = { src: p.part, out: { ...p.part, start } };
-    return this.laneProxy.out;
+    if (c.kind !== 'group' || this.engine.mode === 'compose' || this.opened.has(c.id)) return c;
+    const p = pickedPart(this.engine), m = this.engine.movie, f = p && m ? findDeep(m, p.part.id) : null;
+    if (!f || f.groups.find((g) => !this.opened.has(g.id))?.id !== c.id) return c;
+    return this.inMovie(f.content, movieStart(f));
   }
-  private laneProxy: { src: Content; out: Content } | null = null;
 
-  /** A block or picked part by id, as the lanes show it. */
+  /** A block of a group with its start in movie frames, as the drawing and the lanes read it; the same copy while neither changes. */
+  private inMovie(it: Content, start: number): Content {
+    let shown = this.proxies.get(it);
+    if (!shown || shown.start !== start) { shown = { ...it, start }; this.proxies.set(it, shown); }
+    return shown;
+  }
+
+  /** What the lanes under a block show, its first frame at movie frame `start`: the block, or a picked part for it (laneItem). */
+  private laneView(it: Content, start: number): Content {
+    const own = this.laneItem(it);
+    return own === it && start !== it.start ? this.inMovie(it, start) : own;
+  }
+
+  /** Every block whose key lanes show, at the top level and in opened groups. */
+  private laneBlocks(): LaneBlock[] {
+    const m = this.engine.movie, out: LaneBlock[] = [];
+    if (!m || this.engine.mode === 'compose') return out;
+    const add = (t: Track, y: number, at: Pick<LaneBlock, 'row' | 'x0' | 'x1' | 'locked'>, shift: number, inner: boolean): void => {
+      const locked = at.locked || !!t.locked;
+      for (const it of t.content) {
+        const start = it.start + shift, c = this.laneView(it, start);
+        if (c.keys.length) out.push({ c, track: t, top: y + BLOCK_H + LANES_GAP, row: at.row, x0: at.x0, x1: at.x1, locked, inner: inner || c.id !== it.id });
+        if (it.kind !== 'group' || !this.opened.has(it.id)) continue;
+        const box = { row: at.row, x0: Math.max(at.x0, this.fx(start)), x1: Math.min(at.x1, this.fx(start + it.duration)), locked };
+        let top = y + BLOCK_H + 4 + this.lanesOf(t);
+        for (const tr of it.tracks) { add(tr, top, box, start - it.offset, true); top += STRIDE + this.rowExtra(tr); }
+      }
+    };
+    m.tracks.forEach((t, row) => { const y = this.laneTop(row); if (this.rowH[row]) add(t, y, { row, x0: -Infinity, x1: Infinity, locked: false }, 0, false); });
+    return out;
+  }
+
+  /** A block at any depth by id, as the lanes show it. */
   private laneContent(id: string): Content | null {
-    const p = this.laneProxy;
-    if (p && p.out.id === id && pickedPart(this.engine)?.part.id === id) return p.out;
-    return this.engine.selected.find((it) => it.id === id) ?? null;
+    const f = this.engine.movie ? findDeep(this.engine.movie, id) : null;
+    return f && (f.groups.length ? this.inMovie(f.content, movieStart(f)) : f.content);
+  }
+
+  /** The block to pick for a key of `id`: the outermost group it sits in, or itself. */
+  private outerOf(id: string): string {
+    const m = this.engine.movie;
+    return (m && groupInner.outerGroup(m.tracks, id)?.id) ?? id;
   }
 
   /** One Flipbook cell's picture: the content at a local frame, kept until the movie or the size changes. */
@@ -1787,7 +1846,7 @@ export class TimelineView {
           return { group: g, item: it, edge, rowTop: top, x0: a, x1: b, track: tr };
         }
         if (it.kind === 'group' && this.opened.has(it.id) && y > top + BLOCK_H && y <= top + STRIDE + ex) {
-          const deeper = this.innerFind(it, gStart + it.start - g.offset, top + BLOCK_H + 4, x, y, finger);
+          const deeper = this.innerFind(it, gStart + it.start - g.offset, top + BLOCK_H + 4 + this.lanesOf(tr), x, y, finger);
           if (deeper) return deeper;
         }
       }
@@ -1947,24 +2006,26 @@ export class TimelineView {
     // a press on one of several chosen keys drags them all (keyDown); any other press drops the choice
     const onChosen = !!lh && lh.hit.key !== null && this.keySel.size > 1 && this.keySel.has(lh.c.id, lh.hit.slot.lane.kind, lh.hit.key);
     // Alt on the first or last of several chosen keys stretches them in time about the other end
-    if (lh && onChosen && lh.hit.key !== null && e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && !lh.track.locked) {
-      const refs = this.keySel.ids().flatMap((id) => this.keySel.refs(id).map((k) => ({ id, ...k })));
-      const s = KeyStretch.start(this.engine, refs, { id: lh.c.id, kind: lh.hit.slot.lane.kind, frame: lh.hit.key });
+    if (lh && onChosen && lh.hit.key !== null && e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && !lh.locked) {
+      const s = KeyStretch.start(this.engine, this.keySel.all(), { id: lh.c.id, kind: lh.hit.slot.lane.kind, frame: lh.hit.key });
       if (s) { this.tracksCanvas.setPointerCapture(e.pointerId); this.drag = { kind: 'keystretch', s }; return; }
     }
     if (lh && lh.hit.key !== null && !e.shiftKey) this.keyAnchor = { id: lh.c.id, kind: lh.hit.slot.lane.kind, frame: lh.hit.key, row: this.laneAt(e.clientY - r.top), dy: e.clientY - r.top - this.laneTop(this.laneAt(e.clientY - r.top)) };
     if (lh && !this.addsToSelection(e) && !onChosen) { this.keySel.clear(); this.laneDown(e, lh); return; }
     const additive = this.addsToSelection(e);
     if (lh) { this.keyDown(e, lh, x, e.clientY - r.top); return; }
+    // a press on a block means the block: the keys chosen before are let go
+    if (!additive && this.keySel.size) { this.keySel.clear(); this.schedule(); }
     const inner = this.innerHit(e);
     if (inner) {
-      const it = inner.item, ly = e.clientY - r.top - inner.rowTop, lx = x - inner.x0;
+      const it = inner.item, ly = e.clientY - r.top - inner.rowTop, lx = x - inner.x0, cw = this.chipWidth(it, inner.x1 - inner.x0);
       // the chip: its checkbox hides or shows this block alone, a nested group's chevron opens it
       if (ly >= 2 && ly <= 23 && lx >= 3 && lx <= 24 && inner.x1 - inner.x0 > 46) {
         this.engine.run(it.hidden ? 'Show Content' : 'Hide Content', (mv) => groupInner.updateInner(mv, it.id, (c) => { const n: Content = { ...c }; if (c.hidden) delete n.hidden; else n.hidden = true; return n; }));
         return;
       }
-      if (it.kind === 'group' && ly <= 24 && inner.x1 - inner.x0 > 70 && x >= inner.x1 - 22 && x <= inner.x1 - 1) {
+      const chev = cw > 0 && ly >= 2 && ly <= 23 && lx >= cw - 15 && lx <= cw + 1;
+      if (it.kind === 'group' && (chev || (ly <= 24 && inner.x1 - inner.x0 > 70 && x >= inner.x1 - 22 && x <= inner.x1 - 1))) {
         if (this.opened.has(it.id)) this.opened.delete(it.id); else this.opened.add(it.id);
         this.layoutFor = null;
         this.schedule();
@@ -1977,10 +2038,15 @@ export class TimelineView {
       }
       layerPick.clear();
       this.tracksCanvas.setPointerCapture(e.pointerId);
-      this.innerSel = it.id;
-      this.engine.select([inner.group.id]);
-      this.engine.seek(Math.max(inner.group.start, Math.min(end(inner.group) - 1, Math.floor(this.xf(x)))));
-      const d: Drag = { kind: 'inner', id: it.id, mode: inner.edge ?? 'move', x0: e.clientX, y0: e.clientY, applied: 0, appliedRow: 0, moved: false, tag: `inner-${Date.now()}`, lane0: inner.lane, gx: x - inner.x0, itemStart: it.start, w: inner.x1 - inner.x0, out: null };
+      // by its own id: selecting the group it is in would pick that group instead when it sits in another one
+      this.engine.select([it.id]);
+      this.engine.seek(Math.max(Math.round(this.xf(inner.x0)), Math.min(Math.round(this.xf(inner.x1)) - 1, Math.floor(this.xf(x)))));
+      // how far each row of the group is from the pressed one, as the rows are now
+      const offs: number[] = [];
+      let below = 0;
+      for (const tr of inner.group.tracks) { offs.push(below); below += STRIDE + this.rowExtra(tr); }
+      const here = offs[inner.group.tracks.findIndex((tr) => tr.id === inner.track.id)] ?? 0;
+      const d: Drag = { kind: 'inner', id: it.id, mode: inner.edge ?? 'move', x0: e.clientX, y0: e.clientY, applied: 0, appliedRow: 0, offs: offs.map((o) => o - here), moved: false, tag: `inner-${Date.now()}`, lane0: inner.lane, gx: x - inner.x0, itemStart: it.start, w: inner.x1 - inner.x0, out: null };
       this.drag = d;
       // held still: the block's own options
       const px = e.clientX, py = e.clientY;
@@ -2098,43 +2164,46 @@ export class TimelineView {
     }, 500);
   }
 
-  private laneHit(e: { clientX: number; clientY: number }): { c: Content; track: Track; hit: LaneHit } | null {
-    const m = this.engine.movie;
-    if (!m || this.engine.mode === 'compose') return null;
+  private laneHit(e: { clientX: number; clientY: number }): LaneAt | null {
     const r = this.tracksCanvas.getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top;
-    const i = this.laneAt(y);
-    const t = m.tracks[i];
-    if (!t) return null;
-    const top = this.laneTop(i) + BLOCK_H + LANES_GAP;
-    if (y < top) return null;
-    for (const blk of t.content) {
-      const c = this.laneItem(blk);
-      if (!c.keys.length) continue;
-      const hit = hitLanes(c, top, x, y, this.geom(c), (px) => this.xf(px) - c.start, keyReach(e));
-      if (hit) return { c, track: t, hit };
+    // the block a press is on comes before one beside it whose first or last key only reaches here
+    let near: LaneAt | null = null;
+    for (const { c, track, top, x0, x1, locked, inner } of this.laneBlocks()) {
+      const reach = keyReach(e);
+      if (y < top || x < x0 - reach || x > x1 + reach) continue;
+      const hit = hitLanes(c, top, x, y, this.geom(c), (px) => this.xf(px) - c.start, reach), kx = hit?.key === undefined || hit.key === null ? x0 : this.fx(c.start + hit.key);
+      // no farther than the group shows; a key on its first or last frame is caught from both sides
+      if (!hit || (hit.key === null ? x < x0 || x > x1 : kx < x0 || kx > x1)) continue;
+      const at: LaneAt = { c, track, locked, inner, hit };
+      if (x >= this.fx(c.start) && x <= this.fx(end(c))) return at;
+      near ??= at;
     }
-    return null;
+    return near;
   }
 
-  private laneDown(e: PointerEvent, lh: { c: Content; track: Track; hit: LaneHit }): void {
-    const { c, track, hit } = lh;
-    if (hit.graph && this.hooks.graph && !track.content.includes(c)) return;
+  /** Picks the block a lane is of: a block in a group through that group, as a press on the block does. */
+  private pickLane(lh: LaneAt): void {
+    if (lh.inner) this.engine.select([lh.c.id]); else this.engine.selectOwn([lh.c.id], lh.track.id);
+  }
+
+  private laneDown(e: PointerEvent, lh: LaneAt): void {
+    const { c, hit } = lh;
+    this.pickLane(lh);
     if (hit.graph && this.hooks.graph) {
-      this.engine.select([c.id], track.id);
       this.hooks.graph(c.id, hit.slot.lane.kind, hit.row.channel);
       return;
     }
     if (hit.toggle) {
       const lane = hit.slot.lane;
-      this.engine.select([c.id], track.id);
       this.engine.view((mv) => groupInner.updateAny(mv, c.id, (x) => keyOps.setExpanded(x, lane.kind, !lane.expanded))); // view state: no undo step
       return;
     }
     this.tracksCanvas.setPointerCapture(e.pointerId);
-    if (!this.engine.selection.content.includes(c.id) || this.engine.selection.content.length !== 1) this.engine.select([c.id], track.id);
     const last = c.duration - 1;
     if (hit.key !== null) {
+      // the pressed key is the chosen one, as in Channels: Ctrl+C, Delete and Reverse act on it
+      this.keySel.pick([{ id: c.id, kind: hit.slot.lane.kind, frame: hit.key }]);
       keyHome.frame = this.engine.frame;
       this.engine.seek(c.start + hit.key);
       this.drag = { kind: 'key', id: c.id, lk: hit.slot.lane.kind, channel: hit.row.channel, from0: hit.key, cur: hit.key, base: c, x0: e.clientX, tag: `key-${Date.now()}` };
@@ -2149,7 +2218,7 @@ export class TimelineView {
   }
 
   /** Multi-select on the key lanes: a click chooses or drops a key; a drag draws a lasso over keys. */
-  private keyDown(e: PointerEvent, lh: { c: Content; track: Track; hit: LaneHit }, x: number, y: number): void {
+  private keyDown(e: PointerEvent, lh: LaneAt, x: number, y: number): void {
     this.tracksCanvas.setPointerCapture(e.pointerId);
     const { c, hit } = lh;
     if (hit.key !== null) {
@@ -2160,18 +2229,17 @@ export class TimelineView {
         return;
       }
       // Shift picks every key from the last key pressed to this one, across the lanes and tracks between
-      const a = e.shiftKey ? this.keyAnchor : null, m = this.engine.movie;
-      const ac = a && m ? findContent(m, a.id) : null;
-      if (a && ac && m) {
+      const a = e.shiftKey ? this.keyAnchor : null, ac = a ? this.laneContent(a.id) : null;
+      if (a && ac) {
         const ax = this.fx(ac.start + a.frame), ay = this.laneTop(a.row) + a.dy;
         const lo = Math.min(ax, x) - 2, hi = Math.max(ax, x) + 2, top = Math.min(ay, y) - 2, bot = Math.max(ay, y) + 2;
-        this.keySel.set(this.keysUnder([], m, (kx, ky) => kx >= lo && kx <= hi && ky >= top && ky <= bot));
-        if (!this.engine.selection.content.includes(c.id)) this.engine.toggleSelect(c.id);
+        this.chooseKeys(this.keysUnder([], (kx, ky) => kx >= lo && kx <= hi && ky >= top && ky <= bot));
         this.schedule();
         return;
       }
+      // a key joins the ones chosen on other blocks; the block it is on is picked beside theirs
+      if (!this.engine.selection.content.includes(this.outerOf(c.id))) this.engine.toggleSelect(this.outerOf(c.id));
       this.keySel.toggle(c.id, hit.slot.lane.kind, hit.key);
-      if (!this.engine.selection.content.includes(c.id)) this.engine.toggleSelect(c.id);
       this.schedule();
       return;
     }
@@ -2180,30 +2248,33 @@ export class TimelineView {
     this.drag = { kind: 'keylasso', pts: [[x, y]], base };
   }
 
-  /** Keys whose glyph the lasso encloses or crosses (or, with `inside`, whose middle it accepts), per content. */
-  private keysUnder(pts: readonly Pt[], m: Movie, inside?: (x: number, y: number) => boolean): Map<string, KeyRef[]> {
+  /** Keys whose glyph the lasso encloses or crosses (or, with `inside`, whose middle it accepts), per content, in opened groups too. */
+  private keysUnder(pts: readonly Pt[], inside?: (x: number, y: number) => boolean): Map<string, KeyRef[]> {
     const out = new Map<string, KeyRef[]>();
-    if (this.engine.mode === 'compose') return out;
-    m.tracks.forEach((t, i) => {
-      const top = this.laneTop(i) + BLOCK_H + LANES_GAP;
-      if (!this.rowH[i] || top > this.height + 200 || top + this.rowH[i] < -200) return;
-      for (const c of t.content) {
-        if (!c.keys.length) continue;
-        const seen = new Set<string>();
-        for (const slot of laneSlots(c)) {
-          for (const row of slot.rows) {
-            const cy = top + slot.y + row.y + row.h / 2;
-            for (const f of laneFrames(slot.lane, row.channel ?? undefined)) {
-              const k = `${slot.lane.kind}:${f}`;
-              if (seen.has(k)) continue;
-              const kx = this.fx(c.start + f);
-              if (inside ? inside(kx, cy) : inPoly(pts, kx, cy) || nearTrail(pts, kx, cy, 8)) { seen.add(k); (out.get(c.id) ?? out.set(c.id, []).get(c.id)!).push({ kind: slot.lane.kind, frame: f }); }
-            }
+    for (const { c, top, x0, x1 } of this.laneBlocks()) {
+      if (top > this.height + 200 || top + lanesHeight(c) < -200) continue;
+      const seen = new Set<string>();
+      for (const slot of laneSlots(c)) {
+        for (const row of slot.rows) {
+          const cy = top + slot.y + row.y + row.h / 2;
+          for (const f of laneFrames(slot.lane, row.channel ?? undefined)) {
+            const k = `${slot.lane.kind}:${f}`;
+            if (seen.has(k)) continue;
+            const kx = this.fx(c.start + f);
+            if (kx < x0 || kx > x1) continue;
+            if (inside ? inside(kx, cy) : inPoly(pts, kx, cy) || nearTrail(pts, kx, cy, 8)) { seen.add(k); (out.get(c.id) ?? out.set(c.id, []).get(c.id)!).push({ kind: slot.lane.kind, frame: f }); }
           }
         }
       }
-    });
+    }
     return out;
+  }
+
+  /** Chooses exactly these keys and picks the blocks they are on, those in a group through it. */
+  private chooseKeys(by: Map<string, KeyRef[]>): void {
+    const ids = [...new Set([...by.keys()].map((id) => this.outerOf(id)))], cur = this.engine.selection.content;
+    if (ids.length && (ids.length !== cur.length || ids.some((id) => !cur.includes(id)))) this.engine.select(ids);
+    this.keySel.set(by);
   }
 
   /** Multi-select button, a modifier key, or (a finger with the "Multi-select with finger" preference) a plain touch. */
@@ -2215,10 +2286,11 @@ export class TimelineView {
     if (this.longPress) { window.clearTimeout(this.longPress); this.longPress = 0; }
   }
 
-  private openLaneMenu(lh: { c: Content; track: Track; hit: LaneHit }, x: number, y: number): void {
-    const { c, track, hit } = lh;
-    if (!this.engine.selection.content.includes(c.id) || this.engine.selection.content.length !== 1) this.engine.select([c.id], track.id);
+  private openLaneMenu(lh: LaneAt, x: number, y: number): void {
+    const { c, hit } = lh;
+    this.pickLane(lh);
     const lane = hit.slot.lane;
+    if (hit.key !== null) { this.keySel.pick([{ id: c.id, kind: lane.kind, frame: hit.key }]); this.schedule(); }
     const channel = hit.row.channel;
     const at = Math.max(0, Math.min(c.duration - 1, hit.key ?? hit.at));
     this.laneMenu.open(x, y, {
@@ -2245,9 +2317,10 @@ export class TimelineView {
       if (to === d.cur) return;
       this.cancelLongPress();
       const base = d.base, kind = d.lk, from0 = d.from0, channel = d.channel ?? undefined;
-      // a picked part's lanes show it with its start in movie frames: its own start is kept
-      if (this.engine.run('Move Keyframe', (mv) => groupInner.updateAny(mv, d.id, (x) => ({ ...keyOps.moveKey(base, kind, from0, to, channel), start: x.start })), d.tag)) {
+      // the lanes of a block in a group show it with its start in movie frames: its own start is kept
+      if (this.engine.run('Move Keyframe', (mv) => lockOps.updateFree(mv, d.id, (x) => ({ ...keyOps.moveKey(base, kind, from0, to, channel), start: x.start })), d.tag)) {
         d.cur = to;
+        this.keySel.pick([{ id: d.id, kind, frame: to }]);
         this.engine.seek(c.start + to);
       }
     } else if (d.kind === 'keygroup') {
@@ -2323,7 +2396,8 @@ export class TimelineView {
         }
         d.out = null;
         this.cue = null;
-        const rows = Math.round((e.clientY - d.y0) / STRIDE);
+        // the group's row whose top is nearest: rows with key lanes or an opened group are taller than the others
+        const dy = e.clientY - d.y0, at = d.offs.reduce((best, o, i) => (Math.abs(o - dy) < Math.abs(d.offs[best] - dy) ? i : best), 0), rows = at - d.offs.indexOf(0);
         const step = total - d.applied, rowStep = rows - d.appliedRow;
         if (!step && !rowStep) { this.schedule(); return; }
         if (this.tryRun('Move Content', (mv) => groupInner.moveInner(mv, [d.id], step, rowStep), d.tag)) { d.applied = total; d.appliedRow = rows; }
@@ -2398,7 +2472,7 @@ export class TimelineView {
       const x = e.clientX - r.left, y = e.clientY - r.top, last = d.pts[d.pts.length - 1];
       if (Math.hypot(x - last[0], y - last[1]) < 2) return;
       d.pts.push([x, y]);
-      const touched = this.keysUnder(d.pts, m), result = new Map<string, KeyRef[]>();
+      const touched = this.keysUnder(d.pts), result = new Map<string, KeyRef[]>();
       const names = new Set([...d.base.keys(), ...touched.keys()]);
       for (const id of names) {
         const was = new Map((d.base.get(id) ?? []).map((k) => [`${k.kind}:${k.frame}`, k]));
@@ -2407,10 +2481,7 @@ export class TimelineView {
         for (const [k, ref] of hit) { if (was.has(k)) merged.delete(k); else merged.set(k, ref); }
         if (merged.size) result.set(id, [...merged.values()]);
       }
-      const ids = [...result.keys()];
-      const cur = this.engine.selection.content;
-      if (ids.length && (ids.length !== cur.length || ids.some((id) => !cur.includes(id)))) this.engine.select(ids);
-      this.keySel.set(result);
+      this.chooseKeys(result);
       this.schedule();
     } else if (d.kind === 'duration') {
       if (Math.abs(e.clientX - d.x0) > 3) d.moved = true;
@@ -2486,7 +2557,7 @@ export class TimelineView {
     if (d.kind === 'pan' && d.tap !== undefined && e.type === 'pointerup' && Math.abs(e.clientX - d.x0) < 6 && Math.abs(e.clientY - d.y0) < 6) this.engine.seek(d.tap);
     // a tap on a key (no drag) opens its values
     // (a key in an expanded row opens a numeric field right at the key; a collapsed lane opens the card)
-    if (d.kind === 'key' && d.cur === d.from0 && e.type === 'pointerup' && this.engine.mode !== 'perform' && pickedPart(this.engine)?.part.id !== d.id && !(d.channel && openKeyField(this.engine, d.id, d.lk, d.channel, d.from0, e.clientX, e.clientY))) this.actionMenu.editKey(this.keyPill, d.lk);
+    if (d.kind === 'key' && d.cur === d.from0 && e.type === 'pointerup' && this.engine.mode !== 'perform' && !(d.channel && openKeyField(this.engine, d.id, d.lk, d.channel, d.from0, e.clientX, e.clientY)) && pickedPart(this.engine)?.part.id !== d.id) this.actionMenu.editKey(this.keyPill, d.lk);
     if (d.kind === 'duration' && !d.moved) this.endMenu.open(e.clientX, e.clientY);
     if (d.kind === 'inner' && d.out && e.type === 'pointerup') {
       const o = d.out, mv0 = this.engine.movie;
@@ -2536,16 +2607,19 @@ export class TimelineView {
     const band = this.folderAt(e.clientY - this.tracksCanvas.getBoundingClientRect().top);
     if (band) { folderFold.menu?.(band.id, e.clientX, e.clientY); return; }
     const lh = this.laneHit(e);
-    if (lh && this.keySel.size && (lh.hit.key === null ? this.multi : this.keySel.has(lh.c.id, lh.hit.slot.lane.kind, lh.hit.key))) { this.keyMenu.open(e.clientX, e.clientY); return; }
+    // on one of several chosen keys, or beside them on a lane: what can be done with all of them
+    if (lh && this.keySel.size > 1 && (lh.hit.key === null || this.keySel.has(lh.c.id, lh.hit.slot.lane.kind, lh.hit.key))) { this.keyMenu.open(e.clientX, e.clientY); return; }
     if (lh) { this.openLaneMenu(lh, e.clientX, e.clientY); return; }
     const inner = this.innerHit(e);
     if (inner && groupCtx.picked && layerPick.has(inner.track.id)) { this.innerMenu(e.clientX, e.clientY, inner.item, inner.group); return; }
-    if (inner) { if (inner.item.id !== groupCtx.picked) layerPick.clear(); this.engine.select([inner.group.id]); this.innerSel = inner.item.id; this.innerMenu(e.clientX, e.clientY, inner.item, inner.group); return; }
+    if (inner) { if (inner.item.id !== groupCtx.picked) layerPick.clear(); this.engine.select([inner.item.id]); this.innerMenu(e.clientX, e.clientY, inner.item, inner.group); return; }
     const h = this.hit(e);
     // under the last track: Paste, Show all, Hide all and Add track, for no track in particular
     if (!h) { if (m) this.hooks.trackMenu(e.clientX, e.clientY, ''); return; }
     if (h.item) {
       if (!this.engine.selection.content.includes(h.item.id)) this.engine.select([h.item.id], h.track.id);
+      // on a group it is the group's menu: a part picked inside is let go
+      else if (groupCtx.picked) this.engine.selectOwn([h.item.id], h.track.id);
       this.hooks.contentMenu(e.clientX, e.clientY);
     } else {
       this.engine.select([], h.track.id);

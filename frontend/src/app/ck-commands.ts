@@ -61,8 +61,8 @@ export function ckCommands(h: CkHooks): Command[] {
   const seek = (f: number): void => { engine.stop(); engine.seek(f); };
   /** In Keyframe and Perform modes Up and Down walk the key lanes of the one selected block before they leave it. */
   const stepLanes = (dir: -1 | 1): boolean => {
-    if (engine.mode === 'compose' || engine.selected.length !== 1) return false;
-    return stepLaneFocus(engine.selected[0], dir);
+    if (engine.mode === 'compose' || engine.selected.length !== 1 || !engine.movie) return false;
+    return stepLaneFocus((groupCtx.picked ? findContent(engine.movie, groupCtx.picked) : null) ?? engine.selected[0], dir);
   };
 
   const out: Command[] = [];

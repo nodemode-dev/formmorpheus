@@ -1,14 +1,16 @@
 // Keyframe mode menus: the Action menu on the Playhead pill, the parameter cards, and the lane context menu.
 import type { Engine } from '../engine/engine';
 import { baseValues, easeAt, easeCurve, evalLane, kindSpec, KEY_KINDS, laneFrames, laneOf, shownOf, storedOf, type ChannelSpec } from '../engine/keys';
-import { locate } from '../engine/model';
+import { updateAny } from '../engine/group-inner-ops';
+import { keyZero } from '../engine/key-select-ops';
+import { updateFree } from '../engine/lock-ops';
+import { findContent } from '../engine/transform';
 import { fitBase, isScaleChannel } from '../engine/fit-base';
-import { setEasePreview, setLaneBase, setLaneShown } from './key-lanes';
+import { setEasePreview, setLaneBase } from './key-lanes';
 import { hiddenLanes, setLaneHidden } from './frames-grid';
 import { loopCard, type LoopPick } from './key-loop';
 import { dropChannels } from '../engine/key-chan-ops';
 import * as keyOps from '../engine/key-ops';
-import type { KeyClip } from '../engine/key-ops';
 import * as ops from '../engine/ops';
 import { applyTake, Recorder, roomFor } from '../engine/perform';
 import { perform } from './perform-ui';
@@ -16,6 +18,7 @@ import { EASES, type Content, type Ease, type KeyKind } from '../engine/types';
 import { el, q, setClass, setHidden, setStyleVar, setText } from './dom';
 import { icon } from './icons';
 import { t as tt } from './i18n';
+import { tf } from './i18n-fill';
 import { Popover, popRow, popSep, type PopRow } from './popover';
 import { WarpCard } from './warp-card';
 import { warpMode } from './warp-view';
@@ -26,21 +29,19 @@ import { ActionGroups, FILTER_GROUPS, MOTION_GROUPS } from './action-groups';
 import { DEFORM } from './layer-fx-groups';
 import { FxStack } from './fx-stack';
 import { PERSON_SVG } from './character-glyph';
-import { pickedPart } from './inner-pick';
+import { keyClips } from './key-clipboard';
+import { keyChosen } from './key-state';
 import { buildCurves, buildSwatch, groupHead, type CurvesExtra, type Swatch } from './fx-params';
 
 export const CLAPPER = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.6 6.4l16.8-3.3.8 3.9-16.8 3.3z"/><path d="M4 11h16v8.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M8.4 4.6l1.6 3.2M13.6 3.6l1.6 3.2"/></svg>';
 const SPARKLE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4l1.8 4.6L16.4 10.4 11.8 12.2 10 16.8 8.2 12.2 3.6 10.4 8.2 8.6z"/><path d="M18 14.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg>';
 
 /** State the Keyframe UI shares between the menus and the Timeline. */
-export interface KeyState {
-  lastEase: Ease;
-  clip: KeyClip | null;
-}
+export interface KeyState { lastEase: Ease }
 
-const shared: KeyState = { lastEase: 'linear', clip: null };
+const shared: KeyState = { lastEase: 'linear' };
 
-/** The one Keyframe UI state (last ease, key clipboard), shared by the Timeline menus and the Stage. */
+/** The one Keyframe UI state (last ease), shared by the Timeline menus and the Stage. */
 export function newKeyState(): KeyState {
   return shared;
 }
@@ -124,8 +125,6 @@ export class ActionMenu {
   constructor(private readonly engine: Engine, private readonly state: KeyState) {
     this.pop = new Popover('fm-ka');
     setLaneBase((c) => (engine.movie ? fitBase(engine.movie, c) : 1));
-    // lanes show for the chosen blocks only (a lane being dragged or edited always belongs to a chosen block)
-    setLaneShown((c) => engine.selection.content.includes(c.id) || pickedPart(engine)?.part.id === c.id);
     this.stack =new FxStack(engine, (k) => this.choose(k));
     const action = el('<div class="fm-ka-view"><div class="fm-ka-title">Action</div><div class="fm-ka-btns"></div></div>');
     const btns = q(action, '.fm-ka-btns');
@@ -638,6 +637,27 @@ export class ActionMenu {
   }
 }
 
+/** The panel of a Set easing row: every easing with its curve. `rows` collects its rows, to put a check on one. */
+export function easePanel(pick: (ease: Ease) => void, rows?: Map<Ease, PopRow>): HTMLElement {
+  const panel = Popover.panel('fm-pop fm-cm-sub fm-lm-ease fm-pop-sub');
+  // the four everyone knows first, the extras under "More"
+  const MAIN = 4;
+  EASES.forEach((e, i) => {
+    if (i === MAIN) {
+      panel.appendChild(popSep());
+      const head = el('<div class="fm-lm-more"></div>');
+      setText(head, 'More');
+      panel.appendChild(head);
+    }
+    const r = popRow(null, e.label, { check: true });
+    rows?.set(e.id, r);
+    r.ico.innerHTML = curveIcon(e.id);
+    r.el.addEventListener('click', () => { shared.lastEase = e.id; pick(e.id); });
+    panel.appendChild(r.el);
+  });
+  return panel;
+}
+
 export interface LaneCtx {
   id: string;
   kind: KeyKind;
@@ -653,9 +673,7 @@ export interface LaneCtx {
 export class LaneMenu {
   private readonly pop: Popover;
   private ctx: LaneCtx | null = null;
-  private readonly cut: HTMLButtonElement;
-  private readonly copy: HTMLButtonElement;
-  private readonly paste: HTMLButtonElement;
+  private readonly paste = popRow('pasteKey', 'Paste Keys');
   private readonly reverse: PopRow;
   private readonly expand: PopRow;
   private readonly setEase: PopRow;
@@ -665,19 +683,11 @@ export class LaneMenu {
   private readonly sepA = popSep();
   private readonly sepB = popSep();
 
-  constructor(private readonly engine: Engine, private readonly state: KeyState) {
+  constructor(private readonly engine: Engine) {
     this.pop = new Popover('fm-cm fm-lm', 244);
-    const tiles = el('<div class="fm-cm-tiles fm-lm-tiles"></div>');
-    const tile = (name: 'cut' | 'copy' | 'paste', label: string, run: () => void): HTMLButtonElement => {
-      const b = el<HTMLButtonElement>(`<button class="fm-cm-tile" type="button">${icon(name, 16)}<span></span></button>`);
-      setText(q(b, 'span:last-child'), label);
-      b.addEventListener('click', () => { run(); this.pop.hide(); });
-      tiles.appendChild(b);
-      return b;
-    };
-    this.cut = tile('cut', 'Cut', () => this.doCopy(true));
-    this.copy = tile('copy', 'Copy', () => this.doCopy(false));
-    this.paste = tile('paste', 'Paste', () => this.doPaste());
+    // on a key that key, off one the whole lane
+    const cut = popRow('cutKey', 'Cut Keys'), copy = popRow('copyKey', 'Copy Keys');
+    for (const [r, act] of [[cut, () => this.doCopy(true)], [copy, () => this.doCopy(false)], [this.paste, () => this.doPaste()]] as const) r.el.addEventListener('click', () => { act(); this.pop.hide(); });
 
     this.reverse = popRow(null, 'Reverse keyframes');
     this.expand = popRow(null, 'Expand');
@@ -691,7 +701,7 @@ export class LaneMenu {
     this.pop.attachSub(this.setAll.el, this.easePanel(true));
     this.pop.attachSub(this.loop.row.el, this.loop.panel, this.loop.refresh);
     this.reverse.el.addEventListener('click', () => this.edit('Reverse Keyframes', (c, k) => keyOps.reverseKeys(c, k)));
-    this.expand.el.addEventListener('click', () => { const x = this.ctx; if (x) this.engine.view((m) => ops.updateContent(m, x.id, (c) => keyOps.setExpanded(c, x.kind, !x.expanded))); });
+    this.expand.el.addEventListener('click', () => { const x = this.ctx; if (x) this.engine.view((m) => updateAny(m, x.id, (c) => keyOps.setExpanded(c, x.kind, !x.expanded))); });
     this.del.el.addEventListener('click', () => {
       const x = this.ctx;
       if (!x) return;
@@ -700,42 +710,25 @@ export class LaneMenu {
     });
     for (const r of [this.reverse, this.expand, this.del]) r.el.addEventListener('click', () => this.pop.hide());
 
-    this.pop.body.append(tiles, this.sepA, this.reverse.el, this.expand.el, this.setEase.el, this.setAll.el, this.loop.row.el, this.sepB, this.del.el);
+    this.pop.body.append(cut.el, copy.el, this.paste.el, this.sepA, this.reverse.el, this.expand.el, this.setEase.el, this.setAll.el, this.loop.row.el, this.sepB, this.del.el);
   }
 
   /** On a key, a loop goes on it; off one, on the lane's last key. */
   private loopAt(): LoopPick {
-    const x = this.ctx, m = this.engine.movie, c = x && m ? locate(m, x.id)?.content : undefined;
+    const x = this.ctx, m = this.engine.movie, c = x && m ? findContent(m, x.id) : null;
     if (!x || !c) return { refs: [] };
     const lane = c.keys.find((l) => l.kind === x.kind), last = lane ? laneFrames(lane, x.channel ?? undefined).pop() : undefined;
     return { refs: [{ id: x.id, kind: x.kind, frame: x.onKey ? x.at : last ?? 0, ...(x.channel ? { channel: x.channel } : {}) }] };
   }
 
   private easePanel(all: boolean): HTMLElement {
-    const panel = Popover.panel('fm-pop fm-cm-sub fm-lm-ease fm-pop-sub');
-    // the four everyone knows first, the extras under "More" (a check marks the stretch's current easing)
-    const MAIN = 4;
-    EASES.forEach((e, i) => {
-      if (i === MAIN) {
-        panel.appendChild(popSep());
-        const head = el('<div class="fm-lm-more"></div>');
-        setText(head, 'More');
-        panel.appendChild(head);
-      }
-      const r = popRow(null, e.label, { check: true });
-      if (!all) this.easeRows.set(e.id, r);
-      r.ico.innerHTML = curveIcon(e.id);
-      r.el.addEventListener('click', () => {
-        const x = this.ctx;
-        if (!x) return;
-        this.state.lastEase = e.id;
-        if (all) this.edit('Set All Easings', (c, k) => keyOps.setAllEases(c, k, e.id));
-        else if (x.prev !== null) this.edit('Set Easing', (c, k) => keyOps.setEase(c, k, x.prev as number, e.id, x.channel ?? undefined));
-        this.pop.hide();
-      });
-      panel.appendChild(r.el);
-    });
-    return panel;
+    return easePanel((ease) => {
+      const x = this.ctx;
+      if (!x) return;
+      if (all) this.edit('Set All Easings', (c, k) => keyOps.setAllEases(c, k, ease));
+      else if (x.prev !== null) this.edit('Set Easing', (c, k) => keyOps.setEase(c, k, x.prev as number, ease, x.channel ?? undefined));
+      this.pop.hide();
+    }, all ? undefined : this.easeRows);
   }
 
   /** The single-stretch panel's rows by easing, to show a check on the current one. */
@@ -743,24 +736,23 @@ export class LaneMenu {
 
   open(px: number, py: number, ctx: LaneCtx): void {
     this.ctx = ctx;
-    const label = kindSpec(ctx.kind).label;
+    const name = tt(kindSpec(ctx.kind).label);
     const onKey = ctx.onKey;
-    setClass(this.cut, 'is-gone', false); // off a key it cuts the whole lane
-    setClass(this.paste, 'is-disabled', !this.state.clip);
+    this.paste.setDisabled(!keyClips.size);
     setClass(this.sepA, 'is-gone', false);
     setClass(this.reverse.el, 'is-gone', onKey);
-    this.expand.setLabel(`${ctx.expanded ? 'Collapse' : 'Expand'} ${label}`);
+    this.expand.setLabel(tf(ctx.expanded ? 'Collapse {name}' : 'Expand {name}', { name }));
     // on a key it eases the stretch that starts at that key
     setClass(this.setEase.el, 'is-gone', false);
     this.setEase.setDisabled(ctx.prev === null);
-    this.del.setLabel(onKey ? 'Delete keyframe' : `Delete ${label}`);
+    this.del.setLabel(onKey ? 'Delete keyframe' : tf('Delete {name}', { name }));
     this.loop.refresh();
     // clear of the lane row (its easing name and ticks stay in view): below the pointer, or above it when the screen ends first
     this.pop.showAt(px, py + 22);
     const box = this.pop.el.getBoundingClientRect();
     if (box.top < py + 14) this.pop.showAt(px, py - 22 - box.height);
     // the stretch between the two keys shows its easing name and tick markers while the menu is open
-    const m = this.engine.movie, lane = m ? locate(m, ctx.id)?.content.keys.find((l) => l.kind === ctx.kind) : undefined;
+    const m = this.engine.movie, lane = m ? findContent(m, ctx.id)?.keys.find((l) => l.kind === ctx.kind) : undefined;
     const frames = lane ? laneFrames(lane, ctx.channel ?? undefined) : [];
     const cur = lane && ctx.prev !== null ? easeAt(lane, ctx.prev, ctx.channel ?? undefined) : null;
     for (const [id, r] of this.easeRows) r.setChecked(id === cur);
@@ -771,22 +763,21 @@ export class LaneMenu {
   private edit(label: string, fn: (c: Content, kind: KeyKind) => Content): void {
     const x = this.ctx;
     if (!x) return;
-    this.engine.run(label, (m) => ops.updateContent(m, x.id, (c) => fn(c, x.kind)));
+    this.engine.run(label, (m) => updateFree(m, x.id, (c) => fn(c, x.kind)));
   }
 
   private doCopy(cut: boolean): void {
-    const x = this.ctx, m = this.engine.movie;
-    if (!x || !m) return;
-    const c = this.engine.selected.find((it) => it.id === x.id);
-    if (!c) return;
+    const x = this.ctx, m = this.engine.movie, c = x && m ? findContent(m, x.id) : null;
+    if (!x || !c) return;
     const clip = keyOps.copyKeys(c, x.kind, x.onKey ? x.at : undefined);
-    if (clip) this.state.clip = clip;
+    if (clip) keyClips.copyClip(this.engine, x.id, clip);
     if (cut && clip) this.edit(x.onKey ? 'Cut Keyframe' : 'Cut Lane', (cc, k) => (x.onKey ? keyOps.deleteKey(cc, k, x.at) : keyOps.deleteLane(cc, k)));
   }
 
+  /** The copied keys, the first of them at the frame that was right-clicked. */
   private doPaste(): void {
-    const x = this.ctx, clip = this.state.clip;
-    if (!x || !clip) return;
-    this.edit('Paste Keyframes', (c) => keyOps.pasteKeys(c, clip, x.at));
+    const x = this.ctx, m = this.engine.movie, c = x && m ? findContent(m, x.id) : null;
+    const got = x && m && c ? keyClips.paste(this.engine, [x.id], null, keyZero(m, c) + x.at) : null;
+    if (got) keyChosen.pick(got.keys);
   }
 }

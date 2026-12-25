@@ -58,7 +58,7 @@ Help Center... · FormMorpheus Manual (F1) · Tutorials... · Send an Idea... ·
 | Draw and Paint | Nudge the Transform | arrows, Shift+arrows for 10 pixels |
 | Touch | Undo, Redo | two-finger tap, three-finger tap |
 
-Delete acts on what is picked in the view you see (v1.2.0): keys in the Graph, panels on the Board, a saved item in the Library, one part inside a group, else the picked blocks. Cut, Copy and Paste do the same for keys in the Graph and for parts. On the Board they do nothing, and Duplicate copies the picked panels.
+Delete acts on what is picked in the view you see (v1.2.0): keys in the Graph, Channels and the Sequencer, panels on the Board, a saved item in the Library, one part inside a group, else the picked blocks. Cut and Copy do the same for keys and for parts, and Paste puts down what was copied last, keys or blocks; the Edit menu then reads Cut Keys, Copy Keys and Paste Keys (v1.5.0). On the Board they do nothing, and Duplicate copies the picked panels.
 
 ## Keyboard and screen readers
 

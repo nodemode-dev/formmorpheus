@@ -134,7 +134,7 @@ import { ACTION_MENU_ITEMS, actionCommands, importActionFile } from './action-co
 import { ActionPicker } from '../ui/action-picker';
 import { EditTargets, type EditAct } from './edit-targets';
 import { deleteChosenKeys, keyCommands } from './key-commands';
-import { keyChosen } from '../ui/key-state';
+import { blockMenu, keyChosen } from '../ui/key-state';
 import { edCommands } from './ed-commands';
 import { LOOP_ITEMS } from './key-loop-commands';
 import { installHeldZoom, timelineViewCommands } from './timeline-view-commands';
@@ -818,9 +818,10 @@ export function startApp(): void {
     { id: 'search', label: 'Search Commands...', keys: ['Mod+K'], run: () => palette.show() },
     { id: 'undo', label: () => (engine.history.canUndo ? `${t('Undo')} ${historyLabel(engine.history.undoLabel ?? '')}` : 'Undo'), keys: ['Mod+Z'], enabled: () => engine.history.canUndo, run: () => engine.undo() },
     { id: 'redo', label: () => (engine.history.canRedo ? `${t('Redo')} ${historyLabel(engine.history.redoLabel ?? '')}` : 'Redo'), keys: ['Shift+Mod+Z', 'Mod+Y'], enabled: () => engine.history.canRedo, run: () => engine.redo() },
-    { id: 'cut', label: 'Cut', keys: ['Mod+X'], ...edits.command('cut', () => sel() && !engine.editLocked, () => engine.copy(true)) },
-    { id: 'copy', label: 'Copy', keys: ['Mod+C'], ...edits.command('copy', sel, () => engine.copy(false)) },
-    { id: 'paste', label: 'Paste', keys: ['Mod+V'], ...edits.command('paste', () => has() && engine.hasClipboard && !engine.pasteLocked, () => engine.paste()) },
+    // with keys picked in the Timeline these three read Cut Keys, Copy Keys and Paste Keys
+    { id: 'cut', label: () => edits.taker('cut')?.label ?? 'Cut', keys: ['Mod+X'], ...edits.command('cut', () => sel() && !engine.editLocked, () => engine.copy(true)) },
+    { id: 'copy', label: () => edits.taker('copy')?.label ?? 'Copy', keys: ['Mod+C'], ...edits.command('copy', sel, () => engine.copy(false)) },
+    { id: 'paste', label: () => edits.taker('paste')?.label ?? 'Paste', keys: ['Mod+V'], ...edits.command('paste', () => has() && engine.hasClipboard && !engine.pasteLocked, () => engine.paste()) },
     { id: 'duplicate', label: 'Duplicate', keys: ['Mod+D'], ...edits.command('duplicate', () => sel() && !(groupCtx.picked && engine.editLocked), () => { engine.duplicatePicked(); }) },
     { id: 'duplicate-after', label: 'Duplicate After', keys: ['Alt+Mod+D'], enabled: () => sel() && edits.taker('duplicate') === undefined, run: () => { const id = engine.selection.content[0]; engine.run('Duplicate After', (m) => { const r = ops.duplicateAfter(m, id); return { movie: r.movie, select: [r.copy] }; }); } },
     { id: 'split', label: 'Split at Playhead', keys: ['Mod+B'], enabled: () => canSplit(engine), run: () => splitAtPlayhead(engine) },
@@ -1095,8 +1096,9 @@ export function startApp(): void {
   installStudios(kit, vectorKit, paint);
   installWorkspaces(kit, vectorKit.editor);
   installHtmlExport(kit);
-  // last, after what was pressed itself: the keys chosen in the Sequencer, while it is the view that shows them
-  edits.add((act) => (act === 'delete' && keyChosen.size && engine.mode !== 'compose' && !graphEditor.isOpen && timeline?.root.getClientRects().length
+  // last, after what was pressed itself: the keys chosen in the Sequencer, while it is the view that shows them; a press
+  // on the Stage or a layer since then means the block there
+  edits.add((act, _at, last) => (act === 'delete' && keyChosen.size && !blockMenu.open && engine.mode !== 'compose' && !graphEditor.isOpen && timeline?.root.getClientRects().length && !last?.closest('.fm-stage-wrap, .fm-lt')
     ? { can: () => true, run: () => { deleteChosenKeys(engine); }, label: 'Delete Chosen Keys' } : undefined));
 
   setMenuStyle(prefs.menuHidden, prefs.menuColors);

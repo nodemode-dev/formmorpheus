@@ -53,8 +53,8 @@ Pick a block, press Ctrl+2 (the banner says Ready), press on the block and drag:
 | Tab | Keys | What it shows |
 |---|---|---|
 | Channels | Alt+1 | The frame grid: the blocks and key channels of the active, ticked and picked layers |
-| Sequencer | Alt+2 | Every layer's blocks on a time ruler, with sound, markers, scenes, transitions and the Camera lane |
-| Graph | Alt+3 | The curves of the picked block. Delete, Copy, Cut and Paste act on the keys picked there, and a right-click on a key has Easing, Copy Keys, Paste Keys and Delete Key (v1.2.0) |
+| Sequencer | Alt+2 | Every layer's blocks on a time ruler, with sound, markers, scenes, transitions and the Camera lane. In Perform and Keyframe every block shows its key lanes, those inside opened groups too; the arrow beside a group's name folds and opens it, at any depth (v1.5.0) |
+| Graph | Alt+3 | The curves of the picked block, or of the part picked inside a group (v1.5.0). Delete, Copy and Cut act on the keys picked there, and a right-click on a key has Easing, Cut Keys, Copy Keys, Paste Keys and Delete Key |
 | Schematic | Alt+4 | Who follows whom, as nodes; **FX** switches to the effect order of each block |
 
 Moving around: the wheel scrolls tracks, Shift+wheel moves in time, Ctrl+wheel zooms time, Alt+wheel changes the track height. Ctrl+=, Ctrl+- and Ctrl+0 zoom and fit, in Channels too since v1.0.5, which zooms out to the whole movie and loops playback in the frames you see; Z zooms to the selection, Shift+Z to the loop range. Since v0.88.0 the Timeline also has drag bars across and down, a pen slide on the ruler scales time, and a strip at the right edge sets the track height.
@@ -70,12 +70,23 @@ Moving around: the wheel scrolls tracks, Shift+wheel moves in time, Ctrl+wheel z
 
 - Click a key to pick it and go there. Ctrl-click adds or drops one, Shift-click picks a run, drag from an empty spot to lasso.
 - Drag picked keys to move them; Alt-drag the first or last picked key to stretch them in time.
-- The easing buttons in the bar set the picked keys' easing. Right-click for Easing, Copy Keys, Paste Keys, Reverse Keys, Save Action and Delete Key.
+- The easing buttons in the bar set the picked keys' easing. Right-click for Easing, Cut Keys, Copy Keys, Paste Keys, Reverse Keys, Save Action and Delete Key.
 - **Insert Keyframe** (F6), **Remove Keyframe** (Shift+F6), **Blank Keyframe** (F7), **Insert Frame** (F5), **Remove Frame** (Shift+F5).
 - Alt-drag a block's right edge to retime it, so its keys and drawings stretch.
 - Point keys on a Vector drawing's Points rows pick with the other keys (lasso, Shift, Ctrl, or a Points row's name), move and stretch with them in one Undo step, and copy and paste onto a path with the same number of points (v0.89.0).
 - A folder has its own row in Channels and the Sequencer, in its Folder Color; click it to fold its layers away (v0.89.0).
 - A Vector drawing with keyed style colors has a **Palette** lane, with a red, green and blue channel per style, shown in the interface language (v0.89.0).
+
+## Copying keys (v1.5.0)
+
+Keys and blocks have a clipboard each. **Copy Keys**, **Cut Keys** and **Paste Keys** are for keys, **Copy**, **Cut** and **Paste** for blocks. Copy Keys and Paste Keys are on the menus of keys, key lanes, blocks and layers, inside groups too.
+
+- Copy Keys takes every picked key, on any number of blocks, layers and groups. With no key picked it takes all keys of the picked block, and of everything inside it when it is a group.
+- Paste Keys puts the first key at the Playhead and keeps the distances. The keys of one block go on the picked block. The keys of several go back on their own blocks, or on the block of the same layer that plays there.
+- With another character's group picked, each part takes the keys of the part with the same name. With as many blocks picked as were copied, they go on those in order.
+- Keys with no block to go on, or only a locked layer, are left out, and a note names them.
+- With keys picked, Ctrl+C, Ctrl+X and Delete act on the keys; after a click on a block, the Stage or a layer they act on the block. Ctrl+V pastes what was copied last, and the Edit menu says which.
+- K, Shift+K, Alt+K and the easing keys act on the part picked inside a group.
 
 ## Frame by frame
 

@@ -4,11 +4,14 @@ import type { Engine } from '../engine/engine';
 import { contentEnd } from '../engine/model';
 import * as ops from '../engine/ops';
 import * as selOps from '../engine/key-sel-ops';
-import type { KeyClip } from '../engine/key-ops';
-import type { KeyKind } from '../engine/types';
+import { byBlock, deleteKeys, easeKeys, type KeyRef } from '../engine/key-select-ops';
+import { updateAny } from '../engine/group-inner-ops';
+import { lockedAt } from '../engine/lock-ops';
+import type { Ease, KeyKind, Movie } from '../engine/types';
 import { promptName } from './dialogs';
 import { formatHms, parseHms } from './duration-hms';
 import { t } from './i18n';
+import { keyClips } from './key-clipboard';
 import { loopCard } from './key-loop';
 import { Popover, popRow, popSep } from './popover';
 import '../styles/timeline-extras.css';
@@ -66,6 +69,11 @@ export class KeySelection {
   ids(): string[] { return [...this.by.keys()]; }
   has(id: string, kind: KeyKind, frame: number): boolean { return !!this.by.get(id)?.has(selOps.refKey({ kind, frame })); }
   refs(id: string): selOps.KeyRef[] { return [...(this.by.get(id)?.values() ?? [])]; }
+  /** Every chosen key with the block it is on. */
+  all(): KeyRef[] { return this.ids().flatMap((id) => this.refs(id).map((r) => ({ id, ...r }))); }
+
+  /** Chooses exactly these keys. */
+  pick(refs: readonly KeyRef[]): void { this.set(new Map([...byBlock(refs)].map(([id, list]) => [id, list.map((r) => ({ kind: r.kind, frame: r.frame }))]))); }
 
   clear(): void {
     if (!this.by.size) return;
@@ -96,56 +104,43 @@ export class KeySelection {
   }
 }
 
-/** One clipboard of whole key selections, kept per lane type so a paste lands each key on its own kind of lane. */
-export const keyClipboard: { clips: KeyClip[] } = { clips: [] };
+/** An edit of the chosen keys, block by block; those on a locked track are passed over, and refused when there are no others. */
+export function editChosen(m: Movie, sel: KeySelection, fn: (m: Movie, refs: KeyRef[]) => Movie): Movie {
+  const all = [...byBlock(sel.all()).values()], free = all.filter((refs) => !lockedAt(m, refs[0].id));
+  if (all.length && !free.length) throw new ops.OpError('Track is locked');
+  return free.reduce(fn, m);
+}
 
-const updateEach = (engine: Engine, label: string, sel: KeySelection, fn: (id: string, refs: selOps.KeyRef[], c: Parameters<Parameters<typeof ops.updateContent>[2]>[0]) => ReturnType<Parameters<typeof ops.updateContent>[2]>): void => {
-  const ids = sel.ids();
-  engine.run(label, (m) => ids.reduce((acc, id) => { try { return ops.updateContent(acc, id, (c) => fn(id, sel.refs(id), c)); } catch { return acc; } }, m));
-};
+export const reverseChosen = (m: Movie, sel: KeySelection): Movie => editChosen(m, sel, (acc, refs) => updateAny(acc, refs[0].id, (c) => selOps.reverseRefs(c, refs)));
 
-/** Menu of the chosen keyframes: Cut, Copy, Paste, Reverse, Delete. */
+const run = (id: string): void => { document.dispatchEvent(new CustomEvent('fm:command', { detail: id })); };
+
+/** Menu of the chosen keyframes: Cut Keys, Copy Keys, Paste Keys, Set easing, Reverse, Loop, Delete. */
 export class KeySelMenu {
   private readonly pop = new Popover('fm-cm fm-ksm', 220);
   private readonly rows = {
-    cut: popRow('cut', 'Cut'), copy: popRow('copy', 'Copy'), paste: popRow('paste', 'Paste'), reverse: popRow(null, 'Reverse keyframes'),
+    cut: popRow('cutKey', 'Cut Keys'), copy: popRow('copyKey', 'Copy Keys'), paste: popRow('pasteKey', 'Paste Keys'), reverse: popRow(null, 'Reverse keyframes'),
     none: popRow(null, 'Select none'), del: popRow(null, 'Delete keyframes', { danger: true }),
   };
 
-  constructor(private readonly engine: Engine, private readonly sel: KeySelection, private readonly onChange: () => void) {
-    const r = this.rows;
-    r.copy.el.addEventListener('click', () => { this.copy(); this.pop.hide(); });
-    r.cut.el.addEventListener('click', () => { this.copy(); updateEach(this.engine, 'Cut Keyframes', this.sel, (_id, refs, c) => selOps.deleteRefs(c, refs)); this.sel.clear(); this.onChange(); this.pop.hide(); });
-    r.paste.el.addEventListener('click', () => { this.paste(); this.pop.hide(); });
-    r.reverse.el.addEventListener('click', () => { updateEach(this.engine, 'Reverse Keyframes', this.sel, (_id, refs, c) => selOps.reverseRefs(c, refs)); this.pop.hide(); });
+  /** `easings` builds the panel of the Set easing row (ui/action-menu.ts has it; this file loads before that one). */
+  constructor(private readonly engine: Engine, private readonly sel: KeySelection, private readonly onChange: () => void, easings: (pick: (ease: Ease) => void) => HTMLElement) {
+    const r = this.rows, ease = popRow(null, 'Set easing', { sub: true });
+    this.pop.attachSub(ease.el, easings((e) => { this.engine.run('Set Easing', (m) => editChosen(m, this.sel, (acc, refs) => easeKeys(acc, refs, e))); this.pop.hide(); }));
+    for (const [row, id] of [[r.cut, 'frames-cut-keys'], [r.copy, 'frames-copy-keys'], [r.paste, 'frames-paste-keys']] as const) row.el.addEventListener('click', () => { this.pop.hide(); run(id); this.onChange(); });
+    r.reverse.el.addEventListener('click', () => { this.engine.run('Reverse Keyframes', (m) => reverseChosen(m, this.sel)); this.pop.hide(); });
     r.none.el.addEventListener('click', () => { this.sel.clear(); this.onChange(); this.pop.hide(); });
-    r.del.el.addEventListener('click', () => { updateEach(this.engine, 'Delete Keyframes', this.sel, (_id, refs, c) => selOps.deleteRefs(c, refs)); this.sel.clear(); this.onChange(); this.pop.hide(); });
-    this.loop = loopCard(engine, () => ({ refs: sel.ids().flatMap((id) => sel.refs(id).map((k) => ({ id, ...k }))) }), () => this.pop.hide());
+    r.del.el.addEventListener('click', () => { if (this.engine.run('Delete Keyframes', (m) => editChosen(m, this.sel, deleteKeys))) this.sel.clear(); this.onChange(); this.pop.hide(); });
+    this.loop = loopCard(engine, () => ({ refs: sel.all() }), () => this.pop.hide());
     this.pop.attachSub(this.loop.row.el, this.loop.panel, this.loop.refresh);
-    this.pop.body.append(r.cut.el, r.copy.el, r.paste.el, popSep(), r.reverse.el, this.loop.row.el, r.none.el, popSep(), r.del.el);
+    this.pop.body.append(r.cut.el, r.copy.el, r.paste.el, popSep(), ease.el, r.reverse.el, this.loop.row.el, r.none.el, popSep(), r.del.el);
   }
   private readonly loop: ReturnType<typeof loopCard>;
 
   open(x: number, y: number): void {
     this.loop.refresh();
-    this.rows.paste.setDisabled(!keyClipboard.clips.length || this.engine.selected.length !== 1);
+    this.rows.paste.setDisabled(!keyClips.size);
     this.pop.showAt(x, y);
-  }
-
-  copy(): void {
-    const first = this.sel.ids()[0];
-    const c = this.engine.selected.find((it) => it.id === first) ?? this.engine.movie?.tracks.flatMap((t) => t.content).find((it) => it.id === first);
-    if (!c) return;
-    keyClipboard.clips = selOps.copyRefs(c, this.sel.refs(first));
-  }
-
-  /** Pastes the copied keys, each on its own lane kind, at the Playhead of the one selected content. */
-  paste(): void {
-    const c = this.engine.selected.length === 1 ? this.engine.selected[0] : null;
-    if (!c || !keyClipboard.clips.length) return;
-    const at = Math.max(0, Math.min(c.duration - 1, this.engine.frame - c.start));
-    const clips = keyClipboard.clips;
-    this.engine.run('Paste Keyframes', (m) => ops.updateContent(m, c.id, (cc) => selOps.pasteClips(cc, clips, at)));
   }
 }
 

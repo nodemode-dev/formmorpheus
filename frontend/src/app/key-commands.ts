@@ -3,13 +3,16 @@
 // Registered by app.ts; each acts on the engine through ops, never the DOM.
 import type { Engine } from '../engine/engine';
 import * as keyOps from '../engine/key-ops';
-import * as selOps from '../engine/key-sel-ops';
+import { groupCtx } from '../engine/group-ctx';
+import { deleteKeys, keyZero } from '../engine/key-select-ops';
 import { evalLane, laneFrames } from '../engine/keys';
-import * as ops from '../engine/ops';
+import { updateFree } from '../engine/lock-ops';
+import { findContent } from '../engine/transform';
 import type { Content, Ease, KeyKind } from '../engine/types';
 import { newKeyState } from '../ui/action-menu';
 import type { Command } from '../ui/commands';
 import { keyChosen } from '../ui/key-state';
+import { editChosen, reverseChosen } from '../ui/timeline-extras';
 import { perform } from '../ui/perform-ui';
 import { t } from '../ui/i18n';
 import { toast } from '../ui/toast';
@@ -19,25 +22,27 @@ const NUMBERED: ReadonlyArray<readonly [Ease, string]> = [['linear', 'Linear'], 
 /** Delete the chosen keyframes; false when none is chosen (so the plain Delete falls through to deleting content). */
 export function deleteChosenKeys(engine: Engine): boolean {
   if (!keyChosen.size || engine.mode === 'compose') return false;
-  const ids = keyChosen.ids();
-  engine.run('Delete Keyframes', (m) => ids.reduce((acc, id) => { try { return ops.updateContent(acc, id, (c) => selOps.deleteRefs(c, keyChosen.refs(id))); } catch { return acc; } }, m));
-  keyChosen.clear();
+  if (engine.run('Delete Keyframes', (m) => editChosen(m, keyChosen, deleteKeys))) keyChosen.clear();
   return true;
 }
 
 export function keyCommands(engine: Engine): Command[] {
   const has = (): boolean => !!engine.movie;
-  /** The contents the key commands act on: the selected ones, else those under the Playhead. */
+  /** The contents the key commands act on: the part picked inside a group, else the selected ones, else those under the Playhead. */
   const targets = (): Content[] => {
+    const m = engine.movie, part = m && groupCtx.picked ? findContent(m, groupCtx.picked) : null;
+    if (part) return [part];
     const s = engine.selected;
     if (s.length) return s;
-    const m = engine.movie;
     return m ? m.tracks.flatMap((t) => t.content).filter((c) => engine.isOver(c)) : [];
   };
+  /** The movie frame a content's frame 0 plays at. */
+  const zero = (c: Content): number => (engine.movie ? keyZero(engine.movie, c) : c.start);
+  const over = (c: Content): boolean => { const f = engine.frame - zero(c); return f >= 0 && f < c.duration; };
   const keyed = (): boolean => targets().some((c) => c.keys.length > 0);
   const frames = (): number[] => {
     const set = new Set<number>();
-    for (const c of targets()) for (const lane of c.keys) for (const f of laneFrames(lane)) set.add(c.start + f);
+    for (const c of targets()) for (const lane of c.keys) for (const f of laneFrames(lane)) set.add(zero(c) + f);
     return [...set].sort((a, b) => a - b);
   };
   const go = (to: number | undefined, edge: string): void => {
@@ -49,10 +54,10 @@ export function keyCommands(engine: Engine): Command[] {
   /** Easing of the stretch that starts at the last key at or before the Playhead, on every lane of the targets. */
   const setEase = (ease: Ease, name: string): void => {
     newKeyState().lastEase = ease;
-    const picked = targets().filter((c) => engine.isOver(c) && c.keys.length);
+    const picked = targets().filter((c) => over(c) && c.keys.length);
     if (!picked.length) return;
-    engine.run('Set Easing', (m) => picked.reduce((acc, c) => ops.updateContent(acc, c.id, (cc) => {
-      const local = engine.frame - c.start;
+    engine.run('Set Easing', (m) => picked.reduce((acc, c) => updateFree(acc, c.id, (cc) => {
+      const local = engine.frame - zero(c);
       return cc.keys.reduce((out, lane) => {
         const prev = laneFrames(lane).filter((f) => f <= local).pop();
         return prev === undefined ? out : keyOps.setEase(out, lane.kind, prev, ease);
@@ -83,12 +88,12 @@ export function keyCommands(engine: Engine): Command[] {
     { id: 'key-next', label: 'Next Key', keys: ['Shift+K'], enabled: () => has() && keyed(), run: () => go(frames().find((f) => f > engine.frame), 'No later key') },
     { id: 'key-prev', label: 'Previous Key', keys: ['Alt+K'], enabled: () => has() && keyed(), run: () => go(frames().filter((f) => f < engine.frame).pop(), 'No earlier key') },
     {
-      id: 'key-add', label: 'Add Key at Playhead', keys: ['K'], enabled: () => has() && engine.mode !== 'compose' && targets().some((c) => engine.isOver(c)),
+      id: 'key-add', label: 'Add Key at Playhead', keys: ['K'], enabled: () => has() && engine.mode !== 'compose' && targets().some(over),
       run: () => {
         const ease = newKeyState().lastEase;
-        const picked = targets().filter((c) => engine.isOver(c));
-        engine.run('Add Keyframe', (m) => picked.reduce((acc, c) => ops.updateContent(acc, c.id, (cc) => {
-          const local = engine.frame - c.start;
+        const picked = targets().filter(over);
+        engine.run('Add Keyframe', (m) => picked.reduce((acc, c) => updateFree(acc, c.id, (cc) => {
+          const local = engine.frame - zero(c);
           if (!cc.keys.length) return keyOps.addLane(cc, 'move', local, m.addKeyAtStart, ease);
           return cc.keys.reduce((out, lane) => (lane.kind === 'bones' || laneFrames(lane).includes(local) || !Object.keys(evalLane(cc, lane, local)).length ? out : keyOps.addLane(out, lane.kind, local, false, ease)), cc);
         }), m));
@@ -101,12 +106,11 @@ export function keyCommands(engine: Engine): Command[] {
       id: 'key-reverse', label: 'Reverse Keyframes', enabled: () => has() && keyed(),
       run: () => {
         if (keyChosen.size) {
-          const ids = keyChosen.ids();
-          engine.run('Reverse Keyframes', (m) => ids.reduce((acc, id) => { try { return ops.updateContent(acc, id, (c) => selOps.reverseRefs(c, keyChosen.refs(id))); } catch { return acc; } }, m));
+          engine.run('Reverse Keyframes', (m) => reverseChosen(m, keyChosen));
           return;
         }
         const picked = targets().filter((c) => c.keys.length);
-        engine.run('Reverse Keyframes', (m) => picked.reduce((acc, c) => ops.updateContent(acc, c.id, (cc) => keyOps.reverseKeys(cc, undefined, true)), m));
+        engine.run('Reverse Keyframes', (m) => picked.reduce((acc, c) => updateFree(acc, c.id, (cc) => keyOps.reverseKeys(cc, undefined, true)), m));
       },
     },
     {
@@ -116,7 +120,7 @@ export function keyCommands(engine: Engine): Command[] {
         const open = picked.some((c) => c.keys.some((l) => !l.expanded));
         const kinds = (c: Content): KeyKind[] => c.keys.map((l) => l.kind);
         // view state only: not an undo step
-        engine.view((m) => picked.reduce((acc, c) => ops.updateContent(acc, c.id, (cc) => kinds(cc).reduce((out, k) => keyOps.setExpanded(out, k, open), cc)), m));
+        engine.view((m) => picked.reduce((acc, c) => updateFree(acc, c.id, (cc) => kinds(cc).reduce((out, k) => keyOps.setExpanded(out, k, open), cc)), m));
       },
     },
     {

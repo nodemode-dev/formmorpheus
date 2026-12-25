@@ -194,7 +194,11 @@ export class Engine extends Emitter<EngineEvents> {
   view(fn: (m: Movie) => Movie): boolean {
     const before = this.movie;
     if (!before) return false;
-    const next = fn(before);
+    let next: Movie;
+    try { next = fn(before); } catch (e) {
+      if (e instanceof ops.OpError) { this.notice(e.message, 'error'); return false; }
+      throw e;
+    }
     if (next === before) return false;
     this.apply(next);
     return true;

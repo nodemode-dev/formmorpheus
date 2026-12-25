@@ -21,6 +21,10 @@ const MORPH: Record<string, string> = {
   cut: S('<circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/><path d="M8.3 15.7L18 4M15.7 15.7L6 4"/>'),
   copy: S('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>'),
   paste: S('<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3.5h6V5"/><path d="M9 11h6M9 15h4"/>'),
+  // the same three for keys: a key's diamond in each
+  cutKey: S('<circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/><path d="M8.3 15.7L18 4M15.7 15.7L6 4"/><path d="M12 16.4l2.4 2.6-2.4 2.6-2.4-2.6z" fill="currentColor" stroke="none"/>'),
+  copyKey: S('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/><path d="M14 10.6l3.4 3.4-3.4 3.4-3.4-3.4z" fill="currentColor" stroke="none"/>'),
+  pasteKey: S('<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3.5h6V5"/><path d="M12 9.4l3.6 3.6-3.6 3.6-3.6-3.6z" fill="currentColor" stroke="none"/>'),
   rename: S('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
   highlight: S('<circle cx="12" cy="12" r="8.5"/><path d="M6 18L18 6"/>'),
   split: S('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M12 5v14"/>'),

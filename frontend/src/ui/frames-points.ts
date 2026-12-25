@@ -6,6 +6,7 @@ import type { VNode, WidthPoint } from '@formai/vector/engine/types';
 import { drawingItems, editDrawing, updateItem, vecStarts } from '../engine/vector-doc';
 import { loopStart, type KeyLoop } from '@formai/vector/motion/keys';
 import { geomOf, isAnimated, isKeyable, remapKeys, removeKey, sameShape, setKey, setKeyEase, setKeyLoop, sortedKeys, type Geom, type KeyedNode, type PathEase, type Samples } from '../engine/vector-keys';
+import { homeOf, type KeyHome } from '../engine/key-clip-ops';
 import { keyZero } from '../engine/key-select-ops';
 import { findContent } from '../engine/transform';
 
@@ -50,6 +51,12 @@ function pathOf(m: Movie, ref: PointKeyRef): KeyedNode | null {
   const f = c?.vec?.frames[ref.drawing];
   const n = f ? drawingItems(f).find((p) => p.id === ref.path) : undefined;
   return isKeyable(n) ? n : null;
+}
+
+/** The picked point keys that are still there; the same list when all are. */
+export function livePoints(m: Movie, refs: PointKeyRef[]): PointKeyRef[] {
+  const live = refs.filter((r) => { const p = pathOf(m, r); return !!p && sortedKeys(p).some((k) => k.frame === r.frame); });
+  return live.length === refs.length ? refs : live;
 }
 
 /** The movie frame drawing frame 0 of a point key's drawing plays at. */
@@ -169,6 +176,30 @@ export function pastePointKeys(m: Movie, ref: PointKeyRef, clips: readonly Point
   const fitted = clips.map((c) => fitClip(c.d, p));
   if (fitted.some((d) => !d)) return null;
   return editPath(m, ref, (q) => clips.reduce((acc, c, i) => setKey(acc, Math.max(0, ref.frame + c.at), fitted[i] as Geom, c.ease, c.w), q));
+}
+
+/** The copied keys of one path or stroke: its block, its place among the shapes of its drawing, and the movie frame of the first key. */
+export interface PathPart { home: KeyHome; drawing: number; path: string; nth: number; at: number; clips: PointClip[] }
+
+const shapesOf = (m: Movie, block: string, drawing: number): VNode[] => {
+  const f = findContent(m, block)?.vec?.frames[drawing];
+  return f ? drawingItems(f).filter(isKeyable) : [];
+};
+
+/** The picked keys of every path among `refs`, path by path. */
+export function copyPathParts(m: Movie, refs: readonly PointKeyRef[]): PathPart[] {
+  return [...byPath(refs).values()].flatMap((list) => {
+    const { block, drawing, path } = list[0], home = homeOf(m, block), clips = copyPointKeys(m, list), p = pathOf(m, list[0]);
+    const first = p ? sortedKeys(p).find((k) => list.some((r) => r.frame === k.frame)) : undefined;
+    const at = first ? pointMovieFrame(m, { ...list[0], frame: first.frame }) : null;
+    return home && clips.length && at !== null ? [{ home, drawing, path, nth: shapesOf(m, block, drawing).findIndex((n) => n.id === path), at, clips }] : [];
+  });
+}
+
+/** The path of block `id` a copied path's keys belong on: that very path, else the shape at its place in the same drawing. */
+export function pathFor(m: Movie, part: PathPart, id: string): PointKeyRef | null {
+  const list = shapesOf(m, id, part.drawing), n = list.find((x) => x.id === part.path) ?? list[part.nth];
+  return n ? { block: id, drawing: part.drawing, path: n.id, frame: 0 } : null;
 }
 
 /** The easing of the picked point key, or null. */

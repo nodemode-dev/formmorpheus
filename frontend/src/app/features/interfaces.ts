@@ -13,15 +13,14 @@ import { tf } from '../../ui/i18n-fill';
 import { holdTo, insertFrames, pullBack, removeFrames, removeKeyAt } from '../../engine/frame-ops';
 import { innerBase, updateAny, withinOwner } from '../../engine/group-inner-ops';
 import { lastKeys } from '../../engine/key-loops';
-import { deleteKeys, easeKeys, keyEase } from '../../engine/key-select-ops';
+import { deleteKeys, easeKeys, keyEase, type KeyRef } from '../../engine/key-select-ops';
 import { LOOP_ITEMS, setLoopSource } from '../key-loop-commands';
-import { copyRefs, pasteClips, reverseRefs } from '../../engine/key-sel-ops';
-import type { KeyClip } from '../../engine/key-ops';
+import { reverseRefs } from '../../engine/key-sel-ops';
 import { layerPick } from '../../ui/layer-pick';
 import { findContent } from '../../engine/transform';
 import { pathTo } from '../../engine/split-around';
 import type { PathEase } from '../../engine/vector-keys';
-import { copyPointKeys, deletePointKeys, easePointKeys, pastePointKeys, pointEase, pointMovieFrame, type PointClip } from '../../ui/frames-points';
+import { deletePointKeys, easePointKeys, pointEase } from '../../ui/frames-points';
 import { applyLibAction, deleteLibItem, DRAWING_KINDS, dropLibItem, placeDrawing, renameLibItem, saveAction, saveClip, saveDrawing } from '../../engine/library-ops';
 import { duplicateTrack } from '../../engine/track-ops';
 import { flipIndexAt, flipStartOf } from '../../engine/model';
@@ -32,6 +31,7 @@ import { FramesDock, type DockSymbols } from '../../ui/frames-dock';
 import { AddNewMenu } from '../../ui/add-new';
 import { LayersTree } from '../../ui/layers-tree';
 import { installFolders } from './folders';
+import { installKeyClip } from './key-clip';
 import { installSchematic } from './schematic';
 import { TimelineTabs } from '../../ui/timeline-tabs';
 import { vecIndexAt, vecStarts } from '../../engine/vector-doc';
@@ -47,7 +47,7 @@ import type { ShapeTool } from '../../ui/shape-stage';
 import type { ShapeOp } from '../../ui/vec-studio/studio';
 import { PopupMenu, type MenuItem } from '../../ui/menu';
 import { effectMenu } from './effect-add';
-import { keyChosen } from '../../ui/key-state';
+import { blockMenu, keyChosen } from '../../ui/key-state';
 import { promptName } from '../../ui/dialogs';
 import { toast } from '../../ui/toast';
 import { el, q, setClass, setHidden, setText, setTitle } from '../../ui/dom';
@@ -176,13 +176,14 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   // a key picked in Channels or the Sequencer changes what Properties shows; the pick moves no engine state, so the
   // panel looks again after each press is let go (one patch per frame at most)
   window.addEventListener('pointerup', () => dock.schedule(), true);
-  tabs.onChange = (tab, from) => {
+  tabs.onChange = (tab) => {
     showTab();
     if (tab === 'graph' && !graphShown()) {
       commands.run('graph-editor');
       if (!graphShown()) toast(t('Pick a block with keys to see its curves in the Graph.'), 'info', { ms: 2400 });
     }
-    if (from === 'graph' && tab !== 'graph' && graphShown()) commands.run('graph-editor');
+    // also when a lane's own Graph button opened it over the Sequencer
+    if (tab !== 'graph' && graphShown()) commands.run('graph-editor');
   };
 
   // frame-by-frame: while a drawing is open its drawings are worked here, one interval apart
@@ -505,12 +506,6 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   };
   const folders = installFolders(kit, layers, layerOf);
 
-  /** The block whose curves the Graph shows, while the Playhead is over it. */
-  const graphBlock = (): Content | null => {
-    const id = kit.graph.shownId, c = id && engine.movie ? findContent(engine.movie, id) : null;
-    return c && engine.isOver(c) ? c : null;
-  };
-
   /** The easing the picked keys share, or null when they differ or none is picked. */
   const pickedEase = (): Ease | null => {
     const m = engine.movie;
@@ -528,13 +523,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
 
   /** The channel a channel command works on: the right-clicked one. */
   let menuChannel: KeyKind | null = null;
-  /** The layer whose channel was right-clicked, and the keys last copied in the Timeline. */
+  /** The layer whose channel was right-clicked. */
   let menuChannelTrack: string | null = null;
-  let keyClip: KeyClip[] | null = null;
-  /** Point keys last copied from the Points rows; while set, Paste Keys puts them on the picked point key's path. */
-  let pointClip: PointClip[] | null = null;
-  /** The blocks on the clipboard when keys were last copied in the Graph: while they are the same, those keys were copied later. */
-  let graphCopy: unknown = null;
   const allTracks = (m: Movie): Track[] => {
     const out: Track[] = [];
     const walk = (list: Track[]): void => { for (const tr of list) { out.push(tr); for (const c of tr.content) if (c.kind === 'group') walk(c.tracks); } };
@@ -850,55 +840,6 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => { const id = layerOf(); if (id && !grid.pickChannel(id, null)) toast(t('This layer has no keys in the Timeline.'), 'info', { ms: 2000 }); },
     },
     {
-      id: 'frames-copy-keys', label: 'Copy Keys', enabled: () => (kit.graph.isShown ? !!kit.graph.picked : grid.pickedKeys.length > 0 || grid.pickedPoints.length > 0), group: 'Animate',
-      description: 'Keeps the picked keys of one block (the first one picked) to paste at the Playhead on any block; with only point keys picked, those of the first picked path.',
-      run: () => {
-        const m = engine.movie;
-        const g = kit.graph.picked, clip = g && kit.graph.copyPicked();
-        if (g && clip) {
-          keyClip = [clip];
-          pointClip = null;
-          graphCopy = engine.clipStamp;
-          toast(tf('Copied {n} keys.', { n: g.keys.length }), 'info', { ms: 1600 });
-          return;
-        }
-        const keys = grid.pickedKeys;
-        if (m && !keys.length) {
-          const got = copyPointKeys(m, grid.pickedPoints);
-          if (!got.length) return;
-          pointClip = got;
-          toast(tf('Copied {n} keys.', { n: got.length }), 'info', { ms: 1600 });
-          return;
-        }
-        const c = m && keys.length ? findContent(m, keys[0].id) : null;
-        if (!c) return;
-        const clips = copyRefs(c, keys.filter((k) => k.id === c.id).map((k) => ({ kind: k.kind, frame: k.frame })));
-        if (!clips.length) return;
-        keyClip = clips;
-        pointClip = null;
-        toast(tf('Copied {n} keys.', { n: keys.filter((k) => k.id === c.id).length }), 'info', { ms: 1600 });
-      },
-    },
-    {
-      id: 'frames-paste-keys', label: 'Paste Keys', enabled: () => (kit.graph.isShown ? !pointClip && !!keyClip && !!graphBlock() : (!!pointClip && !!grid.pickedPoint) || (!pointClip && !!keyClip && !!target())), mutates: true, group: 'Animate',
-      description: 'Puts the copied keys on the picked block, the first of them at the Playhead; copied point keys go on the path of the picked point key.',
-      run: () => {
-        const pc = pointClip, pk = kit.graph.isShown ? null : grid.pickedPoint, mm = engine.movie;
-        if (pc && pk && mm) {
-          const zero = pointMovieFrame(mm, { ...pk, frame: 0 });
-          const ref = { ...pk, frame: Math.max(0, engine.frame - (zero ?? 0)) };
-          const next = pastePointKeys(mm, ref, pc);
-          if (!next) { toast(t('Copied path keys fit only a path with as many points; copied brush stroke keys fit any brush stroke.'), 'info', { ms: 2400 }); return; }
-          engine.run('Paste Keys', () => next);
-          return;
-        }
-        const c = kit.graph.isShown ? graphBlock() : target(), clips = keyClip, m = engine.movie;
-        if (!c || !clips || !m) return;
-        const at = engine.frame - innerBase(m.tracks, c.id) - c.start;
-        if (engine.run('Paste Keys', (mv) => updateAny(mv, c.id, (x) => pasteClips(x, clips, at))) && engine.mode === 'compose') engine.setMode('keyframe');
-      },
-    },
-    {
       id: 'frames-reverse-keys', label: 'Reverse Keys', enabled: () => grid.pickedKeys.length > 1, mutates: true, group: 'Animate',
       description: 'Plays the picked keys backward: each block\'s picked keys of a channel swap places inside their own span.',
       run: () => {
@@ -1016,33 +957,34 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     if (kit.graph.picked) return { refs: kit.graph.pickedRefs };
     const m = engine.movie, tr = m && menuChannel && menuChannelTrack ? trackById(m, menuChannelTrack) : null;
     if (tr && !grid.pickedKeys.some((k) => k.kind === menuChannel && tr.content.some((c) => c.id === k.id))) {
-      const keyed = tr.content.filter((c) => c.keys.some((l) => l.kind === menuChannel)), here = keyed.filter((c) => engine.frame >= c.start && engine.frame < c.start + c.duration);
+      const keyed = tr.content.filter((c) => c.keys.some((l) => l.kind === menuChannel)), here = keyed.filter((c) => localOf(c) >= 0 && localOf(c) < c.duration);
       return { refs: (here.length ? here : keyed).flatMap(lastKeys).filter((r) => r.kind === menuChannel) };
     }
     return grid.pickedKeys.length || grid.pickedPoints.length ? { refs: grid.pickedKeys, points: grid.pickedPoints } : null;
   });
   const TIMELINE_MENU: MenuItem = { label: 'Timeline', items: ['frames-layer-pin', 'frames-only-layer', 'frames-layer-channels', '-', 'frames-all-layers'] };
-  const LAYER_ITEMS: MenuItem[] = ['frames-select-layer-keys', 'frames-paste-keys', '-', 'frames-rename-layer', 'frames-duplicate-layer', 'frames-layer-clip', COLOR_MENU, TIMELINE_MENU, folders.layerItems, '-', 'frames-new-layer', 'frames-delete-layer'];
+  // keys have rows of their own beside the Cut, Copy and Paste of blocks
+  const KEY_ITEMS: MenuItem[] = ['frames-copy-keys', 'frames-paste-keys'];
+  const LAYER_ITEMS: MenuItem[] = ['frames-select-layer-keys', ...KEY_ITEMS, '-', 'frames-rename-layer', 'frames-duplicate-layer', 'frames-layer-clip', COLOR_MENU, TIMELINE_MENU, folders.layerItems, '-', 'frames-new-layer', 'frames-delete-layer'];
   layerMenu.setItems(LAYER_ITEMS);
-  layerMenu.onClose = () => { setTimeout(() => { menuLayer = null; }, 0); };
+  layerMenu.onClose = () => { setTimeout(() => { menuLayer = null; blockMenu.open = false; }, 0); };
+  /** The channel whose menu is open, while none of its keys is picked: Copy Keys then means all of them. */
+  const channelKeys = (): KeyRef[] | null => {
+    const m = engine.movie, kind = menuChannel, tr = m && kind && menuChannelTrack ? trackById(m, menuChannelTrack) : null;
+    if (!tr || !kind || grid.pickedKeys.some((k) => k.kind === kind && tr.content.some((c) => c.id === k.id))) return null;
+    return tr.content.flatMap((c) => c.keys.filter((l) => l.kind === kind).flatMap((l) => laneFrames(l).map((frame) => ({ id: c.id, kind, frame }))));
+  };
+  const channels = (): boolean => (main.classList.contains('is-frames') && !main.classList.contains('is-seq')) || main.classList.contains('is-chan');
+  installKeyClip(kit, { grid, channels, target, channelKeys, layer: () => menuLayer });
   const keyMenu = new PopupMenu(commands, null, true);
-  keyMenu.setItems([EASE_MENU, LOOP_MENU, '-', 'frames-copy-keys', 'frames-paste-keys', 'frames-reverse-keys', '-', 'lib-save-action', '-', 'frames-delete-key']);
+  keyMenu.setItems([EASE_MENU, LOOP_MENU, '-', 'frames-cut-keys', ...KEY_ITEMS, 'frames-reverse-keys', '-', 'lib-save-action', '-', 'frames-delete-key']);
   const graphMenu = new PopupMenu(commands, null, true);
-  graphMenu.setItems([EASE_MENU, LOOP_MENU, '-', 'frames-copy-keys', 'frames-paste-keys', '-', 'frames-delete-key']);
+  graphMenu.setItems([EASE_MENU, LOOP_MENU, '-', 'frames-cut-keys', ...KEY_ITEMS, '-', 'frames-delete-key']);
   kit.graph.onMenu = (x, y) => graphMenu.openAt(x, y);
-  // keys picked in the Graph, while the last press was in the Timeline panel, as Channels has it; the block's own commands when none is
-  kit.editTarget((act, at) => {
-    if (!kit.graph.isShown || !at?.closest('.fm-tl-host')) return undefined;
-    const picked = !!kit.graph.picked;
-    if (act === 'paste') return picked || (!!keyClip && graphCopy === engine.clipStamp) ? 'frames-paste-keys' : undefined;
-    if (!picked) return undefined;
-    if (act === 'cut') return { can: () => true, run: () => { commands.run('frames-copy-keys'); commands.run('frames-delete-key'); } };
-    return act === 'copy' ? 'frames-copy-keys' : act === 'delete' ? 'frames-delete-key' : null;
-  });
   const chanMenu = new PopupMenu(commands, null, true);
-  chanMenu.setItems(['frames-select-channel-keys', EASE_MENU, LOOP_MENU, 'frames-copy-keys', 'frames-paste-keys', '-', 'lib-save-action', '-', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
+  chanMenu.setItems(['frames-select-channel-keys', EASE_MENU, LOOP_MENU, ...KEY_ITEMS, '-', 'lib-save-action', '-', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
   const pointMenu = new PopupMenu(commands, null, true);
-  pointMenu.setItems([{ label: 'Easing', items: POINT_EASES.map(([e]) => `frames-point-${e}`) }, { label: 'Loop', items: LOOP_ITEMS }, '-', 'frames-copy-keys', 'frames-paste-keys', '-', 'frames-point-delete']);
+  pointMenu.setItems([{ label: 'Easing', items: POINT_EASES.map(([e]) => `frames-point-${e}`) }, { label: 'Loop', items: LOOP_ITEMS }, '-', 'frames-cut-keys', ...KEY_ITEMS, '-', 'frames-point-delete']);
   chanMenu.onClose = () => { setTimeout(() => { menuChannel = null; }, 0); };
   const libMenu = new PopupMenu(commands, null, true);
   libMenu.setItems(['lib-use', 'lib-rename', '-', 'lib-delete']);
@@ -1068,8 +1010,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   };
   /** The picked block's own items. A part inside a group has the part's items; Cut, Copy, Paste and Duplicate stay inside its group (engine.editIds). */
   const blockItems = (): MenuItem[] => {
-    if (groupCtx.picked) return [...(editItem() ?? []), 'cut', 'copy', 'paste', 'duplicate', 'part-delete', '-', 'split', 'part-hide', 'part-move-out', effectMenu()];
-    const clip: MenuItem[] = ['cut', 'copy', 'paste', 'duplicate', 'delete'];
+    if (groupCtx.picked) return [...(editItem() ?? []), 'cut', 'copy', 'paste', 'duplicate', 'part-delete', '-', ...KEY_ITEMS, '-', 'split', 'part-hide', 'part-move-out', effectMenu()];
+    const clip: MenuItem[] = ['cut', 'copy', 'paste', 'duplicate', 'delete', '-', ...KEY_ITEMS];
     // with several blocks picked, only what works on all of them
     if (engine.selected.length > 1) return clip;
     const head = editItem() ?? (engine.selected[0]?.kind === 'group' ? ['frames-show-inside', '-'] : []);
@@ -1084,16 +1026,17 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       // the block first, its layer in a submenu at the bottom; an empty part of a layer has Paste and the layer's items
       const items: MenuItem[] = inner ? (engine.selected.length ? [...blockItems(), '-', 'group', 'ungroup', '-'] : [])
         : ownsPick(id) ? [...blockItems(), ...moreItems(), '-', layerSub] :['paste', '-', ...LAYER_ITEMS];
-      layerMenu.setItems(inner ? [...items, 'frames-key', 'frames-unkey'] : items);
+      blockMenu.open = true;
+      layerMenu.setItems(inner ? [...items, 'frames-key', 'frames-unkey', 'frames-select-layer-keys'] : items);
       // keys still chosen in the Sequencer, out of sight here, would be reversed in the block's place
       keyChosen.clear();
-      menuLayer = inner ? null : id;
+      menuLayer = id;
       layerMenu.openAt(x, y);
     },
     keyMenu: (_k, x, y) => keyMenu.openAt(x, y),
     channelMenu: (kind, x, y, trackId) => {
       menuChannel = kind; menuChannelTrack = trackId ?? null;
-      chanMenu.setItems([effectMenu(), '-', 'frames-select-channel-keys', EASE_MENU, LOOP_MENU, 'frames-copy-keys', 'frames-paste-keys', '-', 'lib-save-action', '-', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
+      chanMenu.setItems([effectMenu(), '-', 'frames-select-channel-keys', EASE_MENU, LOOP_MENU, ...KEY_ITEMS, '-', 'lib-save-action', '-', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
       chanMenu.openAt(x, y);
     },
     pointMenu: (_k, x, y) => pointMenu.openAt(x, y),
@@ -1125,8 +1068,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     useItem: (id) => useItem(id),
     // the key picked in the key view on show: Channels (the frame grid) or the Sequencer
     pickedKey: () => {
-      const chan = (main.classList.contains('is-frames') && !main.classList.contains('is-seq')) || main.classList.contains('is-chan');
-      if (chan) { const k = grid.pickedKey; return k ? { id: k.id, kind: k.kind } : null; }
+      if (channels()) { const k = grid.pickedKey; return k ? { id: k.id, kind: k.kind } : null; }
       const id = keyChosen.ids()[0], r = id ? keyChosen.refs(id)[0] : undefined;
       return id && r ? { id, kind: r.kind } : null;
     },
@@ -1146,14 +1088,13 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       const part = groupCtx.picked, one = pickedOne();
       const picked = part ? [part] : engine.selection.content;
       const own = !!one && on.some((c) => picked.includes(c.id) && f >= c.start && f < c.start + c.duration);
-      // Paste is the layer's own item above
-      const items = own ? blockItems().filter((x) => x !== 'paste') : [];
+      // Paste and the rows for keys are the layer's own items above
+      const items = own ? blockItems().filter((x, i, all) => x !== 'paste' && !KEY_ITEMS.includes(x) && !(x === '-' && KEY_ITEMS.includes(all[i + 1]))) : [];
       const sub: MenuItem[] = own ? [{ label: picked.length > 1 ? tn(picked.length, 'Content: {n} block', 'Content: {n} blocks') : tf('Content: {name}', { name: one.name }), items: part ? [...items, '-', 'frames-key', 'frames-unkey'] : items }] : [];
       // Group and Ungroup make and undo the Timeline's groups of the picked blocks; a folder is the panel's own sorting
       const tail: MenuItem[] = ['-', 'group', 'ungroup', ...sub];
-      layerMenu.setItems(['frames-paste-layer', '-', ...(inner ? ['frames-select-layer-keys', '-', 'frames-rename-layer', COLOR_MENU, TIMELINE_MENU, '-', 'frames-new-layer', 'frames-delete-layer'] : LAYER_ITEMS), ...tail]);
-      // keys still chosen in the Sequencer would be deleted in the block's place
-      keyChosen.clear();
+      blockMenu.open = true;
+      layerMenu.setItems(['frames-paste-layer', '-', ...(inner ? ['frames-select-layer-keys', ...KEY_ITEMS, '-', 'frames-rename-layer', COLOR_MENU, TIMELINE_MENU, '-', 'frames-new-layer', 'frames-delete-layer'] : LAYER_ITEMS), ...tail]);
       menuLayer = id;
       layerMenu.openAt(x, y);
     },

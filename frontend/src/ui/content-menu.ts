@@ -6,6 +6,7 @@ import * as ops from '../engine/ops';
 import { BLEND_MODES, HIGHLIGHTS, type BlendMode, type Highlight, type MaskMode, type Movie } from '../engine/types';
 import { el, q, setClass, setHidden, setText } from './dom';
 import { icon } from './icons';
+import { KeyClipRows } from './key-clip-rows';
 import { Popover, popField, popRow, popSep, type PopRow } from './popover';
 import { TrackMenu } from './track-menu';
 import { BoilMake } from './boil-make';
@@ -28,6 +29,7 @@ export class ContentMenu {
   private readonly pop: Popover;
   private ids: string[] = [];
   private readonly tiles: Record<'cut' | 'copy' | 'duplicate' | 'paste', HTMLButtonElement>;
+  private readonly keyRows = new KeyClipRows(() => this.pop.hide());
   private readonly range: HTMLInputElement;
   private readonly pct: HTMLElement;
   private readonly volume: HTMLElement;
@@ -290,7 +292,7 @@ export class ContentMenu {
     const sTime = this.section('fillDuration', 'Time', [speedRow, freezeRow, transitionRow]);
     const sConvert = this.section('flipbook', 'Convert', [this.toFlip.el, this.toBoil.el, this.toTracks.el, this.splitLayers.el, this.separate.el]);
     const sMore = this.section('layers', 'More', [this.lip.el, this.soundRow.el, this.shapeRow.el, this.formvis.el, keyToolsRow]);
-    body.append(tileRow, popSep(), this.applyAct.el, opacity, this.volume, this.name.el, this.highlight.el, this.blend.el, this.mask.el, popSep(),
+    body.append(tileRow, ...this.keyRows.els, popSep(), this.applyAct.el, opacity, this.volume, this.name.el, this.highlight.el, this.blend.el, this.mask.el, popSep(),
       sTransform, this.arrange.row.el, sTime, sConvert, sMore, popSep(),
       this.split.el, this.after.el, this.reverse.el, this.fill.el, this.flipOrder.el, this.group.el, this.ungroup.el, this.makeChar.el, this.saveChar.el, this.mouthChar.el, this.buildChar.el, this.srcUpdate.el, this.srcUnlink.el, this.srcRelink.el);
     // Track options and Delete stay in view under the list, however long it is
@@ -414,6 +416,7 @@ export class ContentMenu {
     this.ids = sel.map((c) => c.id);
     for (const k of ['cut', 'copy', 'duplicate'] as const) setClass(this.tiles[k], 'is-disabled', none);
     setClass(this.tiles.paste, 'is-disabled', !this.engine.hasClipboard);
+    this.keyRows.patch(sel);
     const pct = first ? Math.round(first.opacity * 100) : 100;
     this.range.value = String(pct);
     this.range.disabled = none;

@@ -9,6 +9,7 @@ import { confirmAction } from './dialogs';
 import { el, q, setClass, setText } from './dom';
 import { groupPicked, ungroupPicked } from './group-picked';
 import { icon } from './icons';
+import { KeyClipRows } from './key-clip-rows';
 import { Popover, popRow, popSep } from './popover';
 import { loadPrefs } from './prefs';
 import { toast } from './toast';
@@ -23,6 +24,7 @@ export class InnerMenu {
   private readonly make = popRow('group', 'Group');
   private readonly undo = popRow('ungroup', 'Ungroup');
   private readonly del = popRow('trash', 'Delete content', { danger: true });
+  private readonly keys = new KeyClipRows(() => this.pop.hide());
   private item: Content | null = null;
   private group: Content | null = null;
 
@@ -45,7 +47,8 @@ export class InnerMenu {
     this.out.el.addEventListener('click', () => {
       const c = this.item, g = this.group;
       if (!c || !g) return;
-      const m = this.engine.movie, at = m ? locate(m, g.id) : null;
+      // it lands above the track of the outermost group, also from a group inside another one
+      const m = this.engine.movie, at = m ? locate(m, groupInner.outerGroup(m.tracks, c.id)?.id ?? g.id) : null;
       this.pop.hide();
       if (!m || !at) return;
       const frame = Math.max(0, c.start + this.engine.frame - localFrame(m, c.id, this.engine.frame));
@@ -77,12 +80,13 @@ export class InnerMenu {
     tile('copy', 'Copy', (id) => this.engine.copy(false, [id]));
     tile('duplicate', 'Duplicate', (id) => { this.engine.duplicatePicked([id]); });
     this.pasteT = tile('paste', 'Paste', () => this.engine.paste());
-    this.pop.body.append(tiles, popSep(), this.hide.el,this.split.el, this.out.el, popSep(), this.make.el, this.undo.el, popSep(), this.del.el);
+    this.pop.body.append(tiles, ...this.keys.els, popSep(), this.hide.el,this.split.el, this.out.el, popSep(), this.make.el, this.undo.el, popSep(), this.del.el);
   }
 
   open(x: number, y: number, item: Content, group: Content): void {
     this.item = item;
     this.group = group;
+    this.keys.patch([item]);
     this.hide.setLabel(item.hidden ? 'Show' : 'Hide');
     setClass(this.undo.el, 'is-gone', item.kind !== 'group');
     setClass(this.cutT, 'is-disabled', this.engine.editLocked);

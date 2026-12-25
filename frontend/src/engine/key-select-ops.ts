@@ -6,18 +6,25 @@ import { bakeLoops, clearLoops, loopOf, setLoop, type KeyLoop, type LoopRef } fr
 import { deleteKey, moveKey, setEase } from './key-ops';
 import { laneFrames } from './keys';
 import { updateAny } from './group-inner-ops';
+import { lockedAt, updateFree } from './lock-ops';
 import { localFrame } from './span';
 import { findContent } from './transform';
 
 export interface KeyRef { id: string; kind: KeyKind; frame: number }
 
-const byBlock = (refs: KeyRef[]): Map<string, KeyRef[]> => {
+export const byBlock = (refs: readonly KeyRef[]): Map<string, KeyRef[]> => {
   const out = new Map<string, KeyRef[]>();
   for (const r of refs) out.set(r.id, [...(out.get(r.id) ?? []), r]);
   return out;
 };
 
-/** The ease of a key: the one its first channel holds at that frame (a key's channels share it unless set apart). */
+/** The picked keys that are still there, after an Undo or an edit made elsewhere; the same list when all are. */
+export function liveKeys(movie: Movie, refs: KeyRef[]): KeyRef[] {
+  const live = refs.filter((r) => { const lane = findContent(movie, r.id)?.keys.find((l) => l.kind === r.kind); return !!lane && laneFrames(lane).includes(r.frame); });
+  return live.length === refs.length ? refs : live;
+}
+
+/** The ease of a key:the one its first channel holds at that frame (a key's channels share it unless set apart). */
 export function keyEase(c: Content, kind: KeyKind, frame: number): Ease | null {
   const lane = c.keys.find((l) => l.kind === kind);
   if (!lane) return null;
@@ -33,7 +40,7 @@ export function moveKeysBy(movie: Movie, refs: KeyRef[], delta: number): { movie
   if (!delta || !refs.length) return { movie, refs };
   for (const [id, list] of byBlock(refs)) {
     const c = findContent(movie, id);
-    if (!c) return null;
+    if (!c || lockedAt(movie, id)) return null;
     for (const r of list) {
       const to = r.frame + delta;
       if (to < 0 || to >= c.duration) return null;
@@ -77,7 +84,7 @@ export function stretchKeys(movie: Movie, refs: KeyRef[], anchor: number, ratio:
   const moved = new Map<string, Map<KeyKind, Map<number, number>>>();
   for (const [id, list] of byBlock(refs)) {
     const c = findContent(movie, id);
-    if (!c) return null;
+    if (!c || lockedAt(movie, id)) return null;
     const z = keyZero(movie, c);
     const lanes = new Map<KeyKind, Map<number, number>>();
     for (const r of list) {
@@ -114,7 +121,7 @@ export function stretchKeys(movie: Movie, refs: KeyRef[], anchor: number, ratio:
 
 export function easeKeys(movie: Movie, refs: KeyRef[], ease: Ease): Movie {
   let out = movie;
-  for (const [id, list] of byBlock(refs)) out = updateAny(out, id, (c) => list.reduce((cc, r) => setEase(cc, r.kind, r.frame, ease), c));
+  for (const [id, list] of byBlock(refs)) out = updateFree(out, id, (c) => list.reduce((cc, r) => setEase(cc, r.kind, r.frame, ease), c));
   return out;
 }
 
@@ -141,6 +148,6 @@ export function writeLoops(movie: Movie, targets: readonly LoopRef[]): Movie {
 
 export function deleteKeys(movie: Movie, refs: KeyRef[]): Movie {
   let out = movie;
-  for (const [id, list] of byBlock(refs)) out = updateAny(out, id, (c) => list.reduce((cc, r) => deleteKey(cc, r.kind, r.frame), c));
+  for (const [id, list] of byBlock(refs)) out = updateFree(out, id, (c) => list.reduce((cc, r) => deleteKey(cc, r.kind, r.frame), c));
   return out;
 }
