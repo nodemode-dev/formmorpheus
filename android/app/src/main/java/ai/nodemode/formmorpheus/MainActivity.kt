@@ -51,6 +51,7 @@ class MainActivity : AppCompatActivity() {
     private var origin: String? = null
     private var shown = false
     private var loaded = false
+    private var gaveUp = false
     private val incoming = mutableListOf<File>()
     private val io = Executors.newSingleThreadExecutor()
     private var choosing: ValueCallback<Array<Uri>>? = null
@@ -152,6 +153,11 @@ class MainActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         reform()
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        if (gaveUp) recreate()
     }
 
     override fun onStart() {
@@ -298,7 +304,8 @@ class MainActivity : AppCompatActivity() {
                 web = null
                 loaded = false
                 shown = false
-                if ((application as FormmorpheusApp).pageEnded()) say(getString(R.string.page_ends)) else recreate()
+                gaveUp = (application as FormmorpheusApp).pageEnded()
+                if (gaveUp) say(getString(R.string.page_ends)) else recreate()
                 return true
             }
         }
