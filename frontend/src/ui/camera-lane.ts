@@ -9,6 +9,7 @@ import { cameraLane } from '../engine/transform';
 import { EASES, type Content, type Movie } from '../engine/types';
 import { cameraMode } from './camera-view';
 import { drawLanes, keyReach, LANE_H, type LaneGeom } from './key-lanes';
+import { loopCard } from './key-loop';
 import type { TimelineView } from './timeline';
 import { redrawOnLanguage, word } from './canvas-words';
 import { el, setClass } from './dom';
@@ -32,6 +33,7 @@ export class CameraLane {
   private readonly body: HTMLElement;
   private readonly menu: Popover;
   private readonly easeRows = new Map<string, ReturnType<typeof popRow>>();
+  private readonly loop: ReturnType<typeof loopCard>;
   private menuAt = 0;
   private width = 0;
   private dpr = 1;
@@ -52,7 +54,9 @@ export class CameraLane {
     }
     const del = popRow(null, 'Delete key', { danger: true });
     del.el.addEventListener('click', () => { this.engine.run('Delete Camera Keyframe', (m) => deleteCameraKey(m, this.menuAt)); this.menu.hide(); });
-    this.menu.body.append(popSep(), del.el);
+    this.loop = loopCard(engine, () => ({ refs: [{ id: '', kind: 'camera', frame: this.menuAt }] }), () => this.menu.hide());
+    this.menu.attachSub(this.loop.row.el, this.loop.panel, this.loop.refresh);
+    this.menu.body.append(popSep(), this.loop.row.el, del.el);
     new ResizeObserver(() => this.schedule()).observe(this.canvas);
     timeline.onDrawn = () => this.schedule();
     for (const ev of ['movie', 'time', 'projects'] as const) engine.on(ev, () => this.schedule());
@@ -193,6 +197,7 @@ export class CameraLane {
     const key = this.keyAt(m, this.xOf(e), keyReach(e, HIT));
     if (key === null) return;
     this.menuAt = key;
+    this.loop.refresh();
     this.engine.seek(key);
     this.menu.showAt(e.clientX, e.clientY);
   }

@@ -2,6 +2,7 @@
 // `frames` instead of rows) so no code path meets undefined. Runs on a freshly parsed movie, in memory only: the
 // file on disk stays as it was until the person saves. Pure, no DOM.
 import { ACTION_MAX_FRAMES, FORMAT_VERSION, HIGHLIGHTS, type Movie } from './types';
+import { cleanLoop } from './key-loops';
 import { hasKind } from './keys';
 import { tidyGuides, type Guides } from './guides';
 import { tidySubtitles } from './subtitles';
@@ -34,7 +35,7 @@ function lane(l: unknown): Obj | null {
   if (!isObj(l.options)) l.options = {};
   const ch = l.channels as Record<string, unknown>;
   for (const id of Object.keys(ch)) {
-    ch[id] = arr(ch[id]).filter(isObj).map((k) => { k.frame = num(k.frame, 0); k.value = num(k.value, 0); k.ease = str(k.ease, 'linear'); return k; });
+    ch[id] = arr(ch[id]).filter(isObj).map((k) => { k.frame = num(k.frame, 0); k.value = num(k.value, 0); k.ease = str(k.ease, 'linear'); if (k.loop !== undefined) { const l = cleanLoop(k.loop); if (l) k.loop = l; else delete k.loop; } return k; });
   }
   return l;
 }
@@ -254,6 +255,7 @@ function vectorDoc2(v: Obj): Obj {
     swatches: arr(v.swatches).filter((s) => isObj(s) && typeof s.id === 'string' && isObj(s.paint)),
     patterns: arr(v.patterns).filter((p) => isObj(p) && typeof p.id === 'string'),
     styles: arr(v.styles).filter((s) => isObj(s) && typeof s.id === 'string' && typeof s.kind === 'string'),
+    ...(Array.isArray(v.brushes) ? { brushes: v.brushes.filter((b) => isObj(b) && typeof b.id === 'string' && typeof b.name === 'string' && isObj(b.brush) && typeof b.brush.type === 'string') } : {}),
   };
 }
 

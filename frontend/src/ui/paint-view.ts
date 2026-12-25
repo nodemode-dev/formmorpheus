@@ -1367,13 +1367,17 @@ export class PaintView {
     if (!m || !c || !this.doc || this.root.hidden) return;
     const v = this.view, d = this.dpr;
     ctx.save();
-    ctx.setTransform(d, 0, 0, d, 0, 0);
     if (!this.full && this.dirty) {
+      // whole screen pixels: at 125% or 150% display scaling an edge inside a pixel would stay behind as a thin line
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.beginPath();
-      ctx.rect(this.dirty.x, this.dirty.y, this.dirty.w, this.dirty.h);
-      if (this.cursorBox) ctx.rect(this.cursorBox.x, this.cursorBox.y, this.cursorBox.w, this.cursorBox.h);
+      for (const r of this.cursorBox ? [this.dirty, this.cursorBox] : [this.dirty]) {
+        const x = Math.floor(r.x * d), y = Math.floor(r.y * d);
+        ctx.rect(x, y, Math.ceil((r.x + r.w) * d) - x, Math.ceil((r.y + r.h) * d) - y);
+      }
       ctx.clip();
     }
+    ctx.setTransform(d, 0, 0, d, 0, 0);
     ctx.clearRect(0, 0, this.cssW, this.cssH);
     ctx.fillStyle = getComputedStyle(this.root).getPropertyValue('--fm-paint-backdrop') || '#1b1b1d';
     ctx.fillRect(0, 0, this.cssW, this.cssH);

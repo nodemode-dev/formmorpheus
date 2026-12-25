@@ -2,6 +2,18 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.3.0 · 2026-12-25
+
+- **Loops for keys.** Right-click a key and open **Loop**: the keys before it play again until the next key or the end of the block, and every pass follows when you change them. **Repeat** starts over each time, **Additive** starts each pass where the last one ended, so a step becomes a walk, and **Back and Forth** turns round. **Loop Options** sets the start: relative to the key or on a fixed frame. Blocks, bones, effects, the camera and point keys can all loop. These replace the three commands that wrote copies of the keys; **Write Loop as Keys** still does that.
+- **No more thin rectangles while you draw in the Raster Studio.** With the display scaled to 125% or 150%, faint lines stayed around every piece of the stroke until the next full redraw.
+- **Make your own brushes.** The Paintbrush's option bar has **New Brush** and **Brush Options**, and the Vector Brush's has **New Style**. Both show a picture of the brush while you set it up, and both can make one from artwork you drew: select it first. **Keep in My Brushes** and **Keep in My Styles** put your brushes in the lists of every drawing and movie.
+- **Brushes and Brush Libraries panels** in the Vector Studio, with FormPath's libraries (Arrows, Borders, Decorative Scatter, Artistic Ink, Bristle Brushes). **Save Brushes...** writes your brushes to a file that opens in FormMorpheus and in FormPath.
+- **A line and the fill inside it move together.** The Selection tool took only the one you clicked, so a filled brush or pencil shape came apart unless you dragged a box around it. Direct Selection and Group Selection still pick one part. Where several lines make the shape, double-click its fill to select it with all of them.
+- **Fill** gives a Pencil or Paintbrush shape the color itself, so it is one object. **Close Gap** now works on Pencil, Paintbrush and Pen lines too, not only on the Vector Brush's. **Fill gaps** closes the openings you see on a large canvas, where even Large did next to nothing. Without a fill color, the tool now says so.
+- **The Paintbrush has FormPath's brushes.** Its **Brush** list in the Vector Studio had only Basic. It now has the eight starter brushes a FormPath document has: 3 pt. Round, 5 pt. Flat, Ink Taper, Leaf Art, Dot Scatter, Star Scatter, Dash Dot Pattern and Round Bristle, in the drawings you already have too.
+- **Brush Style on the Vector Brush has the built-in styles from the start**: Tapered, Rough, Calligraphic, Dashed, Zigzag, Wavy, Dots along, Stars, Hearts, Leaves, Diamonds, Flowers, Drops and Mixed shapes. Before, a new drawing offered only Plain until you made styles in the Style Palette. The line shows its style while you draw, and Draw as Paths keeps it.
+- FormPath 0.78.0 has all of this as well.
+
 ## 1.2.0 · 2026-12-24
 
 - **You see the line as it will be while you draw it.** The Pencil, Paintbrush and Blob Brush show its width, color and brush from the first moment, not a thin line until you let go. A ring at the pointer shows the width before you start.

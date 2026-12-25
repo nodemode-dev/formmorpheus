@@ -9,6 +9,7 @@ import type { KeyKind } from '../engine/types';
 import { promptName } from './dialogs';
 import { formatHms, parseHms } from './duration-hms';
 import { t } from './i18n';
+import { loopCard } from './key-loop';
 import { Popover, popRow, popSep } from './popover';
 import '../styles/timeline-extras.css';
 
@@ -119,10 +120,14 @@ export class KeySelMenu {
     r.reverse.el.addEventListener('click', () => { updateEach(this.engine, 'Reverse Keyframes', this.sel, (_id, refs, c) => selOps.reverseRefs(c, refs)); this.pop.hide(); });
     r.none.el.addEventListener('click', () => { this.sel.clear(); this.onChange(); this.pop.hide(); });
     r.del.el.addEventListener('click', () => { updateEach(this.engine, 'Delete Keyframes', this.sel, (_id, refs, c) => selOps.deleteRefs(c, refs)); this.sel.clear(); this.onChange(); this.pop.hide(); });
-    this.pop.body.append(r.cut.el, r.copy.el, r.paste.el, popSep(), r.reverse.el, r.none.el, popSep(), r.del.el);
+    this.loop = loopCard(engine, () => ({ refs: sel.ids().flatMap((id) => sel.refs(id).map((k) => ({ id, ...k }))) }), () => this.pop.hide());
+    this.pop.attachSub(this.loop.row.el, this.loop.panel, this.loop.refresh);
+    this.pop.body.append(r.cut.el, r.copy.el, r.paste.el, popSep(), r.reverse.el, this.loop.row.el, r.none.el, popSep(), r.del.el);
   }
+  private readonly loop: ReturnType<typeof loopCard>;
 
   open(x: number, y: number): void {
+    this.loop.refresh();
     this.rows.paste.setDisabled(!keyClipboard.clips.length || this.engine.selected.length !== 1);
     this.pop.showAt(x, y);
   }

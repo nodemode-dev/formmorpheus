@@ -1,5 +1,6 @@
 import type { BrushStyle } from '@formai/vector/extras/styles/kinds';
 import { EASES, type Ease, type EaseHandle } from '@formai/vector/motion/easing';
+import type { KeyLoop } from '@formai/vector/motion/keys';
 
 export const FORMAT_VERSION = 2;
 
@@ -152,6 +153,8 @@ export interface Key {
   styles?: BrushStyle[];
   /** With `styles`, on an object's own lane: the ids of the styles the object used on its line, its fill and as a brush. */
   uses?: { line?: string; fill?: string; brush?: string };
+  /** The keys before this one play again from here until the next key, or as long as the block lasts (engine/key-loops.ts). */
+  loop?: KeyLoop;
 }
 
 /**

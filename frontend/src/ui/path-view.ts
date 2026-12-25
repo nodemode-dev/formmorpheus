@@ -6,6 +6,7 @@ import type { Engine } from '../engine/engine';
 import type { View } from '../engine/render';
 import * as keyOps from '../engine/key-ops';
 import * as pathOps from '../engine/path-ops';
+import { loopSpans } from '../engine/key-loops';
 import { updateAny } from '../engine/group-inner-ops';
 import { stageFind, stageTargets } from './inner-pick';
 import { animate, evalLane, laneFrames, laneOf } from '../engine/keys';
@@ -169,7 +170,7 @@ export class PathView {
     this.nodes = ls.nodes;
     const ox = view.ox + (m.width / 2 + b.px) * view.scale, oy = view.oy + (m.height / 2 + b.py) * view.scale;
     const k = view.scale;
-    const sig = `${c.id}|${lane.channels.x.length}|${lane.channels.y.length}|${ls.auto}|${view.scale}|${view.ox}|${view.oy}|${b.px}|${b.py}`;
+    const sig = `${c.id}|${lane.channels.x.length}|${lane.channels.y.length}|${ls.auto}|${view.scale}|${view.ox}|${view.oy}|${b.px}|${b.py}|${c.duration}`;
     const same = sig === this.sig && lane.channels.x === this.lastX && lane.channels.y === this.lastY;
     if (!same) {
       this.sig = sig;
@@ -185,7 +186,8 @@ export class PathView {
       }
       setAttr(this.curve, 'd', d);
       let dd = '';
-      const first = ls.nodes[0].frame, last = ls.nodes[ls.nodes.length - 1].frame;
+      // the dots go on through a loop, to the end of the block
+      const first = ls.nodes[0].frame, last = Math.max(ls.nodes[ls.nodes.length - 1].frame, ...loopSpans(lane, c.duration - 1, 'x').map((s) => s.to));
       const step = Math.max(1, Math.ceil((last - first + 1) / MAX_DOTS));
       for (let f = first; f <= last; f += step) {
         const v = evalLane(c, lane, f);

@@ -14,6 +14,7 @@ import { blockLocal, nearestShown } from '../../engine/formvector-adapter';
 import { holdBoil } from '../../engine/vector-render';
 import { usesOf } from '../../engine/vector-boil';
 import type { View } from '../../engine/render';
+import { vecBrushFiles } from '../../io/vec-brush-file';
 import { formatKeys } from '../commands';
 import { anyDialogOpen } from '../dialogs';
 import { menuTakes } from '../menu';
@@ -24,7 +25,7 @@ import { isReloadOrBack } from '../reload-guard';
 import { toast } from '../toast';
 import { VecDock } from '../vector-dock';
 import {
-  ColorPanel, ColorPicker, comboOfTool, fitOf, GradientPanel, hostToolCommands, LayerMenu, layerMenuItems, LayersPanel, OptionsBar, PatternOptionsPanel, PropertiesPanel, Rail, RailDock, registeredPanel,
+  BrushesPanel, BrushLibraryMenu, BrushLibraryPanel, ColorPanel, ColorPicker, comboOfTool, fitOf, GradientPanel, hostToolCommands, LayerMenu, layerMenuItems, LayersPanel, OptionsBar, PatternOptionsPanel, PropertiesPanel, Rail, RailDock, registeredPanel,
   Stage, StrokePanel, SwatchesPanel, swatchInfo, SwatchLibraryMenu, SwatchLibraryPanel, TextEditor, toolForCombo, typing, type KitStageHost,
 } from '@formai/vector/ui/kit';
 import { followLanguage, movieHistory } from './kit-host';
@@ -343,6 +344,11 @@ export class VecStudio {
     libP = new SwatchLibraryPanel(this.lib, (a) => libMenu.openAt(a));
     panel('vs-swatch-lib', 'Swatch Libraries', 'library').appendChild(libP.body);
     panel('vs-stroke', 'Stroke', 'pStroke').appendChild(new StrokePanel(this.lib).body);
+    let brushLibP: BrushLibraryPanel | null = null;
+    const brushMenu = new BrushLibraryMenu(this.lib, (l) => { brushLibP?.show(l); this.dock.reveal('vs-brush-lib'); }, vecBrushFiles);
+    panel('vs-brushes', 'Brushes', 'vPaintbrush').appendChild(new BrushesPanel(this.lib, (a) => brushMenu.openAt(a)).body);
+    brushLibP = new BrushLibraryPanel(this.lib, (a) => brushMenu.openAt(a));
+    panel('vs-brush-lib', 'Brush Libraries', 'library').appendChild(brushLibP.body);
     const showPattern = (): void => this.dock.reveal('vs-pattern');
     const patternRun: Record<string, () => void> = {
       'make-pattern': () => { if (!this.lib.current?.selection.size) { this.lib.notice('Select the artwork to make a pattern from.'); return; } if (this.lib.enterPatternEdit(null)) showPattern(); },

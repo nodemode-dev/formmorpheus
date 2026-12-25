@@ -23,7 +23,9 @@ import { promptName } from './dialogs';
 import { formatKeys } from './commands';
 import { onLanguage, t } from './i18n';
 import { icon } from './icons';
-import { FINGER_HIT, keyReach } from './key-lanes';
+import { loopSpans } from '../engine/key-loops';
+import { loopStart } from '@formai/vector/motion/keys';
+import { drawLoop, FINGER_HIT, keyReach } from './key-lanes';
 import { wheelAlong, wheelPixels } from './wheel-delta';
 import { movePointKeysBy, pointRows, samePoint, type PointKeyRef, type PointRow } from './frames-points';
 import { tf } from './i18n-fill';
@@ -1582,6 +1584,11 @@ export class FrameGrid {
         }
         b.globalAlpha = track.hidden ? 0.45 : 1;
         ks.forEach((k, i) => {
+          if (!k.loop) return;
+          const step = k.frame - loopStart(row.row.keys, k), to = Math.min(row.row.end, ks[i + 1]?.at ?? row.row.end);
+          if (step > 0) drawLoop(b, xs[i], (at0 + to) * CELL - x0, step * CELL, cy, ROW - 9, tone, k.loop.mode);
+        });
+        ks.forEach((k, i) => {
           if (at0 + k.at < first - 1 || at0 + k.at > lastVis + 1) return;
           const on = this.isPointPicked({ block: c.id, path: row.row.path, drawing: row.row.drawing, frame: k.frame });
           const fill = on ? accent : picked.has(c.id) ? ink : muted;
@@ -1609,6 +1616,11 @@ export class FrameGrid {
           b.fillStyle = picked.has(c.id) ? accent : muted;
           b.globalAlpha = (track.hidden ? 0.45 : 1) * 0.12;
           if (xs.length > 1) b.fillRect(lo, y + 4, hiX - lo, ROW - 9);
+          b.globalAlpha = track.hidden ? 0.45 : 1;
+          for (const s of loopSpans(kl, c.duration)) {
+            const xk = (at0 + s.from) * CELL - x0 + CELL / 2;
+            drawLoop(b, xk, (at0 + s.to) * CELL - x0 + (s.to < c.duration ? CELL / 2 : 0), (s.from - s.start) * CELL, cy, ROW - 9, picked.has(c.id) ? accent : muted, s.mode);
+          }
           b.globalAlpha = (track.hidden ? 0.45 : 1) * 0.7;
           b.strokeStyle = picked.has(c.id) ? accent : muted;
           b.lineWidth = 1.2;

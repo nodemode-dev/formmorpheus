@@ -3,6 +3,7 @@ import type { Content, Ease, Key, KeyKind, KeyLane } from './types';
 import { animate, baseValues, dynamicSpec, easeAt, evalLane, laneRank, kindSpec, laneFrames, laneOf, warpRows, warpSize } from './keys';
 import { WARP_MAX, WARP_MIN, meshOffset, warpId } from './warp-draw';
 import { mirrorSpan, withEase } from './graph-ops';
+import { mappedLoop } from './key-loops';
 import { srcFrame } from './retime';
 
 
@@ -194,6 +195,8 @@ export function reverseLane(lane: KeyLane, axis?: { first: number; last: number 
       out[i] = { frame: first + last - src.frame, value: src.value, ...span };
       // the path runs backwards: what arrived now leaves, so the tangent sides swap
       if (src.sp) out[i].sp = { ...src.sp, in: [src.sp.out[0], src.sp.out[1]], out: [src.sp.in[0], src.sp.in[1]] };
+      // a loop repeats what comes before it, so it stays at the same place in the row of keys
+      if (list[i].loop) out[i].loop = list[i].loop;
     }
     channels[id] = out;
   }
@@ -280,6 +283,9 @@ export interface KeyClip {
   channels: Record<string, Key[]>;
 }
 
+/** A copy of a key `by` frames on, its loop with it. */
+export const shifted = (k: Key, by: number): Key => ({ ...k, frame: k.frame + by, ...(k.loop ? { loop: mappedLoop(k, (f) => f + by) } : {}) });
+
 export function copyKeys(c: Content, kind: KeyKind, at?: number): KeyClip | null {
   const lane = laneOf(c, kind);
   if (!lane) return null;
@@ -294,7 +300,7 @@ export function copyKeys(c: Content, kind: KeyKind, at?: number): KeyClip | null
     if (list[list.length - 1].frame > last) last = list[list.length - 1].frame;
   }
   if (first === Infinity) return null;
-  for (const id in channels) channels[id] = channels[id].map((k) => ({ ...k, frame: k.frame - first }));
+  for (const id in channels) channels[id] = channels[id].map((k) => shifted(k, -first));
   return { kind, span: last - first, channels };
 }
 
@@ -304,7 +310,7 @@ export function pasteKeys(c: Content, clip: KeyClip, at: number): Content {
   const channels: Record<string, Key[]> = { ...lane.channels };
   for (const id in clip.channels) {
     let list = channels[id] ?? [];
-    for (const k of clip.channels[id]) list = putKey(list, { ...k, frame: base + k.frame });
+    for (const k of clip.channels[id]) list = putKey(list, shifted(k, base));
     channels[id] = list;
   }
   return withLane(c, clip.kind, { ...lane, channels });
@@ -421,7 +427,7 @@ export function mapFrames(c: Content, f: (frame: number) => number): Content {
     const channels: Record<string, Key[]> = {};
     for (const id in lane.channels) {
       let list: Key[] = [];
-      for (const k of lane.channels[id]) list = putKey(list, { ...k, frame: f(k.frame) });
+      for (const k of lane.channels[id]) list = putKey(list, { ...k, frame: f(k.frame), ...(k.loop ? { loop: mappedLoop(k, f) } : {}) });
       channels[id] = list;
     }
     return { ...lane, channels };

@@ -3,7 +3,8 @@
 // drawing. Which drawing shows when, holds, new drawings, the onion skin plan, and the library document of one
 // drawing and back. Pure; no DOM.
 import { newDoc } from '@formai/vector/engine/doc';
-import type { Doc, LayerNode, PatternDef, Swatch, VNode } from '@formai/vector/engine/types';
+import { defaultBrushes } from '@formai/vector/engine/starter-brushes';
+import type { BrushDef, Doc, LayerNode, PatternDef, Swatch, VNode } from '@formai/vector/engine/types';
 import type { BrushStyle } from '@formai/vector/extras/styles/kinds';
 import { STYLES_KEY } from '@formai/vector/extras/styles/list';
 import { setStrokeKind } from '@formai/vector/extras/vbrush/node';
@@ -24,7 +25,13 @@ export interface VectorDoc {
   swatches: Swatch[];
   patterns: PatternDef[];
   styles: BrushStyle[];
+  /** The Paintbrush's brushes, once they are no longer the ones every block starts with (STARTER_BRUSHES). */
+  brushes?: BrushDef[];
 }
+
+/** The library's starter brushes, the ones a new FormPath document has. Every block has these until it changes them.
+ *  Their ids are fixed: a stroke names its brush by id, also in another block and after the movie is opened again. */
+export const STARTER_BRUSHES: BrushDef[] = (() => { let n = 0; return defaultBrushes((p) => `${p}-start-${++n}`); })();
 
 /** The id of the layer every drawing starts with, the 0.91.0 base layer. */
 export const BASE_LAYER = 'base';
@@ -175,7 +182,7 @@ export const POINT_KEYS = 'formmorpheus.keys';
 
 /**
  * The library document of drawing `layers` of block `vec`, in movie pixels: one artboard the movie's size at 0, 0,
- * the block's swatches, patterns and custom styles. `title` names it.
+ * the block's swatches, patterns, brushes and custom styles. `title` names it.
  */
 export function libraryDoc(vec: VectorDoc, layers: LayerNode[], width: number, height: number, title = 'Drawing'): Doc {
   const d = newDoc(width, height, { title, units: 'px' });
@@ -185,16 +192,20 @@ export function libraryDoc(vec: VectorDoc, layers: LayerNode[], width: number, h
     layers,
     swatches: vec.swatches,
     patterns: vec.patterns,
+    brushes: vec.brushes ?? STARTER_BRUSHES,
     ...(vec.styles.length ? { ext: { [STYLES_KEY]: vec.styles } } : {}),
   };
 }
 
-/** Block parts that a library document carries back: its swatches, patterns and custom styles. */
+const sameBrushes = (a: BrushDef[], b: BrushDef[]): boolean => a === b || (a.length === b.length && a.every((x, i) => x === b[i]));
+
+/** Block parts that a library document carries back: its swatches, patterns, brushes and custom styles. */
 export function sharedFrom(vec: VectorDoc, doc: Doc): VectorDoc {
   const raw = doc.ext?.[STYLES_KEY];
   const styles = Array.isArray(raw) ? (raw as BrushStyle[]) : [];
-  if (doc.swatches === vec.swatches && doc.patterns === vec.patterns && (raw === vec.styles || (!styles.length && !vec.styles.length))) return vec;
-  return { ...vec, swatches: doc.swatches, patterns: doc.patterns, styles };
+  const kept = sameBrushes(doc.brushes, vec.brushes ?? STARTER_BRUSHES);
+  if (kept && doc.swatches === vec.swatches && doc.patterns === vec.patterns && (raw === vec.styles || (!styles.length && !vec.styles.length))) return vec;
+  return { ...vec, swatches: doc.swatches, patterns: doc.patterns, styles, ...(kept ? {} : { brushes: doc.brushes }) };
 }
 
 interface LayerShape { id: string; layer: LayerNode; kids: LayerShape[] }

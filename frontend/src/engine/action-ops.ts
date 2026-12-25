@@ -3,6 +3,7 @@
 // Keys outside the span being written are never touched. Pure, no DOM.
 import type { ActionDef, ActSpan, CharacterInfo, Content, Ease, Key, KeyKind, KeyLane, Movie, Track } from './types';
 import { hasCanvas } from './canvas';
+import { bakeKeys } from './key-loops';
 import { evalChannel, kindSpec, laneRank } from './keys';
 import { flipIndexAt, uid } from './model';
 import { OpError } from './ops';
@@ -652,7 +653,7 @@ export function actionFromKeys(movie: Movie, charId: string, from: number, to: n
       if (!KINDS.has(lane.kind)) continue;
       const channels: Record<string, Key[]> = {};
       for (const id in lane.channels) {
-        const list = lane.channels[id];
+        const list = bakeKeys(lane.channels[id], a1 + 1);
         const inside = list.filter((k) => k.frame >= a0 && k.frame <= a1);
         if (!inside.length) continue;
         const turn = flip && (lane.kind === 'bones' || MIRRORED.has(id));

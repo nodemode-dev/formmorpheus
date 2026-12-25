@@ -9,7 +9,7 @@ import { addStyle, applyStyle } from '@formai/vector/extras/styles/store';
 import { styleKind, type BrushStyle } from '@formai/vector/extras/styles/kinds';
 import { LINE_STYLE } from '@formai/vector/extras/styles/line';
 import { makeStroke } from '@formai/vector/extras/vbrush/node';
-import { BASE_LAYER, baseLayer, GROUP_LAYER, libraryDoc, POINT_KEYS, sharedFrom, type VecDrawing, type VectorDoc } from './vector-doc';
+import { BASE_LAYER, baseLayer, GROUP_LAYER, libraryDoc, POINT_KEYS, sharedFrom, STARTER_BRUSHES, type VecDrawing, type VectorDoc } from './vector-doc';
 
 type Obj = Record<string, unknown>;
 
@@ -179,7 +179,7 @@ function drawingOf(f: OldFrame, doc: OldDoc, tree: LayerNode[], pal: Palette, li
 export function migrateVector(raw: unknown, width = 1920, height = 1080): VectorDoc {
   const doc = raw as OldDoc;
   const seed = newDoc(1, 1).swatches.filter((s) => s.name === '[None]' || s.name === '[Registration]');
-  const { lib, pal } = paletteOf(doc, { ...newDoc(width, height), swatches: seed });
+  const { lib, pal } = paletteOf(doc, { ...newDoc(width, height), swatches: seed, brushes: STARTER_BRUSHES });
   const tree = layerTree(doc);
   let vec: VectorDoc = { v: 2, frames: [], swatches: lib.swatches, patterns: lib.patterns, styles: [] };
   vec = sharedFrom(vec, lib);

@@ -7,6 +7,8 @@ import * as ops from '../engine/ops';
 import * as keyOps from '../engine/key-ops';
 import type { KeyClip } from '../engine/key-ops';
 import * as gOps from '../engine/graph-ops';
+import { loopSpans, setLoop, type LoopRef } from '../engine/key-loops';
+import { loopStart } from '@formai/vector/motion/keys';
 import { evalChannel, kindSpec, laneChannels, laneOf, shownOf } from '../engine/keys';
 import type { ChannelSpec } from '../engine/keys';
 import type { Content, Ease, Key, KeyKind } from '../engine/types';
@@ -31,7 +33,11 @@ type Drag =
   | { kind: 'keys'; base: Content; items: Sel[]; anchor: Sel; x0: number; y0: number; moved: boolean; tag: string; shift: number }
   | { kind: 'box'; x0: number; y0: number; x1: number; y1: number; add: boolean }
   | { kind: 'pan'; x0: number; y0: number; t0: number; vc: number }
+  | { kind: 'loop'; base: Content; frame: number; cur: number; tag: string }
   | { kind: 'scrub' };
+
+/** Where a loop's arrow runs, under the ruler. */
+const LOOP_Y = PT + 11;
 
 interface HandlePt { side: 'out' | 'in'; owner: number; x: number; y: number; ax: number; ay: number }
 
@@ -110,6 +116,8 @@ export class GraphEditor {
   private h = 0;
   private dpr = 1;
   private handles: HandlePt[] = [];
+  /** The tips of the loop arrows on show: x, the frame each loop starts at and the frame of its key. */
+  private loopStarts: { x: number; at: number; frame: number }[] = [];
   private fitted = false;
   private chanKey = '';
   /** Space held over the plot: a drag pans, as on the Timeline, and the Space does not start playback. */
@@ -156,6 +164,12 @@ export class GraphEditor {
   get picked(): { id: string; kind: KeyKind; keys: Key[] } | null {
     const c = this.isShown ? this.content() : null, refs = c ? this.pickedIn(c) : [];
     return c && refs.length ? { id: c.id, kind: this.kind, keys: refs.map((r) => r.key) } : null;
+  }
+
+  /** The picked keys by block, lane, channel and frame, for a loop on them. */
+  get pickedRefs(): LoopRef[] {
+    const c = this.isShown ? this.content() : null, kind = this.kind;
+    return c ? this.pickedIn(c).map((r) => ({ id: c.id, kind, channel: r.channel, frame: r.frame })) : [];
   }
 
   private pickedIn(c: Content): Array<Sel & { key: Key }> {
@@ -293,6 +307,9 @@ export class GraphEditor {
     let f0 = Infinity, f1 = -Infinity;
     for (const id in lane.channels) for (const k of lane.channels[id]) { f0 = Math.min(f0, k.frame); f1 = Math.max(f1, k.frame); }
     if (!(f1 > f0)) { f0 = 0; f1 = Math.max(1, c.duration - 1); }
+    // a loop shows its next pass too
+    const end = Math.max(-Infinity, ...loopSpans(lane, c.duration - 1, this.sel.channel).map((s) => s.to));
+    if (end > f1) f1 = Math.min(end, f1 + (f1 - f0));
     const pw = Math.max(40, this.w - PL - PR);
     this.ppf = pw / ((f1 - f0) * 1.12);
     this.t0 = f0 - (f1 - f0) * 0.06;
@@ -423,6 +440,8 @@ export class GraphEditor {
     if (this.space.held) { this.space.take(); this.beginPan(e); return; }
     if (y < PT) { this.drag = { kind: 'scrub' }; this.scrubTo(x); return; }
     const reach = keyReach(e, HIT);
+    const start = this.loopStarts.find((s) => Math.abs(s.x - x) <= reach && Math.abs(LOOP_Y - y) <= reach);
+    if (start) { this.drag = { kind: 'loop', base: c, frame: start.frame, cur: start.at, tag: `graph-l-${Date.now()}` }; return; }
     let grip: HandlePt | null = null, gripD = HIT;
     if (this.mode === 'value' && this.sel) {
       gripD = reach;
@@ -545,6 +564,7 @@ export class GraphEditor {
     else if (d.kind === 'keys') this.applyKeys(d, e);
     else if (d.kind === 'box') { [d.x1, d.y1] = this.local(e); this.schedule(); }
     else if (d.kind === 'handle') { d.moved = true; this.applyHandle(d, e); }
+    else if (d.kind === 'loop') this.applyLoopStart(d, e);
     else if (d.kind === 'pan') {
       this.t0 = d.t0 - (e.clientX - d.x0) / this.ppf;
       this.views[this.mode] = { vc: d.vc + (e.clientY - d.y0) / this.views[this.mode].sc, sc: this.views[this.mode].sc };
@@ -552,8 +572,22 @@ export class GraphEditor {
     } else this.scrubTo(this.local(e)[0]);
   }
 
+  /** The tip of a loop's arrow dragged: every channel that loops at that key starts there, relative or fixed as it was. */
+  private applyLoopStart(d: Extract<Drag, { kind: 'loop' }>, e: PointerEvent): void {
+    const to = Math.min(d.frame - 1, Math.round(this.fx(this.local(e)[0]))), kind = this.kind;
+    if (to === d.cur) return;
+    d.cur = to;
+    const lane = laneOf(d.base, kind);
+    if (!lane) return;
+    const next = Object.keys(lane.channels).reduce((c, id) => {
+      const l = lane.channels[id].find((k) => k.frame === d.frame)?.loop;
+      return l ? setLoop(c, kind, d.frame, l.from !== undefined ? { mode: l.mode, from: to } : { mode: l.mode, back: d.frame - to }, id) : c;
+    }, d.base);
+    this.engine.run('Loop Start', (m) => ops.updateContent(m, d.base.id, () => next), d.tag);
+  }
+
   private up(e: PointerEvent): void {
-    if (this.drag && (this.drag.kind === 'key' || this.drag.kind === 'handle' || this.drag.kind === 'keys')) this.engine.endGesture();
+    if (this.drag && (this.drag.kind === 'key' || this.drag.kind === 'handle' || this.drag.kind === 'keys' || this.drag.kind === 'loop')) this.engine.endGesture();
     if (this.drag && this.drag.kind === 'box') this.boxPick(this.drag);
     this.drag = null;
     try { this.canvas.releasePointerCapture(e.pointerId); } catch { /* not captured */ }
@@ -769,6 +803,38 @@ export class GraphEditor {
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
+    // loops of the active channel: an arrow from the key back to where the loop starts, and a tick at every pass
+    this.loopStarts = [];
+    for (const s of loopSpans(lane, c.duration, sel.channel)) {
+      const k = keysA.find((q) => q.frame === s.from);
+      if (!k) continue;
+      const at = loopStart(keysA, k), xa = this.tx(at), xk = this.tx(s.from), xe = this.tx(s.to), step = xk - xa;
+      ctx.strokeStyle = P.accent;
+      ctx.fillStyle = P.accent;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(xk, LOOP_Y - 5); ctx.lineTo(xk, LOOP_Y + 5);
+      ctx.moveTo(xk, LOOP_Y); ctx.lineTo(xa + 7, LOOP_Y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(xa, LOOP_Y); ctx.lineTo(xa + 9, LOOP_Y - 5); ctx.lineTo(xa + 9, LOOP_Y + 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 0.6;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.setLineDash([4, 4]);
+      ctx.moveTo(xk, LOOP_Y); ctx.lineTo(xe, LOOP_Y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (step >= 6) {
+        ctx.beginPath();
+        for (let x = xk + step; x < xe - 1; x += step) { ctx.moveTo(x, LOOP_Y - 4); ctx.lineTo(x, LOOP_Y + 4); }
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      this.loopStarts.push({ x: xa + 4, at, frame: s.from });
+    }
     // playhead
     const ph = this.tx(this.engine.frame - c.start);
     ctx.strokeStyle = P.hi;

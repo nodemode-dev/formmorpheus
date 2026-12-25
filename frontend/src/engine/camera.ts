@@ -6,7 +6,7 @@ import { OpError } from './ops';
 import * as keyOps from './key-ops';
 import { evalLane, laneOf } from './keys';
 import { CAMERA_REST, cameraPose, type CameraPose } from './transform';
-import type { CameraShake, Ease, Movie } from './types';
+import type { CameraShake, Content, Ease, Movie } from './types';
 
 function standIn(movie: Movie) {
   return content('group', 0, Math.max(1, movie.duration), { keys: movie.camera?.keys ?? [] });
@@ -88,6 +88,10 @@ export function moveCameraKey(movie: Movie, from: number, to: number): Movie {
 export function deleteCameraKey(movie: Movie, at: number): Movie {
   return store(movie, keyOps.deleteKey(standIn(movie), 'camera', at).keys);
 }
+
+/** The camera's lane as a block of the movie's length, and an edit of it as one. */
+export const cameraBlock = (movie: Movie): Content => standIn(movie);
+export const editCamera = (movie: Movie, fn: (c: Content) => Content): Movie => store(movie, fn(standIn(movie)).keys);
 
 export function setCameraEase(movie: Movie, at: number, ease: Ease): Movie {
   return store(movie, keyOps.setEase(standIn(movie), 'camera', at, ease).keys);

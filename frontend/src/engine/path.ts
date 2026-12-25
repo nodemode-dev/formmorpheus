@@ -1,6 +1,7 @@
 // Motion paths: between two Move keys the position follows a cubic Bezier (spatial tangents on the x key),
 // and the temporal ease maps time to a fraction of the curve's ARC LENGTH, so speed along the curve follows the ease.
 // Pure, no DOM. keys.ts passes the ease in (`progress`), which keeps this file free of an import cycle.
+import { evalChannel, loopAt } from '@formai/vector/motion/keys';
 import type { Key, KeyLane } from './types';
 
 export type Pt = [number, number];
@@ -154,6 +155,17 @@ export function laneSegments(lane: KeyLane): { nodes: PathNode[]; auto: boolean;
 export function pathAt(lane: KeyLane, frame: number, progress: (a: Key, b: Key, frame: number) => number, out: Pt): boolean {
   const ls = laneSegments(lane);
   if (!ls) return false;
+  const xs = lane.channels.x, ys = lane.channels.y, at = loopAt(xs, frame), by = loopAt(ys, frame);
+  if (at || by) {
+    // a loop: the place in the stretch that plays again, moved on by the way every pass goes (x and y looping apart leave the path)
+    if (!at || !by || at.frame !== by.frame || at.passes !== by.passes || !pathAt(lane, at.frame, progress, out)) return false;
+    if (at.passes) {
+      const way = (keys: Key[]): number => (evalChannel(keys, at.end) ?? 0) - (evalChannel(keys, at.start) ?? 0);
+      out[0] += at.passes * way(xs);
+      out[1] += at.passes * way(ys);
+    }
+    return true;
+  }
   const nodes = ls.nodes;
   if (frame <= nodes[0].frame || frame >= nodes[nodes.length - 1].frame) return false;
   let lo = 0, hi = nodes.length - 1;
