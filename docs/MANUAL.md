@@ -662,7 +662,7 @@ Bones pose a drawing, a picture, a video or a text block with a skeleton. Pick t
 - **Stretch**: how much longer the bone may get to reach something.
 - **Turns With**: it follows another bone's turn by an **Amount**. Below zero it turns the other way, so a head can stay level as the chest leans.
 - **Reaches For**: the bones up to this one reach for the start of another bone. Draw a bone by itself at a foot, pick the shin and choose that bone: the foot stays there while the hips move.
-- **Springs**: the bone swings behind the motion, as hair, tails and ears do. **Looseness**, **Swing** and **Pull Down** set how. It needs no keys and is the same every time the movie plays.
+- **Springs**: the bone swings behind the motion, as hair, tails and ears do. **Looseness**, **Swing** and **Pull Down** set how. It needs no keys and is the same every time the movie plays. Split, trimming, Freeze Frame, Ungroup and a new frame rate with Keep timing leave the swing as it was.
 - **Delete bone** hangs what was on it from its parent. Shift and Delete takes that out too.
 
 **Weights** say what goes with which bone.

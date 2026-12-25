@@ -3,9 +3,27 @@
 Living log of comment content, rationale, TODOs & removed code for the engine service. Read this first, then edit code surgically.
 
 Current build version: v1.5.0
-Last updated: 2026-12-24 · the window's settings on Android survive a restart, and what the engine says there about voice and listening; 2026-12-15 · the key store, providers and the Assistant, the engine on Android
+Last updated: 2026-12-25 · an agent cannot rename or delete the movie the window has open, and movie names counted in bytes; 2026-12-24 · the window's settings on Android survive a restart, and what the engine says there about voice and listening; 2026-12-15 · the key store, providers and the Assistant, the engine on Android
 
 ---
+
+## v1.5.1 · the open movie and an agent's rename or delete
+
+- refers-to: app/services/bridge.py :: open_movie; app/routers/mcp.py :: t_manage_movie, bridge_open
+- kind: fix
+- logged: 2026-12-25
+
+- The window writes its open movie under the name it has. A file an agent renamed or deleted under it came back with the next automatic save. The window now says which movie it has open (`POST /api/mcp/bridge/open`, behind the window's key), and the two actions are refused for that one while the window is there.
+- Refused, not passed on to the window: the person may be in the middle of an edit, and closing the movie is theirs to do.
+
+## v1.5.1 · names counted in bytes
+
+- refers-to: app/routers/library.py :: clean_name, _on_disk
+- kind: fix
+- logged: 2026-12-25
+
+- Linux and macOS give a file name 255 bytes, and a Chinese or Japanese character takes three. A new name has at most 230, since a save's part file and a deleted movie's date need the rest. Windows counts differently and keeps its 180 characters.
+- A movie that already has a longer name still opens, saves and can be renamed.
 
 ## v1.2.0 · the window's settings survive a restart on Android
 

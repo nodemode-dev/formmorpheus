@@ -2,6 +2,33 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.5.1 · 2026-12-25
+
+- **What you painted is kept when you leave.** Strokes in the Raster Studio were lost when you closed the window, opened another movie or chose Close Movie before Finish. They are now written first, also with Save, Duplicate as and New Movie. If they cannot be written, the window stays open and asks.
+- **Closing the desktop window no longer drops your last edits.** An edit from the last second or two, longer in a large movie, was still waiting for the automatic save.
+- **A hidden block is silent, so check movies that hide a video.** Hiding a video, a sound or a group took its picture away and left its sound. A movie you saved with a hidden video now plays and exports without that video's sound. To hear a video without its picture, show it again and set its opacity to 0.
+- **Exports at 23.976, 29.97 and 59.94 fps have every frame once.** Some frames came twice and others were missing, which showed as a small stutter.
+- **Keep timing keeps everything on its second.** With a new frame rate, only blocks and their keys moved. Now the camera, markers, scenes, effects, subtitles, the loop range, fades, transitions, Time Remap, Vector drawings, symbols, actions and story panels move too, loops on keys keep their start and their length, and springs swing at the speed they had.
+- **You can press Keep timing.** Movie Settings lay over the question about the new frame rate and covered that button.
+- **Springs swing on through a cut.** After Split, trimming, Ungroup of a trimmed group or Convert Layers to Tracks, hair and tails started again from rest. A held frame lost the swing it showed, and springs in a turned group hung another way after Ungroup.
+- **A hat stays on the head.** A block hung on another block or on a bone jumped away when you grouped it or made it a symbol, and the blocks of a group that hung there fell off with Ungroup.
+- **Ungroup leaves the picture as it was.** Blocks jumped back to where they were before the group was moved, turned, scaled or faded, and came late when the group had been trimmed. A looped motion stays right too. When the group had something its blocks cannot take over, a notice says so.
+- **Freeze Frame holds the picture you see.** On a moving block it jumped back to the start, and the motion did not go on after it.
+- **Split does not play the transition again** at the new cut.
+- **A trimmed group shows the same part** after Convert to Symbol, not its first frames.
+- **The Speed slider gives the length back.** Dragging it down and up again left a clip with a neighbour shorter than before.
+- **A take in Perform ends where playback ends**, on the block, its bones, Warp and Distort. With only a part of the Timeline in view, it ran to the end of the movie and wrote over later keys.
+- **Retake works in every movie.** It did nothing once the undo history was full.
+- **Lip-sync from Sound follows the sound as you hear it**, also at another speed, reversed or inside a group.
+- **A group with Time Remap is silent**, like a block with Time Remap. Its sound ran on straight beside the remapped picture.
+- **The microphone goes off when you close Record sound**, also while the system is still asking for it.
+- **Renaming during a save** no longer leaves a second movie under the old name. An agent that wants to rename or delete the open movie is told to have it closed first.
+- **Duplicate as takes a name with a slash**: Scene 1/2 becomes Scene 1-2. A name that is too long for the disk is refused with a plain message.
+- **An HTML page plays at the movie's frame rate.** Movies at 24, 25 and 30 fps ran at about 20. Names of markers and buttons may hold any characters.
+- **A damaged picture in a numbered sequence** becomes an empty drawing in its place, and the notice names the file. It ended the whole import before.
+- **Exports say what is missing.** ProRes, HEVC, H.264 through ffmpeg and sprite sheets name a video that could not be drawn, as MP4 and GIF did. A picture sequence too large for one zip file stops with a message, where it was called saved and could not be opened.
+- **Typed times read as they are shown.** A timecode at 29.97 fps landed frames early, and the Duration field did not take 1m 50s.
+
 ## 1.5.0 · 2026-12-25
 
 Keys inside groups work like keys on the main timeline, and keys are copied apart from blocks. The manual has a section on copying keys.
