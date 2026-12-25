@@ -7,7 +7,7 @@ import { memory } from '../platform/ipad-memory';
 import { WorkerVideo } from './worker-video';
 import { Run, type PcmMix } from './run';
 import { drawDelivery, loadWatermark } from './reframe';
-import type { FaceRule, FromWorker, StartMsg, ToWorker } from './worker-protocol';
+import { missingVideoNote, type FaceRule, type FromWorker, type StartMsg, type ToWorker } from './worker-protocol';
 
 const scope = self as unknown as {
   postMessage(m: FromWorker): void;
@@ -71,6 +71,8 @@ function pcmOf(a: NonNullable<StartMsg['audio']>): PcmMix | null {
   return { numberOfChannels: ch.length, sampleRate: a.sampleRate, length: ch[0].length, getChannelData: (c) => ch[c] };
 }
 
+const failedNames = (m: StartMsg, video: WorkerVideo): string[] => [...video.failed].map((id) => m.movie.assets[id]?.name ?? 'a video');
+
 async function runFile(m: StartMsg, renderer: Renderer, video: WorkerVideo): Promise<void> {
   const pcm = m.audio ? pcmOf(m.audio) : null;
   const audio = m.audio?.present ? { mixdown: async (): Promise<PcmMix | null> => pcm } : null;
@@ -79,14 +81,11 @@ async function runFile(m: StartMsg, renderer: Renderer, video: WorkerVideo): Pro
     () => cancelled, (fn) => { onCancel = fn; });
   const r = await run.go();
   const warnings = [...r.warnings];
-  if (video.failed.size) {
-    const names = [...video.failed].map((id) => m.movie.assets[id]?.name ?? 'a video').join(', ');
-    warnings.push(`This browser could not decode ${names}, so those pictures are missing from the file.`);
-  }
+  if (video.failed.size) warnings.push(missingVideoNote(failedNames(m, video)));
   post({ t: 'done', blob: r.blob, name: r.name, mime: r.mime, warnings, gpuReset: r.gpuReset });
 }
 
-async function runFrames(m: StartMsg, renderer: Renderer): Promise<void> {
+async function runFrames(m: StartMsg, renderer: Renderer, video: WorkerVideo): Promise<void> {
   const o = m.opts;
   const movie = m.movie;
   const canvas = new OffscreenCanvas(o.width, o.height);
@@ -101,7 +100,7 @@ async function runFrames(m: StartMsg, renderer: Renderer): Promise<void> {
       if (cancelled) throw new DOMException('Export cancelled', 'AbortError');
       await renderer.prepareFrame(movie, list[i]);
       drawDelivery(renderer, ctx, movie, list[i], o, m.keepAlpha === true, wm);
-      post({ t: 'frame', index: i, blob: await canvas.convertToBlob({ type: 'image/png' }) });
+      post({ t: 'frame', index: i, blob: await canvas.convertToBlob({ type: 'image/png' }), missing: failedNames(m, video) });
     }
   } finally { unpin(); }
 }
@@ -116,7 +115,7 @@ async function start(m: StartMsg): Promise<void> {
   await setupFonts(m);
   post({ t: 'ready' });
   try {
-    if (m.mode === 'frames') await runFrames(m, renderer); else await runFile(m, renderer, video);
+    if (m.mode === 'frames') await runFrames(m, renderer, video); else await runFile(m, renderer, video);
   } finally { video.dispose(); }
 }
 

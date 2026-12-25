@@ -4,13 +4,14 @@ import type { Movie } from '../engine/types';
 import type { Renderer } from '../engine/render';
 import type { AudioEngine } from '../media/audio';
 import { openPngFrames } from './worker-host';
+import { missingVideoNote } from './worker-protocol';
 
 type Deps = { movie: Movie; renderer: Renderer; audio: AudioEngine | null };
 
 const MAX_CELLS = 256;
 const MAX_SIDE = 8192;
 
-export interface SpriteResult { png: Blob; json: Blob; name: string; cols: number; rows: number; cell: [number, number]; frames: number }
+export interface SpriteResult { png: Blob; json: Blob; name: string; cols: number; rows: number; cell: [number, number]; frames: number; warnings: string[] }
 
 /** The frames [from, to) in a grid (at most 256, evenly sampled), each cell fitted to `cellLong` pixels on its long side. */
 export async function exportSpriteSheet(deps: Deps, o: { from: number; to: number; cellLong?: number; alpha: boolean }, onProgress?: (done: number, total: number) => void): Promise<SpriteResult> {
@@ -47,7 +48,8 @@ export async function exportSpriteSheet(deps: Deps, o: { from: number; to: numbe
   const base = (movie.name || 'movie').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').trim() || 'movie';
   const png = await sheet.convertToBlob({ type: 'image/png' });
   const json = new Blob([JSON.stringify({ image: `${base} sprites.png`, size: { w: cols * cw, h: rows * ch }, cell: { w: cw, h: ch }, cols, rows, fps: movie.fps, frames: rects }, null, 2)], { type: 'application/json' });
-  return { png, json, name: base, cols, rows, cell: [cw, ch], frames: count };
+  const warnings = src.missing().length ? [missingVideoNote(src.missing())] : [];
+  return { png, json, name: base, cols, rows, cell: [cw, ch], frames: count, warnings };
 }
 
 /** The current frame as a PNG on the system clipboard. Returns false when the browser refuses or has no image clipboard. */

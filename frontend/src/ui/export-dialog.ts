@@ -941,6 +941,7 @@ export class ExportDialog {
       if (at) toast(`${t('Saved {name}').replace('{name}', at)}${kept ? '' : `. ${t('The file could not be kept in Exports.')}`}`, kept ? 'info' : 'error');
       else if (away) toast(notSaved(away, kept), kept ? 'info' : 'error');
       else toast(t('Sprite sheet: {n} frames in {cols} by {rows}, cells {w} x {h}.').replace('{n}', String(r.frames)).replace('{cols}', String(r.cols)).replace('{rows}', String(r.rows)).replace('{w}', String(r.cell[0])).replace('{h}', String(r.cell[1])), 'info');
+      if (r.warnings.length) toast(r.warnings.join(' '), 'error');
     } catch (e) {
       toast(e instanceof Error && e.message ? e.message : t('The export failed.'), 'error');
     } finally {

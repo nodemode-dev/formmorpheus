@@ -182,7 +182,7 @@ export function startExportAuto(deps: Deps, opts: ExportOptions): ExportJob {
 }
 
 /** One PNG per frame, in order: from the worker where the content allows, otherwise drawn on this thread. */
-export interface PngFrames { blob(i: number): Promise<Blob>; close(): void }
+export interface PngFrames { blob(i: number): Promise<Blob>; close(): void; /** Videos that could not be drawn in the frames made so far. */ missing(): string[] }
 
 export async function openPngFrames(deps: Deps, o: { width: number; height: number; frames: number[]; keepAlpha: boolean; fit?: 'contain' | 'cover' | 'blur'; focus?: { x: number; y: number }; watermark?: Watermark }): Promise<PngFrames> {
   const { movie, renderer } = deps;
@@ -198,6 +198,7 @@ export async function openPngFrames(deps: Deps, o: { width: number; height: numb
         return canvas.convertToBlob({ type: 'image/png' });
       },
       close() { wm?.close(); },
+      missing: () => [],
     };
   };
   if (workerBlocker(movie)) return localFrames();
@@ -215,9 +216,11 @@ export async function openPngFrames(deps: Deps, o: { width: number; height: numb
   const waiting = new Map<number, { res: (b: Blob) => void; rej: (e: unknown) => void }>();
   const have = new Map<number, Blob>();
   let failure: Error | null = null;
+  let missing: string[] = [];
   w.addEventListener('message', (e: MessageEvent<FromWorker>) => {
     const m = e.data;
     if (m.t === 'frame') {
+      missing = m.missing;
       const p = waiting.get(m.index);
       if (p) { waiting.delete(m.index); p.res(m.blob); } else have.set(m.index, m.blob);
     } else if (m.t === 'error') {
@@ -252,5 +255,6 @@ export async function openPngFrames(deps: Deps, o: { width: number; height: numb
       for (const p of waiting.values()) p.rej(abortError());
       waiting.clear();
     },
+    missing: () => missing,
   };
 }

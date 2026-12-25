@@ -31,9 +31,11 @@ export interface StartMsg {
 
 export type ToWorker = StartMsg | { t: 'cancel' } | { t: 'consumed'; count: number };
 
+export const missingVideoNote = (names: string[]): string => `This browser could not decode ${names.join(', ')}, so those pictures are missing from the file.`;
+
 export type FromWorker =
   | { t: 'ready' }
   | { t: 'progress'; p: ExportProgress }
   | { t: 'done'; blob: Blob; name: string; mime: string; warnings: string[]; gpuReset?: boolean }
-  | { t: 'frame'; index: number; blob: Blob }
+  | { t: 'frame'; index: number; blob: Blob; missing: string[] }
   | { t: 'error'; message: string; abort: boolean; fallback: boolean };
