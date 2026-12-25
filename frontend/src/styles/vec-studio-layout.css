@@ -55,6 +55,11 @@ html[dir='rtl'] .fm-vs-edge .icon { transform: scaleX(-1); }
 .fm-vs-btn { width: 28px; padding: 0; }
 .fm-vs-btn:hover, .fm-vs-txt:hover { background: var(--surface-raised); color: var(--text-primary); }
 .fm-vs-btn.is-on, .fm-vs-txt.is-on { background: var(--accent-soft); color: var(--accent-ink); }
+.fm-vs-anim button:disabled { opacity: 0.4; pointer-events: none; }
+/* a button that opens the list lying over it */
+.fm-vs-auto { position: relative; }
+.fm-vs-auto > .cv-dd-btn { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; }
+.fm-vs-auto:has(> :focus-visible) { outline: 2px solid var(--accent-color); outline-offset: -2px; }
 .fm-vs-readout, .fm-vs-holdn { flex: none; min-width: 64px; color: var(--text-secondary); font-size: var(--fs-12); font-variant-numeric: tabular-nums; text-align: center; }
 .fm-vs-holdn { min-width: 36px; }
 .fm-vs-hold { display: inline-flex; align-items: center; flex: none; }

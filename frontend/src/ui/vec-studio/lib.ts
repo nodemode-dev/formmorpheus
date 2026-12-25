@@ -8,6 +8,7 @@ import { ensureTextFont, fontCatalog, familyFaces } from '../../media/fonts';
 const LIB_ICONS: Record<string, string> = {
   ...VECTOR_ICONS,
   swatchAdd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><path d="M17 13.5v7M13.5 17h7"/></svg>',
+  autoDrawing: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19.5H5.5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2V11"/><path d="M7.5 14.5c1.5-5 3-6 4-4.500s0 3.500 1.500 3.500 2-1.500 3-3.500"/><path d="M18 14.500v6M15 17.500h6"/></svg>',
 };
 registerExtras(LIB_ICONS, { set: 'all', strokeKind: true });
 setDirectFalloff(true);

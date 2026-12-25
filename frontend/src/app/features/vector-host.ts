@@ -1,6 +1,8 @@
 // What the Vector studio asks of the movie (ui/vec-studio/studio.ts StudioHost), filled from the formvector adapter:
 // where the open block sits on the Stage, keeping the library on its drawing, and the drawing-by-drawing animation
 // steps (step, hold, reverse, in-betweens, point keys) that stay FormMorpheus's own.
+import { typing } from '@formai/vector/ui/kit';
+import { autoDrawingMode, planAutoDrawing } from '../../engine/auto-drawing';
 import type { Engine } from '../../engine/engine';
 import { blockLocal, blockMatrix, bindDrawing, docForFrame, type DrawingBinding } from '../../engine/formvector-adapter';
 import { findContent } from '../../engine/transform';
@@ -19,6 +21,33 @@ const EASES = new Set<TweenEase>(['linear', 'in', 'out', 'inout']);
 export function studioHost(engine: Engine, stage: StageView, drawing: (copy: boolean) => void): StudioHost {
   let binding: DrawingBinding | null = null;
   let anim = false;
+  let press = -1, wait = 0;
+  window.addEventListener('pointerdown', (e) => { press = e.pointerId; }, true);
+  /** A press that ended with no mark takes its new drawing back; text being typed or a shape's size dialog may still make one. */
+  const settle = (): void => {
+    wait = 0;
+    if (!binding?.offered) return;
+    if (typing.editor?.active || document.querySelector('.cv-scrim:not([hidden]) .cv-dialog')) wait = window.setTimeout(settle, 200);
+    else binding.withdraw();
+  };
+  const settleAfterPress = (): void => {
+    const id = press;
+    window.clearTimeout(wait);
+    const up = (e: PointerEvent): void => {
+      if (e.pointerId !== id) return;
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
+      window.clearTimeout(wait);
+      wait = window.setTimeout(settle, 50);
+    };
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+  };
+  /** What a mark at the Playhead does to the drawings. While points are animated, a held drawing is the one worked on. */
+  const plan = (id: string): Movie | 'none' | 'blocked' => {
+    const m = engine.movie, how = autoDrawingMode();
+    return m ? planAutoDrawing(m, id, engine.frame, anim && how === 'held' ? 'empty' : how) : 'blocked';
+  };
   const at = (id: string) => {
     const m = engine.movie, c = m ? findContent(m, id) : null;
     if (!m || !c?.vec) return null;
@@ -61,6 +90,17 @@ export function studioHost(engine: Engine, stage: StageView, drawing: (copy: boo
       if (next) engine.run('In-between', (m) => withDoc(m, id, () => next));
     },
     newDrawing: (copy) => drawing(copy),
+    autoDraw: (id) => {
+      if (binding?.offered) { settleAfterPress(); return 'added'; }
+      const next = plan(id);
+      if (typeof next === 'string') return next;
+      if (!binding) return 'blocked';
+      engine.stop();
+      binding.offer(next);
+      settleAfterPress();
+      return 'added';
+    },
+    autoRoom: (id) => typeof plan(id) !== 'string',
     get animPoints() { return anim; },
     set animPoints(on: boolean) { anim = on; if (binding) binding.animatePoints = on; },
     unkey: (id, nodeIds) => {
