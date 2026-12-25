@@ -101,7 +101,7 @@ canvas { display: block; width: 100%; height: 100%; }
 <body>
 <div class="stage"><canvas width="${w}" height="${h}" aria-label="${esc(m.name)}"></canvas><button class="pp" type="button" aria-label="Play or pause"></button></div>
 <script>
-const D = ${JSON.stringify(data)};
+const D = ${JSON.stringify(data).replace(/</g, '\\u003c')};
 const cv = document.querySelector('canvas'), ctx = cv.getContext('2d'), pp = document.querySelector('.pp');
 const PLAY = '<svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>', PAUSE = '<svg viewBox="0 0 16 16"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z" fill="currentColor"/></svg>';
 const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(i); i.src = src; });
