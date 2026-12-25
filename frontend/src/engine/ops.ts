@@ -323,12 +323,22 @@ export function ungroupContent(movie: Movie, id: string): { movie: Movie; ids: s
   if (g.kind !== 'group') throw new OpError('That content is not a group.');
   let m = deleteContent(movie, [id]);
   const ids: string[] = [];
+  // only a group that plays straight shows a plain window of its blocks that they can be cut to
+  const straight = !retime.isRetimed(g) && g.speed !== 0 && !g.symbol;
+  const lo = g.start, hi = g.start + g.duration;
   g.tracks.forEach((inner, i) => {
     const placedTrack = addTrack(m, ti + i, inner.name);
     m = placedTrack.movie;
     for (const c of inner.content) {
-      const item = { ...c, start: c.start + g.start };
+      const at = c.start + g.start - g.offset, stop = at + c.duration;
+      // a block that would lie wholly before the movie has no place on the Timeline
+      if (stop <= 0) continue;
+      const unseen = straight && (stop <= lo || at >= hi);
+      const item: Content = { ...c, start: at, ...(unseen ? { hidden: true as const } : {}) };
       m = replaceTrack(m, placedTrack.track.id, (tr) => ({ ...tr, content: sortContent([...tr.content, item]) }));
+      const from = straight && !unseen ? lo : 0;
+      if (at < from) m = trimContent(m, item.id, 'start', from - at);
+      if (straight && !unseen && stop > hi) m = trimContent(m, item.id, 'end', hi - stop);
       ids.push(item.id);
     }
   });
