@@ -3,7 +3,9 @@
 import type { Engine } from '../engine/engine';
 import { deltaRange, moveRefs, shiftRefs } from '../engine/key-group-ops';
 import type { KeyRef } from '../engine/key-sel-ops';
-import * as ops from '../engine/ops';
+import { keyZero } from '../engine/key-select-ops';
+import { lockedAt, updateFree } from '../engine/lock-ops';
+import { findContent } from '../engine/transform';
 import type { Content, KeyKind } from '../engine/types';
 import { setKeyGhosts } from './key-lanes';
 import { keyHome, keyTip, snapKeyFrame } from './key-snap';
@@ -15,17 +17,21 @@ export class KeyGroupDrag {
   private readonly bases = new Map<string, Content>();
   private readonly refs = new Map<string, KeyRef[]>();
   private readonly tag = `keys-${Date.now()}`;
+  /** The block of the grabbed key, its start in movie frames. */
+  private grabbed: Content | null = null;
 
   constructor(private readonly engine: Engine, private readonly sel: KeySelection, private readonly grab: { id: string; kind: KeyKind; frame: number }, private readonly x0: number) {
     keyHome.frame = engine.frame;
+    const m = engine.movie;
     for (const id of sel.ids()) {
-      const c = engine.movie?.tracks.flatMap((t) => t.content).find((it) => it.id === id);
-      if (c) { this.bases.set(id, c); this.refs.set(id, sel.refs(id)); }
+      // chosen keys on a locked track stay where they are; dragging one of them says why it cannot move
+      const c = m && (id === grab.id || !lockedAt(m, id)) ? findContent(m, id) : null;
+      if (m && c) { this.bases.set(id, c); this.refs.set(id, sel.refs(id)); if (id === grab.id) this.grabbed = { ...c, start: keyZero(m, c) }; }
     }
   }
 
   move(clientX: number, clientY: number, alt: boolean, ppf: number): void {
-    const gc = this.bases.get(this.grab.id);
+    const gc = this.grabbed;
     if (!gc) return;
     let lo = -Infinity, hi = Infinity;
     for (const [id, c] of this.bases) { const [a, b] = deltaRange(c, this.refs.get(id) ?? []); lo = Math.max(lo, a); hi = Math.min(hi, b); }
@@ -40,7 +46,8 @@ export class KeyGroupDrag {
     if (delta === this.cur) return;
     const ok = this.engine.run('Move Keyframes', (mv) => {
       let acc = mv;
-      for (const [id, base] of this.bases) acc = ops.updateContent(acc, id, () => moveRefs(base, this.refs.get(id) ?? [], delta));
+      // the lanes alone: a group's blocks are not put back to how they were when the drag began
+      for (const [id, base] of this.bases) acc = updateFree(acc, id, (c) => ({ ...c, keys: moveRefs(base, this.refs.get(id) ?? [], delta).keys }));
       return acc;
     }, this.tag);
     if (!ok) return;

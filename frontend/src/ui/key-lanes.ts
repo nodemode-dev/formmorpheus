@@ -52,7 +52,8 @@ export function lanesHeight(c: Content): number {
 }
 
 export interface LanePalette { bar: string; row: string; accent: string; text: string; onAccent: string }
-export interface LaneGeom { x(local: number): number; x0: number; x1: number; width: number }
+/** `plain`: the keys alone, without the arrow that opens the lane and the values at the Playhead (the camera's one row). */
+export interface LaneGeom { x(local: number): number; x0: number; x1: number; width: number; plain?: boolean }
 
 const glyphs = new Map<string, HTMLImageElement>();
 let onGlyphLoad: (() => void) | null = null;
@@ -85,10 +86,6 @@ export function setLaneHover(h: { id: string; kind: KeyKind } | null): void {
   hoverLane = h;
   onGlyphLoad?.();
 }
-
-/** Only the selected block shows its lanes (set once by the Action menu); the rows keep their room so nothing jumps. */
-let laneShown: (item: Content) => boolean = () => true;
-export function setLaneShown(fn: (item: Content) => boolean): void { laneShown = fn; }
 
 /** The easing's name in the interface language. */
 function easeName(e: string | null): string {
@@ -178,7 +175,7 @@ function chevX(slot: LaneSlot, g: LaneGeom): number {
   return Math.min(g.x1, g.width) - 14 - (slot.lane.expanded && Math.min(g.x1, g.width) - Math.max(g.x0, 0) > 150 ? GRAPH_PILL_W + 6 : 0);
 }
 function hasChev(slot: LaneSlot, row: LaneRow, g: LaneGeom): boolean {
-  return row === slot.rows[0] && Math.min(g.x1, g.width) - Math.max(g.x0, 0) > 60;
+  return !g.plain && row === slot.rows[0] && Math.min(g.x1, g.width) - Math.max(g.x0, 0) > 60;
 }
 
 /** Draw every lane of `c`; `top` is the y of the first lane. `thumb` gives a small picture of the content with its effects at a local frame. */
@@ -187,7 +184,6 @@ let laneBase: (item: Content) => number = () => 1;
 export function setLaneBase(fn: (item: Content) => number): void { laneBase = fn; }
 
 export function drawLanes(c: CanvasRenderingContext2D, item: Content, top: number, g: LaneGeom, p: LanePalette, clipH: number, local?: number, chosen?: (kind: KeyKind, frame: number) => boolean, thumb?: (item: Content, local: number) => CanvasImageSource | null): void {
-  if (!laneShown(item)) return;
   const w = Math.max(3, g.x1 - g.x0);
   c.save();
   c.font = '600 9px Inter, system-ui, sans-serif';
@@ -347,7 +343,7 @@ export function drawLanes(c: CanvasRenderingContext2D, item: Content, top: numbe
           }
         }
       }
-      if (!row.channel && local !== undefined && span > 240 && frames.length) {
+      if (!row.channel && !g.plain && local !== undefined && span > 240 && frames.length) {
         // a collapsed lane reads out its values at the Playhead (and the easing of the stretch it is in) at the right end
         const spec = kindSpec(kind), parts: string[] = [];
         const vals = evalLane(item, slot.lane, local);
@@ -456,7 +452,7 @@ function hasGraphPill(slot: LaneSlot, row: LaneRow, g: LaneGeom): boolean {
  * canvas coordinates, `local` converts an x to a content-local frame (fractional), `reach` is how far a key catches.
  */
 export function hitLanes(item: Content, top: number, x: number, y: number, g: LaneGeom, local: (x: number) => number, reach = KEY_HIT): LaneHit | null {
-  if (x < g.x0 - KEY_HIT || x > g.x1 + KEY_HIT || !laneShown(item)) return null;
+  if (x < g.x0 - KEY_HIT || x > g.x1 + KEY_HIT) return null;
   for (const slot of laneSlots(item)) {
     for (const row of slot.rows) {
       const ry = top + slot.y + row.y;

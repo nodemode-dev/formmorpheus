@@ -103,7 +103,7 @@ export class CameraLane {
     const si = standIn(m);
     const x0 = ax.x(0), x1 = ax.x(m.duration);
     if (si) {
-      const geom: LaneGeom = { x: (f) => ax.x(f), x0, x1, width: w };
+      const geom: LaneGeom = { x: (f) => ax.x(f), x0, x1, width: w, plain: true };
       drawLanes(c, si, 1, geom, pal, h, Math.max(0, Math.min(m.duration - 1, this.engine.frame)));
     } else {
       c.fillStyle = pal.bar;

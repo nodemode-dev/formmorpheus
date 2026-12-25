@@ -2,8 +2,10 @@
 // selected key. Built once, patched in place; the curves are painted on one canvas. Every edit is an engine op
 // (one undo step per drag).
 import type { Engine } from '../engine/engine';
-import { locate } from '../engine/model';
-import * as ops from '../engine/ops';
+import { groupCtx } from '../engine/group-ctx';
+import { keyZero } from '../engine/key-select-ops';
+import { updateFree } from '../engine/lock-ops';
+import { findContent } from '../engine/transform';
 import * as keyOps from '../engine/key-ops';
 import type { KeyClip } from '../engine/key-ops';
 import * as gOps from '../engine/graph-ops';
@@ -138,7 +140,7 @@ export class GraphEditor {
     q(this.root, '[data-act="close"]').addEventListener('click', () => this.close());
     q(this.root, '[data-act="reverse"]').addEventListener('click', () => {
       const id = this.id, kind = this.kind;
-      if (id) this.engine.run('Reverse Keyframes', (m) => ops.updateContent(m, id, (c) => keyOps.reverseKeys(c, kind)));
+      if (id) this.edit('Reverse Keyframes', id, (c) => keyOps.reverseKeys(c, kind));
     });
     this.canvas.addEventListener('pointerdown', (e) => this.down(e));
     this.canvas.addEventListener('pointermove', (e) => this.move(e));
@@ -191,7 +193,7 @@ export class GraphEditor {
   deletePicked(): void {
     const c = this.content(), refs = c ? this.pickedIn(c) : [], kind = this.kind;
     if (!c || !refs.length) return;
-    if (!this.engine.run(refs.length > 1 ? 'Delete Keys' : 'Delete Key', (m) => ops.updateContent(m, c.id, (x) => refs.reduce((acc, r) => keyOps.deleteKey(acc, kind, r.frame, r.channel), x)))) return;
+    if (!this.edit(refs.length > 1 ? 'Delete Keys' : 'Delete Key', c.id, (x) => refs.reduce((acc, r) => keyOps.deleteKey(acc, kind, r.frame, r.channel), x))) return;
     this.multi.clear();
     this.held = false;
     this.schedule();
@@ -199,14 +201,14 @@ export class GraphEditor {
 
   easePicked(ease: Ease): void {
     const c = this.content(), refs = c ? this.pickedIn(c) : [], kind = this.kind;
-    if (c && refs.length) this.engine.run('Key Easing', (m) => ops.updateContent(m, c.id, (x) => refs.reduce((acc, r) => gOps.setKeyEase(acc, kind, r.channel, r.frame, ease), x)));
+    if (c && refs.length) this.edit('Key Easing', c.id, (x) => refs.reduce((acc, r) => gOps.setKeyEase(acc, kind, r.channel, r.frame, ease), x));
   }
 
   toggle(): void { if (this.isOpen) this.close(); else this.open(); }
 
   /** Open on a lane; without arguments, on the selected content's expanded (else first) keyed lane. */
   open(id?: string, kind?: KeyKind, channel?: string | null): void {
-    const c = id ? this.find(id) : this.engine.selected.length === 1 ? this.engine.selected[0] : null;
+    const c = id ? this.find(id) : this.picked1();
     if (!c) { this.engine.notice('Select a content with keyframes to open the Graph.'); return; }
     let k = kind;
     if (!k) {
@@ -256,20 +258,36 @@ export class GraphEditor {
     }
   }
 
+  /** A block at any depth, with its start in movie frames: the same object while neither changes. */
   private find(id: string): Content | null {
-    const m = this.engine.movie;
-    return m ? locate(m, id)?.content ?? null : null;
+    const m = this.engine.movie, c = m ? findContent(m, id) : null;
+    if (!m || !c) return null;
+    const start = keyZero(m, c);
+    if (start === c.start) return c;
+    if (this.inner?.src !== c || this.inner.out.start !== start) this.inner = { src: c, out: { ...c, start } };
+    return this.inner.out;
+  }
+  private inner: { src: Content; out: Content } | null = null;
+
+  /** Edits the lanes of a block at any depth; `fn` may work from the block as `find` gives it. */
+  private edit(label: string, id: string, fn: (c: Content) => Content, tag?: string): boolean {
+    return this.engine.run(label, (m) => updateFree(m, id, (c) => ({ ...c, keys: fn(c).keys })), tag);
   }
 
   private content(): Content | null { return this.id ? this.find(this.id) : null; }
 
+  /** The one block that is picked: a part inside a group, else the selected one. */
+  private picked1(): Content | null {
+    return groupCtx.picked ? this.find(groupCtx.picked) : this.engine.selected.length === 1 ? this.engine.selected[0] : null;
+  }
+
   /** Follow the selection to another content that has the same kind of lane. */
   private follow(): void {
-    const s = this.engine.selected;
-    if (s.length !== 1 || s[0].id === this.id) return;
-    const lane = laneOf(s[0], this.kind);
+    const s = this.picked1();
+    if (!s || s.id === this.id) return;
+    const lane = laneOf(s, this.kind);
     if (!lane || !Object.values(lane.channels).some((x) => x.length)) return;
-    this.id = s[0].id;
+    this.id = s.id;
     this.sel = null;
     this.held = false;
     this.multi.clear();
@@ -340,7 +358,7 @@ export class GraphEditor {
   private setEase(ease: Ease): void {
     const id = this.id, s = this.sel, kind = this.kind;
     if (!id || !s) return;
-    this.engine.run('Set Easing', (m) => ops.updateContent(m, id, (c) => gOps.setKeyEase(c, kind, s.channel, s.frame, ease)));
+    this.edit('Set Easing', id, (c) => gOps.setKeyEase(c, kind, s.channel, s.frame, ease));
   }
 
   private applyKey(d: Extract<Drag, { kind: 'key' }>, e: PointerEvent): void {
@@ -357,7 +375,7 @@ export class GraphEditor {
     const value = d.v0 - dy / this.views.value.sc;
     const { base, channel, from, tag } = d;
     const kind = this.kind;
-    this.engine.run('Edit Keyframe', (m) => ops.updateContent(m, id, () => gOps.editKey(base, kind, channel, from, to, value)), tag);
+    this.edit('Edit Keyframe', id, () => gOps.editKey(base, kind, channel, from, to, value), tag);
     const now = this.find(id);
     if (!now) return;
     const list = this.keys(now, channel);
@@ -398,7 +416,7 @@ export class GraphEditor {
     const { base, channel, owner, tag, side } = d;
     const kind = this.kind;
     const link = !e.altKey; // Alt breaks the handle from the one across the key
-    this.engine.run('Edit Ease Curve', (m) => ops.updateContent(m, id, () => gOps.setHandlesLinked(base, kind, channel, owner, side, out, inn, link)), tag);
+    this.edit('Edit Ease Curve', id, () => gOps.setHandlesLinked(base, kind, channel, owner, side, out, inn, link), tag);
   }
 
   private applyKeys(d: Extract<Drag, { kind: 'keys' }>, e: PointerEvent): void {
@@ -418,7 +436,7 @@ export class GraphEditor {
     // another channel's key sits on a mapped range: scale the move back to that channel's own units
     const dv = (ch: string): number => { if (ch === act) return dvAct; const [b0, b1] = this.range(base, ch); return (dvAct * (b1 - b0)) / (a1 - a0); };
     d.shift = gOps.clampShift(base, kind, items, df);
-    this.engine.run('Edit Keyframes', (m) => ops.updateContent(m, id, () => gOps.moveKeys(base, kind, items, df, dv)), tag);
+    this.edit('Edit Keyframes', id, () => gOps.moveKeys(base, kind, items, df, dv), tag);
     this.multi.clear();
     for (const s of items) this.multi.set(`${s.channel}|${s.frame + d.shift}`, { channel: s.channel, frame: s.frame + d.shift });
     this.sel = { channel: d.anchor.channel, frame: d.anchor.frame + d.shift };
@@ -583,7 +601,7 @@ export class GraphEditor {
       const l = lane.channels[id].find((k) => k.frame === d.frame)?.loop;
       return l ? setLoop(c, kind, d.frame, l.from !== undefined ? { mode: l.mode, from: to } : { mode: l.mode, back: d.frame - to }, id) : c;
     }, d.base);
-    this.engine.run('Loop Start', (m) => ops.updateContent(m, d.base.id, () => next), d.tag);
+    this.edit('Loop Start', d.base.id, () => next, d.tag);
   }
 
   private up(e: PointerEvent): void {
