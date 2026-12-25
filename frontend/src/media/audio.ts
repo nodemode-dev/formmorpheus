@@ -338,7 +338,7 @@ export class AudioEngine implements ClockSource {
         for (const c of t.content) {
           if (c.kind === 'group') {
             // sound inside a retimed group is left out: its time is not a straight shift of the movie's
-            if (c.speed !== undefined && c.speed !== 1 || c.reverse) continue;
+            if (c.speed !== undefined && c.speed !== 1 || c.reverse || timeKeys(c)) continue;
             const cs = c.start + shift;
             const own = (s: number): number => parent(s) * Math.max(0, animate(c, s * fps - cs).volume);
             walk(c.tracks, shift + c.start - c.offset, Math.max(lo, cs), Math.min(hi, end(c) + shift), own, false, tid);
