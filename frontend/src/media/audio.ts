@@ -336,6 +336,7 @@ export class AudioEngine implements ClockSource {
         const tid = top ? t.id : topId;
         if (t.hidden || t.mute || (top && solo && !t.solo)) continue;
         for (const c of t.content) {
+          if (c.hidden) continue;
           if (c.kind === 'group') {
             // sound inside a retimed group is left out: its time is not a straight shift of the movie's
             if (c.speed !== undefined && c.speed !== 1 || c.reverse || timeKeys(c)) continue;
@@ -459,7 +460,7 @@ export class AudioEngine implements ClockSource {
   /** Slim text of everything that changes a track's sound, to know when a cached bus is stale. */
   private trackSig(movie: Movie, t: Track): string {
     const slim = (c: Track['content'][number]): unknown => (c.kind === 'audio' || c.kind === 'video'
-      ? [c.id, c.asset, c.start, c.duration, c.offset, c.volume, c.pan, c.fadeIn, c.fadeOut, c.speed, c.reverse, c.speedPitch, c.fx, c.keys]
+      ? [c.id, c.asset, c.start, c.duration, c.offset, c.volume, c.pan, c.fadeIn, c.fadeOut, c.speed, c.reverse, c.speedPitch, c.fx, c.keys, c.hidden]
       : c.kind === 'group' ? c : 0);
     return JSON.stringify([movie.fps, movie.duration, movie.tracks.some((o) => o.solo), t.mute, t.hidden, t.content.map(slim)]);
   }
