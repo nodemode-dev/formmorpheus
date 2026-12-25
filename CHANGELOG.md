@@ -2,6 +2,41 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.2.0 · 2026-12-24
+
+- **You see the line as it will be while you draw it.** The Pencil, Paintbrush and Blob Brush show its width, color and brush from the first moment, not a thin line until you let go. A ring at the pointer shows the width before you start.
+- **The erasers erase while you drag**, the Stroke Eraser too, with a ring in their size. One drag is one Undo step. The Eraser (Shift+E) now cuts brush lines as well as paths and shapes.
+- **A small box shows where a line will snap.** One **Snap** setting (Off, Low, Medium, High) in the option bar serves the Vector Brush, Pencil, Paintbrush and both erasers. It starts at Low and replaces the Vector Brush's Snap reach.
+- **Freehand selection.** In the Vector Studio, **Select by: Freehand** on Selection and Direct Selection picks with a loop you draw; **Include Intersection** also takes what the loop only touches. On the Stage, Edit, **Freehand Selection** does the same for whole objects.
+- **Auto Drawing.** Draw on an empty frame, or in the middle of a held drawing, and a new drawing starts there. It works in the Vector Studio and in Flipbooks in the Raster Studio. Content, **Auto Drawing** or the button beside New Drawing sets it: Off, Empty Frames, or Empty and Held Frames, which is how it starts.
+- A selected brush line shows its middle line on the canvas, and its points with Direct Selection.
+- A closed Pencil or Paintbrush line is no longer dented beside its start.
+- **A block in Channels has a right-click menu of its own:** Cut, Copy, Paste, Duplicate, Delete Content, Split, Add Effect, Save Clip and more. The layer's options, Delete Layer among them, are in the **Layer** submenu at the bottom. Ctrl-click (Cmd-click on a Mac) picks several blocks; they stay picked, and the menu acts on all of them.
+- **Paste with a right-click** on an empty part of a layer, on a layer's name, on the empty Stage and in Schematic, whose blocks have Cut, Copy, Duplicate and Delete too. The Vector Studio's canvas and Objects menus have **Delete**.
+- **New Frame-by-Frame Layer is gone from the Layers panel**, because **Vector Drawing** under the plus button does the same. It now runs to the end of the movie in Frames too.
+- **Delete and Copy act on what you see.** Delete takes the keys picked in the Graph, the panels on the Board, a saved item in the Library, or the one part picked inside a group, where it could take a whole block out of sight. Cut, Copy and Paste do the same for keys in the Graph and for parts.
+- Blocks copied from several layers keep their layers when you paste them.
+- **The Vector Studio's tool keys work again** after a dialog, a list or a number field closes, and Delete with nothing selected no longer removes the whole block.
+- **Right-click menus work by keyboard**: arrows, Enter, Escape and first letters. With a finger, a submenu no longer runs the entry that opens under it.
+- The Raster Studio's frame strip follows the Playhead, inside a held frame too, and the status bar's Undo no longer leaves strokes on the canvas that it took back.
+
+On Android:
+
+- **A file is called saved only once it is saved**, with the name it got. Closing the save sheet no longer counts as saved, and a file that could not be written says so.
+- **Preferences, theme and language stay** after the app is closed and opened again.
+- **Any FormMorpheus file can be picked.** Android's file picker greyed out `.fmo`, `.psd`, `.abr`, `.brush` and font files.
+- **Easier with a finger.** Keys, handles and edges on the Stage, the Timeline, the frame grid and in Draw and Paint are taken from further away. A mouse and a pen are as exact as before.
+- The field you type in stays above the on-screen keyboard.
+- On phones and small tablets the menus, the Timeline's bar with Play, and the Layers buttons are no longer cut off, and the Vector Studio's panels start as icons so they do not cover the canvas.
+- Home has **Save to Files...** for movies. Settings and windows that cannot work on Android, such as folder paths, are gone.
+- AI Voice, Subtitles, Media and Preferences offer only what works on Android, and say what to do instead where something needs a computer.
+- The build of the Android app no longer stops when a download server is busy.
+
+On the iPad:
+
+- A save can take as long as you like; after ten minutes the app said it was not saved. Several files are asked for one after another, and a file that could not be saved says so.
+- Export and Preferences say where your files are: in Files, On My iPad, FormMorpheus.
+
 ## 1.1.3 · 2026-12-24
 
 - **The Vector Studio shows only what is at the Playhead.** With the Playhead before or after the picked drawing's block, that drawing no longer stays on the canvas. A note says so, and **Go to Drawing** moves the Playhead to it. The other drawings under the Playhead show as they do on the Stage, and a click on one opens it.
