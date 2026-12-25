@@ -122,11 +122,14 @@ function paint() {
   pp.innerHTML = playing ? PAUSE : PLAY;
 }
 function tick(t) {
-  if (playing && t - last >= 1000 / D.fps) {
-    last = t;
-    if (frame + 1 < D.frames.length) frame++;
-    else if (D.loop) frame = 0;
-    else playing = false;
+  const step = 1000 / D.fps, gap = t - last;
+  let n = Math.floor(gap / step + 0.05);
+  if (!playing || !last) last = t;
+  else if (n > 0) {
+    if (gap > step + 1000) { n = 1; last = t; } else last += n * step;
+    if (frame + n < D.frames.length) frame += n;
+    else if (D.loop) frame = (frame + n) % D.frames.length;
+    else { frame = D.frames.length - 1; playing = false; }
     paint();
   }
   requestAnimationFrame(tick);
