@@ -92,6 +92,12 @@ export class SceneStrip {
     this.patch();
   }
 
+  /** The scene a card stands for; null for a card taken out since. */
+  idOf(node: Element): string | null {
+    for (const [id, c] of this.cards) if (c.node === node) return id;
+    return null;
+  }
+
   /** Opens the in-place name field of a scene's card. */
   rename(id: string): void {
     const card = this.cards.get(id);

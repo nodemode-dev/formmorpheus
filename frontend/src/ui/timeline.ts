@@ -810,6 +810,7 @@ export class TimelineView {
 
   /** First fit of a movie: the saved view when there is one, else the whole movie. */
   private autoFit(): void {
+    if (this.width <= 1) return;   // hidden (its width 1): it fits when it shows
     const v = this.pendingView;
     this.pendingView = null;
     this.fit();
@@ -2541,7 +2542,8 @@ export class TimelineView {
     if (inner && groupCtx.picked && layerPick.has(inner.track.id)) { this.innerMenu(e.clientX, e.clientY, inner.item, inner.group); return; }
     if (inner) { if (inner.item.id !== groupCtx.picked) layerPick.clear(); this.engine.select([inner.group.id]); this.innerSel = inner.item.id; this.innerMenu(e.clientX, e.clientY, inner.item, inner.group); return; }
     const h = this.hit(e);
-    if (!h) return;
+    // under the last track: Paste, Show all, Hide all and Add track, for no track in particular
+    if (!h) { if (m) this.hooks.trackMenu(e.clientX, e.clientY, ''); return; }
     if (h.item) {
       if (!this.engine.selection.content.includes(h.item.id)) this.engine.select([h.item.id], h.track.id);
       this.hooks.contentMenu(e.clientX, e.clientY);

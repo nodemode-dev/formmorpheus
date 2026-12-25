@@ -1,4 +1,5 @@
 // Track lock and "move onto a new track" (a drag dropped between lanes or below the last lane).
+import { findDeep } from './character-ops';
 import { end, fits, sortContent } from './model';
 import * as ops from './ops';
 import type { Content, Movie, Track } from './types';
@@ -12,6 +13,12 @@ export function setTrackLocked(movie: Movie, trackId: string, locked: boolean): 
     if (locked) next.locked = true; else delete next.locked;
     return next;
   }) };
+}
+
+/** Whether a block cannot be edited: its layer is locked, or the layer of any group around it is. */
+export function lockedAt(movie: Movie, id: string): boolean {
+  const f = findDeep(movie, id);
+  return !!f && (!!f.track.locked || f.groups.some((g) => !!findDeep(movie, g.id)?.track.locked));
 }
 
 export function setAllLocked(movie: Movie, locked: boolean): Movie {

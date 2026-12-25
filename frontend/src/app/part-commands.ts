@@ -19,9 +19,10 @@ function partAt(engine: Engine): { c: Content; local: number } | null {
 
 /** Whether the Playhead is inside the picked part, or else inside a picked top-level block. */
 export function canSplit(engine: Engine): boolean {
+  if (engine.editLocked) return false;
   const p = partAt(engine);
   if (p) return p.local > p.c.start && p.local < end(p.c);
-  return engine.selected.some((c) => engine.isOver(c));
+  return engine.selected.some((c) => engine.isOver(c) && engine.frame > c.start);
 }
 
 /** Splits the picked part at the Playhead, at any depth of groups; else the picked top-level block under it. */
@@ -32,12 +33,13 @@ export function splitAtPlayhead(engine: Engine): void {
     engine.run('Split at Playhead', (m) => groupInner.splitInner(m, p.c.id, p.local));
     return;
   }
-  const c = engine.selected.find((x) => engine.isOver(x));
+  const c = engine.selected.find((x) => engine.isOver(x) && engine.frame > x.start);
   if (c) engine.run('Split at Playhead', (m) => { const r = ops.splitContent(m, c.id, engine.frame); return { movie: r.movie, select: [r.right] }; });
 }
 
-export function partCommands(engine: Engine): Command[] {
-  const picked = (): boolean => !!partAt(engine);
+/** `askDelete` deletes blocks by id, asking first when the preference says so. */
+export function partCommands(engine: Engine, askDelete: (ids: string[]) => Promise<void>): Command[] {
+  const picked = (): boolean => !!partAt(engine) && !engine.editLocked;
   return [
     {
       id: 'part-hide', label: () => (partAt(engine)?.c.hidden ? 'Show Part' : 'Hide Part'), group: 'Edit', enabled: picked,
@@ -64,9 +66,7 @@ export function partCommands(engine: Engine): Command[] {
       id: 'part-delete', label: 'Delete Part', group: 'Edit', enabled: picked,
       run: () => {
         const p = partAt(engine);
-        if (!p) return;
-        engine.run('Delete Content', (m) => groupInner.deleteInner(m, [p.c.id]));
-        groupCtx.picked = null;
+        if (p) void askDelete([p.c.id]);
       },
     },
   ];

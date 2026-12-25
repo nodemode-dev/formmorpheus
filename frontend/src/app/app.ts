@@ -132,7 +132,9 @@ import { pushCommands } from './push-commands';
 import { loopCommands } from './loop-commands';
 import { ACTION_MENU_ITEMS, actionCommands, importActionFile } from './action-commands';
 import { ActionPicker } from '../ui/action-picker';
+import { EditTargets, type EditAct } from './edit-targets';
 import { deleteChosenKeys, keyCommands } from './key-commands';
+import { keyChosen } from '../ui/key-state';
 import { edCommands } from './ed-commands';
 import { installHeldZoom, timelineViewCommands } from './timeline-view-commands';
 import { shuttleCommands } from './shuttle-commands';
@@ -280,7 +282,7 @@ export function startApp(): void {
     walker = hit && was && was !== hit ? was : null;
     if (hit) { if (!engine.selection.content.includes(hit)) engine.select([hit]); contentMenu.open(x, y); return; }
     if (held && !selectedCharacter(engine) && engine.movie && findContent(engine.movie, held)) engine.select([held]);
-    stageMenu.setItems(['character.walk-here', '-', 'freehand-select', '-', 'stage-options', 'stage-background', '-', 'stage-fit', 'stage-zoom-100', '-', 'stage-timecode', 'stage-fullscreen']); stageMenu.openAt(x, y); };
+    stageMenu.setItems(['character.walk-here', '-', 'paste', '-', 'freehand-select', '-', 'stage-options', 'stage-background', '-', 'stage-fit', 'stage-zoom-100', '-', 'stage-timecode', 'stage-fullscreen']); stageMenu.openAt(x, y); };
   const newMovie = new NewMovieDialog(engine);
   // like New: the movie opens unnamed and the library adopts it under a free "Untitled Movie" name
   const starterScenes = new StarterSceneDialog(async (entry) => {
@@ -761,6 +763,13 @@ export function startApp(): void {
   const penLink = new PenLink(paint);
   const has = (): boolean => !!engine.movie;
   const sel = (): boolean => engine.selection.content.length > 0;
+  const askDelete = async (ids: string[]): Promise<void> => {
+    if (prefs.confirmDelete && !(await confirmAction('Delete content', 'Delete the selected content?', 'Delete', true))) return;
+    engine.deletePicked(ids);
+  };
+  const edits = new EditTargets(engine, commands);
+  // the Theater over an open movie hides every block
+  edits.add(() => (home.isShown ? null : undefined));
   /** A new Drawing or Flipbook stays on the Timeline, selected with its Edit pill; the choice in the Create menu goes straight into Draw & Paint. */
   const afterCreate = (id: string | null): void => { if (id && openPaintOnCreate()) void paint.open(id); };
   const add: Command[] = [
@@ -808,15 +817,15 @@ export function startApp(): void {
     { id: 'search', label: 'Search Commands...', keys: ['Mod+K'], run: () => palette.show() },
     { id: 'undo', label: () => (engine.history.canUndo ? `${t('Undo')} ${historyLabel(engine.history.undoLabel ?? '')}` : 'Undo'), keys: ['Mod+Z'], enabled: () => engine.history.canUndo, run: () => engine.undo() },
     { id: 'redo', label: () => (engine.history.canRedo ? `${t('Redo')} ${historyLabel(engine.history.redoLabel ?? '')}` : 'Redo'), keys: ['Shift+Mod+Z', 'Mod+Y'], enabled: () => engine.history.canRedo, run: () => engine.redo() },
-    { id: 'cut', label: 'Cut', keys: ['Mod+X'], enabled: sel, run: () => engine.copy(true) },
-    { id: 'copy', label: 'Copy', keys: ['Mod+C'], enabled: sel, run: () => engine.copy(false) },
-    { id: 'paste', label: 'Paste', keys: ['Mod+V'], enabled: () => has() && engine.hasClipboard, run: () => engine.paste() },
-    { id: 'duplicate', label: 'Duplicate', keys: ['Mod+D'], enabled: sel, run: () => { const id = engine.selection.content[0]; engine.run('Duplicate', (m) => { const r = ops.duplicateContent(m, id); return { movie: r.movie, select: [r.copy] }; }); } },
-    { id: 'duplicate-after', label: 'Duplicate After', keys: ['Alt+Mod+D'], enabled: sel, run: () => { const id = engine.selection.content[0]; engine.run('Duplicate After', (m) => { const r = ops.duplicateAfter(m, id); return { movie: r.movie, select: [r.copy] }; }); } },
+    { id: 'cut', label: 'Cut', keys: ['Mod+X'], ...edits.command('cut', () => sel() && !engine.editLocked, () => engine.copy(true)) },
+    { id: 'copy', label: 'Copy', keys: ['Mod+C'], ...edits.command('copy', sel, () => engine.copy(false)) },
+    { id: 'paste', label: 'Paste', keys: ['Mod+V'], ...edits.command('paste', () => has() && engine.hasClipboard && !engine.pasteLocked, () => engine.paste()) },
+    { id: 'duplicate', label: 'Duplicate', keys: ['Mod+D'], ...edits.command('duplicate', () => sel() && !(groupCtx.picked && engine.editLocked), () => { engine.duplicatePicked(); }) },
+    { id: 'duplicate-after', label: 'Duplicate After', keys: ['Alt+Mod+D'], enabled: () => sel() && edits.taker('duplicate') === undefined, run: () => { const id = engine.selection.content[0]; engine.run('Duplicate After', (m) => { const r = ops.duplicateAfter(m, id); return { movie: r.movie, select: [r.copy] }; }); } },
     { id: 'split', label: 'Split at Playhead', keys: ['Mod+B'], enabled: () => canSplit(engine), run: () => splitAtPlayhead(engine) },
-    ...partCommands(engine),
+    ...partCommands(engine, askDelete),
     { id: 'fill-duration', label: 'Fill Duration', keys: ['Alt+Mod+F'], enabled: sel, run: () => { const id = engine.selection.content[0]; engine.run('Fill Duration', (m) => ops.fillDuration(m, id)); } },
-    { id: 'delete', label: 'Delete Content', keys: ['Delete', 'Backspace'], enabled: sel, run: () => { if (deleteChosenKeys(engine)) return; void (async () => { if (prefs.confirmDelete && !(await confirmAction('Delete content', 'Delete the selected content?', 'Delete', true))) return; const ids = engine.selection.content.slice(); engine.run('Delete Content', (m) => ops.deleteContent(m, ids)); })(); } },
+    { id: 'delete', label: () => edits.taker('delete')?.label ?? 'Delete Content', keys: ['Delete', 'Backspace'], ...edits.command('delete', () => sel() && !engine.editLocked, () => { void askDelete(engine.editIds()); }) },
     { id: 'group', label: 'Group', keys: ['Mod+G'], enabled: sel, run: () => groupPicked(engine) },
     { id: 'ungroup', label: 'Ungroup', keys: ['Shift+Mod+G'], enabled: () => !!ungroupTarget(engine) && document.querySelector('[data-act="multi"]')?.getAttribute('aria-pressed') !== 'true', run: () => ungroupPicked(engine) },
     { id: 'select-all', label: 'Select All', keys: ['Mod+A'], enabled: has, run: () => { const m = engine.movie; if (m) engine.select(m.tracks.flatMap((tr) => tr.content.map((c) => c.id))); } },
@@ -1066,6 +1075,8 @@ export function startApp(): void {
     addCharacter: (key) => charactersPanel.addToMovie(key),
     importFiles: (files) => importFiles(files),
     editKind: (kind, open) => { kindEditors.set(kind, open); },
+    editTarget: (target) => edits.add(target),
+    graph: graphEditor,
   };
   installCharacterViews(kit);
   installPropsLibrary(kit);
@@ -1083,6 +1094,9 @@ export function startApp(): void {
   installStudios(kit, vectorKit, paint);
   installWorkspaces(kit, vectorKit.editor);
   installHtmlExport(kit);
+  // last, after what was pressed itself: the keys chosen in the Sequencer, while it is the view that shows them
+  edits.add((act) => (act === 'delete' && keyChosen.size && engine.mode !== 'compose' && !graphEditor.isOpen && timeline?.root.getClientRects().length
+    ? { can: () => true, run: () => { deleteChosenKeys(engine); }, label: 'Delete Chosen Keys' } : undefined));
 
   setMenuStyle(prefs.menuHidden, prefs.menuColors);
   const menubar = new MenuBar(q(root, '.cv-menubar'), commands, menus);
@@ -1165,11 +1179,14 @@ export function startApp(): void {
     if (e.key === 'Tab' && target?.closest('button, a[href], [tabindex]:not(.fm-stage-wrap):not(.fm-stage), [role="button"], [role="tab"], [role="option"]')) return;
     if (home.isShown && e.key !== 'Escape' && e.key !== 'F1' && !(e.metaKey || e.ctrlKey)) return;
     const cmd = commands.forEvent(e);
-    if (!cmd) return;
+    // a Raster Studio tool key means nothing outside it, so the Vector Studio may have it
+    if (!cmd || (cmd.id.startsWith('paint-') && !paint.isOpen() && !e.ctrlKey && !e.metaKey)) return;
     // full-screen preview only plays and scrubs, as the reference: no key may change the movie
     if (stage.nav.preview && !/^(play|play-pause|toggle-play|prev-frame|next-frame|stage-fullscreen|stage-full-screen|stage-preview|first-frame|last-frame|back-one-second|forward-one-second)$/.test(cmd.id)) return;
     e.preventDefault();
-    if (!e.repeat || /^(undo|redo|prev-frame|next-frame)$/.test(cmd.id)) commands.run(cmd.id);
+    if (e.repeat && !/^(undo|redo|prev-frame|next-frame)$/.test(cmd.id)) return;
+    // the menus dim these on a locked layer; their keys say why nothing happened
+    if (!commands.run(cmd.id) && edits.taker(cmd.id as EditAct) === undefined && (cmd.id === 'paste' ? engine.hasClipboard && engine.pasteLocked : /^(cut|delete|split)$/.test(cmd.id) && engine.editLocked)) engine.notice('Track is locked', 'error');
   });
   installHeldZoom((e) => commands.forEvent(e)?.id, (f) => { if (stageHovered()) stage?.nav.zoomBy(f); else if (!graphEditor.zoomAct(f > 1 ? 'zh-in' : 'zh-out', f)) timeline?.zoomBy(f); });
   // two-finger tap undoes, three-finger tap redoes (held: repeats); pinch, hold and the rest live in ui/gestures.ts

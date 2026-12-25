@@ -1,2 +1,5 @@
 /* Block menu: never taller than the window; it scrolls inside when the sections are open. */
 .fm-pop.fm-cm, .fm-pop.fm-cm-sub, .fm-pop.fm-tm.fm-pop-sub { max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; }
+.fm-tm-list.is-free > :not(.is-any) { display: none; }
+.fm-cm-foot { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); }
+.fm-cm > .cv-menu-more { bottom: calc(var(--fm-foot, 0px) + 6px); }

@@ -232,6 +232,8 @@ export function installBoard(kit: FeatureKit): BoardView {
   const cardMenu = new PopupMenu(commands, null, true);
   cardMenu.setItems(['board-duplicate', 'board-add', '-', 'board-draw', 'board-ref', 'board-open-scene', '-', 'board-delete']);
   view.onMenu = (x, y) => cardMenu.openAt(x, y);
+  // the Board hides the Timeline: Delete and Duplicate are the picked panels', the rest do nothing; in the Drawing Layout the cards are hidden too
+  kit.editTarget((act) => (!view.root.offsetParent ? undefined : act === 'duplicate' ? 'board-duplicate' : act === 'delete' && !view.focusOn ? 'board-delete' : null));
   // the Board's own keys (Duplicate Panel on Mod+D) win over the global ones while the Board shows
   window.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || !view.root.offsetParent || anyDialogOpen()) return;

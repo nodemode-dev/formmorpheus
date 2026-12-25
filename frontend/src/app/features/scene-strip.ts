@@ -2,7 +2,9 @@ import type { FeatureKit } from '../feature-kit';
 import { focusedScene, freeSceneName, sceneAt, sceneSpan, scenesOf } from '../../engine/scene-marks';
 import { addEmptyAfter, addSceneAt, deleteCut, deleteScene, duplicateScene, focusScene, moveScene, renameScene, sceneStart } from '../../engine/scene-ops';
 import type { Movie } from '../../engine/types';
+import { t } from '../../ui/i18n';
 import { tf } from '../../ui/i18n-fill';
+import { toast } from '../../ui/toast';
 import { SceneStrip, type SceneAct } from '../../ui/scene-strip';
 
 const EMPTY_SECONDS = 3;
@@ -104,6 +106,14 @@ export function installSceneStrip(kit: FeatureKit): void {
   });
   const host = kit.root.querySelector<HTMLElement>('.fm-tl-host');
   if (host) { host.classList.add('has-scene-strip'); host.prepend(strip.root); }
+  // a scene card pressed or focused last: its menu has two ways to delete and asks for neither, so the key only says where they are
+  kit.editTarget((act, at) => {
+    const card = strip.root.offsetParent ? at?.closest('.fm-scene') : null, id = card ? strip.idOf(card) : null;
+    // a click on a card goes to its scene: copied blocks are pasted there
+    if (!card || act === 'paste') return undefined;
+    if (act === 'delete') return { can: () => true, run: () => { toast(t('To delete a scene, right-click its card.'), 'info', { ms: 2400 }); }, label: 'Delete Scene' };
+    return act === 'duplicate' && id ? { can: () => can('duplicate', id), run: () => run('duplicate', id) } : null;
+  });
 
   const canNew = (): boolean => { const m = engine.movie; return !!m && !scenesOf(m).some((s) => s.start === engine.frame); };
   const step = (dir: 1 | -1): void => {

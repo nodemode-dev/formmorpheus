@@ -37,6 +37,7 @@ import { trimInner } from '../../engine/group-inner-ops';
 import { addLayerAt, deleteLayer, renameLayer, dropLength, dropOnLayer, ensureLayer, layerBase, listOf, moveLayer, parseLibDrop, setLayerColor, setLayerPinned, trackById, withListOf, type LayerColor, type LibDrop } from '../../engine/layer-ops';
 import { trackName } from '../../engine/model';
 import { addTrack } from '../../engine/ops';
+import { lockedAt } from '../../engine/lock-ops';
 import '../../styles/layers-tree.css';
 import '../../styles/studio.css';
 import type { BoardView } from '../../ui/board-view';
@@ -49,7 +50,7 @@ import { promptName } from '../../ui/dialogs';
 import { toast } from '../../ui/toast';
 import { el, q, setClass, setHidden, setText, setTitle } from '../../ui/dom';
 import { scrollHints } from '../../ui/scroll-hints';
-import { t } from '../../ui/i18n';
+import { t, tn } from '../../ui/i18n';
 import { icon } from '../../ui/icons';
 import { platform } from '../../platform';
 import { type VectorKit } from './vector';
@@ -472,6 +473,13 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     return ok ? id : null;
   };
 
+  /** What `add` inserts goes on a layer of its own above the active one, unless that one is empty and waiting for it. */
+  const onOwnLayer = (add: () => void): void => {
+    const act = engine.movie?.tracks.find((x) => x.id === engine.selection.track);
+    engine.ownLayer = !!act && (act.content.length > 0 || !!act.locked);
+    try { add(); } finally { engine.ownLayer = false; }
+  };
+
   const startClip = (): void => {
     const layer = engine.selection.track ?? engine.movie?.tracks[0]?.id ?? null;
     if (layer && engine.selection.track !== layer) engine.select([], layer);
@@ -486,12 +494,27 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     const id = menuLayer ?? layers.activeId();
     return m && id && trackById(m, id) ? id : null;
   };
+  /** That layer and, when it is one of several picked, the active one and the others picked with it. */
+  const layersOf = (): string[] => {
+    const m = engine.movie, id = layerOf(), act = layers.activeId();
+    if (!m || !id) return [];
+    if (!layerPick.size || (id !== act && !layerPick.has(id))) return [id];
+    return [...new Set([id, ...(act ? [act] : []), ...layerPick.ids()])].filter((x) => trackById(m, x));
+  };
   const folders = installFolders(kit, layers, layerOf);
+
+  /** The block whose curves the Graph shows, while the Playhead is over it. */
+  const graphBlock = (): Content | null => {
+    const id = kit.graph.shownId, c = id && engine.movie ? findContent(engine.movie, id) : null;
+    return c && engine.isOver(c) ? c : null;
+  };
 
   /** The easing the picked keys share, or null when they differ or none is picked. */
   const pickedEase = (): Ease | null => {
     const m = engine.movie;
     let out: Ease | null = null;
+    const g = kit.graph.picked;
+    if (g) return g.keys.every((k) => k.ease === g.keys[0].ease) ? g.keys[0].ease : null;
     for (const k of grid.pickedKeys) {
       const c = m ? findContent(m, k.id) : null;
       const e = c ? keyEase(c, k.kind, k.frame) : null;
@@ -508,6 +531,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   let keyClip: KeyClip[] | null = null;
   /** Point keys last copied from the Points rows; while set, Paste Keys puts them on the picked point key's path. */
   let pointClip: PointClip[] | null = null;
+  /** The blocks on the clipboard when keys were last copied in the Graph: while they are the same, those keys were copied later. */
+  let graphCopy: unknown = null;
   const allTracks = (m: Movie): Track[] => {
     const out: Track[] = [];
     const walk = (list: Track[]): void => { for (const tr of list) { out.push(tr); for (const c of tr.content) if (c.kind === 'group') walk(c.tracks); } };
@@ -597,12 +622,13 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       },
     },
     {
-      id: 'frames-unkey', label: 'Remove Keyframe', keys: ['Shift+F6'], enabled: () => !!grid.pickedKey || !!target(), mutates: true, group: 'Animate',
+      id: 'frames-unkey', label: 'Remove Keyframe', keys: ['Shift+F6'], enabled: () => !!kit.graph.picked || !!grid.pickedKey || !!target(), mutates: true, group: 'Animate',
       description: 'Takes out the key picked in a key channel; with none picked, every key of the block at the Playhead, and in a Vector drawing or Flipbook the drawing that starts there. The block keeps its span.',
       run: () => {
-        const k = grid.pickedKey;
-        if (k) { commands.run('frames-delete-key'); return; }
-        if (grid.pickedPoint) { commands.run('frames-point-delete'); return; }
+        // the Graph hides the keys picked in Channels
+        const shown = !kit.graph.isShown;
+        if (kit.graph.picked || (shown && grid.pickedKey)) { commands.run('frames-delete-key'); return; }
+        if (shown && grid.pickedPoint) { commands.run('frames-point-delete'); return; }
         const c = target();
         if (!c) return;
         const b0 = baseOf(c), f = engine.frame;
@@ -618,7 +644,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => { const c = pickedOne(); if (c?.kind === 'vector') vector.editor.open(c.id, 'select'); else if (c?.kind === 'drawing') commands.run('enter-content'); },
     },
     {
-      id: 'frames-show-inside', label: 'Show Its Layers', enabled: () => engine.selected[0]?.kind === 'group', checked: () => { const g = engine.selected[0]; return !!g && grid.isTreeOpen(g.id); }, group: 'View',
+      id: 'frames-show-inside', label: 'Show Its Layers', enabled: () => engine.selected[0]?.kind === 'group' && !grid.showsAll, checked: () => { const g = engine.selected[0]; return !!g && grid.isTreeOpen(g.id); }, group: 'View',
       description: 'Opens the picked group or character in the frame grid\'s layer tree, with its own layers under it.',
       run: () => { const g = engine.selected[0]; if (g?.kind === 'group') grid.toggleTree(g.id); },
     },
@@ -668,12 +694,32 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       },
     },
     {
-      id: 'frames-delete-layer', label: 'Delete Layer', enabled: () => !!layerOf(), mutates: true, group: 'Edit',
-      description: 'Takes the layer out with everything on it (Undo brings it back).',
+      id: 'frames-delete-layer', label: () => { const n = layersOf().length; return n > 1 ? tn(n, 'Delete Layer', 'Delete {n} Layers') : 'Delete Layer'; }, enabled: () => !!layerOf(), mutates: true, group: 'Edit',
+      description: 'Takes the layer out with everything on it, and the layers picked with it (Undo brings them back).',
       run: () => {
-        const id = layerOf();
-        if (!id) return;
-        if (engine.run('Delete Layer', (m) => deleteLayer(m, id))) engine.select([]);
+        const ids = layersOf();
+        if (!ids.length) return;
+        // a picked layer inside a group that goes too is already gone when its turn comes
+        if (!engine.run(ids.length > 1 ? 'Delete Layers' : 'Delete Layer', (m) => ids.reduce((acc, id) => (trackById(acc, id) ? deleteLayer(acc, id) : acc), m))) return;
+        layerPick.clear();
+        engine.select([]);
+      },
+    },
+    {
+      id: 'frames-paste-layer', label: 'Paste', mutates: true, group: 'Edit',
+      description: 'Puts the copied blocks on this layer at the Playhead; where there is no room for them, on a new layer above it.',
+      // a layer inside a group takes a paste through a block on it: an empty one has none to pick
+      enabled: () => {
+        const id = layerOf(), m = engine.movie, tr = id && m ? trackById(m, id) : null;
+        if (!m || !tr || !engine.hasClipboard) return false;
+        return m.tracks.includes(tr) ? !tr.locked : tr.content.length > 0 && !lockedAt(m, tr.content[0].id);
+      },
+      run: () => {
+        const id = layerOf(), m = engine.movie, tr = id && m ? trackById(m, id) : null;
+        if (!m || !tr) return;
+        const top = m.tracks.includes(tr);
+        if (tr.id !== layers.activeId()) { layerPick.clear(); if (top) engine.select([], tr.id); else engine.select([tr.content[0].id]); }
+        engine.paste(!top);
       },
     },
     {
@@ -683,17 +729,11 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     },
     {
       id: 'frames-new-fbf-layer', label: 'New Frame-by-Frame Layer', enabled: has, mutates: true, group: 'Edit',
-      description: 'Adds a layer with one Vector drawing from the Playhead to the end of the movie, open for drawing: each new drawing (Blank Keyframe, F7) holds for the Frame interval.',
-      run: () => {
-        const m = engine.movie;
-        if (!m) return;
-        const at = m.tracks.findIndex((x) => x.id === engine.selection.track);
-        let tid: string | null = null;
-        if (!engine.run('New Frame-by-Frame Layer', (mv) => { const r = addTrack(mv, Math.max(0, at)); tid = r.track.id; return r.movie; }) || !tid) return;
-        engine.select([], tid);
-        const id = engine.insert('vector', { name: t('Frames'), duration: Math.max(1, m.duration - engine.frame) });
-        if (id) { engine.endGesture(); vector.editor.open(id, 'brush'); }
-      },
+      description: 'The same as Vector Drawing under New Layer in the Layers panel: a vector drawing on a layer of its own, or on the active one while it is empty, from the Playhead to the end of the movie, open for drawing.',
+      run: () => onOwnLayer(() => {
+        const id = engine.insert('vector', { duration: Math.max(1, (engine.movie?.duration ?? 1) - engine.frame) });
+        if (id) vector.editor.open(id, 'brush');
+      }),
     },
     ...(['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'] as LayerColor[]).map((c) => ({
       id: `frames-layer-color-${c}`, label: c[0].toUpperCase() + c.slice(1), enabled: () => !!layerOf(), checked: () => { const id = layerOf(); return !!id && trackById(engine.movie!, id)?.color === c; }, group: 'Edit',
@@ -768,9 +808,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     {
       id: 'frames-duplicate-layer', label: 'Duplicate Layer', enabled: () => !!layerOf(), mutates: true, group: 'Edit',
       run: () => {
-        const id = layerOf();
-        if (!id) return;
-        const ids = [...new Set([id, ...layerPick.ids()])];
+        const ids = layersOf();
+        if (!ids.length) return;
         engine.run(ids.length > 1 ? 'Duplicate Layers' : 'Duplicate Layer', (m) => ids.reduce((acc, x) => (acc.tracks.some((tr) => tr.id === x) ? duplicateTrack(acc, x).movie : acc), m));
       },
     },
@@ -809,10 +848,18 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => { const id = layerOf(); if (id && !grid.pickChannel(id, null)) toast(t('This layer has no keys in the Timeline.'), 'info', { ms: 2000 }); },
     },
     {
-      id: 'frames-copy-keys', label: 'Copy Keys', enabled: () => grid.pickedKeys.length > 0 || grid.pickedPoints.length > 0, group: 'Animate',
+      id: 'frames-copy-keys', label: 'Copy Keys', enabled: () => (kit.graph.isShown ? !!kit.graph.picked : grid.pickedKeys.length > 0 || grid.pickedPoints.length > 0), group: 'Animate',
       description: 'Keeps the picked keys of one block (the first one picked) to paste at the Playhead on any block; with only point keys picked, those of the first picked path.',
       run: () => {
         const m = engine.movie;
+        const g = kit.graph.picked, clip = g && kit.graph.copyPicked();
+        if (g && clip) {
+          keyClip = [clip];
+          pointClip = null;
+          graphCopy = engine.clipStamp;
+          toast(tf('Copied {n} keys.', { n: g.keys.length }), 'info', { ms: 1600 });
+          return;
+        }
         const keys = grid.pickedKeys;
         if (m && !keys.length) {
           const got = copyPointKeys(m, grid.pickedPoints);
@@ -831,10 +878,10 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       },
     },
     {
-      id: 'frames-paste-keys', label: 'Paste Keys', enabled: () => (!!pointClip && !!grid.pickedPoint) || (!pointClip && !!keyClip && !!target()), mutates: true, group: 'Animate',
+      id: 'frames-paste-keys', label: 'Paste Keys', enabled: () => (kit.graph.isShown ? !pointClip && !!keyClip && !!graphBlock() : (!!pointClip && !!grid.pickedPoint) || (!pointClip && !!keyClip && !!target())), mutates: true, group: 'Animate',
       description: 'Puts the copied keys on the picked block, the first of them at the Playhead; copied point keys go on the path of the picked point key.',
       run: () => {
-        const pc = pointClip, pk = grid.pickedPoint, mm = engine.movie;
+        const pc = pointClip, pk = kit.graph.isShown ? null : grid.pickedPoint, mm = engine.movie;
         if (pc && pk && mm) {
           const zero = pointMovieFrame(mm, { ...pk, frame: 0 });
           const ref = { ...pk, frame: Math.max(0, engine.frame - (zero ?? 0)) };
@@ -843,7 +890,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
           engine.run('Paste Keys', () => next);
           return;
         }
-        const c = target(), clips = keyClip, m = engine.movie;
+        const c = kit.graph.isShown ? graphBlock() : target(), clips = keyClip, m = engine.movie;
         if (!c || !clips || !m) return;
         const at = engine.frame - innerBase(m.tracks, c.id) - c.start;
         if (engine.run('Paste Keys', (mv) => updateAny(mv, c.id, (x) => pasteClips(x, clips, at))) && engine.mode === 'compose') engine.setMode('keyframe');
@@ -872,9 +919,10 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       },
     },
     {
-      id: 'frames-delete-key', label: 'Delete Key', enabled: () => grid.pickedKeys.length > 0 || grid.pickedPoints.length > 0, mutates: true, group: 'Animate',
+      id: 'frames-delete-key', label: 'Delete Key', enabled: () => (kit.graph.isShown ? !!kit.graph.picked : grid.pickedKeys.length > 0 || grid.pickedPoints.length > 0), mutates: true, group: 'Animate',
       description: 'Takes out every key picked in the key channels and on the Points rows (a click, Shift-clicks or a lasso).',
       run: () => {
+        if (kit.graph.picked) { kit.graph.deletePicked(); return; }
         const keys = grid.pickedKeys, pts = grid.pickedPoints;
         const n = keys.length + pts.length;
         if (n && engine.run(n > 1 ? 'Delete Keys' : pts.length ? 'Delete Point Key' : 'Delete Key', (m) => deletePointKeys(deleteKeys(m, keys), pts))) { grid.clearKey(); grid.clearPoint(); }
@@ -896,9 +944,10 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       },
     })),
     ...EASES_MENU.map(([ease, label]) => ({
-      id: `frames-key-${ease}`, label, enabled: () => grid.pickedKeys.length > 0, checked: () => pickedEase() === ease, mutates: true, group: 'Animate',
+      id: `frames-key-${ease}`, label, enabled: () => (kit.graph.isShown ? !!kit.graph.picked : grid.pickedKeys.length > 0), checked: () => pickedEase() === ease, mutates: true, group: 'Animate',
       description: 'Sets the easing of every picked key: how the value travels from it to the next key. Point keys picked with them take the nearest easing.',
       run: () => {
+        if (kit.graph.picked) { kit.graph.easePicked(ease); return; }
         const keys = grid.pickedKeys, pts = grid.pickedPoints;
         const point: PathEase = ease === 'linear' || ease === 'hold' ? ease : 'smooth';
         if (keys.length) engine.run('Key Easing', (m) => (pts.length ? easePointKeys(easeKeys(m, keys, ease), pts, point) : easeKeys(m, keys, ease)));
@@ -960,11 +1009,23 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   const COLOR_MENU: MenuItem = { label: 'Layer Color', items: ['frames-layer-color-red', 'frames-layer-color-orange', 'frames-layer-color-yellow', 'frames-layer-color-green', 'frames-layer-color-teal', 'frames-layer-color-blue', 'frames-layer-color-purple', 'frames-layer-color-pink', '-', 'frames-layer-color-none'] };
   const EASE_MENU: MenuItem = { label: 'Easing', items: EASES_MENU.map(([e]) => `frames-key-${e}`) };
   const TIMELINE_MENU: MenuItem = { label: 'Timeline', items: ['frames-layer-pin', 'frames-only-layer', 'frames-layer-channels', '-', 'frames-all-layers'] };
-  const LAYER_ITEMS: MenuItem[] = ['frames-select-layer-keys', 'frames-paste-keys', '-', 'frames-rename-layer', 'frames-duplicate-layer', 'frames-layer-clip', COLOR_MENU, TIMELINE_MENU, folders.layerItems, 'lib-save-clip', '-', 'frames-new-layer', 'frames-new-fbf-layer', 'frames-delete-layer'];
+  const LAYER_ITEMS: MenuItem[] = ['frames-select-layer-keys', 'frames-paste-keys', '-', 'frames-rename-layer', 'frames-duplicate-layer', 'frames-layer-clip', COLOR_MENU, TIMELINE_MENU, folders.layerItems, '-', 'frames-new-layer', 'frames-delete-layer'];
   layerMenu.setItems(LAYER_ITEMS);
   layerMenu.onClose = () => { setTimeout(() => { menuLayer = null; }, 0); };
   const keyMenu = new PopupMenu(commands, null, true);
   keyMenu.setItems([EASE_MENU, '-', 'frames-copy-keys', 'frames-paste-keys', 'frames-reverse-keys', '-', 'lib-save-action', '-', 'frames-delete-key']);
+  const graphMenu = new PopupMenu(commands, null, true);
+  graphMenu.setItems([EASE_MENU, '-', 'frames-copy-keys', 'frames-paste-keys', '-', 'frames-delete-key']);
+  kit.graph.onMenu = (x, y) => graphMenu.openAt(x, y);
+  // keys picked in the Graph, while the last press was in the Timeline panel, as Channels has it; the block's own commands when none is
+  kit.editTarget((act, at) => {
+    if (!kit.graph.isShown || !at?.closest('.fm-tl-host')) return undefined;
+    const picked = !!kit.graph.picked;
+    if (act === 'paste') return picked || (!!keyClip && graphCopy === engine.clipStamp) ? 'frames-paste-keys' : undefined;
+    if (!picked) return undefined;
+    if (act === 'cut') return { can: () => true, run: () => { commands.run('frames-copy-keys'); commands.run('frames-delete-key'); } };
+    return act === 'copy' ? 'frames-copy-keys' : act === 'delete' ? 'frames-delete-key' : null;
+  });
   const chanMenu = new PopupMenu(commands, null, true);
   chanMenu.setItems(['frames-select-channel-keys', EASE_MENU, 'frames-copy-keys', 'frames-paste-keys', '-', 'lib-save-action', '-', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
   const pointMenu = new PopupMenu(commands, null, true);
@@ -973,23 +1034,46 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   const libMenu = new PopupMenu(commands, null, true);
   libMenu.setItems(['lib-use', 'lib-rename', '-', 'lib-delete']);
   libMenu.onClose = () => { setTimeout(() => { menuItem = null; }, 0); };
+  // a saved item or a symbol of the Library, pressed or focused last; the rows of the movie's own blocks pick their block
+  kit.editTarget((act, at) => {
+    const row = dock.root.getClientRects().length ? at?.closest<HTMLElement>('.fm-fr-librow[data-lib], .fm-fr-librow[data-sid]') : null;
+    // copied blocks are pasted on the Timeline, in sight, whatever was clicked in the Library
+    if (!row || act === 'paste') return undefined;
+    const { lib, sid } = row.dataset;
+    if (sid) return symbols && (act === 'delete' || act === 'duplicate') ? symbols.edit(sid, `symbol-${act}`) : null;
+    return act === 'delete' && lib ? { can: () => !!engine.movie?.library?.some((x) => x.id === lib), run: () => { menuItem = lib; commands.run('lib-delete'); menuItem = null; }, label: 'Delete from Library' } : null;
+  });
   /** The menu item that opens the picked drawing in its studio, in a group or not; null when it is not a drawing. */
   const editItem = (): MenuItem[] | null => {
     const kind = pickedOne()?.kind;
     return kind === 'vector' || kind === 'drawing' ? ['frames-edit-drawing', '-'] : kind === 'flipbook' ? ['frames-edit-flipbook', '-'] : null;
   };
+  /** Whether a picked top-level block sits on layer `id`. */
+  const ownsPick = (id: string): boolean => {
+    const m = engine.movie, tr = m ? trackById(m, id) : null;
+    return !!tr && engine.selected.some((c) => tr.content.some((x) => x.id === c.id));
+  };
+  /** The picked block's own items. A part inside a group has the part's items; Cut, Copy, Paste and Duplicate stay inside its group (engine.editIds). */
+  const blockItems = (): MenuItem[] => {
+    if (groupCtx.picked) return [...(editItem() ?? []), 'cut', 'copy', 'paste', 'duplicate', 'part-delete', '-', 'split', 'part-hide', 'part-move-out', effectMenu()];
+    const clip: MenuItem[] = ['cut', 'copy', 'paste', 'duplicate', 'delete'];
+    // with several blocks picked, only what works on all of them
+    if (engine.selected.length > 1) return clip;
+    const head = editItem() ?? (engine.selected[0]?.kind === 'group' ? ['frames-show-inside', '-'] : []);
+    return [...head, ...clip, '-', 'split', effectMenu(), 'lib-save-clip'];
+  };
+  /** What else the Sequencer offers for blocks; Content Options opens its whole card (Opacity, Highlight, Blend mode, Convert). */
+  const moreItems = (): MenuItem[] => (engine.selected.length > 1 ? ['-', 'group', 'toggle-visibility', 'open-options']
+    : [{ label: 'More', items: ['open-options', '-', 'rename-content', 'duplicate-after', 'toggle-visibility', 'key-reverse', '-', 'group', 'ungroup'] }]);
+  const layerSub: MenuItem = { label: 'Layer', items: LAYER_ITEMS };
   grid.hooks = {
     layerMenu: (id, x, y, inner) => {
-      // what is picked decides the first items: a Flipbook or a Vector drawing opens for editing, a group shows its layers
-      const c = engine.selected[0];
-      const head: MenuItem[] = editItem() ?? (!groupCtx.picked && c?.kind === 'group' ? ['frames-show-inside', '-'] : []);
-      // a picked block, or a part picked inside a group, can be split at the Playhead from here (Mod+B); a part has
-      // the Sequencer's part items too
-      if (groupCtx.picked) head.push('split', 'part-hide', 'part-move-out', 'part-delete', '-');
-      else if (c) head.push('split', '-');
-      if (groupCtx.picked || c) head.push(effectMenu(), '-');
-      const tail: MenuItem[] = inner ? ['frames-key', 'frames-unkey'] : LAYER_ITEMS;
-      layerMenu.setItems([...head, ...tail]);
+      // the block first, its layer in a submenu at the bottom; an empty part of a layer has Paste and the layer's items
+      const items: MenuItem[] = inner ? (engine.selected.length ? [...blockItems(), '-', 'group', 'ungroup', '-'] : [])
+        : ownsPick(id) ? [...blockItems(), ...moreItems(), '-', layerSub] :['paste', '-', ...LAYER_ITEMS];
+      layerMenu.setItems(inner ? [...items, 'frames-key', 'frames-unkey'] : items);
+      // keys still chosen in the Sequencer, out of sight here, would be reversed in the block's place
+      keyChosen.clear();
       menuLayer = inner ? null : id;
       layerMenu.openAt(x, y);
     },
@@ -1038,19 +1122,25 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   };
   // what the Layers panel adds is a layer of its own above the active one, unless that one is empty and waiting for it
   const addNew = new AddNewMenu(commands, { 'add-track': 'frames-new-layer' }, (id) => {
-    engine.ownLayer = !!engine.movie?.tracks.find((x) => x.id === engine.selection.track)?.content.length;
-    try { commands.run(id); } finally { engine.ownLayer = false; }
+    // a Vector drawing with a layer to itself holds to the movie's end, where other new blocks of the Frames interface run 10 frames
+    onOwnLayer(() => commands.run(id === 'add-vector' ? 'frames-new-fbf-layer' : id));
   });
   layers.hooks = {
     addMenu: (anchor) => addNew.toggle(anchor),
     layerMenu: (id, x, y, inner) => {
-      const c = engine.selected[0];
-      const head: MenuItem[] = editItem() ?? [];
-      if (groupCtx.picked) head.push('split', 'part-hide', 'part-move-out', 'part-delete', '-');
-      else if (c) head.push('split', '-');
+      // the layer's own options, then its picked block at the Playhead in a submenu that names it
+      const m = engine.movie, on = m ? trackById(m, id)?.content ?? [] : [], f = m ? engine.frame - layerBase(m, id) : 0;
+      const part = groupCtx.picked, one = pickedOne();
+      const picked = part ? [part] : engine.selection.content;
+      const own = !!one && on.some((c) => picked.includes(c.id) && f >= c.start && f < c.start + c.duration);
+      // Paste is the layer's own item above
+      const items = own ? blockItems().filter((x) => x !== 'paste') : [];
+      const sub: MenuItem[] = own ? [{ label: picked.length > 1 ? tn(picked.length, 'Content: {n} block', 'Content: {n} blocks') : tf('Content: {name}', { name: one.name }), items: part ? [...items, '-', 'frames-key', 'frames-unkey'] : items }] : [];
       // Group and Ungroup make and undo the Timeline's groups of the picked blocks; a folder is the panel's own sorting
-      head.push('group', 'ungroup', '-');
-      layerMenu.setItems(inner ? [...head, 'frames-select-layer-keys', '-', 'frames-rename-layer', 'duplicate', COLOR_MENU, TIMELINE_MENU, '-', 'frames-new-layer', 'frames-delete-layer'] : [...head, ...LAYER_ITEMS]);
+      const tail: MenuItem[] = ['-', 'group', 'ungroup', ...sub];
+      layerMenu.setItems(['frames-paste-layer', '-', ...(inner ? ['frames-select-layer-keys', '-', 'frames-rename-layer', COLOR_MENU, TIMELINE_MENU, '-', 'frames-new-layer', 'frames-delete-layer'] : LAYER_ITEMS), ...tail]);
+      // keys still chosen in the Sequencer would be deleted in the block's place
+      keyChosen.clear();
       menuLayer = id;
       layerMenu.openAt(x, y);
     },
@@ -1072,5 +1162,6 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       placeDrop(what, at, engine.frame);
     },
   };
+  grid.hooks.nameMenu = layers.hooks.layerMenu;
   apply();
 }

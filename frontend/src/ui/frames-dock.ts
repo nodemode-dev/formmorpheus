@@ -49,6 +49,7 @@ export interface DockSymbols {
   menu(sid: string, x: number, y: number): void;
   preview(sid: string): string | null;
   onPreview(fn: () => void): void;
+  edit(sid: string, id: 'symbol-duplicate' | 'symbol-delete'): { can: () => boolean; run: () => void; label?: string };
 }
 
 export const SYMBOL_DRAG = 'application/x-formmorpheus-symbol';
@@ -120,7 +121,7 @@ export function libraryRows(m: Movie): { title: string; rows: LibRow[] }[] {
 
 /** The glyph of a group's own layer in Objects, by what it holds (as in the Layers panel). */
 const KIND_LAYER_ICON: Record<LayerKind, string> = {
-  empty: 'layers', vector: 'penTool', fbf: 'paintbrush', drawing: 'brush', image: 'image', video: 'film', sound: 'play',
+  empty: 'layers', vector: 'penTool', fbf: 'penTool', flipbook: 'flipbook', drawing: 'brush', image: 'image', video: 'film', sound: 'play',
   text: 'typeTool', shape: 'shape', group: 'folder', character: 'folderOpen', symbol: 'smartObject', mixed: 'layers',
 };
 

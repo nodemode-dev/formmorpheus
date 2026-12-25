@@ -68,7 +68,7 @@ export function findGroup(tracks: Track[], gid: string): Content | null {
 }
 
 /** Like viaGroup, for a group named by its own id. */
-function viaGroupId(movie: Movie, gid: string, fn: (m: Movie) => Movie): Movie {
+export function viaGroupId(movie: Movie, gid: string, fn: (m: Movie) => Movie): Movie {
   if (!findGroup(movie.tracks, gid)) throw new ops.OpError('That group no longer exists.');
   const swap = (tracks: Track[]): Track[] =>
     tracks.map((t) => ({

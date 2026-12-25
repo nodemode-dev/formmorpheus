@@ -127,6 +127,8 @@ export function installSchematic(kit: FeatureKit): SchematicView {
   // a right-click on a block node picks it, so Warp, Distort and Bones run the Sequencer's commands on it
   const ADD_MENU: MenuItem = { label: 'Add Effect', items: effectIds(true, (id) => (isDeform(id) ? effectAddId(id) : `sch-fx-add-${id}`)) };
 
+  const CLIP_ITEMS: MenuItem[] = ['cut', 'copy', 'paste', 'duplicate'];
+
   const nodeMenu = new PopupMenu(commands, null, true);
   nodeMenu.onClose = () => { setTimeout(() => { menuNode = null; }, 0); };
   const wireMenu = new PopupMenu(commands, null, true);
@@ -134,12 +136,17 @@ export function installSchematic(kit: FeatureKit): SchematicView {
   view.hooks = {
     nodeMenu: (id, x, y) => {
       menuNode = id;
-      if (view.mode === 'fx') {
-        nodeMenu.setItems(id === OUTPUT ? ['sch-fit'] : id.includes('|') ? ['sch-fx-toggle', 'sch-fx-earlier', 'sch-fx-later', '-', 'sch-fx-remove'] : [ADD_MENU, 'sch-fx-clear', '-', 'rename-content', '-', 'sch-focus', 'sch-fit']);
-      } else nodeMenu.setItems(id === CAMERA ? ['sch-camera-off', '-', 'sch-fit'] : id === TABLE ? ['sch-fit', 'sch-reset-layout'] : ['sch-follow-nothing', 'sch-camera-follow', '-', 'rename-content', '-', 'sch-focus', 'sch-fit']);
+      // no id: a right-click on the empty Schematic
+      if (!id) nodeMenu.setItems(['paste', '-', 'sch-fit', 'sch-reset-layout']);
+      else if (view.mode === 'fx') {
+        nodeMenu.setItems(id === OUTPUT ? ['sch-fit'] : id.includes('|') ? ['sch-fx-toggle', 'sch-fx-earlier', 'sch-fx-later', '-', 'sch-fx-remove'] : [ADD_MENU, 'sch-fx-clear', '-', ...CLIP_ITEMS, 'rename-content', '-', 'sch-focus', 'sch-fit', '-', 'delete']);
+      } else nodeMenu.setItems(id === CAMERA ? ['sch-camera-off', '-', 'sch-fit'] : id === TABLE ? ['sch-fit', 'sch-reset-layout'] : ['sch-follow-nothing', 'sch-camera-follow', '-', ...CLIP_ITEMS, 'rename-content', '-', 'sch-focus', 'sch-fit', '-', 'delete']);
       nodeMenu.openAt(x, y);
     },
     wireMenu: (_child, x, y) => wireMenu.openAt(x, y),
   };
+  // a picked link or effect node, wherever in the Schematic the last press was; the block stays the other commands'
+  kit.editTarget((act, at) => (act !== 'delete' || !view.root.offsetParent || !at || !view.root.contains(at) ? undefined
+    : view.pickedWire ? 'sch-delete-link' : view.pickedFx ? 'sch-fx-remove' : undefined));
   return view;
 }
