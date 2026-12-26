@@ -4,7 +4,7 @@
 import type { Engine } from '../engine/engine';
 import type { View } from '../engine/render';
 import * as keyOps from '../engine/key-ops';
-import * as ops from '../engine/ops';
+import { updateFree } from '../engine/lock-ops';
 import { animate, evalLane, laneOf, warpRows, warpSize, type Animated } from '../engine/keys';
 import { applyTake, Recorder, roomFor } from '../engine/perform';
 import { DISTORT_IDS, bentRect, contentRect, laneBox, localToStage, setStagePost, stageToLocal, warpId, warpPoint, type Rect } from '../engine/warp-draw';
@@ -17,6 +17,7 @@ function setHidden(node: Element, hidden: boolean): void {
   if (node.hasAttribute('hidden') !== hidden) node.toggleAttribute('hidden', hidden);
 }
 import { ensureLane, newKeyState } from './action-menu';
+import { oneTarget, pickedPart, stageTargets } from './inner-pick';
 import { perform } from './perform-ui';
 import '../styles/warp.css';
 import { stageLocal } from './stage-nav';
@@ -120,8 +121,8 @@ export class WarpOverlay {
     // capture lost w/o a pointerup (the window lost focus): end the drag or take like a lift
     this.root.addEventListener('lostpointercapture', (e) => this.up(e));
     engine.on('selection', () => {
-      const sel = engine.selected;
-      if (warpMode.kind && !(sel.length === 1 && sel[0].id === warpMode.id)) warpMode.set(null);
+      const sel = engine.selected, id = pickedPart(engine)?.part.id ?? (sel.length === 1 ? sel[0].id : null);
+      if (warpMode.kind && id !== warpMode.id) warpMode.set(null);
     });
     engine.on('mode', (m) => { if (m === 'compose') warpMode.set(null); });
     engine.on('time', () => { const d = this.drag; if (d?.rec?.last && engine.playing) this.sample(d); });
@@ -186,9 +187,8 @@ export class WarpOverlay {
   }
 
   private target(): { c: Content; kind: WarpKind } | null {
-    const kind = warpMode.kind;
-    const sel = this.engine.selected;
-    return kind && sel.length === 1 && this.engine.isOver(sel[0]) ? { c: sel[0], kind } : null;
+    const kind = warpMode.kind, c = oneTarget(this.engine);
+    return kind && c ? { c, kind } : null;
   }
 
   private down(e: PointerEvent): void {
@@ -225,7 +225,7 @@ export class WarpOverlay {
   private move(e: PointerEvent): void {
     const d = this.drag, m = this.engine.movie, v = this.view;
     if (!d || !m || !v || e.pointerId !== d.pointer) return;
-    const found = this.engine.selected.find((c) => c.id === d.id);
+    const found = stageTargets(this.engine).find((c) => c.id === d.id);
     if (!found) return;
     const [lx, ly] = stageLocal(e);
     const sx = (lx - v.ox) / v.scale, sy = (ly - v.oy) / v.scale;
@@ -245,7 +245,7 @@ export class WarpOverlay {
     if (local < 0 || local >= found.duration) return;
     const ease = newKeyState().lastEase;
     const values = { ...d.vals, [ix]: ox, [iy]: oy };
-    this.engine.run(d.kind === 'warp' ? 'Warp Keyframe' : 'Distort Keyframe', (mv) => ops.updateContent(mv, d.id, (c) => keyOps.setKeys(laneOf(c, d.kind) ? c : ensureLane(c, d.kind, local, mv.addKeyAtStart, ease), d.kind, local, values)), d.tag);
+    this.engine.run(d.kind === 'warp' ? 'Warp Keyframe' : 'Distort Keyframe', (mv) => updateFree(mv, d.id, (c) => keyOps.setKeys(laneOf(c, d.kind) ? c : ensureLane(c, d.kind, local, mv.addKeyAtStart, ease), d.kind, local, values)), d.tag);
   }
 
   private sample(d: Drag): void {
@@ -262,7 +262,7 @@ export class WarpOverlay {
     if (!take) return;
     const ease = newKeyState().lastEase;
     const at = Math.max(0, Math.round(take.from));
-    this.engine.run(d.kind === 'warp' ? 'Perform Warp' : 'Perform Distort', (mv) => ops.updateContent(mv, d.id, (c) => applyTake(laneOf(c, d.kind) ? c : ensureLane(c, d.kind, at, mv.addKeyAtStart, ease), take, 'linear', roomFor(mv, d.id))), d.tag);
+    this.engine.run(d.kind === 'warp' ? 'Perform Warp' : 'Perform Distort', (mv) => updateFree(mv, d.id, (c) => applyTake(laneOf(c, d.kind) ? c : ensureLane(c, d.kind, at, mv.addKeyAtStart, ease), take, 'linear', roomFor(mv, d.id))), d.tag);
   }
 
   private up(e: PointerEvent): void {

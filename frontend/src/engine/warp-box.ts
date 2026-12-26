@@ -10,7 +10,9 @@ import { stageBox } from './shape-ops';
 import { memberMatrix } from './transform';
 import { drawnInk, type InkOf, type R4 } from './ink';
 import { boxOptions, contentRect, laneBox, type Rect } from './warp-draw';
+import { findDeep } from './character-ops';
 import { updateAny } from './group-inner-ops';
+import { updateFree } from './lock-ops';
 
 const PAD = 2;
 const MAX_SAMPLES = 480;
@@ -77,6 +79,19 @@ export function warpBoxOf(m: Movie, c: Content, ink: InkOf): Rect | null {
 }
 
 const bends = (l: KeyLane): boolean => l.kind === 'warp' || l.kind === 'distort';
+
+/** What Warp or Distort already bends on another level of `id`: the groups around it, and what lies inside it. They go on a group or on what it holds, not on both. */
+export function bentNear(m: Movie, id: string): Content[] {
+  const f = findDeep(m, id), bent = (c: Content): boolean => !!c.keys?.some(bends);
+  if (!f) return [];
+  const inside = (tracks: Track[]): Content[] => tracks.flatMap((t) => t.content.flatMap((c) => [...(bent(c) ? [c] : []), ...(c.kind === 'group' ? inside(c.tracks) : [])]));
+  return [...f.groups.filter(bent), ...(f.content.kind === 'group' ? inside(f.content.tracks) : [])];
+}
+
+/** Takes Warp and Distort off these blocks. */
+export function unbend(m: Movie, ids: string[]): Movie {
+  return ids.reduce((mv, id) => updateFree(mv, id, (c) => ({ ...c, keys: c.keys.filter((l) => !bends(l)) })), m);
+}
 
 function findIn(tracks: Track[], id: string): Content | null {
   for (const t of tracks) for (const c of t.content) {

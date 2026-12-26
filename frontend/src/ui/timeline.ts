@@ -354,9 +354,7 @@ export class TimelineView {
       // the block's row and the Playhead come into view and the pill is placed now, so the card opens on it
       this.revealSelected();
       this.draw();
-      // Channels, Graph and Schematic hide the Sequencer and its pill: the card opens on the tab strip on screen instead
-      const anchor = !this.keyPill.hidden && this.keyPill.offsetParent ? this.keyPill
-        : [...document.querySelectorAll<HTMLElement>('.fm-tlx-tabs')].find((s) => s.offsetParent) ?? null;
+      const anchor = this.cardAnchor();
       if (!anchor) { this.engine.notice('Show the Timeline with the Playhead on the block to set this effect.'); return; }
       if (d.add) this.actionMenu.openFor(anchor, d.kind);
       else this.actionMenu.editKey(anchor, d.kind);
@@ -1311,6 +1309,11 @@ export class TimelineView {
     const at = item ? locate(m, item.id) : null;
     if (!item || !at || !this.engine.isOver(item)) return null;
     return { c: item, x: Math.round(this.fx(this.engine.frame)) + 0.5, y: this.laneTop(at.trackIndex) + BLOCK_H + LANES_GAP + LANE_H / 2 };
+  }
+
+  /** What an effect's card hangs on: the Playhead pill, or the tab strip on screen where there is none (Channels, Graph and Schematic hide the Sequencer, and a part picked in a group has no pill). */
+  private cardAnchor(): HTMLElement | null {
+    return !this.keyPill.hidden && this.keyPill.offsetParent ? this.keyPill : [...document.querySelectorAll<HTMLElement>('.fm-tlx-tabs')].find((s) => s.offsetParent) ?? null;
   }
 
   private placeKeyPill(m: Movie): void {
@@ -2557,7 +2560,7 @@ export class TimelineView {
     if (d.kind === 'pan' && d.tap !== undefined && e.type === 'pointerup' && Math.abs(e.clientX - d.x0) < 6 && Math.abs(e.clientY - d.y0) < 6) this.engine.seek(d.tap);
     // a tap on a key (no drag) opens its values
     // (a key in an expanded row opens a numeric field right at the key; a collapsed lane opens the card)
-    if (d.kind === 'key' && d.cur === d.from0 && e.type === 'pointerup' && this.engine.mode !== 'perform' && !(d.channel && openKeyField(this.engine, d.id, d.lk, d.channel, d.from0, e.clientX, e.clientY)) && pickedPart(this.engine)?.part.id !== d.id) this.actionMenu.editKey(this.keyPill, d.lk);
+    if (d.kind === 'key' && d.cur === d.from0 && e.type === 'pointerup' && this.engine.mode !== 'perform' && !(d.channel && openKeyField(this.engine, d.id, d.lk, d.channel, d.from0, e.clientX, e.clientY))) this.actionMenu.editKey(this.cardAnchor() ?? this.keyPill, d.lk);
     if (d.kind === 'duration' && !d.moved) this.endMenu.open(e.clientX, e.clientY);
     if (d.kind === 'inner' && d.out && e.type === 'pointerup') {
       const o = d.out, mv0 = this.engine.movie;
