@@ -14,8 +14,9 @@ type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 export interface GroupBones { rig: Rig; moved: Moved }
 
 export const vectorHooks: {
-  /** `pose`: how the block's bones stand, when they bend its shapes. `held`: the bones of its group, when those do. */
-  draw: ((ctx: Ctx, c: Content, local: number, movie?: Movie, pose?: Pose | null, held?: GroupBones | null) => void) | null;
+  /** `pose`: how the block's bones stand, when they bend its shapes. `held`: the bones of its group, when those do.
+   *  `seen`: how the drawing lies on the Stage, for even lines, when the canvas's own transform does not say it. */
+  draw: ((ctx: Ctx, c: Content, local: number, movie?: Movie, pose?: Pose | null, held?: GroupBones | null, seen?: readonly number[] | null) => void) | null;
   box: ((c: Content, local: number) => Box4 | null) | null;
   paints: ((c: Content, local: number, x: number, y: number, slop: number) => boolean) | null;
   /** The name of the object a Line boil lane is for, or '' (engine/vector-boil.ts boilName). */

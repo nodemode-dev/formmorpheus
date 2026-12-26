@@ -719,7 +719,7 @@ export class VecStudio {
     if (!this.onion) return;
     const o = m.onion, cs = getComputedStyle(this.root);
     const back = o.backColor ?? (cs.getPropertyValue('--danger').trim() || '#ef4444'), fore = o.foreColor ?? (cs.getPropertyValue('--accent-color').trim() || '#7c6cff');
-    const base = Math.max(0.1, Math.min(0.8, (o.opacity ?? 0.4) * 0.75)), tr = g.getTransform(), key = `${tr.a},${tr.b},${tr.c},${tr.d},${tr.e},${tr.f},${g.canvas.width},${g.canvas.height}`;
+    const base = Math.max(0.1, Math.min(0.8, (o.opacity ?? 0.4) * 0.75)), tr = g.getTransform(), pen = this.lib.pen, key =`${pen?.key ?? ''},${tr.a},${tr.b},${tr.c},${tr.d},${tr.e},${tr.f},${g.canvas.width},${g.canvas.height}`;
     const keep = new Map<Doc, { key: string; bmp: HTMLCanvasElement }>();
     const draw = (offset: number, color: string): void => {
       const doc = this.host.docAt(id, offset);
@@ -731,7 +731,7 @@ export class VecStudio {
         const c = bmp.getContext('2d');
         if (!c) return;
         c.setTransform(tr);
-        try { renderDocument(c, { doc, scale: tr.a, outline: false, assets: () => null, pixelRatio: 1 }); } catch { return; }
+        try { renderDocument(c, { doc, scale: tr.a, outline: false, assets: () => null, pixelRatio: 1, pen }); } catch { return; }
         if (o.tint !== false) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = color; c.fillRect(0, 0, bmp.width, bmp.height); c.globalCompositeOperation = 'source-over'; }
         skin = { key: `${key}|${color}`, bmp };
       }
