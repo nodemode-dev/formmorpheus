@@ -22,6 +22,7 @@ Last updated: 2026-12-26 · v1.6.0: four ways of binding to bones, for each draw
 - By Point has one bone per point, so there is nothing to blend; a point given by hand is kept by its id (`bind.points`), a corner of a pixel mesh on the lattice of the painted weights.
 - Rigid is part of the content's own matrix (`heldBy`), so hit tests, the selection box and blocks that hang on the drawing go with it. No mesh and no map is made.
 - `polys` is a wish: `ownMesh` cuts the box of the ink into square cells whose number over the ink comes nearest to it. The slider is logarithmic.
+- Cells wider than the usual ones (`meshSize`) take their weights from `weighed`: a corner beside a limb was beyond the reach of the limb's bone and left it behind. It takes the mean of what the usual fine mesh holds in the cells around the corner.
 
 **The halo has a size.** `strength` was a slider called Reach, and nothing on the Stage could change it. It is Strength Area, and the halo has two dots to pull. `reachNow` gives the radius a strength of 1 has, so the dot stays under the pointer.
 
@@ -50,6 +51,7 @@ The Sequencer could open a lane into its channels; Channels, which is where keys
 - A picked key may name one value (`KeyRef.channel`). Without it, it is the whole key, as before, so everything that knew keys works on. Each edit asks per value: a drag of X stops at another key of X and passes one of Y.
 - A whole key and one of its values are never picked side by side (`tidyRefs`); Ctrl on one value of a whole key leaves the others picked (`withoutKey`).
 - Which channels are open belongs to the view, not to the movie, as the fold of a layer does there. The Sequencer keeps its own on the lane.
+- A finger that took a key lost it to the browser's own scrolling after a frame or two. The grid holds the scroll back while a key or an edge is dragged (`touchmove`), and `letGo` ends what a cancelled press began: a scroll is no tap.
 - The names start further left, since "Move and Scale" did not fit beside the arrow. A layer's arrow stood at the far right, pushed there by a rule meant for Properties.
 
 ## 1.6.0 · Perform records stretch and skew

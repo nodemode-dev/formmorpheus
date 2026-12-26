@@ -320,9 +320,42 @@ export function weigher(rig: Rig): Weigher {
   return { near, weigh };
 }
 
+/**
+ * The bones of the corners of a mesh with wide cells (`cols` by `rows` of `cw` by `ch` over `box`), from those of the ink around
+ * each corner: the usual fine mesh is weighed, and every corner takes the mean of what lies in the cells it belongs to,
+ * the nearer the more. Few polygons then still go where the bone goes. Gives false for a corner with no ink around it.
+ */
+function weighed(rig: Rig, rect: Rect, area: R4 | null, cover: Cover, box: Rect, cw: number, ch: number, cols: number, rows: number): (v: number, bi: Int16Array, bw: Float32Array) => boolean {
+  const plain: Rig = { ...rig, bind: undefined }, over = laid.get(rig), nb = rig.bones.length;
+  if (over) laid.set(plain, over);
+  const fine = arcSkin(plain, rect, area, cover), seen = fine.on ? cornersOn(fine.on, fine.cols, fine.rows) : null, sum = new Float32Array((cols + 1) * (rows + 1) * nb);
+  for (let q = 0; q < fine.rx.length; q++) {
+    if (seen && !seen[q]) continue;
+    const x = (fine.rx[q] - box.x) / cw, y = (fine.ry[q] - box.y) / ch, i = Math.min(cols - 1, Math.max(0, Math.floor(x))), j = Math.min(rows - 1, Math.max(0, Math.floor(y)));
+    const u = Math.min(1, Math.max(0, x - i)), w = Math.min(1, Math.max(0, y - j));
+    for (const [a, b, share] of [[i, j, (1 - u) * (1 - w)], [i + 1, j, u * (1 - w)], [i, j + 1, (1 - u) * w], [i + 1, j + 1, u * w]]) {
+      if (share > 0) for (let s = q * PER; s < (q + 1) * PER; s++) sum[(b * (cols + 1) + a) * nb + fine.bi[s]] += share * fine.bw[s];
+    }
+  }
+  return (v, bi, bw) => {
+    let kept = 0, one = false;
+    for (let s = v * PER; s < (v + 1) * PER; s++) {
+      let best = 0;
+      for (let k = 1; k < nb; k++) if (sum[v * nb + k] > sum[v * nb + best]) best = k;
+      // a stiff bone has its corners to itself and none of the others'
+      if (s === v * PER) one = !!rig.bones[best].stiff;
+      const w = one ? +(s === v * PER) : rig.bones[best].stiff ? 0 : sum[v * nb + best];
+      bi[s] = best; bw[s] = w; kept += w; sum[v * nb + best] = 0;
+    }
+    if (!(kept > 1e-9)) { for (let s = v * PER; s < (v + 1) * PER; s++) { bi[s] = 0; bw[s] = 0; } return false; }
+    for (let s = v * PER; s < (v + 1) * PER; s++) bw[s] /= kept;
+    return true;
+  };
+}
+
 /** The mesh of a rig with round joints, weighed point by point. */
 function arcSkin(rig: Rig, rect: Rect, area: R4 | null, cover: Cover | null): Skin {
-  const own = meshed(rig) ? ownMesh(polysOf(rig.bind), rect, area, cover) : null;
+  const own = meshed(rig) ? ownMesh(polysOf(rig.bind), rect, area, cover) : null, whole = rect;
   if (own) rect = own.box;
   const { gc, gr, i0, i1, j0, j1 } = own ? { ...own, i0: 0, i1: own.gc, j0: 0, j1: own.gr } : gridSpan(rig, rect, area, cover), cols = i1 - i0, rows = j1 - j0, nv = (cols + 1) * (rows + 1), nb = rig.bones.length;
   const rx = new Float32Array(nv), ry = new Float32Array(nv), of = weigher(rig), one = rig.bind?.how === 'point';
@@ -335,8 +368,11 @@ function arcSkin(rig: Rig, rect: Rect, area: R4 | null, cover: Cover | null): Sk
   const ways = on ? inkWays(rig, cover as Cover, on, cols, rows, rx, ry, cw, ch) : null, far = new Float64Array(nb);
   const ink = cover ? onInk(cover) : null, reach = ink && cover ? reachIn(rig, (b) => { const t = boneTip(b); return halfWidth(ink, cover.box.w / cover.mask.w, b.x, b.y, t[0], t[1]); }) : null;
   const drawn = on ? cornersOn(on, cols, rows) : null;
+  // the corners of a wide cell lie beside the limb it covers: there they go with the bones of the ink around them
+  const wide = own && cover && Math.max(cw, ch) > meshSize(rig) ? weighed(rig, whole, area, cover, rect, cw, ch, cols, rows) : null;
   for (let v = 0; v < nv; v++) {
     if (drawn && !drawn[v]) { bw[v * PER] = 1; continue; }
+    if (wide?.(v, bi, bw)) continue;
     let led = false;
     if (ways) for (let k = 0; k < nb; k++) { far[k] = ways[k][v]; if (far[k] < Infinity) led = true; }
     // a piece of the picture that no bone stands on goes by the plain distance
@@ -345,7 +381,7 @@ function arcSkin(rig: Rig, rect: Rect, area: R4 | null, cover: Cover | null): Sk
   if (one) {
     // the bone that holds most of a corner has it to itself
     per = 1; bi = Int16Array.from({ length: nv }, (_, v) => bi[v * PER]); bw = new Float32Array(nv).fill(1);
-  } else if (on) evenOut(bi, bw, PER, nb, (b) => !!rig.bones[b].stiff, on, cols, rows);
+  } else if (on && !wide) evenOut(bi, bw, PER, nb, (b) => !!rig.bones[b].stiff, on, cols, rows);
   // each cell goes with the bone that holds most of its four corners; a bone's cells come after those of the bones before it
   const nc = cols * rows, held = new Float32Array(nb), rank = new Int32Array(nb), lists: number[][] = Array.from({ length: nb }, () => []);
   rigIndex(rig).order.forEach((b, n) => { rank[b] = n; });
