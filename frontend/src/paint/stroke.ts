@@ -524,7 +524,7 @@ export class Stroke implements StrokeLike {
             if (wetw) { this.touch(ex0, ey0, ex1, ey1); rect = { x: this.dx0, y: this.dy0, w: this.dx1 - this.dx0, h: this.dy1 - this.dy0 }; wetw = wetSample(this.layerId, this.w, this.dx0, this.dy0, this.dx1, this.dy1, this.t0); }
           }
           dryWash({
-            wetw,
+            wetw, ink: [this.colorR, this.colorG, this.colorB],
             ends: pool > 0 ? this.pools.map((q) => ({ x: q.x, y: q.y, r: this.baseDia * (0.4 + 0.12 * q.t), t: q.t * pool })) : undefined,
             data: this.data, w: this.w, x0: this.dx0, y0: this.dy0, x1: this.dx1, y1: this.dy1, cov: this.cov, snap: this.snap, tilesX: this.tilesX,
             pool, gran, radius: Math.min(30, Math.max(2.5, this.baseDia * 0.2)), tooth: this.tooth, lock: this.s.alphaLock, sel: this.sel, edge: this.edge,

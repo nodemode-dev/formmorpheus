@@ -114,6 +114,10 @@ export interface WetStamp {
 const TK = 1.6, TN = 1 / (1 - Math.exp(-TK));
 const thickAlpha = (f: number): number => (f <= 0 ? 0 : (1 - Math.exp(-TK * (f > 1 ? 1 : f))) * TN);
 
+/** How far films of one pigment deepen it, however many are laid: a little past one full film, its mass tone. Without an
+ *  end, a yellow line over a yellow line went orange, and red at its rim. Another pigment adds its own bands as before. */
+const DEEP = 1.25;
+
 export interface WetOptions {
   algo: RenderAlgo;
   wet: WetMix | null;
@@ -410,8 +414,8 @@ export class WetPaint {
             const tf = algo.stack ? dCov * Am * (sel ? sel[idx] / 255 : 1) : t;
             let dd = 0, sm = 0.5;
             for (let k = 0; k < NB; k++) {
-              const nk = kr[k] * ps * gain * tf;
-              km[k] = ca * (kc[k] + nk) + (1 - ca) * kr[k] * ps;
+              const nk = kr[k] * ps * gain * tf, most = kr[k] * ps * gain * DEEP, both = kc[k] + nk;
+              km[k] = ca * (both > most ? (kc[k] > most ? kc[k] : most) : both) + (1 - ca) * kr[k] * ps;
               dd += Math.abs(kc[k] - nk); sm += kc[k] + nk;
             }
             // two different glazes layered keep their chroma: a coarse spectrum greys a subtractive mix (pink over blue went muddy)

@@ -4,6 +4,7 @@
 
 import { memory } from '../platform/ipad-memory';
 import type { PaintLayer, PaintMask, PixelPatch, Raster, Rect } from './types';
+import { wetForget } from './wetmap';
 import type { BlendMode } from '../engine/types';
 
 export interface SnapLayer {
@@ -254,6 +255,7 @@ export class PaintHistory {
       for (const p of e.patches) {
         const l = this.host.layerById(p.layer);
         if (!l) continue;
+        wetForget(p.layer);
         writeRect(l.raster, p.rect, forward ? p.after : p.before);
         this.host.touch(l.raster, p.rect);
         this.host.changed('pixels', p.rect);
@@ -267,6 +269,7 @@ export class PaintHistory {
       for (const p of list) {
         const r = (to.layers.find((l) => l.id === p.layer) ?? from.layers.find((l) => l.id === p.layer))?.raster;
         if (!r) continue;
+        wetForget(p.layer);
         writeRect(r, p.rect, forward ? p.after : p.before);
         this.host.touch(r, p.rect);
       }
