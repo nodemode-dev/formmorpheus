@@ -14,6 +14,7 @@ Bones got ways of binding, for each drawing by itself. The manual has a table of
 - **Bones squash.** Beside Stretch there is **Squash**: how much shorter and thicker a bone may get when it is pushed together.
 - **Move and Scale opens in Channels.** The arrow before a channel shows a row for each value, such as X, Y, the scales and Rotation. Move, stretch, ease, loop, copy or delete the keys of one value alone, and double-click a key to type its number.
 - **Perform records stretch and skew.** Drag a side to stretch, or a side with Ctrl held (Cmd on a Mac) to skew, while the movie plays. A corner scales each way on its own, as in Keyframe, so hold **Shift** to keep the proportions.
+- **A finger drags keys in Channels** as far as it moves. The grid began to scroll after a frame or two and the key stayed behind.
 - **The Raster Studio's brush no longer jumps at the tip** on quick turns.
 - **The Pencil and the Blob Brush shoot no lines across the canvas** while you draw.
 - **Turning a drawing in the Vector Studio keeps its size.** In a block scaled unevenly it got wider as you turned it, and the turning point moved away.
