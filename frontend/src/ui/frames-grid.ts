@@ -1,14 +1,16 @@
 import type { Engine } from '../engine/engine';
 import * as ops from '../engine/ops';
 import { setTrackLocked } from '../engine/lock-ops';
-import { easeCurve, isBoilLane, isBoilStop, kindSpec, laneFrames, laneRank } from '../engine/keys';
+import { channelSpec, easeCurve, evalLane, isBoilLane, isBoilStop, kindSpec, laneChannels, laneFrames, laneRank, shownOf } from '../engine/keys';
+import { fitBase, isScaleChannel } from '../engine/fit-base';
 import { layerPick } from './layer-pick';
 import { kindOf } from '../engine/layer-ops';
 import { KIND_LABEL } from './layers-tree';
 import { followPick } from './follow-pick';
 import { blockOfLayer } from '../engine/span';
-import { keyEase, keyZero, liveKeys, moveKeysBy, type KeyRef } from '../engine/key-select-ops';
+import { holdsKey, keyEase, keyZero, liveKeys, moveKeysBy, tidyRefs, withoutKey, type KeyRef } from '../engine/key-select-ops';
 import { KeyStretch } from './key-stretch';
+import { openKeyField } from './key-inline';
 import type { Content, KeyKind, LayerFolder, Mode, Movie, Track } from '../engine/types';
 import { renameFolder } from '../engine/folder-ops';
 import { folderFold, folderInk } from './folder-fold';
@@ -112,8 +114,24 @@ type Line =
   /** A layer folder's own row, above its layers; `track` is its first layer shown, so the code that reads a row's layer still has one. */
   | ({ kind: 'folder'; track: Track; folder: LayerFolder } & Where)
   | ({ kind: 'group'; track: Track; group: Content } & Where)
-  | ({ kind: 'lane'; track: Track; lane: KeyKind; owner: Content; owners: Content[] } & Where)
+  /** A key channel. Where it has several values, `open` says whether each has its own row under it; such a row names its
+   *  value in `channel` and `label`, and the blocks keyed in it are its `owners`. */
+  | ({ kind: 'lane'; track: Track; lane: KeyKind; owner: Content; owners: Content[]; channel?: string; label?: string; open?: boolean } & Where)
   | ({ kind: 'points'; track: Track; owner: Content; row: PointRow } & Where);
+
+type LaneLine = Extract<Line, { kind: 'lane' }>;
+
+/** The frames of the keys a channel's row shows of one block: the whole keys, or on a value's own row that value's. */
+const rowFrames = (c: Content, line: LaneLine): number[] => {
+  const lane = c.keys.find((l) => l.kind === line.lane);
+  return lane ? laneFrames(lane, line.channel) : [];
+};
+
+/** One key on a channel's row, as the pick names it. */
+const rowKey = (c: Content, line: LaneLine, frame: number): KeyRef => ({ id: c.id, kind: line.lane, frame, ...(line.channel === undefined ? {} : { channel: line.channel }) });
+
+/** The key that names a channel's row, and with it whether the row is open. */
+const laneKey = (line: LaneLine): string => (line.owners.length > 1 || line.depth === 1 ? `c:${line.track.id}:${line.lane}` : `l:${line.owner.id}:${line.lane}`);
 
 /** The icon of a block row in the layer tree, by what the block is. */
 const BLOCK_ICON: Partial<Record<Content['kind'], string>> = { vector: 'penTool', flipbook: 'flipbook', image: 'image', video: 'film', shape: 'shape', text: 'typeTool' };
@@ -129,8 +147,8 @@ export interface FrameGridHooks {
   dropItem(drop: { item: string; track: string | null; frame: number; block: string | null; local: number; inner: boolean }): void;
   /** How many frames a dragged Library row would run once dropped, for its outline; null when not known. */
   dropLength?(raw: string): number | null;
-  /** The right-click menu of a channel's name. */
-  channelMenu?(kind: KeyKind, x: number, y: number, trackId?: string): void;
+  /** The right-click menu of a channel's name, or of one of its values (`channel`). */
+  channelMenu?(kind: KeyKind, x: number, y: number, trackId?: string, channel?: string): void;
   /** The right-click menu of a point key on a Points row. */
   pointMenu?(key: PointKeyRef, x: number, y: number): void;
   /** A block dragged out of the grid onto the Library: saved there as a clip. */
@@ -295,7 +313,7 @@ export class FrameGrid {
       if (!line || this.scope || !this.hooks) return;
       e.preventDefault();
       if (line.kind === 'folder') { folderFold.menu?.(line.folder.id, e.clientX, e.clientY); return; }
-      if (line.kind === 'lane') { this.pickBlock(line, line.owner); this.hooks.channelMenu?.(line.lane, e.clientX, e.clientY, line.track.id); return; }
+      if (line.kind === 'lane') { this.pickBlock(line, line.owner); this.hooks.channelMenu?.(line.lane, e.clientX, e.clientY, line.track.id, line.channel); return; }
       if (line.kind === 'points') { this.pickBlock(line, line.owner); return; }
       const m = this.engine.movie, id = line.track.id;
       // a right-click on one of several picked layers keeps the pick; on another layer it is that layer alone
@@ -328,6 +346,9 @@ export class FrameGrid {
     this.body.addEventListener('dblclick', (e) => {
       const inner = this.scope ? this.blockAt(e.clientX, e.clientY) : null;
       if (inner) { this.editInner?.(inner); return; }
+      // a value's own key opens its number, as in the Sequencer
+      const line = this.scope ? undefined : this.lines()[this.rowAt(e.clientY)], key = this.keyAt(line, e.clientX);
+      if (key?.ref.channel !== undefined && openKeyField(this.engine, key.c.id, key.ref.kind, key.ref.channel, key.frame, e.clientX, e.clientY)) return;
       if (this.engine.selected.length) this.run('enter-content');
     });
     window.addEventListener('pointermove', (e) => this.move(e));
@@ -465,7 +486,7 @@ export class FrameGrid {
         for (const c of this.blocksUnder(track)) {
           out.push({ kind: 'group', track, group: c, depth: depth + 1, base, inner });
           if (!this.blockOpen(c.id)) continue;
-          for (const lane of this.blockLanes(c)) if (!hiddenLanes.has(lane)) out.push({ kind: 'lane', track, lane, owner: c, owners: [c], depth: depth + 2, base, inner });
+          for (const lane of this.blockLanes(c)) if (!hiddenLanes.has(lane)) this.laneRows(out, { kind: 'lane', track, lane, owner: c, owners: [c], depth: depth + 2, base, inner });
           for (const row of pointRows(c)) out.push({ kind: 'points', track, owner: c, row, depth: depth + 2, base, inner });
           if (c.kind === 'group' && deep) walk(c.tracks, depth + 2, base + c.start, true, deep);
         }
@@ -529,9 +550,53 @@ export class FrameGrid {
     }
     for (const lane of [...lanes.keys()].sort((a, b) => laneRank(a) - laneRank(b))) {
       const owners = lanes.get(lane) as Content[];
-      out.push({ kind: 'lane', track, lane, owner: owners[0], owners, depth: 1, base, inner });
+      this.laneRows(out, { kind: 'lane', track, lane, owner: owners[0], owners, depth: 1, base, inner });
     }
     for (const c of track.content) for (const row of pointRows(c)) out.push({ kind: 'points', track, owner: c, row, depth: 1, base, inner });
+  }
+
+  /** Channels opened into a row per value (Move and Scale into X, Y, the scales and Rotation), by their row's key. */
+  private readonly wide = new Set<string>();
+
+  /** A channel's row and, when it is opened, a row for each of its values that has keys. */
+  private laneRows(out: Line[], line: LaneLine): void {
+    const keyed = new Set<string>();
+    for (const c of line.owners) {
+      const lane = c.keys.find((l) => l.kind === line.lane);
+      for (const ch in lane?.channels ?? {}) if (lane?.channels[ch].length) keyed.add(ch);
+    }
+    if (keyed.size < 2) { out.push(line); return; }
+    const open = this.wide.has(laneKey(line));
+    out.push({ ...line, open });
+    if (!open) return;
+    for (const first of line.owners) {
+      const lane = first.keys.find((l) => l.kind === line.lane);
+      if (!lane) continue;
+      for (const spec of laneChannels(lane, first.rig)) {
+        if (!keyed.delete(spec.id)) continue;
+        const owners = line.owners.filter((c) => c.keys.some((l) => l.kind === line.lane && l.channels[spec.id]?.length));
+        out.push({ ...line, owner: owners[0], owners, channel: spec.id, label: spec.label, depth: line.depth + 1 });
+      }
+    }
+  }
+
+  /** Whether a layer's channel shows a row for each of its values; null where it has only one. */
+  laneOpen(trackId: string, kind: KeyKind): boolean | null {
+    const line = this.lines().find((l) => l.kind === 'lane' && l.track.id === trackId && l.lane === kind && l.channel === undefined);
+    return line?.kind === 'lane' ? line.open ?? null : null;
+  }
+
+  /** Opens or closes a layer's channel into a row for each of its values. */
+  toggleLane(trackId: string, kind: KeyKind): void {
+    const line = this.lines().find((l) => l.kind === 'lane' && l.track.id === trackId && l.lane === kind && l.channel === undefined);
+    if (line?.kind === 'lane') this.flipLane(line);
+  }
+
+  private flipLane(line: LaneLine): void {
+    if (line.open === undefined) return;
+    const key = laneKey(line);
+    if (!this.wide.delete(key)) this.wide.add(key);
+    this.schedule();
   }
 
   /** The layer the Timeline follows: the one holding the part picked inside a group, else the current layer, else the top one. */
@@ -649,20 +714,20 @@ export class FrameGrid {
 
   clearKey(): void { this.keys = []; this.schedule(); }
 
+  /** Every key a channel's row shows, of all its blocks. */
+  private rowKeys(line: LaneLine): KeyRef[] { return line.owners.flatMap((c) => rowFrames(c, line).map((f) => rowKey(c, line, f))); }
+
   /**
-   * Picks every key a layer shows: of one channel (`kind`), or of all its channels (null). With `add` the keys join
-   * the pick. Returns how many keys were picked.
+   * Picks every key a layer shows: of one channel (`kind`), of one of its values (`channel`), or of all its channels
+   * (null). With `add` the keys join the pick. Returns how many keys were picked.
    */
-  pickChannel(trackId: string, kind: KeyKind | null, add = false): number {
+  pickChannel(trackId: string, kind: KeyKind | null, add = false, channel?: string): number {
     const all: KeyRef[] = [];
     for (const line of this.lines()) {
-      if (line.kind !== 'lane' || line.track.id !== trackId || (kind && line.lane !== kind)) continue;
-      for (const c of line.owners) {
-        const lane = c.keys.find((l) => l.kind === line.lane);
-        if (lane) for (const f of laneFrames(lane)) all.push({ id: c.id, kind: line.lane, frame: f });
-      }
+      if (line.kind !== 'lane' || line.track.id !== trackId || (kind && line.lane !== kind) || line.channel !== channel) continue;
+      all.push(...this.rowKeys(line));
     }
-    this.keys = add ? [...this.keys, ...all.filter((k) => !this.isPicked(k.id, k.kind, k.frame))] : all;
+    this.keys = add ? tidyRefs([...this.keys, ...all]) : all;
     this.schedule();
     return all.length;
   }
@@ -670,8 +735,12 @@ export class FrameGrid {
   /** After an edit of the picked keys, the keys as they are now (their frames may have changed). */
   setPickedKeys(refs: KeyRef[]): void { this.keys = refs; this.schedule(); }
 
-  private isPicked(id: string, kind: KeyKind, frame: number): boolean {
-    return this.keys.some((k) => k.id === id && k.kind === kind && k.frame === frame);
+  private isPicked(ref: KeyRef): boolean { return holdsKey(this.keys, ref); }
+
+  /** The pick with `ref` added to it, or taken out when it is there already. */
+  private flipped(ref: KeyRef): KeyRef[] {
+    const m = this.engine.movie;
+    return !m || !this.isPicked(ref) ? tidyRefs([...this.keys, ref]) : withoutKey(m, this.keys, ref);
   }
 
   /** The keys whose diamonds sit inside a lasso, on the channel rows it crosses (grid pixels). */
@@ -696,17 +765,14 @@ export class FrameGrid {
       }
       if (line.kind !== 'lane') continue;
       for (const c of line.owners) {
-        const lane = c.keys.find((l) => l.kind === line.lane);
-        if (!lane) continue;
-        for (const f of laneFrames(lane)) {
+        for (const f of rowFrames(c, line)) {
           const cx = (line.base + c.start + f) * CELL + CELL / 2;
-          if (cx >= lo - KEY_R && cx <= hi + KEY_R) out.push({ id: c.id, kind: line.lane, frame: f });
+          if (cx >= lo - KEY_R && cx <= hi + KEY_R) out.push(rowKey(c, line, f));
         }
       }
     }
-    // a block's row and its channel rows can both be under the lasso: each key once
-    const seen = new Set<string>();
-    return out.filter((k) => { const id = `${k.id}|${k.kind}|${k.frame}`; if (seen.has(id)) return false; seen.add(id); return true; });
+    // a block's row, its channels and their values can all be under the lasso: each key once
+    return tidyRefs(out);
   }
 
   /** Where a key's diamond sits on its channel row, in grid pixels (the middle of its cell and row). */
@@ -714,7 +780,7 @@ export class FrameGrid {
     const lines = this.lines();
     for (let r = 0; r < lines.length; r++) {
       const line = lines[r];
-      if (line.kind !== 'lane' || line.lane !== ref.kind) continue;
+      if (line.kind !== 'lane' || line.lane !== ref.kind || line.channel !== ref.channel) continue;
       const c = line.owners.find((o) => o.id === ref.id);
       if (c) return { x: (line.base + c.start + ref.frame) * CELL + CELL / 2, y: r * ROW + ROW / 2 };
     }
@@ -724,7 +790,7 @@ export class FrameGrid {
   /** Starts an Alt-drag on a picked key when it is the first or last of a pick that spans two frames or more; the other end stays. */
   private stretchStart(ref: KeyRef, pointer: number): boolean {
     const m = this.engine.movie, c = m ? findContent(m, ref.id) : null;
-    return !!m && !!c && this.isPicked(ref.id, ref.kind, ref.frame) && this.stretchAt(keyZero(m, c) + ref.frame, pointer);
+    return !!m && !!c && this.isPicked(ref) && this.stretchAt(keyZero(m, c) + ref.frame, pointer);
   }
 
   /** Starts an Alt-drag of the whole pick, lane keys and point keys together, grabbed at movie frame `at`. */
@@ -771,17 +837,15 @@ export class FrameGrid {
   }
 
   /** The key diamond of a channel row under the pointer: its block, lane and frame in the block. */
-  private keyAt(line: Line | undefined, clientX: number, reach = KEY_R + 3): { c: Content; kind: KeyKind; frame: number } | null {
+  private keyAt(line: Line | undefined, clientX: number, reach = KEY_R + 3): { c: Content; frame: number; ref: KeyRef } | null {
     if (!line || line.kind !== 'lane') return null;
     const r = this.body.getBoundingClientRect();
     const x = clientX - r.left + this.scroller.scrollLeft;
-    let best: { c: Content; kind: KeyKind; frame: number } | null = null, bestD = reach;
+    let best: { c: Content; frame: number; ref: KeyRef } | null = null, bestD = reach;
     for (const c of line.owners) {
-      const lane = c.keys.find((l) => l.kind === line.lane);
-      if (!lane) continue;
-      for (const f of laneFrames(lane)) {
+      for (const f of rowFrames(c, line)) {
         const d = Math.abs((line.base + c.start + f) * CELL + CELL / 2 - x);
-        if (d < bestD) { bestD = d; best = { c, kind: line.lane, frame: f }; }
+        if (d < bestD) { bestD = d; best = { c, frame: f, ref: rowKey(c, line, f) }; }
       }
     }
     return best;
@@ -831,7 +895,7 @@ export class FrameGrid {
     const key = this.keyAt(line, e.clientX);
     if (key) {
       // a right-click on a picked key keeps the whole pick, so the menu's easing goes on all of them
-      if (!this.isPicked(key.c.id, key.kind, key.frame)) { this.keys = [{ id: key.c.id, kind: key.kind, frame: key.frame }]; this.points = []; }
+      if (!this.isPicked(key.ref)) { this.keys = [key.ref]; this.points = []; }
       this.pickBlock(line, key.c);
       this.engine.seek(line.base + key.c.start + key.frame);
       this.schedule();
@@ -913,13 +977,13 @@ export class FrameGrid {
       // a key in a channel row: a plain press picks it (or keeps the pick it belongs to), goes to it, and a drag moves
       // every picked key together; Ctrl (Cmd on a Mac) adds it to the pick or takes it out; Shift picks every key from
       // the last one clicked to this one, across the rows between; Alt on the first or last picked key stretches the pick
-      const ref: KeyRef = { id: key.c.id, kind: key.kind, frame: key.frame };
+      const ref = key.ref;
       const toggle = isMac ? e.metaKey : e.ctrlKey;
       if (e.altKey && !toggle && !e.shiftKey && !track.locked && this.stretchStart(ref, e.pointerId)) { this.schedule(); return; }
       const to = e.shiftKey ? this.keySpot(ref) : null;
       const ranged = !!to && this.pickRange(to);
-      if (!ranged && (toggle || e.shiftKey)) this.keys = this.isPicked(ref.id, ref.kind, ref.frame) ? this.keys.filter((k) => !(k.id === ref.id && k.kind === ref.kind && k.frame === ref.frame)) : [...this.keys, ref];
-      else if (!ranged && !this.isPicked(ref.id, ref.kind, ref.frame)) { this.keys = [ref]; this.points = []; }
+      if (!ranged && (toggle || e.shiftKey)) this.keys = this.flipped(ref);
+      else if (!ranged && !this.isPicked(ref)) { this.keys = [ref]; this.points = []; }
       if (!ranged) { this.keyAnchor = ref; this.pointAnchor = null; }
       this.pickBlock(line, key.c);
       this.engine.seek(line.base + key.c.start + key.frame);
@@ -1017,9 +1081,8 @@ export class FrameGrid {
       lz.x1 =e.clientX - r.left + this.scroller.scrollLeft;
       lz.y1 = e.clientY - r.top + this.scroller.scrollTop;
       const inside = this.keysIn(lz.x0, lz.y0, lz.x1, lz.y1);
-      const same = (a: KeyRef, k: KeyRef): boolean => a.id === k.id && a.kind === k.kind && a.frame === k.frame;
-      const fresh = inside.filter((k) => !lz.add.some((a) => same(a, k)));
-      this.keys = lz.flip ? [...lz.add.filter((a) => !inside.some((k) => same(a, k))), ...fresh] : [...lz.add, ...fresh];
+      const fresh = inside.filter((k) => !holdsKey(lz.add, k)), mv = this.engine.movie;
+      this.keys = tidyRefs([...(lz.flip && mv ? inside.reduce((acc, k) => (holdsKey(lz.add, k) ? withoutKey(mv, acc, k) : acc), lz.add) : lz.add), ...fresh]);
       const inPts = this.pointsIn(lz.x0, lz.y0, lz.x1, lz.y1);
       const freshPts = inPts.filter((k) => !lz.addPts.some((a) => samePoint(a, k)));
       this.points = lz.flip ? [...lz.addPts.filter((a) => !inPts.some((k) => samePoint(a, k))), ...freshPts] : [...lz.addPts, ...freshPts];
@@ -1300,12 +1363,9 @@ export class FrameGrid {
     }
     if (line.kind === 'lane') {
       // a channel's name picks all its keys (Shift adds them to the pick): that property, ready to move, ease or save
-      const all: KeyRef[] = [];
-      for (const c of line.owners) {
-        const lane = c.keys.find((l) => l.kind === line.lane);
-        if (lane) for (const f of laneFrames(lane)) all.push({ id: c.id, kind: line.lane, frame: f });
-      }
-      this.keys = e.shiftKey ? [...this.keys, ...all.filter((k) => !this.isPicked(k.id, k.kind, k.frame))] : all;
+      if (what === 'fold') { this.flipLane(line); return; }
+      const all = this.rowKeys(line);
+      this.keys = e.shiftKey ? tidyRefs([...this.keys, ...all]) : all;
       if (!e.shiftKey) this.points = [];
       this.pickBlock(line, line.owner);
       this.schedule();
@@ -1352,6 +1412,16 @@ export class FrameGrid {
     setTitle(fold, title);
   }
 
+  /** What a value's row reads at the Playhead, on the block there; empty where none of its blocks plays. */
+  private valueNow(m: Movie, line: LaneLine): string {
+    const f = this.engine.frame - line.base, c = line.owners.find((o) => f >= o.start && f <= blockEnd(o));
+    const lane = c?.keys.find((l) => l.kind === line.lane), spec = channelSpec(line.lane, line.channel ?? '');
+    const v = c && lane && spec ? evalLane(c, lane, f - c.start)[spec.id] : undefined;
+    if (!c || !spec || v === undefined) return '';
+    const n = Math.round(shownOf(spec, v, isScaleChannel(spec.id) ? fitBase(m, c) : 1) * 100) / 100;
+    return `${Object.is(n, -0) ? 0 : n}${spec.unit === 'deg' ? '°' : spec.unit === '%' ? '%' : ''}`;
+  }
+
   /** One name row per layer, group and opened key channel, reused by key; only what changed is written. */
   private patchNames(m: Movie, lines: Line[]): void {
     const seen = new Set<string>();
@@ -1363,7 +1433,7 @@ export class FrameGrid {
     this.byKey.clear();
     for (const line of lines) {
       const track = line.track;
-      const key = line.kind === 'lane' ? (line.owners.length > 1 || line.depth === 1 ? `c:${track.id}:${line.lane}` : `l:${line.owner.id}:${line.lane}`) : line.kind === 'points' ? `p:${line.owner.id}:${line.row.path}` : line.kind === 'group' ? `g:${line.group.id}` : line.kind === 'folder' ? `f:${line.folder.id}` : `t:${track.id}`;
+      const key = line.kind === 'lane' ? (line.channel === undefined ? laneKey(line) : `v:${track.id}:${line.inner && this.scope ? line.owner.id : ''}:${line.lane}:${line.channel}`) : line.kind === 'points' ? `p:${line.owner.id}:${line.row.path}` : line.kind === 'group' ? `g:${line.group.id}` : line.kind === 'folder' ? `f:${line.folder.id}` : `t:${track.id}`;
       seen.add(key);
       this.byKey.set(key, line);
       let row = this.rows.get(key);
@@ -1371,7 +1441,9 @@ export class FrameGrid {
         row = line.kind === 'folder'
           ? el(`<div class="fm-fr-row is-folder"><button class="fm-fr-ic fm-fr-fold" type="button" data-act="fold"></button><span class="fm-fr-gicon" aria-hidden="true"></span><span class="fm-fr-name"></span></div>`)
           : line.kind === 'lane' || line.kind === 'points'
-          ? el(`<div class="fm-fr-row is-lane"><span class="fm-fr-diamond" aria-hidden="true"></span><span class="fm-fr-name"></span></div>`)
+          ? el(line.kind === 'points' ? `<div class="fm-fr-row is-lane"><span class="fm-fr-diamond" aria-hidden="true"></span><span class="fm-fr-name"></span></div>`
+            : line.channel === undefined ? `<div class="fm-fr-row is-lane"><button class="fm-fr-ic fm-fr-fold" type="button" data-act="fold"></button><span class="fm-fr-diamond" aria-hidden="true"></span><span class="fm-fr-name"></span></div>`
+              : `<div class="fm-fr-row is-lane is-value"><span class="fm-fr-name"></span><span class="fm-fr-val"></span></div>`)
           : line.kind === 'group'
             ? el(`<div class="fm-fr-row is-group"><button class="fm-fr-ic fm-fr-fold" type="button" data-act="fold"></button><span class="fm-fr-gicon" aria-hidden="true"></span><span class="fm-fr-name"></span></div>`)
             : el(`<div class="fm-fr-row is-head"><button class="fm-fr-ic fm-fr-fold" type="button" data-act="fold"></button><button class="fm-fr-ic" type="button" data-act="eye"></button><button class="fm-fr-ic" type="button" data-act="lock"></button><span class="fm-fr-name"></span></div>`);
@@ -1405,8 +1477,16 @@ export class FrameGrid {
       if (line.kind === 'lane') {
         // an object's Line boil row says whose it is, first, since the column is narrow
         const label = t(kindSpec(line.lane).label), whose = isBoilLane(line.lane) ? vectorHooks.whose?.(line.owner, line.lane) ?? '' : '';
+        if (line.channel !== undefined) {
+          // one value of the channel: its name and what it is at the Playhead
+          setText(q(row, '.fm-fr-name'), t(line.label ?? line.channel));
+          setText(q(row, '.fm-fr-val'), this.valueNow(m, line));
+          row.classList.toggle('is-current', onTrack);
+          continue;
+        }
+        this.setFold(row, line.open === undefined ? 'none' : line.open ? 'open' : 'shut', line.open === undefined ? '' : tf(line.open ? 'Collapse {name}' : 'Expand {name}', { name: label }));
         setText(q(row, '.fm-fr-name'), whose ? `${whose} · ${label}` : label);
-        setTitle(q(row, '.fm-fr-name'), whose ? `${whose} · ${label}` : '');
+        setTitle(q(row, '.fm-fr-name'), whose ? `${whose} · ${label}` : label);
         row.classList.toggle('is-current', onTrack);
         continue;
       }
@@ -1616,7 +1696,7 @@ export class FrameGrid {
         for (const c of row.owners) {
           const kl = c.keys.find((l) => l.kind === row.lane);
           if (!kl) continue;
-          const frames = laneFrames(kl).filter((f) => f >= 0 && f < c.duration);
+          const frames = laneFrames(kl, row.channel).filter((f) => f >= 0 && f < c.duration);
           if (!frames.length) continue;
           const cy = y + ROW / 2;
           const at0 = row.base + c.start;
@@ -1628,7 +1708,7 @@ export class FrameGrid {
           b.globalAlpha = (track.hidden ? 0.45 : 1) * 0.12;
           if (xs.length > 1) b.fillRect(lo, y + 4, hiX - lo, ROW - 9);
           b.globalAlpha = track.hidden ? 0.45 : 1;
-          for (const s of loopSpans(kl, c.duration)) {
+          for (const s of loopSpans(kl, c.duration, row.channel)) {
             const xk = (at0 + s.from) * CELL - x0 + CELL / 2;
             drawLoop(b, xk, (at0 + s.to) * CELL - x0 + (s.to < c.duration ? CELL / 2 : 0), (s.from - s.start) * CELL, cy, ROW - 9, picked.has(c.id) ? accent : muted, s.mode);
           }
@@ -1638,7 +1718,7 @@ export class FrameGrid {
           for (let i = 0; i + 1 < frames.length; i++) {
             const xa = xs[i], xb = xs[i + 1];
             if (xb < 0 || xa > vw) continue;
-            const ease = keyEase(c, row.lane, frames[i]) ?? 'linear';
+            const ease = keyEase(c, row.lane, frames[i], row.channel) ?? 'linear';
             const top = cy - 6, bot = cy + 6;
             b.beginPath();
             if (ease === 'hold') { b.setLineDash([3, 3]); b.moveTo(xa, bot); b.lineTo(xb, bot); b.lineTo(xb, top); }
@@ -1649,11 +1729,11 @@ export class FrameGrid {
           b.globalAlpha = track.hidden ? 0.45 : 1;
           frames.forEach((f, i) => {
             if (at0 + f < first - 1 || at0 + f > lastVis + 1) return;
-            const on = this.isPicked(c.id, row.lane, f);
+            const on = this.isPicked(rowKey(c, row, f));
             const fill = on ? accent : picked.has(c.id) ? ink : muted;
             const r = on ? KEY_R + 1 : KEY_R;
             // the key's mark says its easing: a diamond for linear, a square for hold, a circle for a smooth one
-            const ease = keyEase(c, row.lane, f) ?? 'linear';
+            const ease = keyEase(c, row.lane, f, row.channel) ?? 'linear';
             // Line boil: a filled square starts the boil, a hollow one stops it (0.98.0)
             if (isBoilLane(row.lane) && isBoilStop(c, row.lane, f)) { b.strokeStyle = fill; b.lineWidth = 1.5; b.strokeRect(xs[i] - r + 1.75, cy - r + 1.75, 2 * r - 3.5, 2 * r - 3.5); }
             else if (ease === 'hold' || isBoilLane(row.lane)) { b.fillStyle = fill; b.fillRect(xs[i] - r + 1, cy - r + 1, 2 * r - 2, 2 * r - 2); }
