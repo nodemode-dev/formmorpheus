@@ -5,10 +5,13 @@ import { xfAppearance, transformNode } from '@formai/vector/engine/transform';
 import { cornered } from '@formai/vector/engine/corners';
 import { bezSub, flattenSub, inflate, isLineSeg, pathBounds, segLength, segments } from '@formai/vector/engine/geometry';
 import { gradientGeom } from '@formai/vector/engine/render';
+import { nodeLabel } from '@formai/vector/engine/doc';
 import type { Anchor, Appearance, GroupNode, LayerNode, PathData, PathNode, Rect, StrokeNode, VNode } from '@formai/vector/engine/types';
-import { PER, bender, boneTip, holders, reachIn, weigher, type Bender, type Weigher } from './bones';
-import { alongInk, cornersOn, halfWidth } from './bone-ground';
-import type { Pose, Rig } from './types';
+import { PER, bender, boneTip, buildSkin, hasPaint, holders, laid, ownPaint, polysOf, reachIn, reachOf, rigidBone, weightAt, weigher, type Bender, type Skin, type Weigher } from './bones';
+import { alongInk, cellsOn, cornersOn, halfWidth } from './bone-ground';
+import type { PartFit } from './bone-parts';
+import { rigIndex } from './bone-pose';
+import type { Bind, Pose, Rig } from './types';
 
 type BoxOf = (n: VNode) => Rect;
 
@@ -27,13 +30,30 @@ interface Fit {
 /** A shape's own ground: each bone's distance from a point along the shape (null where the shape does not lead), and how far each reaches in it. */
 interface Inside { reach: Float64Array; far(x: number, y: number): Float64Array | null }
 
-interface Kept { by: Weigher; fits: WeakMap<VNode, Fit>; ties: WeakMap<LayerNode[], Map<string, Uint8Array>>; bound: WeakMap<VNode, Bound>; inside: WeakMap<VNode, Inside | null> }
+interface Kept {
+  by: Weigher; fits: WeakMap<VNode, Fit>; ties: WeakMap<LayerNode[], Map<string, Uint8Array>>; bound: WeakMap<VNode, Bound>; inside: WeakMap<VNode, Inside | null>;
+  /** The bones as a shape has them (shapeRig), its own mesh, and its map of weights; how large all in a list is. */
+  own: WeakMap<VNode, Rig>; grids: WeakMap<VNode, Skin>; tints: WeakMap<VNode, Skin>; sizes: WeakMap<readonly VNode[], number>;
+}
 const kept = new WeakMap<Rig, Kept>();
 
 function keptOf(rig: Rig): Kept {
   let k = kept.get(rig);
-  if (!k) { k = { by: weigher(rig), fits: new WeakMap(), ties: new WeakMap(), bound: new WeakMap(), inside: new WeakMap() }; kept.set(rig, k); }
+  if (!k) { k = { by: weigher(rig), fits: new WeakMap(), ties: new WeakMap(), bound: new WeakMap(), inside: new WeakMap(), own: new WeakMap(), grids: new WeakMap(), tints: new WeakMap(), sizes: new WeakMap() }; kept.set(rig, k); }
   return k;
+}
+
+/** How a shape is bound where it stands: its own way or that of what holds it, the polygons set for all in `under`, and what is painted on it and on what holds it. */
+interface Way { bind: Bind | undefined; polys: number; under: readonly VNode[]; paints: readonly NonNullable<Rig['paint']>[] }
+
+const wayFrom = (rig: Rig, layers: readonly VNode[]): Way => ({ bind: rig.bind, polys: polysOf(rig.bind), under: layers, paints: [] });
+
+function wayOf(rig: Rig, up: Way, n: VNode): Way {
+  const own = rig.bind?.shapes?.[n.id];
+  if (!own) return up;
+  // the number that stands beside a shape picked by itself is for that shape
+  const fresh = own.polys !== undefined || (own.how === 'mesh' && up.bind?.how !== 'mesh' && rig.bind?.polys === undefined);
+  return { bind: own.how ? own : up.bind, polys: fresh ? polysOf(own) : up.polys, under: fresh ? [n] : up.under, paints: own.paint ? [...up.paints, own.paint] : up.paints };
 }
 
 /** Groups that work out their own picture from what they hold: they turn as one piece. */
@@ -145,19 +165,21 @@ export function tiesOf(rig: Rig, layers: LayerNode[], box: BoxOf): Map<string, U
 /** How finely a shape is looked at to tell its limbs apart: cells along its longer side. */
 const FINE = 96;
 
-/** Within one shape a bone reaches along the shape, not across its gaps. Null for a line, or a shape of one bone. */
-function insideOf(rig: Rig, n: VNode, only: Uint8Array, box: BoxOf): Inside | null {
-  let bones = 0;
-  for (const v of only) bones += v;
-  if (bones < 2 || !fitOf(rig, n, box).area) return null;
-  const parts = outline(n, box).filter((p) => p.pts.length >= 6);
+/** The cells a shape covers: `cols` by `rows` squares of side `s` from (x0, y0). */
+interface Ground { x0: number; y0: number; s: number; cols: number; rows: number; on: Uint8Array }
+
+/** Where a shape is, by its outline. `wide`: how far its line reaches to either side; `area`: whether it is filled. */
+function groundOf(parts: { pts: number[]; closed: boolean }[], wide = 0, area = true): Ground | null {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const { pts } of parts) for (let i = 0; i < pts.length; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); y0 = Math.min(y0, pts[i + 1]); y1 = Math.max(y1, pts[i + 1]); }
+  for (const { pts } of parts) for (let i = 0; i < pts.length; i += 2) { x0 = Math.min(x0, pts[i] - wide); x1 = Math.max(x1, pts[i] + wide); y0 = Math.min(y0, pts[i + 1] - wide); y1 = Math.max(y1, pts[i + 1] + wide); }
   const s = Math.max(x1 - x0, y1 - y0) / FINE;
   if (!(s > 0)) return null;
-  const cols = Math.max(1, Math.ceil((x1 - x0) / s)), rows = Math.max(1, Math.ceil((y1 - y0) / s)), on = new Uint8Array(cols * rows);
-  const mark = (x: number, y: number): void => { on[Math.min(rows - 1, Math.floor((y - y0) / s)) * cols + Math.min(cols - 1, Math.floor((x - x0) / s))] = 1; };
-  for (let j = 0; j < rows; j++) {
+  const cols = Math.max(1, Math.ceil((x1 - x0) / s)), rows = Math.max(1, Math.ceil((y1 - y0) / s)), on = new Uint8Array(cols * rows), far = Math.floor(wide / s);
+  const mark = (x: number, y: number): void => {
+    const i = Math.min(cols - 1, Math.floor((x - x0) / s)), j = Math.min(rows - 1, Math.floor((y - y0) / s));
+    if (far) { for (let v = Math.max(0, j - far); v <= Math.min(rows - 1, j + far); v++) for (let u = Math.max(0, i - far); u <= Math.min(cols - 1, i + far); u++) if ((u - i) ** 2 + (v - j) ** 2 <= far * far) on[v * cols + u] = 1; } else on[j * cols + i] = 1;
+  };
+  if (area) for (let j = 0; j < rows; j++) {
     const y = y0 + (j + 0.5) * s, cross: [number, number][] = [];
     for (const { pts } of parts) for (let i = 0, l = pts.length; i < l; i += 2) {
       const ax = pts[i], ay = pts[i + 1], bx = pts[(i + 2) % l], by = pts[(i + 3) % l];
@@ -167,14 +189,24 @@ function insideOf(rig: Rig, n: VNode, only: Uint8Array, box: BoxOf): Inside | nu
     for (let i = 0, wind = 0; i + 1 < cross.length; i++) { wind += cross[i][1]; if (wind) for (let c = Math.max(0, Math.ceil((cross[i][0] - x0) / s - 0.5)); c < cols && x0 + (c + 0.5) * s < cross[i + 1][0]; c++) on[j * cols + c] = 1; }
   }
   // the outline too, so that its own points always lie on the shape
-  for (const { pts } of parts) for (let i = 0, l = pts.length; i < l; i += 2) {
-    const dx = pts[(i + 2) % l] - pts[i], dy = pts[(i + 3) % l] - pts[i + 1], m = Math.ceil((2 * Math.hypot(dx, dy)) / s);
+  for (const { pts, closed } of parts) for (let i = 0, l = pts.length; i < l; i += 2) {
+    const last = i + 2 >= l && !closed && !area, dx = last ? 0 : pts[(i + 2) % l] - pts[i], dy = last ? 0 : pts[(i + 3) % l] - pts[i + 1], m = Math.ceil((2 * Math.hypot(dx, dy)) / (far ? Math.max(s, wide / 2) : s));
     for (let k = 0; k <= m; k++) mark(pts[i] + (dx * k) / Math.max(1, m), pts[i + 1] + (dy * k) / Math.max(1, m));
   }
-  const line = cols + 1, corners = cornersOn(on, cols, rows), nb = rig.bones.length, out = new Float64Array(nb);
+  return { x0, y0, s, cols, rows, on };
+}
+
+/** Within one shape a bone reaches along the shape, not across its gaps. Null for a line, or a shape of one bone. */
+function insideOf(rig: Rig, n: VNode, only: Uint8Array, box: BoxOf): Inside | null {
+  let bones = 0;
+  for (const v of only) bones += v;
+  if (bones < 2 || !fitOf(rig, n, box).area) return null;
+  const g = groundOf(outline(n, box).filter((p) => p.pts.length >= 6));
+  if (!g) return null;
+  const { x0, y0, s, cols, rows, on } = g, line = cols + 1, corners = cornersOn(on, cols, rows), nb = rig.bones.length, out = new Float64Array(nb);
   const inside = (x: number, y: number): boolean => { const i = Math.floor((x - x0) / s), j = Math.floor((y - y0) / s); return i >= 0 && j >= 0 && i < cols && j < rows && on[j * cols + i] === 1; };
   const ways = rig.bones.map((b, k) => {
-    if (!only[k] && !rig.paint) return null;
+    if (!only[k] && !hasPaint(rig)) return null;
     const [tx, ty] = boneTip(b), dx = tx - b.x, dy = ty - b.y, l2 = dx * dx + dy * dy || 1;
     const straight = Float32Array.from({ length: line * (rows + 1) }, (_, v) => { const x = x0 + (v % line) * s, y = y0 + Math.floor(v / line) * s, t = Math.min(1, Math.max(0, ((x - b.x) * dx + (y - b.y) * dy) / l2)); return Math.hypot(x - b.x - dx * t, y - b.y - dy * t); });
     return alongInk(straight, on, corners, cols, rows, s, s);
@@ -211,6 +243,62 @@ interface Bound {
   /** The middle of the shape, whose turn its gradients and patterns take: an index into `at`. */
   centre: number;
   box: Rect;
+  /** The ids of the drawing's own points (a path's anchors, a pencil line's points), '' for one added by a cut. */
+  ids: string[];
+  /** On a mesh of its own the points go with the corners of the polygons they lie in: three to a point, and the share of each. */
+  mesh: { skin: Skin; at: Int32Array; by: Float32Array } | null;
+}
+
+/** Half the width of a shape's line. */
+function halfLine(n: VNode, box: BoxOf): number {
+  if (n.kind === 'compound' || n.kind === 'path') return n.ap.items.reduce((m, i) => (i.kind === 'stroke' && i.visible && i.paint.type !== 'none' ? Math.max(m, i.width / 2) : m), 0);
+  if (n.kind !== 'stroke') return 0;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i + 1 < n.pts.length; i += 3) { x0 = Math.min(x0, n.pts[i]); x1 = Math.max(x1, n.pts[i]); y0 = Math.min(y0, n.pts[i + 1]); y1 = Math.max(y1, n.pts[i + 1]); }
+  const b = box(n);
+  return Math.max(0, Math.min(b.w - (x1 - x0), b.h - (y1 - y0)) / 2);
+}
+
+/** The bones as one shape has them: those that move it, its way to be bound, and what is painted on it and on what holds it. */
+function shapeRig(rig: Rig, n: VNode, only: Uint8Array, way: Way): Rig {
+  const k = keptOf(rig), have = k.own.get(n);
+  if (have) return have;
+  const base = laid.get(rig), out: Rig = { ...rig, bind: way.bind?.how === 'mesh' ? { how: 'mesh', polys: way.polys } : undefined };
+  laid.set(out, {
+    only, paints: new Set([...(base?.paints ?? []), ...way.paints.flatMap((p) => Object.keys(p.w))]),
+    paint: base?.paint || way.paints.length ? (id, x, y) => way.paints.reduce((s, p) => s + ownPaint(p, id, x, y), base?.paint?.(id, x, y) ?? 0) : null,
+  });
+  k.own.set(n, out);
+  return out;
+}
+
+const areaOf = (n: VNode, box: BoxOf): number => { const b = box(n); return Math.max(1, b.w * b.h); };
+function sizeOf(rig: Rig, list: readonly VNode[], box: BoxOf): number {
+  const k = keptOf(rig), have = k.sizes.get(list);
+  if (have !== undefined) return have;
+  const walk = (l: readonly VNode[]): number => l.reduce((s, n) => s + (n.hidden ? 0 : opens(n) ? walk(n.children) : areaOf(n, box)), 0), out = Math.max(1, walk(list));
+  k.sizes.set(list, out);
+  return out;
+}
+
+/** The mesh over one shape and nothing else: its share of the polygons set for all that is bound with it. */
+function gridOf(rig: Rig, n: VNode, only: Uint8Array, box: BoxOf, way: Way): Skin | null {
+  const k = keptOf(rig), have = k.grids.get(n);
+  if (have) return have;
+  const area = fitOf(rig, n, box).area, g = groundOf(outline(n, box).filter((p) => p.pts.length >= 4), halfLine(n, box), area);
+  if (!g) return null;
+  const rect: Rect = { x: g.x0, y: g.y0, w: g.cols * g.s, h: g.rows * g.s };
+  const own = shapeRig(rig, n, only, { ...way, polys: way.under[0] === n ? way.polys : Math.max(2, Math.round((way.polys * areaOf(n, box)) / sizeOf(rig, way.under, box))) });
+  const skin = buildSkin(own, rect, null, { key: '', box: rect, mask: { w: g.cols, h: g.rows, on: g.on }, share: g.on.reduce((s, v) => s + v, 0) / g.on.length });
+  k.grids.set(n, skin);
+  return skin;
+}
+
+/** Which corners of a mesh carry point (x, y), and how much each: those of the triangle that (px, py) lies in, also where the point itself lies beside it. */
+function onMesh(skin: Skin, px: number, py: number, x: number, y: number, at: Int32Array, by: Float32Array, i: number): void {
+  const { rect, cols, rows } = skin, u = ((px - rect.x) / rect.w) * cols, v = ((py - rect.y) / rect.h) * rows;
+  const c = Math.min(cols - 1, Math.max(0, Math.floor(u))), r = Math.min(rows - 1, Math.max(0, Math.floor(v))), a = r * (cols + 1) + c, s = ((x - rect.x) / rect.w) * cols - c, t = ((y - rect.y) / rect.h) * rows - r;
+  if (u - c + v - r <= 1) { at[i] = a; at[i + 1] = a + 1; at[i + 2] = a + cols + 1; by[i] = 1 - s - t; by[i + 1] = s; by[i + 2] = t; } else { at[i] = a + cols + 2; at[i + 1] = a + cols + 1; at[i + 2] = a + 1; by[i] = s + t - 1; by[i + 1] = 1 - s; by[i + 2] = 1 - t; }
 }
 
 /** A shape is cut into pieces of this share of its bones' length, so that it can bend between them. */
@@ -219,15 +307,20 @@ const PIECES = 64;
 
 function pieceOf(rig: Rig, only: Uint8Array): number {
   let n = 0, sum = 0;
-  for (let i = 0; i < only.length; i++) if (only[i] || rig.paint) { n++; sum += rig.bones[i].length; }
+  for (let i = 0; i < only.length; i++) if (only[i] || hasPaint(rig)) { n++; sum += rig.bones[i].length; }
   return n <= 1 ? Infinity : Math.max(4, (PIECE * sum) / n);
 }
 
-/** `whole`: the shape that `n` is a part of. */
-function bind(rig: Rig, n: VNode, only: Uint8Array, box: BoxOf, whole: VNode = n): Bound {
-  const k = keptOf(rig), have = k.bound.get(n);
+/** `whole`: the shape that `n` is a part of. `way`: how it is bound; where every point goes with one bone nothing is cut and nothing blended. */
+function bind(all: Rig, n: VNode, only: Uint8Array, box: BoxOf, whole: VNode, way: Way): Bound {
+  const have = keptOf(all).bound.get(n);
   if (have) return have;
-  const pts: number[] = [], parts: Bound['parts'] = [], piece = pieceOf(rig, only);
+  // what is painted on this shape is for it alone
+  const alone = way.bind?.how === 'point', rig = way.paints.length ? shapeRig(all, whole, only, way) : all, k = keptOf(rig);
+  const fine = alone ? Infinity : pieceOf(rig, only), grid = way.bind?.how === 'mesh' && fine !== Infinity && bends(whole) ? gridOf(all, whole, only, box, way) : null;
+  // on a mesh a line bends where the polygons meet
+  const piece = grid ? Math.max(4, Math.min(fine, Math.max(grid.rect.w / grid.cols, grid.rect.h / grid.rows))) : fine;
+  const pts: number[] = [], parts: Bound['parts'] = [], ids: string[] = [];
   let press: number[] | null = null;
   if (n.kind === 'path') {
     for (const sub of cornered(n.d)) {
@@ -247,7 +340,7 @@ function bind(rig: Rig, n: VNode, only: Uint8Array, box: BoxOf, whole: VNode = n
         }
       });
       const smooth: boolean[] = [];
-      own.forEach((a, i) => { pts.push(...a); smooth.push(!!sub.pts[i].smooth); for (const x of added[i]) { pts.push(...x); smooth.push(true); } });
+      own.forEach((a, i) => { pts.push(...a); smooth.push(!!sub.pts[i].smooth); ids.push(sub.pts[i].id ?? `${n.id}.${ids.length}`); for (const x of added[i]) { pts.push(...x); smooth.push(true); ids.push(''); } });
       parts.push({ n: smooth.length, closed: sub.closed, smooth });
     }
   } else if (n.kind === 'stroke') {
@@ -255,10 +348,10 @@ function bind(rig: Rig, n: VNode, only: Uint8Array, box: BoxOf, whole: VNode = n
     const src = n.pts, m = Math.floor(src.length / 3);
     for (let i = 0; i < m; i++) {
       const x = src[i * 3], y = src[i * 3 + 1], p = src[i * 3 + 2], last = i === m - 1, j = last ? 0 : i + 1;
-      pts.push(x, y); press.push(p);
+      pts.push(x, y); press.push(p); ids.push(n.ids?.[i] ?? `${n.id}.${i}`);
       if (last && !n.closed) break;
       const dx = src[j * 3] - x, dy = src[j * 3 + 1] - y, cuts = Math.min(PIECES, Math.ceil(Math.hypot(dx, dy) / piece));
-      for (let c = 1; c < cuts; c++) { pts.push(x + (dx * c) / cuts, y + (dy * c) / cuts); press.push(p + ((src[j * 3 + 2] - p) * c) / cuts); }
+      for (let c = 1; c < cuts; c++) { pts.push(x + (dx * c) / cuts, y + (dy * c) / cuts); press.push(p + ((src[j * 3 + 2] - p) * c) / cuts); ids.push(''); }
     }
     parts.push({ n: press.length, closed: !!n.closed, smooth: [] });
   }
@@ -275,14 +368,39 @@ function bind(rig: Rig, n: VNode, only: Uint8Array, box: BoxOf, whole: VNode = n
   }
   // a handle that reaches out of the shape goes with its point
   for (const i of lone) { const p = (i - (i % 3) + 1) * PER; bi.copyWithin(i * PER, p, p + PER); bw.copyWithin(i * PER, p, p + PER); }
-  const out: Bound = { at, bi, bw, parts, press, centre, box: b };
-  k.bound.set(n, out);
+  if (alone) {
+    const one = n.kind === 'path' ? 3 : 1, hand = rig.bind?.points, { index } = rigIndex(rig);
+    for (let i = 0; i < count; i++) {
+      // the handles of a point go with the point; the bone that weighs most comes first
+      const own = i < centre ? Math.floor(i / one) : -1, p = own >= 0 && one === 3 ? own * 3 + 1 : i;
+      bi[i * PER] = (own >= 0 && hand ? index.get(hand[ids[own]] ?? '') : undefined) ?? bi[p * PER];
+      bw.fill(0, i * PER, (i + 1) * PER);
+      bw[i * PER] = 1;
+    }
+  }
+  const mesh = grid ? { skin: grid, at: new Int32Array(centre * 3), by: new Float32Array(centre * 3) } : null;
+  // the handles of a point lie on the polygon of the point, so that a smooth point stays smooth
+  if (mesh) for (let i = 0; i < centre; i++) { const p = n.kind === 'path' ? i - (i % 3) + 1 : i; onMesh(mesh.skin, at[p * 2], at[p * 2 + 1], at[i * 2], at[i * 2 + 1], mesh.at, mesh.by, i * 3); }
+  const out: Bound = { at, bi, bw, parts, press, centre, box: b, ids, mesh };
+  keptOf(all).bound.set(n, out);
+  return out;
+}
+
+/** Where a pose has the corners of a mesh. */
+export function cornersIn(skin: Skin, by: Bender): Float32Array {
+  const out = new Float32Array(skin.rx.length * 2), seen = skin.on ? cornersOn(skin.on, skin.cols, skin.rows) : null;
+  for (let v = 0; v < skin.rx.length; v++) if (!seen || seen[v]) by.place(skin.rx[v], skin.ry[v], skin.bi, skin.bw, v * PER, out, v * 2);
   return out;
 }
 
 /** What a bound shape is in a pose. */
 function placed(b: Bound, by: Bender): Float64Array {
   const n = b.at.length / 2, out = new Float64Array(n * 2);
+  if (b.mesh) {
+    const { skin, at, by: share } = b.mesh, q = cornersIn(skin, by);
+    for (let i = 0; i < b.centre; i++) for (let s = i * 3; s < i * 3 + 3; s++) { out[i * 2] += share[s] * q[at[s] * 2]; out[i * 2 + 1] += share[s] * q[at[s] * 2 + 1]; }
+    return out;
+  }
   for (let i = 0; i < n; i++) by.place(b.at[i * 2], b.at[i * 2 + 1], b.bi, b.bw, i * PER, out, i * 2);
   return out;
 }
@@ -315,44 +433,189 @@ function strokeAt(n: StrokeNode, b: Bound, by: Bender): StrokeNode {
 
 const shownAs = new WeakMap<LayerNode[], { rig: Rig; sig: string; out: LayerNode[] }>();
 
+/** How a rig carried into the space of a drawing moves its points there, and what tells one such pose from another (bone-parts.ts). */
+export interface Moved { by: Bender; sig: string }
+
+/** The bones one weight each: what a bone alone does to a shape. */
+const only1 = (i: number): [Int16Array, Float32Array] => [Int16Array.from({ length: PER }, () => i), Float32Array.from({ length: PER }, (_, s) => (s ? 0 : 1))];
+
+/** Whether anything a layer or a group holds is bound in a way of its own. */
+const boundIn = (rig: Rig, n: GroupNode | LayerNode): boolean => !!rig.bind?.shapes && n.children.some((x) => !!rig.bind?.shapes?.[x.id]?.how || (opens(x) && boundIn(rig, x)));
+
 /** The layers of a drawing as shown at a frame, bent by the bones. `stored` are the same layers as drawn, by which the bones find their shapes. */
-export function bendLayers(rig: Rig, stored: LayerNode[], shown: LayerNode[], pose: Pose, box: BoxOf): LayerNode[] {
-  const sig = JSON.stringify(pose), was = shownAs.get(shown);
+export function bendLayers(rig: Rig, stored: LayerNode[], shown: LayerNode[], pose: Pose | null, box: BoxOf, moved: Moved | null = null): LayerNode[] {
+  const sig = moved?.sig ?? JSON.stringify(pose), was = shownAs.get(shown);
   if (was && was.rig === rig && was.sig === sig) return was.out;
-  const ties = tiesOf(rig, stored, box), by = bender(rig, pose), none = new Uint8Array(rig.bones.length).fill(1);
-  const bend = (n: VNode, whole: VNode | null): VNode => {
+  const ties = tiesOf(rig, stored, box), by = moved?.by ?? bender(rig, pose), none = new Uint8Array(rig.bones.length).fill(1);
+  const bend = (n: VNode, whole: VNode | null, up: Way): VNode => {
     if (n.hidden) return n;
+    const way = wayOf(rig, up, n), sole = rigidBone(rig, way.bind);
+    // a shape in here may still go another way
+    if (sole >= 0 && !(opens(n) && boundIn(rig, n))) { const [bi, bw] = only1(sole); return transformNode(n, by.matrix(bi, bw, 0)); }
     const only = ties.get((whole ?? n).id) ?? none;
     let m: VNode;
-    if (opens(n)) m = { ...n, children: n.children.map((x) => bend(x, null)) };
-    else if (n.kind === 'path') m = pathAt(n, bind(rig, n, only, box, whole ?? n), by);
-    else if (n.kind === 'stroke') m = strokeAt(n, bind(rig, n, only, box), by);
-    else if (n.kind === 'compound') m = { ...n, ap: painted(n.ap, bind(rig, n, only, box), by), children: n.children.map((x) => bend(x, n) as PathNode) };
-    else { const b = bind(rig, n, only, box); return transformNode(n, by.matrix(b.bi, b.bw, b.centre * PER)); }
-    return n.mask?.linked ? { ...m, mask: { ...n.mask, art: bend(n.mask.art, null) } } as VNode : m;
+    if (opens(n)) m = { ...n, children: n.children.map((x) => bend(x, null, way)) };
+    else if (n.kind === 'path') m = pathAt(n, bind(rig, n, only, box, whole ?? n, way), by);
+    else if (n.kind === 'stroke') m = strokeAt(n, bind(rig, n, only, box, n, way), by);
+    else if (n.kind === 'compound') m = { ...n, ap: painted(n.ap, bind(rig, n, only, box, n, way), by), children: n.children.map((x) => bend(x, n, way) as PathNode) };
+    else { const b = bind(rig, n, only, box, n, way); return transformNode(n, by.matrix(b.bi, b.bw, b.centre * PER)); }
+    return n.mask?.linked ? { ...m, mask: { ...n.mask, art: bend(n.mask.art, null, way) } } as VNode : m;
   };
-  const out = shown.map((l) => bend(l, null) as LayerNode);
+  const root = wayFrom(rig, shown), out = shown.map((l) => bend(l, null, root) as LayerNode);
   shownAs.set(shown, { rig, sig, out });
   return out;
 }
 
-/** The points of every shape in a pose for the weight view: x, y as posed, x, y at rest, and how far bone index `bone` moves it. */
-export function weighedPoints(rig: Rig, stored: LayerNode[], shown: LayerNode[], pose: Pose | null, bone: number, box: BoxOf): Float32Array {
-  const ties = tiesOf(rig, stored, box), by = bender(rig, pose), out: number[] = [], q = [0, 0], all = new Uint8Array(rig.bones.length).fill(1);
-  const add = (n: VNode, whole: VNode | null): void => {
+/**
+ * The points of every shape in a pose for the weight view: x, y as posed, x, y at rest, and how far bone index `bone`
+ * moves it. With `shape` only those of that shape. `ids`, when given, takes the id of each, and `ends` how many there are
+ * at the end of each line, below 0 for one that closes.
+ */
+export function weighedPoints(rig: Rig, stored: LayerNode[], shown: LayerNode[], pose: Pose | null, bone: number, box: BoxOf, moved: Moved | null = null, shape: string | null = null, ids: string[] | null = null, ends: number[] | null = null): Float32Array {
+  const ties = tiesOf(rig, stored, box), by = moved?.by ?? bender(rig, pose), out: number[] = [], q = [0, 0], all = new Uint8Array(rig.bones.length).fill(1);
+  const add = (n: VNode, whole: VNode | null, up: Way, on: boolean): void => {
     if (n.hidden) return;
+    const way = wayOf(rig, up, n);
+    on ||= n.id === shape;
     const only = ties.get((whole ?? n).id) ?? all;
-    if (opens(n)) { for (const x of n.children) add(x, null); return; }
-    if (n.kind === 'compound') { for (const x of n.children) add(x, n); return; }
-    const b = bind(rig, n, only, box, whole ?? n), one = n.kind === 'path' ? 3 : 1, count = bends(n) ? b.centre : b.centre + 1;
+    if (opens(n)) { for (const x of n.children) add(x, null, way, on); return; }
+    if (n.kind === 'compound') { for (const x of n.children) add(x, n, way, on); return; }
+    if (!on) return;
+    const sole = rigidBone(rig, way.bind), b = bind(rig, n, only, box, whole ?? n, way), one = n.kind === 'path' ? 3 : 1, count = bends(n) ? b.centre : b.centre + 1, [si, sw] = only1(Math.max(0, sole));
+    let last = out.length / 5;
+    if (ends) for (const p of b.parts) { last += p.n; ends.push(p.closed ? -last : last); }
+    const grid = sole < 0 ? b.mesh : null, there = grid ? placed(b, by) : null;
     // of a path its anchors, not their handles
     for (let i = one === 3 ? 1 : 0; i < count; i += one) {
-      by.place(b.at[i * 2], b.at[i * 2 + 1], b.bi, b.bw, i * PER, q, 0);
-      let w = 0;
-      for (let s = i * PER; s < (i + 1) * PER; s++) if (b.bi[s] === bone) w += b.bw[s];
+      if (there) { q[0] = there[i * 2]; q[1] = there[i * 2 + 1]; } else if (sole >= 0) by.place(b.at[i * 2], b.at[i * 2 + 1], si, sw, 0, q, 0); else by.place(b.at[i * 2], b.at[i * 2 + 1], b.bi, b.bw, i * PER, q, 0);
+      let w = sole === bone ? 1 : 0;
+      if (grid) for (let s = i * 3; s < i * 3 + 3; s++) w += grid.by[s] * weightAt(grid.skin, bone, grid.at[s]);
+      else if (sole < 0) for (let s = i * PER; s < (i + 1) * PER; s++) if (b.bi[s] === bone) w += b.bw[s];
       out.push(q[0], q[1], b.at[i * 2], b.at[i * 2 + 1], w);
+      ids?.push(bends(n) ? b.ids[Math.floor(i / one)] ?? '' : '');
     }
   };
-  for (const l of shown) add(l, null);
+  const root = wayFrom(rig, shown);
+  for (const l of shown) add(l, null, root, shape === null);
   return Float32Array.from(out);
+}
+
+// ---- The weights of a shape as a picture ----------------------------------------------
+
+/** What the bones move of one shape, to be shown in the colors of its weights. */
+export interface ShapeMap {
+  /** The shape as `shapesIn` lists it, and whether every point of it goes with one bone. */
+  id: string; point: boolean;
+  /** The weights over the shape: its own mesh (`lines`), or a fine one for the picture alone. `pts`: its corners as posed. Null for a plain line. */
+  skin: Skin | null; pts: Float32Array; lines: boolean;
+  /** The bone all of it goes with; -1 when it has more than one. */
+  sole: number;
+  /** Its outline as posed, a list to each part; empty for a line. */
+  edge: number[][];
+  /** A line's points as in weighedPoints, how many there are at the end of each part, and its width. */
+  line: { q: Float32Array; ends: number[]; width: number } | null;
+}
+
+/** Cells along the longer side of all that is drawn, for the picture of the weights. */
+const TINT = 90;
+
+/** A fine mesh over a filled shape whose corners have the bones the shape's points would have there. */
+function tintOf(rig: Rig, n: VNode, only: Uint8Array, box: BoxOf, way: Way, step: number): Skin | null {
+  const k = keptOf(rig), have = k.tints.get(n);
+  if (have) return have;
+  const g = groundOf(outline(n, box).filter((p) => p.pts.length >= 6));
+  if (!g) return null;
+  const rect: Rect = { x: g.x0, y: g.y0, w: g.cols * g.s, h: g.rows * g.s }, cols = Math.max(1, Math.ceil(rect.w / step)), rows = Math.max(1, Math.ceil(rect.h / step)), nv = (cols + 1) * (rows + 1);
+  const on = cellsOn({ key: '', box: rect, mask: { w: g.cols, h: g.rows, on: g.on }, share: 1 }, rect.x, rect.y, rect.w / cols, rect.h / rows, cols, rows), seen = on ? cornersOn(on, cols, rows) : null;
+  const own = way.paints.length ? shapeRig(rig, n, only, way) : rig, by = keptOf(own).by, inside = insideOf(own, n, only, box);
+  const skin: Skin = { rect, cols, rows, rx: new Float32Array(nv), ry: new Float32Array(nv), per: PER, bi: new Int16Array(nv * PER), bw: new Float32Array(nv * PER), on };
+  for (let v = 0; v < nv; v++) {
+    skin.rx[v] = rect.x + ((v % (cols + 1)) / cols) * rect.w; skin.ry[v] = rect.y + (Math.floor(v / (cols + 1)) / rows) * rect.h;
+    if (!seen || seen[v]) by.weigh(skin.rx[v], skin.ry[v], only, skin.bi, skin.bw, v * PER, inside?.far(skin.rx[v], skin.ry[v]) ?? null, inside?.reach);
+  }
+  k.tints.set(n, skin);
+  return skin;
+}
+
+/** The weights of every shape in a pose, the top one last. With `shape` only those of that shape or layer. */
+export function shapeMaps(rig: Rig, stored: LayerNode[], shown: LayerNode[], pose: Pose | null, bone: number, box: BoxOf, moved: Moved | null = null, shape: string | null = null): ShapeMap[] {
+  const ties = tiesOf(rig, stored, box), by = moved?.by ?? bender(rig, pose), all = new Uint8Array(rig.bones.length).fill(1), out: ShapeMap[] = [], posed = new Map<string, VNode>();
+  const note = (n: VNode): void => { posed.set(n.id, n); if (opens(n)) n.children.forEach(note); };
+  bendLayers(rig, stored, shown, pose, box, moved).forEach(note);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const l of shown) for (const n of l.children) if (!l.hidden && !n.hidden) { const b = box(n); if (b.w > 0 && b.h > 0) { x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h); } }
+  const step = Math.max(1, x1 - x0, y1 - y0) / TINT;
+  const add = (n: VNode, up: Way, on: boolean, id: string | null): void => {
+    if (n.hidden || ((n.kind === 'path' || n.kind === 'stroke') && n.guide)) return;
+    const way = wayOf(rig, up, n);
+    on ||= n.id === shape;
+    if (opens(n)) { for (const x of n.children) add(x, way, on, n.kind === 'layer' ? null : id ?? n.id); return; }
+    if (!on) return;
+    const only = ties.get(n.id) ?? all, sole = rigidBone(rig, way.bind), fit = fitOf(rig, n, box), mesh = way.bind?.how === 'mesh' && bends(n), point = way.bind?.how === 'point' && bends(n);
+    // a line, and a drawing whose points go one by one, show the points they have
+    const line = bends(n) && (!fit.area || point) ? lineOf(n) : null, skin = mesh ? gridOf(rig, n, only, box, way) : line ? null : tintOf(rig, n, only, box, way, step);
+    let pts: Float32Array = new Float32Array(0);
+    if (skin && (sole >= 0 || !bends(n))) {
+      const b = bind(rig, n, only, box, n, way), [si, sw] = only1(Math.max(0, sole)), m = sole >= 0 ? by.matrix(si, sw, 0) : by.matrix(b.bi, b.bw, b.centre * PER);
+      pts = Float32Array.from({ length: skin.rx.length * 2 }, (_, i) => { const x = skin.rx[i >> 1], y = skin.ry[i >> 1]; return i & 1 ? m[1] * x + m[3] * y + m[5] : m[0] * x + m[2] * y + m[4]; });
+    } else if (skin) pts = cornersIn(skin, by);
+    out.push({ id: id ?? n.id, point, skin, pts, lines: mesh, sole, edge: fit.area ? outline(posed.get(n.id) ?? n, box).filter((p) => p.pts.length >= 6).map((p) => p.pts) : [], line });
+  };
+  const lineOf = (n: VNode): ShapeMap['line'] => { const ends: number[] = [], q = weighedPoints(rig, stored, shown, pose, bone, box, moved, n.id, null, ends); return { q, ends, width: halfLine(n, box) * 2 }; };
+  const root = wayFrom(rig, shown);
+  for (const l of shown) add(l, root, shape === null, null);
+  return out;
+}
+
+/** How each shape of a drawing lies on the bones. */
+export function fitsOfLayers(rig: Rig, layers: LayerNode[], box: BoxOf): PartFit[] {
+  const out: PartFit[] = [], walk = (list: VNode[]): void => {
+    for (const n of list) {
+      if (n.hidden) continue;
+      if (opens(n)) { walk(n.children); continue; }
+      const b = box(n);
+      out.push({ ...fitOf(rig, n, box), size: Math.max(1, Math.hypot(b.w, b.h)) });
+    }
+  };
+  walk(layers);
+  return out;
+}
+
+/** How far bone index `bone` reaches in the shapes it moves, or in those of `shape` alone: the farthest in any of them. */
+export function reachAcross(rig: Rig, stored: LayerNode[], bone: number, box: BoxOf, shape: string | null = null): number {
+  const ties = tiesOf(rig, stored, box), k = keptOf(rig);
+  let most = 0;
+  const walk = (list: VNode[], up: Way, on: boolean): void => {
+    for (const n of list) {
+      if (n.hidden) continue;
+      const way = wayOf(rig, up, n), mine = on || n.id === shape;
+      if (opens(n)) { walk(n.children, way, mine); continue; }
+      const only = ties.get(n.id);
+      if (!mine || !only?.[bone]) continue;
+      if (way.bind?.how === 'mesh') { most = Math.max(most, gridOf(rig, n, only, box, way)?.reach?.[bone] ?? 0); continue; }
+      let own = k.inside.get(n);
+      if (own === undefined) { own = insideOf(rig, n, only, box); k.inside.set(n, own); }
+      if (own) most = Math.max(most, own.reach[bone]);
+    }
+  };
+  walk(stored, wayFrom(rig, stored), shape === null);
+  return most || reachOf(rig.bones[bone]);
+}
+
+/** The layers of a drawing and the shapes on them, the top one first, to bind one by one. A drawing with one layer lists its shapes alone. */
+export function shapesIn(layers: LayerNode[]): { id: string; name: string; deep: number }[] {
+  const out: { id: string; name: string; deep: number }[] = [], many = layers.filter((l) => !l.hidden).length > 1, top = <T>(l: T[]): T[] => [...l].reverse();
+  for (const l of top(layers)) {
+    if (l.hidden) continue;
+    if (many) out.push({ id: l.id, name: nodeLabel(l), deep: 0 });
+    for (const n of top(l.children)) if (!n.hidden && !((n.kind === 'path' || n.kind === 'stroke') && n.guide)) out.push({ id: n.id, name: nodeLabel(n), deep: many ? 1 : 0 });
+  }
+  return out;
+}
+
+/** The shape of a layer that holds node `id`. */
+export function shapeWith(layers: LayerNode[], id: string): string | null {
+  const has = (n: VNode): boolean => n.id === id || (('children' in n && Array.isArray(n.children)) && (n.children as VNode[]).some(has));
+  for (const l of layers) for (const n of l.children) if (has(n)) return n.id;
+  return null;
 }

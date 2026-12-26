@@ -9,18 +9,18 @@ import * as keyOps from '../engine/key-ops';
 import * as ops from '../engine/ops';
 import { animate, kindSpec, laneOf, type Animated } from '../engine/keys';
 import { applyTake, Recorder, roomFor } from '../engine/perform';
-import { addBone, bendsShapes, boneArea, boneRect, boneTip, nextBoneId, posedBones, posedSkin, reachOf, restAt, skinOf, weightAt, type Skin } from '../engine/bones';
-import { coverOf } from '../engine/bone-ground';
+import { addBone, boneTip, nextBoneId, posedBones, segDist } from '../engine/bones';
 import { chainOf, dragChannels, draggedPose, keyedPose, settled, wrap } from '../engine/bone-pose';
-import { moveJoint, paintWeight, removeBone } from '../engine/bone-rig';
+import { moveJoint, removeBone, setBind, setStrength, type BindAt } from '../engine/bone-rig';
 import type { InkOf } from '../engine/ink';
-import { vectorHooks } from '../engine/vector-hooks';
 import { postMatrix } from '../engine/transform';
 import { contentRect, localToStage, setStagePost, stageToLocal, warpActive, warpPoint, type Rect } from '../engine/warp-draw';
-import type { Content, Ease, Movie, Pose, Rig } from '../engine/types';
+import type { Bone, Content, Ease, Movie, Pose, Rig } from '../engine/types';
 import { cameraMode } from './camera-view';
 import { stageMovie } from './stage-world';
 import { el, setText } from './dom';
+import { dabbed, holdNow, howOf, mapsOf, reachNow, under } from './bones-bind';
+import { drawMaps } from './bones-map';
 import { BonesCard } from './bones-card';
 import { newKeyState } from './action-menu';
 import { perform } from './perform-ui';
@@ -47,6 +47,8 @@ class BonesMode {
   pull = true;
   /** The weight brush: more or less of the bone, its radius in screen pixels and how much one dab gives. */
   brush = { sign: 1, size: 28, by: 0.35 };
+  /** What is being bound in Binding: a drawing of the group, a shape of the Vector drawing, or all there is. */
+  at: BindAt = {};
   /** The skeleton's colour on the Stage ('#rrggbb'), or null for the theme's accent; kept for the next session. */
   color: string | null = readBoneColor();
   private readonly subs = new Set<Listener>();
@@ -64,8 +66,11 @@ class BonesMode {
     if (id === this.id) return;
     this.id = id;
     this.selected = null;
+    this.at = {};
     this.fire();
   }
+
+  bindTo(at: BindAt): void { if (at.part !== this.at.part || at.shape !== this.at.shape) { this.at = at; this.fire(); } }
 
   setTool(t: BonesTool): void { if (t !== this.tool) { this.tool = t; this.fire(); } }
   select(bone: string | null): void { if (bone !== this.selected) { this.selected = bone; this.fire(); } }
@@ -103,19 +108,9 @@ type Drag =
   | { kind: 'pose'; how: How; id: string; bone: string; /** From the pointer to what is dragged when the press began: degrees for a turn, else pixels. */ off: [number, number]; tag: string; pointer: number; rec?: { rec: Recorder; start: number; last: Pose | null } }
   | { kind: 'draw'; id: string; parent: string | undefined; from: [number, number]; pointer: number }
   | { kind: 'joint'; id: string; bone: string; part: 'head' | 'tip' | 'body'; base: Content; at: [number, number]; tag: string; pointer: number }
-  | { kind: 'paint'; id: string; bone: string; last: [number, number] | null; sign: number; tag: string; pointer: number };
-
-/** Weight colour: blue at 0 through green to red at 1 (opaque; the canvas itself is translucent). */
-function heat(w: number): string {
-  return `hsl(${Math.round(240 * (1 - Math.min(1, Math.max(0, w))))} 85% 50%)`;
-}
-
-/** Colour steps of the weights overlay: each step is filled as one path. */
-const HEAT_STEPS = 48;
-const HEAT = Array.from({ length: HEAT_STEPS }, (_, i) => heat(i / (HEAT_STEPS - 1)));
-/** Screen size of one overlay cell (CSS pixels) and the most cells it draws. */
-const FINE_PX = 5;
-const FINE_MAX = 40000;
+  | { kind: 'paint'; id: string; bone: string; last: [number, number] | null; sign: number; tag: string; pointer: number }
+  /** `unit`: how far the bone reaches at 100 %; `off`: from the pointer to the edge when the press began. */
+  | { kind: 'edge'; id: string; bone: string; unit: number; off: number; tag: string; pointer: number };
 
 export class BonesOverlay {
   readonly root: HTMLElement;
@@ -126,6 +121,8 @@ export class BonesOverlay {
   private readonly fan: SVGPolygonElement;
   private readonly ground: SVGLineElement;
   private readonly ring: SVGCircleElement;
+  /** The two sides of the light area round the selected bone, to pull it wider or narrower. */
+  private readonly edges = [svgEl('circle', 'fm-bones-edge'), svgEl('circle', 'fm-bones-edge')];
   private readonly wt: HTMLCanvasElement;
   private readonly pieces: Piece[] = [];
   private drag: Drag | null = null;
@@ -137,11 +134,6 @@ export class BonesOverlay {
   private readonly pt = [0, 0];
   private readonly card: BonesCard;
   private readonly panel: HTMLElement;
-  /** The weights overlay's fine grid, reused between draws: screen x, y and weight per point, and the cells by colour step. */
-  private fx = new Float32Array(0);
-  private fy = new Float32Array(0);
-  private fw = new Float32Array(0);
-  private readonly steps: number[][] = Array.from({ length: HEAT_STEPS }, () => []);
 
   constructor(host: HTMLElement, private readonly engine: Engine, private readonly ink: InkOf | null = null) {
     this.root = el('<div class="fm-bones-ov" hidden><canvas class="fm-bones-wt" aria-hidden="true"></canvas><svg class="fm-bones-svg" aria-label="Bones"></svg></div>');
@@ -153,7 +145,8 @@ export class BonesOverlay {
     this.fan = svgEl('polygon', 'fm-bones-fan');
     this.ground = svgEl('line', 'fm-bones-ground');
     this.ring = svgEl('circle', 'fm-bones-ring');
-    this.svg.append(this.hit, this.ground, this.fan, this.shapes, this.ghost, this.ring);
+    this.svg.append(this.hit, this.ground, this.fan, this.shapes, this.ghost, ...this.edges, this.ring);
+    this.edges.forEach((e) => { e.setAttribute('r', '5'); setHide(e, true); });
     this.svg.addEventListener('pointermove', (e) => this.hover(e));
     this.svg.addEventListener('pointerleave', () => setHide(this.ring, true));
     // the card lives on the Stage, not in the Action menu: that menu closes on any outside press, and the tools must stay at hand
@@ -314,24 +307,22 @@ export class BonesOverlay {
       for (let k = 0; k <= n; k++) { const t = ((zero + lo + ((hi - lo) * k) / n) * Math.PI) / 180; pts.push(at(p.head[0] + Math.cos(t) * r, p.head[1] + Math.sin(t) * r)); }
       this.fan.setAttribute('points', pts.join(' '));
     }
-    const wide = !!b && !!p && !!m && !!rig && bonesMode.tool === 'weights' && !bendsShapes(c);
+    const local = this.engine.frame - c.start;
+    const wide = !!b && !!p && !!m && !!rig && bonesMode.tool === 'weights' && b.strength !== 0 && howOf(c, holdNow(c, m, local, this.ink, null), bonesMode.at) !== 'rigid';
     setHide(this.ground, !wide);
+    this.edges.forEach((e) => setHide(e, !wide));
     if (wide && b && p && rig && m) {
-      const reach = this.skin(c, rig, m).reach?.[i] ?? reachOf(b);
-      const [x1, y1] = at(p.head[0], p.head[1]).split(','), [x2, y2] = at(p.tip[0], p.tip[1]).split(',');
-      this.ground.setAttribute('x1', x1); this.ground.setAttribute('y1', y1); this.ground.setAttribute('x2', x2); this.ground.setAttribute('y2', y2);
-      this.ground.setAttribute('stroke-width', (2 * reach * view.scale * Math.abs(a.scaleX)).toFixed(1));
+      const reach = reachNow(c, m, local, this.ink, i, bonesMode.at);
+      const [x1, y1] = at(p.head[0], p.head[1]).split(',').map(Number), [x2, y2] = at(p.tip[0], p.tip[1]).split(',').map(Number);
+      this.ground.setAttribute('x1', String(x1)); this.ground.setAttribute('y1', String(y1)); this.ground.setAttribute('x2', String(x2)); this.ground.setAttribute('y2', String(y2));
+      const far = reach * view.scale * Math.abs(a.scaleX), l = Math.hypot(x2 - x1, y2 - y1) || 1, nx = (-(y2 - y1) / l) * far, ny = ((x2 - x1) / l) * far;
+      this.ground.setAttribute('stroke-width', (2 * far).toFixed(1));
+      this.edges.forEach((e, k) => { const s = k ? -1 : 1; e.setAttribute('cx', ((x1 + x2) / 2 + nx * s).toFixed(1)); e.setAttribute('cy', ((y1 + y2) / 2 + ny * s).toFixed(1)); });
     }
     if (bonesMode.tool !== 'weights') setHide(this.ring, true);
   }
 
-  /** The mesh the renderer bends the block's picture with at the Playhead. */
-  private skin(c: Content, rig: Rig, m: Movie): Skin {
-    const local = this.engine.frame - c.start;
-    return skinOf(rig, boneRect(c, m), boneArea(c, m, local, this.ink), coverOf(c, m, local, this.ink));
-  }
-
-  /** The skin mesh tinted by the selected bone's weights (blue none, red full), following the pose. */
+  /** What the bones move, tinted by the selected bone's weights (blue none, red full), following the pose. */
   private paintWeights(c: Content, a: Animated, rot: Record<string, number> | null, rect: Rect, view: View): void {
     const m = this.engine.movie;
     const on = bonesMode.tool === 'weights' && !!c.rig && !!m;
@@ -341,84 +332,11 @@ export class BonesOverlay {
     const pw = Math.round(view.width * dpr), ph = Math.round(view.height * dpr);
     if (this.cw !== pw || this.ch !== ph) { this.wt.width = pw; this.wt.height = ph; this.cw = pw; this.ch = ph; }
     const ctx = this.wt.getContext('2d') as CanvasRenderingContext2D;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, view.width, view.height);
-    const rig = c.rig;
-    const bi = Math.max(0, rig.bones.findIndex((b) => b.id === bonesMode.selected));
-    setCls(this.wt, 'is-points', bendsShapes(c));
-    if (bendsShapes(c)) {
-      // the points of the shapes themselves, each in the colour of its weight
-      const q = vectorHooks.points?.(c, this.engine.frame - c.start, bi);
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = 'rgb(0 0 0 / 45%)';
-      for (let i = 0; q && i < q.length; i += 5) {
-        const [x, y] = this.place(a, m, rect, view, q[i], q[i + 1]);
-        ctx.beginPath();
-        ctx.arc(x, y, 3, 0, Math.PI * 2);
-        ctx.fillStyle = heat(q[i + 4]);
-        ctx.fill();
-        ctx.stroke();
-      }
-      return;
-    }
-    const skin = this.skin(c, rig, m);
-    const pts = posedSkin(rig, skin, rot);
-    const { cols, rows } = skin;
-    // each skin cell is split into k x k overlay cells, placed on the skin's own two triangles, so the tint is smooth at any zoom
-    let lo = Infinity, hi = -Infinity, top = Infinity, bot = -Infinity;
-    for (let v = 0; v < skin.rx.length; v++) {
-      const [x, y] = this.place(a, m, rect, view, pts[v * 2], pts[v * 2 + 1]);
-      if (x < lo) lo = x; if (x > hi) hi = x; if (y < top) top = y; if (y > bot) bot = y;
-    }
-    const cellPx = Math.max((hi - lo) / cols, (bot - top) / rows);
-    let k = Math.min(16, Math.max(1, Math.ceil(cellPx / FINE_PX)));
-    while (k > 1 && cols * rows * k * k > FINE_MAX) k--;
-    const fc = cols * k, fr = rows * k, n = (fc + 1) * (fr + 1);
-    if (this.fx.length < n) { this.fx = new Float32Array(n); this.fy = new Float32Array(n); this.fw = new Float32Array(n); }
-    const fx = this.fx, fy = this.fy, fw = this.fw;
-    for (let J = 0; J <= fr; J++) {
-      const j = Math.min(rows - 1, Math.floor(J / k)), v = J / k - j;
-      for (let I = 0; I <= fc; I++) {
-        const i = Math.min(cols - 1, Math.floor(I / k)), u = I / k - i;
-        const p0 = j * (cols + 1) + i, p1 = p0 + 1, p2 = p0 + cols + 1, p3 = p2 + 1;
-        // the triangles boneQuads draws: (top-left, top-right, bottom-left) and (top-right, bottom-right, bottom-left)
-        let o: number, e1: number, e2: number, s: number, t: number;
-        if (u + v <= 1) { o = p0; e1 = p1; e2 = p2; s = u; t = v; } else { o = p3; e1 = p2; e2 = p1; s = 1 - u; t = 1 - v; }
-        const x = pts[o * 2] + s * (pts[e1 * 2] - pts[o * 2]) + t * (pts[e2 * 2] - pts[o * 2]);
-        const y = pts[o * 2 + 1] + s * (pts[e1 * 2 + 1] - pts[o * 2 + 1]) + t * (pts[e2 * 2 + 1] - pts[o * 2 + 1]);
-        const wo = weightAt(skin, bi, o);
-        const f = J * (fc + 1) + I;
-        const [qx, qy] = this.place(a, m, rect, view, x, y);
-        fx[f] = qx; fy[f] = qy;
-        fw[f] = wo + s * (weightAt(skin, bi, e1) - wo) + t * (weightAt(skin, bi, e2) - wo);
-      }
-    }
-    const steps = this.steps;
-    for (const s of steps) s.length = 0;
-    for (let J = 0; J < fr; J++) {
-      for (let I = 0; I < fc; I++) {
-        if (skin.on && !skin.on[Math.floor(J / k) * cols + Math.floor(I / k)]) continue;
-        const f = J * (fc + 1) + I, g = f + fc + 1;
-        const wq = (fw[f] + fw[f + 1] + fw[g] + fw[g + 1]) / 4;
-        steps[Math.min(HEAT_STEPS - 1, Math.max(0, Math.round(wq * (HEAT_STEPS - 1))))].push(f);
-      }
-    }
-    ctx.lineWidth = 0.75;
-    ctx.lineJoin = 'round';
-    for (let h = 0; h < HEAT_STEPS; h++) {
-      const list = steps[h];
-      if (!list.length) continue;
-      ctx.beginPath();
-      for (const f of list) {
-        const g = f + fc + 1;
-        ctx.moveTo(fx[f], fy[f]); ctx.lineTo(fx[f + 1], fy[f + 1]); ctx.lineTo(fx[g + 1], fy[g + 1]); ctx.lineTo(fx[g], fy[g]);
-        ctx.closePath();
-      }
-      ctx.fillStyle = HEAT[h];
-      ctx.strokeStyle = HEAT[h];
-      ctx.fill();
-      ctx.stroke();
-    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, pw, ph);
+    const bi = Math.max(0, c.rig.bones.findIndex((b) => b.id === bonesMode.selected));
+    const place = (x: number, y: number): [number, number] => { const [px, py] = this.place(a, m, rect, view, x, y); return [px * dpr, py * dpr]; };
+    drawMaps(ctx, mapsOf(c, m, this.engine.frame - c.start, this.ink, bi, bonesMode.at, rot), bi, place, view.scale * dpr * Math.abs(a.scaleX), dpr);
   }
 
   private target(): Content | null {
@@ -466,19 +384,28 @@ export class BonesOverlay {
     // the next dab a third of the brush on, so a slow and a fast stroke give the same
     if (d.last && Math.hypot(p[0] - d.last[0], p[1] - d.last[1]) < r / 3) return;
     d.last = p;
-    const local = this.engine.frame - c.start, rect = boneRect(c, m);
-    let at = p;
-    if (a.bones && bendsShapes(c)) {
-      // where the nearest point of a shape lies at rest, and as far beside it as the pointer is
-      const q = vectorHooks.points?.(c, local, 0);
-      let best = -1, near = Infinity;
-      for (let i = 0; q && i < q.length; i += 5) { const l = Math.hypot(q[i] - p[0], q[i + 1] - p[1]); if (l < near) { near = l; best = i; } }
-      if (q && best >= 0) at = [q[best + 2] + p[0] - q[best], q[best + 3] + p[1] - q[best + 1]];
-    } else if (a.bones) {
-      const skin = this.skin(c, rig, m);
-      at = restAt(skin, posedSkin(rig, skin, a.bones), p[0], p[1]);
-    }
-    this.engine.run('Paint Weights', (mv) => ops.updateContent(mv, d.id, (cc) => paintWeight(cc, rect, d.bone, at[0], at[1], r, bonesMode.brush.by * d.sign)), d.tag);
+    const local = this.engine.frame - c.start;
+    this.engine.run('Paint Weights', (mv) => ops.updateContent(mv, d.id, (cc) => dabbed(cc, m, local, this.ink, bonesMode.at, d.bone, p[0], p[1], r, bonesMode.brush.by * d.sign)), d.tag);
+  }
+
+  /** The edge of the light area round a bone pulled out or in: how far the bone reaches. */
+  private pullEdge(d: Extract<Drag, { kind: 'edge' }>, c: Content, p: [number, number]): void {
+    const rig = c.rig, i = rig ? rig.bones.findIndex((b) => b.id === d.bone) : -1;
+    if (!rig || i < 0) return;
+    const q = posedBones(rig, animate(c, this.engine.frame - c.start).bones)[i], dx = q.tip[0] - q.head[0], dy = q.tip[1] - q.head[1];
+    const t = Math.min(1, Math.max(0, ((p[0] - q.head[0]) * dx + (p[1] - q.head[1]) * dy) / (dx * dx + dy * dy || 1)));
+    const v = Math.round(Math.min(4, Math.max(0.05, (Math.hypot(p[0] - q.head[0] - dx * t, p[1] - q.head[1] - dy * t) + d.off) / d.unit)) * 100) / 100;
+    this.engine.run('Strength Area', (mv) => ops.updateContent(mv, d.id, (cc) => setStrength(cc, d.bone, v)), d.tag);
+  }
+
+  /** The posed bone nearest to a point of the block's own space, within `reach` of it. */
+  private boneNear(c: Content, p: [number, number], reach: number): Bone | undefined {
+    let best: Bone | undefined, bd = reach;
+    if (c.rig) posedBones(c.rig, animate(c, this.engine.frame - c.start).bones).forEach((q, i) => {
+      const d = segDist(p[0], p[1], q.head[0], q.head[1], q.tip[0], q.tip[1]);
+      if (d < bd) { bd = d; best = c.rig?.bones[i]; }
+    });
+    return best;
   }
 
   private down(e: PointerEvent): void {
@@ -490,9 +417,34 @@ export class BonesOverlay {
     const onTip = !!bone && node.classList.contains('fm-bone-tip'), onJoint = !!bone && node.classList.contains('fm-bone-joint');
     const take = (d: Drag): void => { this.drag = d; node.setPointerCapture(e.pointerId); e.preventDefault(); };
     if (bonesMode.tool === 'weights') {
-      if (bone) { bonesMode.select(bone.id); e.preventDefault(); return; }
-      const p = this.toLocal(e, c), b = c.rig?.bones.find((x) => x.id === bonesMode.selected);
-      if (!p || !b) return;
+      const m = this.engine.movie, local = this.engine.frame - c.start;
+      if (!m || !c.rig) return;
+      const hold = holdNow(c, m, local, this.ink), rigid = howOf(c, hold, bonesMode.at) === 'rigid';
+      const p = this.toLocal(e, c), b = c.rig.bones.find((x) => x.id === bonesMode.selected), v = this.view, other = e.ctrlKey || e.metaKey;
+      const px = v ? 1 / (v.scale * Math.max(1e-6, Math.abs(animate(c, local).scaleX))) : 1;
+      // with a drawing that goes with one bone, a click on a bone, or close beside one, says which
+      const give = rigid && (!!bonesMode.at.part || !!bonesMode.at.shape || !hold);
+      const at = bone ?? (give && p && !other ? this.boneNear(c, p, (e.pointerType === 'touch' ? 14 : 8) * px) : undefined);
+      if (at) {
+        if (give) this.engine.run('Binding', (mv) => ops.updateContent(mv, c.id, (cc) => setBind(cc, bonesMode.at, (b) => ({ ...b, how: 'rigid', bone: at.id }))));
+        bonesMode.select(at.id);
+        e.preventDefault();
+        return;
+      }
+      if (!p || !v) return;
+      if (rigid || other) {
+        const on = under(c, m, local, this.ink, p[0], p[1], 4 * px);
+        if (on || other) bonesMode.bindTo(on ?? {});
+        e.preventDefault();
+        return;
+      }
+      if (!b) return;
+      if (node.classList.contains('fm-bones-edge')) {
+        const i = c.rig.bones.indexOf(b), unit = reachNow(c, m, local, this.ink, i, bonesMode.at) / Math.min(6, Math.max(0.05, b.strength ?? 1));
+        const q = posedBones(c.rig, animate(c, local).bones)[i], mx = (q.head[0] + q.tip[0]) / 2, my = (q.head[1] + q.tip[1]) / 2;
+        take({ kind: 'edge', id: c.id, bone: b.id, unit, off: unit * Math.min(6, Math.max(0.05, b.strength ?? 1)) - Math.hypot(p[0] - mx, p[1] - my), tag: `reach-${Date.now()}`, pointer: e.pointerId });
+        return;
+      }
       const d: Drag = { kind: 'paint', id: c.id, bone: b.id, last: null, sign: e.altKey ? -bonesMode.brush.sign : bonesMode.brush.sign, tag: `weights-${Date.now()}`, pointer: e.pointerId };
       take(d);
       this.dab(d, c, p);
@@ -569,6 +521,7 @@ export class BonesOverlay {
     }
     if (d.kind === 'joint') { this.pullJoint(d, p); return; }
     if (d.kind === 'paint') { this.dab(d, c, p); return; }
+    if (d.kind === 'edge') { this.pullEdge(d, c, p); return; }
     const rig = c.rig, local = this.engine.frame - c.start, bi = rig ? rig.bones.findIndex((b) => b.id === d.bone) : -1;
     if (!rig || bi < 0) return;
     const raw = keyedPose(c, local);

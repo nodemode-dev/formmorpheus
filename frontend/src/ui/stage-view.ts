@@ -100,16 +100,24 @@ interface Rec {
   /** The other selected blocks that follow the lead, and the lead's pose when the take began. */
   followers?: Follower[];
   leadBase?: Pose;
+  /** The content as it was when the take began: a stretch moves it from where its own keys have it. */
+  under: Content;
+  /** The values the take records so far; one that joined stays in it. */
+  on: Set<string>;
+  /** The size and slant a side drag asks for now, as Keyframe would key them. */
+  want: Record<string, number> | null;
+  /** The box a side was grabbed on: it stays the measure while the movie plays through other drawings. */
+  box?: { ext: { w: number; h: number }; dc: { x: number; y: number } };
 }
 
 type Grab =
   | { kind: 'move'; x0: number; y0: number; ids: string[]; base: Map<string, Pose>; anchors: Map<string, { s: [number, number]; w: [number, number] }>; tag: string; rec?: Rec; snap?: { box: Box; xs: number[]; ys: number[] } }
   | { kind: 'scale'; id: string; base: Pose; d0: number; /** The pressed corner from the scale centre along the content's own turned axes (screen pixels). */ u0: number; w0: number; tag: string; rec?: Rec; click?: { x: number; y: number; i: number }; /** The point scaled about, parent space (screen pixels). */ at: [number, number] }
-  | { kind: 'stretch'; id: string; base: Pose; axis: 'x' | 'y'; sign: 1 | -1; tag: string; rec?: undefined }
-  | { kind: 'skew'; id: string; base: Pose; axis: 'x' | 'y'; sign: 1 | -1; /** Where the press was, parent space (screen pixels). */ p0: [number, number]; /** Half the box across the dragged side, screen pixels. */ half: number; tag: string; rec?: undefined }
+  | { kind: 'stretch'; id: string; base: Pose; axis: 'x' | 'y'; sign: 1 | -1; tag: string; rec?: Rec }
+  | { kind: 'skew'; id: string; base: Pose; axis: 'x' | 'y'; sign: 1 | -1; /** Where the press was, parent space (screen pixels). */ p0: [number, number]; /** Half the box across the dragged side, screen pixels. */ half: number; tag: string; rec?: Rec }
   | { kind: 'rotate'; id: string; base: Pose; a0: number; tag: string; rec?: Rec; /** The point turned about, parent space (screen pixels). */ at: [number, number] };
 
-const MOVE_CHANNELS = ['x', 'y', 'scaleX', 'scaleY', 'rotation'];
+const MOVE_CHANNELS = ['x', 'y', 'scaleX', 'scaleY', 'rotation', 'skewX', 'skewY'];
 
 const SNAP_PX = 8;
 
@@ -592,6 +600,9 @@ export class StageView {
 
   /** Write Move keys at the Playhead for each content (creating the lane the first time). */
   private writeKeys(label: string, ids: string[], vals: (id: string) => Record<string, number>, tag: string): void {
+    // a Perform take of this drag records the values instead (recordMove)
+    const rec = this.grab?.rec;
+    if (rec) { rec.want = vals(ids[0]); return; }
     const f = this.engine.frame;
     const ease = newKeyState().lastEase;
     this.engine.run(label, (mv) => {
@@ -867,7 +878,7 @@ export class StageView {
   /** Perform mode: a drag on one content records. The movie plays from the Playhead while the pen is down. */
   private beginRec(e: PointerEvent): void {
     const g = this.grab, m = this.engine.movie;
-    if (!g || !m || this.engine.mode !== 'perform' || g.kind === 'stretch' || g.kind === 'skew') return;
+    if (!g || !m || this.engine.mode !== 'perform') return;
     // several selected blocks: the first is the lead the pen drives, the rest follow it (ui/perform-multi.ts)
     const id = g.kind === 'move' ? (g.ids[0] ?? null) : g.id;
     const at = id ? locate(m, id) : null;
@@ -878,7 +889,8 @@ export class StageView {
       armedAt = Math.max(armedAt, Math.floor(m.loopFrom));
       punchTo = Math.floor(m.loopTo);
     }
-    g.rec = { id, rec: new Recorder('move', MOVE_CHANNELS), start: at.content.start, last: null, twist: e.pointerType === 'pen' && loadPrefs().penRoll ? e.twist : null, twistSum: 0, twisted: false, armedAt, punchTo, prev: null, frozen: [0, 0], turn: 0, zoom: 0, held: { r: this.modsHeld.r, s: this.modsHeld.s }, before: this.engine.history.position };
+    g.rec = { id, rec: new Recorder('move', MOVE_CHANNELS), start: at.content.start, last: null, twist: e.pointerType === 'pen' && loadPrefs().penRoll ? e.twist : null, twistSum: 0, twisted: false, armedAt, punchTo, prev: null, frozen: [0, 0], turn: 0, zoom: 0, held: { r: this.modsHeld.r, s: this.modsHeld.s }, before: this.engine.history.position, under: at.content, on: new Set(), want: null };
+    if (g.kind === 'stretch') g.rec.box = { ext: this.extent(m, at.content), dc: this.boxCentre(m, at.content) };
     if (g.kind === 'move' && g.ids.length > 1) {
       const others = g.ids.slice(1).map((oid) => locate(m, oid)).filter((x): x is NonNullable<ReturnType<typeof locate>> => !!x).map((x) => ({ c: x.content, pose: this.pose(x.content) }));
       g.rec.followers = makeFollowers(others, MOVE_CHANNELS);
@@ -923,7 +935,8 @@ export class StageView {
     if (e.pointerType === 'pen') r.twist = e.twist;
     const roll = r.twisted && perform.roll > 0 ? r.twistSum * perform.roll : 0;
     // mouse modifiers: R or Ctrl turns with the horizontal axis, S scales with the vertical one; the move is held back meanwhile
-    const turning = r.held.r || e.ctrlKey, zooming = r.held.s;
+    // (a slant is itself a Ctrl drag of a side, so there only R turns)
+    const turning = r.held.r || (e.ctrlKey && g.kind !== 'skew'), zooming = r.held.s;
     perform.setMod(turning ? 'rotating' : zooming ? 'scaling' : '');
     const [qx, qy] = r.prev ?? [x, y];
     if (turning) r.turn += (x - qx) * perform.rotDegPerPx;
@@ -943,13 +956,24 @@ export class StageView {
       if (r.zoom) { vals.scaleX = Math.round(b.sx * k * 1000) / 1000; vals.scaleY = Math.round(b.sy * k * 1000) / 1000; }
       hud = { x: vals.x, y: vals.y, sx: vals.scaleX ?? b.sx, sy: vals.scaleY ?? b.sy, rot: vals.rotation ?? b.rot };
     } else if (g.kind === 'scale') {
-      const b = g.base;
-      const cx = v.ox + (m.width / 2 + (b.px ?? 0) + b.x) * v.scale, cy = v.oy + (m.height / 2 + (b.py ?? 0) + b.y) * v.scale;
-      const ratio = Math.hypot(x - cx, y - cy) / g.d0;
-      vals.scaleX = Math.round(Math.sign(b.sx || 1) * Math.max(0.01, Math.abs(b.sx) * ratio) * k * 1000) / 1000;
-      vals.scaleY = Math.round(Math.sign(b.sy || 1) * Math.max(0.01, Math.abs(b.sy) * ratio) * k * 1000) / 1000;
+      // as in Keyframe: each axis on its own, and with Shift both by one ratio
+      const b = g.base, { rx, ry } = this.cornerRatios(g, x, y, e.shiftKey);
+      vals.scaleX = Math.round(Math.sign(b.sx || 1) * Math.max(0.01, Math.abs(b.sx) * rx) * k * 1000) / 1000;
+      vals.scaleY = Math.round(Math.sign(b.sy || 1) * Math.max(0.01, Math.abs(b.sy) * ry) * k * 1000) / 1000;
       if (spin) vals.rotation = Math.round((b.rot + spin) * 10) / 10;
       hud = { x: b.x, y: b.y, sx: vals.scaleX, sy: vals.scaleY, rot: vals.rotation ?? b.rot };
+    } else if (g.kind === 'stretch' || g.kind === 'skew') {
+      // a side: what Keyframe would key for this drag, of which the take gets the values that changed
+      const b = g.base;
+      r.want = null;
+      if (g.kind === 'stretch') this.stretchTo(g, m, v, x, y, e.shiftKey); else this.skewTo(g, m, x, y, snapMod(e));
+      const want = r.want as Record<string, number> | null;
+      if (!want) return;
+      const was: Record<string, number> = { x: b.x, y: b.y, scaleX: b.sx, scaleY: b.sy, skewX: b.skx, skewY: b.sky };
+      for (const id in was) if (want[id] !== undefined && (id === 'x' || id === 'y' ? g.kind === 'stretch' : want[id] !== was[id])) r.on.add(id);
+      if (r.zoom) { r.on.add('scaleX'); r.on.add('scaleY'); }
+      for (const id of r.on) vals[id] = Math.round((want[id] ?? was[id]) * (id === 'scaleX' || id === 'scaleY' ? k : 1) * 1000) / 1000;
+      if (spin) vals.rotation = Math.round((b.rot + spin) * 10) / 10;
     } else if (g.kind === 'rotate') {
       const b = g.base;
       const cx = v.ox + (m.width / 2 + (b.px ?? 0) + b.x) * v.scale, cy = v.oy + (m.height / 2 + (b.py ?? 0) + b.y) * v.scale;
@@ -963,6 +987,15 @@ export class StageView {
     this.sampleRec(g, r);
   }
 
+  /** The latest values at the Playhead. A stretch moves the content so the other side stays: that shift goes on top of the
+   *  place its own keys give it at each frame, so a move recorded before goes on. */
+  private placed(g: Grab, r: Rec): Record<string, number> {
+    const last = r.last ?? {};
+    if (g.kind !== 'stretch') return last;
+    const now = animate(r.under, this.engine.frame - r.start);
+    return { ...last, x: Math.round(now.x + (last.x ?? g.base.x) - g.base.x), y: Math.round(now.y + (last.y ?? g.base.y) - g.base.y) };
+  }
+
   /** Add the latest values at the Playhead and show the take so far (unfiltered) under the pen. */
   private sampleRec(g: Grab, r: Rec): void {
     if (!r.last) return;
@@ -972,7 +1005,7 @@ export class StageView {
     if (this.engine.frame < r.armedAt) return;
     if (r.punchTo !== null && this.engine.frame > r.punchTo) { if (this.engine.playing) this.engine.stop(); return; }
     if (mv && this.engine.frame - r.start >= roomFor(mv, r.id)) { if (this.engine.playing) this.engine.stop(); return; }
-    r.rec.add(this.engine.frame - r.start, r.last);
+    r.rec.add(this.engine.frame - r.start, this.placed(g, r));
     if (r.followers) sampleFollowers(r.followers, this.engine.frame);
     this.commitRec(g, r, 0);
   }
@@ -1004,7 +1037,7 @@ export class StageView {
     g.rec = undefined;
     this.offWrap?.();
     this.offWrap = null;
-    if (r.last && this.engine.frame >= r.armedAt && (r.punchTo === null || this.engine.frame <= r.punchTo)) { r.rec.add(this.engine.frame - r.start, r.last); if (r.followers) sampleFollowers(r.followers, this.engine.frame); }
+    if (r.last && this.engine.frame >= r.armedAt && (r.punchTo === null || this.engine.frame <= r.punchTo)) { r.rec.add(this.engine.frame - r.start, this.placed(g, r)); if (r.followers) sampleFollowers(r.followers, this.engine.frame); }
     this.engine.stop();
     this.commitRec(g, r, perform.filtering);
     perform.setRecording(false);
@@ -1135,15 +1168,7 @@ export class StageView {
     } else if (g.kind === 'skew') {
       this.skewTo(g, m, x, y, snapMod(e));
     } else if (g.kind === 'scale') {
-      const b = g.base;
-      const [cx, cy] = g.at;
-      // a corner scales each axis on its own, read along the content's turned axes; Shift keeps the proportions
-      // (one ratio from the distance, as before), and so does a press too close to an axis to read it
-      const th = (b.rot * Math.PI) / 180, dx = x - cx, dy = y - cy;
-      const uni = Math.hypot(dx, dy) / g.d0;
-      const keep = e.shiftKey || Math.abs(g.u0) < 4 || Math.abs(g.w0) < 4;
-      const rx = keep ? uni : Math.max(0.01, (dx * Math.cos(th) + dy * Math.sin(th)) / g.u0);
-      const ry = keep ? uni : Math.max(0.01, (-dx * Math.sin(th) + dy * Math.cos(th)) / g.w0);
+      const b = g.base, { rx, ry, keep } = this.cornerRatios(g, x, y, e.shiftKey);
       this.hud.snapping(false);
       if (this.keyedIds([g.id])) {
         // a flipped (negative) scale stays flipped while it is scaled
@@ -1189,6 +1214,21 @@ export class StageView {
     }
   }
 
+  /**
+   * How far a corner drag scales each axis, read along the content's turned axes. Shift (`whole`) keeps the proportions
+   * (one ratio, from the distance), and so does a press too close to an axis to read it.
+   */
+  private cornerRatios(g: Extract<Grab, { kind: 'scale' }>, x: number, y: number, whole: boolean): { rx: number; ry: number; keep: boolean } {
+    const th = (g.base.rot * Math.PI) / 180, dx = x - g.at[0], dy = y - g.at[1];
+    const uni = Math.hypot(dx, dy) / g.d0;
+    const keep = whole || Math.abs(g.u0) < 4 || Math.abs(g.w0) < 4;
+    return {
+      rx: keep ? uni : Math.max(0.01, (dx * Math.cos(th) + dy * Math.sin(th)) / g.u0),
+      ry: keep ? uni : Math.max(0.01, (-dx * Math.sin(th) + dy * Math.cos(th)) / g.w0),
+      keep,
+    };
+  }
+
   private snapLines(m: Movie, v: View, sx: number | null, sy: number | null): void {
     const lv = q(this.box as unknown as HTMLElement, '.fm-snap-v'), lh = q(this.box as unknown as HTMLElement, '.fm-snap-h');
     setClass(lv as unknown as HTMLElement, 'is-on', sx !== null);
@@ -1222,14 +1262,14 @@ export class StageView {
   private stretchTo(g: Extract<Grab, { kind: 'stretch' }>, m: Movie, v: View, x: number, y: number, whole = false): void {
     const c = this.find(m, g.id)?.content;
     if (!c) return;
-    const b = g.base, ext = this.extent(m, c);
+    const b = g.base, ext = g.rec?.box?.ext ?? this.extent(m, c);
     const cx = v.ox + (m.width / 2 + (b.px ?? 0) + b.x) * v.scale, cy = v.oy + (m.height / 2 + (b.py ?? 0) + b.y) * v.scale;
     const th = (b.rot * Math.PI) / 180, cs = Math.cos(th), sn = Math.sin(th);
     const dx = (x - cx) / v.scale, dy = (y - cy) / v.scale;
     const u = g.axis === 'x' ? dx * cs + dy * sn : -dx * sn + dy * cs;
     const half = (g.axis === 'x' ? ext.w : ext.h) / 2;
     // the box's sides sit about its own centre, which is off the content's centre for a hugged box
-    const dcAll = this.boxCentre(m, c), dc = g.axis === 'x' ? dcAll.x : dcAll.y;
+    const dcAll = g.rec?.box?.dc ?? this.boxCentre(m, c), dc =g.axis === 'x' ? dcAll.x : dcAll.y;
     const pv = ((g.axis === 'x' ? b.px : b.py) ?? 0) - dc;
     const base = g.axis === 'x' ? b.sx : b.sy, k = g.axis === 'x' ? b.kx : b.ky, f = g.axis === 'x' ? b.fx : b.fy;
     const grabbed = g.sign * half, opposite = -g.sign * half;

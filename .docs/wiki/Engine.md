@@ -24,7 +24,9 @@
 | `bone-pose.ts` | where the bones stand at a frame (`bonePose`): the keys, then follow, smart poses, limits, targets and springs; and what a drag does to the channels (`draggedPose`) (v1.4.0) |
 | `bone-rig.ts` | edits of a skeleton: joints, hanging and removing bones, the ready skeletons and fitting them to the picture, kept, flipped and smart poses, painted weights (v1.4.0) |
 | `bone-ground.ts` | where a drawing has ink, a bone's distance along it, and the width of the limb it runs through (v1.4.0) |
-| `vector-bones.ts` | bones in a Vector drawing: which bones move which shape (`tiesOf`), and the shapes bent by their own points (`bendLayers`) (v1.4.0) |
+| `vector-bones.ts` | bones in a Vector drawing: which bones move which shape (`tiesOf`), the shapes bent by their own points (`bendLayers`) (v1.4.0), each on a mesh of its own (`gridOf`), and the map of their weights (`shapeMaps`) (v1.6.0) |
+| `bone-parts.ts` | a skeleton on a group whose drawings bend one by one: which bones each drawing goes with (`fitOf`, `tiesOf`), its own way of binding laid over the group's (`wayOf`), and how a renderer is to draw it: by a bone's matrix, by its own points, or on a mesh (`heldAs`). Drawings on the same bones share one ground (`kinWith`) (v1.6.0) |
+| `drawing-parts.ts` | the layers of a Drawing and the rows of a Flipbook as the drawings of a group (`asGroup`), so that `bone-parts.ts` moves them one by one (v1.6.0) |
 | `flip-draw.ts` | draws Flipbook rows, including row masks |
 | `subtitles.ts` | the subtitle cues and their one look (`Movie.subtitles`): edits that return a new movie, cues from a sound's `spoken` words or from timed lines, and `drawSubtitles`, which `render.ts` calls over the finished frame |
 | `scene-fx.ts` | scene effects (`Movie.sceneFx`): the 13 kinds, edits that return a new movie, and `drawSceneFx`, which `render.ts` calls over the content, outside the camera and before the subtitles |

@@ -15,7 +15,7 @@ export interface Cover { key: string; box: Rect; mask: InkMask; /** The share of
 const shareOf = (m: InkMask): number => { let n = 0; for (const v of m.on) n += v; return n / m.on.length; };
 
 const covers = new Map<string, Cover | null>();
-const COVERS_KEPT = 24;
+const COVERS_KEPT = 96;
 
 /** The pictures a block draws at its own local frame `local`; null for what is not made of pictures. */
 function pictures(c: Content, local: number): string[] | null {
@@ -90,7 +90,8 @@ export function cornersOn(on: Uint8Array, cols: number, rows: number): Uint8Arra
  * plain distances. A way that is no detour counts as the plain distance, so in a solid picture nothing changes.
  */
 export function alongInk(straight: Float32Array, on: Uint8Array, corners: Uint8Array, cols: number, rows: number, w: number, h: number): Float32Array {
-  const nv = straight.length, step = Math.hypot(w, h), far = new Float32Array(nv).fill(Infinity), heap: number[] = [], cost: number[] = [];
+  // kept in full precision: rounded up, a distance would be found shorter again and again without end
+  const nv = straight.length, step = Math.hypot(w, h), far = new Float64Array(nv).fill(Infinity), heap: number[] = [], cost: number[] = [];
   const push = (v: number, d: number): void => {
     let i = heap.length;
     heap.push(v); cost.push(d);
@@ -109,7 +110,7 @@ export function alongInk(straight: Float32Array, on: Uint8Array, corners: Uint8A
   // the way starts at the corners the bone runs past, or at the nearest ink when it lies beside the picture
   let near = Infinity;
   for (let v = 0; v < nv; v++) if (corners[v] && straight[v] < near) near = straight[v];
-  if (near === Infinity) return far;
+  if (near === Infinity) return Float32Array.from(far);
   for (let v = 0; v < nv; v++) if (corners[v] && straight[v] <= Math.max(near + 1e-3, 0) + step) { far[v] = straight[v]; push(v, straight[v]); }
   const line = cols + 1, cell = (i: number, j: number): boolean => i >= 0 && j >= 0 && i < cols && j < rows && on[j * cols + i] === 1;
   while (heap.length) {
@@ -122,7 +123,7 @@ export function alongInk(straight: Float32Array, on: Uint8Array, corners: Uint8A
   }
   // steps along the grid are up to a twelfth longer than the straight way: only what is longer still is a detour
   for (let v = 0; v < nv; v++) if (far[v] !== Infinity) far[v] = straight[v] + Math.max(0, far[v] - 1.0824 * straight[v] - step);
-  return far;
+  return Float32Array.from(far);
 }
 
 const EVEN = 4;
@@ -130,8 +131,9 @@ const EVEN = 4;
 /**
  * Evens out the weights of neighbouring corners along the ink, so that the edge of a limb stays an even line where the
  * bones change over. `bi` and `bw` hold `per` bones to a corner; corners held by a bone in `fast` keep what they have.
+ * `passes`: how often each corner is evened out with its neighbours.
  */
-export function evenOut(bi: Int16Array, bw: Float32Array, per: number, nb: number, fast: (bone: number) => boolean, on: Uint8Array, cols: number, rows: number): void {
+export function evenOut(bi: Int16Array, bw: Float32Array, per: number, nb: number, fast: (bone: number) => boolean, on: Uint8Array, cols: number, rows: number, passes = EVEN): void {
   const line = cols + 1, nv = line * (rows + 1), hold = new Uint8Array(nv);
   let w = new Float32Array(nv * nb), next = new Float32Array(nv * nb);
   for (let v = 0; v < nv; v++) for (let s = v * per; s < (v + 1) * per; s++) if (bw[s] > 0) { w[v * nb + bi[s]] += bw[s]; if (fast(bi[s])) hold[v] = 1; }
@@ -143,10 +145,12 @@ export function evenOut(bi: Int16Array, bw: Float32Array, per: number, nb: numbe
     if (!(a || b || c || e)) continue;
     list.push([v, hold[v] ? [] : [a || c ? v - 1 : -1, b || e ? v + 1 : -1, a || b ? v - line : -1, c || e ? v + line : -1].filter((q) => q >= 0 && !hold[q])]);
   }
-  for (let pass = 0; pass < EVEN; pass++) {
+  // only the bones that move any of it
+  const some = Array.from({ length: nb }, (_, k) => k).filter((k) => list.some(([v]) => w[v * nb + k] > 0));
+  for (let pass = 0; pass < passes; pass++) {
     for (const [v, by] of list) {
       const o = v * nb;
-      for (let k = 0; k < nb; k++) { let sum = 2 * w[o + k]; for (const q of by) sum += w[q * nb + k]; next[o + k] = sum / (2 + by.length); }
+      for (const k of some) { let sum = 2 * w[o + k]; for (const q of by) sum += w[q * nb + k]; next[o + k] = sum / (2 + by.length); }
     }
     [w, next] = [next, w];
   }

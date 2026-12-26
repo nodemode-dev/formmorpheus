@@ -109,6 +109,16 @@ export function landKey(m: Movie, id: string, frame: number): { id: string; at: 
 
 /** Copied keys put on a block, the first of them at its frame `at`, and the keys as they are there now. */
 export function pasteKeyPart(m: Movie, part: KeyPart, id: string, at: number): { movie: Movie; refs: KeyRef[] } {
-  const refs = part.clips.flatMap((clip) => [...new Set(Object.values(clip.channels).flatMap((list) => list.map((k) => k.frame)))].map((f) => ({ id, kind: clip.kind, frame: at + f })));
-  return { movie: updateAny(m, id, (c) => pasteClips(c, part.clips, at)), refs };
+  const movie = updateAny(m, id, (c) => pasteClips(c, part.clips, at)), now = findContent(movie, id);
+  const refs = part.clips.flatMap((clip): KeyRef[] => {
+    const lane = now?.keys.find((l) => l.kind === clip.kind);
+    return [...new Set(Object.values(clip.channels).flatMap((list) => list.map((k) => k.frame)))].flatMap((f): KeyRef[] => {
+      const frame = at + f, whole = { id, kind: clip.kind, frame };
+      const own = Object.keys(clip.channels).filter((ch) => clip.channels[ch].some((k) => k.frame === f));
+      // where the key there has channels that were not pasted, the pick is the pasted ones alone
+      const more = !!lane && Object.keys(lane.channels).some((ch) => !own.includes(ch) && lane.channels[ch].some((k) => k.frame === frame));
+      return more ? own.map((channel) => ({ ...whole, channel })) : [whole];
+    });
+  });
+  return { movie, refs };
 }

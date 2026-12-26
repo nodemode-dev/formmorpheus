@@ -1,8 +1,7 @@
 /* Bones on the Stage (skeleton, weights tint) and the Bones card */
 .fm-bones-ov { --fm-bone-c: var(--fm-bone, var(--accent-color)); position: absolute; inset: 0; pointer-events: none; z-index: var(--z-raised); }
 .fm-bones-ov[hidden], .fm-bones-ov [hidden] { display: none; }
-.fm-bones-wt { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .5; pointer-events: none; }
-.fm-bones-wt.is-points { opacity: 1; }
+.fm-bones-wt { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .fm-bones-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .fm-bones-hit { fill: transparent; pointer-events: none; cursor: crosshair; }
 .fm-bones-ov.is-rig .fm-bones-hit, .fm-bones-ov.is-weights .fm-bones-hit { pointer-events: all; }
@@ -10,6 +9,8 @@
 .fm-bones-ov.is-weights .fm-bones-hit { cursor: none; }
 .fm-bones-fan { fill: color-mix(in srgb, var(--fm-bone-c) 14%, transparent); stroke: var(--fm-bone-c); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
 .fm-bones-ground { stroke: var(--fm-bone-c); stroke-opacity: .16; stroke-linecap: round; pointer-events: none; }
+.fm-bones-edge { fill: var(--bg-secondary); stroke: var(--fm-bone-c); stroke-width: 1.5; pointer-events: all; cursor: move; }
+.fm-bones-edge:hover { fill: var(--fm-bone-c); }
 .fm-bones-ring { fill: none; stroke: var(--fm-bone-c); stroke-width: 1.5; pointer-events: none; }
 .fm-bone-shape { fill: color-mix(in srgb, var(--fm-bone-c) 30%, transparent); stroke: var(--fm-bone-c); stroke-width: 1.25; stroke-linejoin: round; pointer-events: all; cursor: grab; }
 .fm-bone-shape:hover { fill: color-mix(in srgb, var(--fm-bone-c) 55%, transparent); }

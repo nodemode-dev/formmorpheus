@@ -60,7 +60,7 @@ import { paintHint } from './paint-hint';
 import { PAINT_ICONS } from './paint-icons';
 import { HoldRepeat, SpinDrag, TriSwipe, resetRotation } from './paint-gestures';
 import { Loupe } from './paint-loupe';
-import { PredictTail } from './paint-predict';
+import { flatStroke, PredictTail } from './paint-predict';
 import { anchorOffset, canvasToScreen, isQuickPinchIn, panDelta, pinchView, rotBounds, screenToCanvas, unrotate, wrapAngle } from '../paint/viewmath';
 import { toast } from './toast';
 import { BrushSlots } from './brush-slots';
@@ -2704,8 +2704,8 @@ export class PaintView {
       ahead = wait.length || ahead.length ? [...(wait.length > 120 ? wait.slice(-120) : wait), ...ahead] : ahead;
       this.tailFrom = rm.confirmedPoint() ?? this.tailFrom;
     }
-    if (this.tool !== 'paint' || !this.tailFrom || !ahead.length) { this.clearTail(); return; }
     const b = this.brush(), st = this.state(b);
+    if (this.tool !== 'paint' || !this.tailFrom || !ahead.length || !flatStroke(b)) { this.clearTail(); return; }
     const mv = this.engine.movie;
     const base = baseDiameter(b, engineSize(st.size), mv ? Math.max(mv.width, mv.height) : 0);
     const [lo, hi] = b.pressureSize;

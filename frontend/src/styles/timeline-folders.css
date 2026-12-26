@@ -16,7 +16,8 @@
   pointer-events: none;
 }
 .fm-fr-row[data-fhl] { padding-inline-start: calc(var(--space-1) + 6px + var(--depth, 0) * var(--fm-fr-indent)); background-image: linear-gradient(color-mix(in srgb, var(--fm-fhl) 9%, transparent), color-mix(in srgb, var(--fm-fhl) 9%, transparent)); }
-.fm-fr-row.is-lane[data-fhl] { padding-inline-start: calc(var(--space-1) + 32px + var(--depth, 0) * var(--fm-fr-indent)); }
+.fm-fr-row.is-lane[data-fhl] { padding-inline-start: calc(var(--space-1) + 20px + var(--depth, 0) * var(--fm-fr-indent)); }
+.fm-fr-row.is-lane.is-value[data-fhl] { padding-inline-start: calc(var(--space-1) + 22px + var(--depth, 0) * var(--fm-fr-indent)); }
 .fm-lt-row[data-fhl]::before { inset-inline-start: 2px; width: 3px; border-radius: var(--radius-pill); }
 
 /* the folder's own row: its color as a tint and a rule under it, its name heavier */

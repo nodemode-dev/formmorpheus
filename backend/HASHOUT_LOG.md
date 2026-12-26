@@ -2,7 +2,7 @@
 
 Living log of comment content, rationale, TODOs & removed code for the engine service. Read this first, then edit code surgically.
 
-Current build version: v1.5.1
+Current build version: v1.6.0
 Last updated: 2026-12-25 · an agent cannot rename or delete the movie the window has open, and movie names counted in bytes; 2026-12-24 · the window's settings on Android survive a restart, and what the engine says there about voice and listening; 2026-12-15 · the key store, providers and the Assistant, the engine on Android
 
 ---

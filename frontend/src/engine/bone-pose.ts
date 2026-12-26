@@ -105,19 +105,34 @@ export function chainOf(rig: Rig, end: string): number[] {
   return out;
 }
 
+/** The most a bone may be squashed, as a share of its length. */
+export const SQUASH_MAX = 0.9;
+
+/** How far it is from the first joint of a chain to its tip at rest. */
+function restReach(bones: readonly Bone[]): number {
+  const a = bones[0], z = bones[bones.length - 1], [ux, uy] = dir(z);
+  return Math.max(1e-6, Math.hypot(z.x + ux * z.length - a.x, z.y + uy * z.length - a.y));
+}
+
 const held = (b: Bone, deg: number): number => clamp(deg, num(b.min, -Infinity), num(b.max, Infinity));
 
 /**
  * The pose with bone `end`'s tip brought to (x, y), as near as limits allow, turning the bones of its chain. Two bones
- * keep bending the way they bend now; longer chains share the turn. Bones that may stretch do so when the point is too far.
+ * keep bending the way they bend now; longer chains share the turn. Bones that may stretch do so when the point is too far;
+ * bones that may squash get shorter as soon as the point is nearer than their chain reaches at rest, and bend beyond that.
  */
 export function reach(rig: Rig, pose: Pose, end: string, x: number, y: number, chain = chainOf(rig, end)): Pose {
   const out: Pose = { ...pose }, m = chain.length;
   if (!m) return out;
   const bones = chain.map((i) => rig.bones[i]), last = chain[m - 1];
-  for (const b of bones) if (b.stretch) out[`${b.id}.s`] = 0;
+  for (const b of bones) if (b.stretch || b.squash) out[`${b.id}.s`] = 0;
   let p = posed(rig, out);
   const root = headOf(rig, p, chain[0]);
+  const squashed = bones.some((b) => b.squash) ? Math.hypot(x - root[0], y - root[1]) / restReach(bones) : 1;
+  if (squashed < 1) {
+    for (const b of bones) if (b.squash) out[`${b.id}.s`] = -Math.min(1 - squashed, SQUASH_MAX, b.squash);
+    p = posed(rig, out);
+  }
   const joints = (): [number, number][] => [...chain.map((i) => headOf(rig, p, i)), tipOf(rig, p, last)];
   const turnBy = (k: number, rad: number): void => { const b = bones[k]; out[b.id] = held(b, num(out[b.id]) + (rad / RAD)); p = posed(rig, out); };
   const between = (a: [number, number], b: [number, number], c: [number, number]): number => {
@@ -169,7 +184,7 @@ export function reach(rig: Rig, pose: Pose, end: string, x: number, y: number, c
   }
   const give = bones.reduce((s, b) => s + b.length * num(b.stretch), 0), far = Math.hypot(x - root[0], y - root[1]), tip = tipOf(rig, p, last);
   const short = far - Math.hypot(tip[0] - root[0], tip[1] - root[1]);
-  if (give > 0 && short > 0.05) {
+  if (give > 0 && short > 0.05 && squashed >= 1) {
     const share = Math.min(1, short / give);
     for (const b of bones) if (b.stretch) out[`${b.id}.s`] = share * b.stretch;
     p = posed(rig, out);
@@ -192,7 +207,7 @@ export function dragChannels(rig: Rig, how: 'turn' | 'reach' | 'move' | 'long', 
   if (how === 'move') return [`${id}.x`, `${id}.y`];
   if (how === 'long') return [id, `${id}.s`];
   if (how === 'turn') return [id];
-  return chainOf(rig, id).flatMap((i) => { const b = rig.bones[i]; return b.stretch ? [b.id, `${b.id}.s`] : [b.id]; });
+  return chainOf(rig, id).flatMap((i) => { const b = rig.bones[i]; return b.stretch || b.squash ? [b.id, `${b.id}.s`] : [b.id]; });
 }
 
 /**
