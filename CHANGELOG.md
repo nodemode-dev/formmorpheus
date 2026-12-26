@@ -2,6 +2,24 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.6.0 · 2026-12-26
+
+Bones got ways of binding, for each drawing by itself. The manual has a table of them under Bones.
+
+- **Choose how a drawing goes with the bones.** The third tab of the Bones card is **Binding** now. **Weights** blends at the joints, as before. **By Point** gives every point to one bone, for sharp corners and head turns. **Mesh** lays a mesh of its own over the drawing, with as many polygons as you set. **Rigid** hangs a whole drawing, prop or inner group on one bone, with no bending at all.
+- **Each drawing its own way.** Pick a drawing in the list, or Ctrl-click it on the Stage: many polygons for a face, Rigid for the hat. A shape inside a Vector drawing can have its own way too.
+- **Drawings in a group bend one by one**, so a raised arm no longer pulls at the body behind it, and the group plays much faster. Skeletons you put on a group before stay exactly as they were. Tick **Drawings Bend One by One** in Binding to change them.
+- **The bone's strength area can be sized.** Pull one of the two dots on the edge of the light area around the bone, or use the **Strength Area** slider, which was called Reach.
+- **The weight map hugs the drawing.** For a group of Vector drawings it covered almost the whole canvas.
+- **Bones squash.** Beside Stretch there is **Squash**: how much shorter and thicker a bone may get when it is pushed together.
+- **Move and Scale opens in Channels.** The arrow before a channel shows a row for each value, such as X, Y, the scales and Rotation. Move, stretch, ease, loop, copy or delete the keys of one value alone, and double-click a key to type its number.
+- **Perform records stretch and skew.** Drag a side to stretch, or a side with Ctrl held (Cmd on a Mac) to skew, while the movie plays. A corner scales each way on its own, as in Keyframe, so hold **Shift** to keep the proportions.
+- **The Raster Studio's brush no longer jumps at the tip** on quick turns.
+- **The Pencil and the Blob Brush shoot no lines across the canvas** while you draw.
+- **Turning a drawing in the Vector Studio keeps its size.** In a block scaled unevenly it got wider as you turned it, and the turning point moved away.
+- **A skewed block with bones, Warp or Distort is skewed once.** The picture was skewed twice and left its box. A movie that has such a block looks different now.
+- Turned pixel drawings are drawn faster where the graphics card is not used.
+
 ## 1.5.1 · 2026-12-25
 
 - **What you painted is kept when you leave.** Strokes in the Raster Studio were lost when you closed the window, opened another movie or chose Close Movie before Finish. They are now written first, also with Save, Duplicate as and New Movie. If they cannot be written, the window stays open and asks.
