@@ -96,6 +96,26 @@ export class SparseIndex {
     return area > w * h * MAX_COVER ? null : out.length ? out : NONE;
   }
 
+  /** A turned or slanted picture: one draw, clipped to the upright box round all of its ink where it lands. */
+  private drawTurned(ctx: OffscreenCanvasRenderingContext2D, bmp: ImageBitmap, bands: Band[], m: DOMMatrix, x: number, y: number, w: number, h: number): void {
+    let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+    for (const b of bands) { u0 = Math.min(u0, b.x0); v0 = Math.min(v0, b.y0); u1 = Math.max(u1, b.x1); v1 = Math.max(v1, b.y1); }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [u, v] of [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]) {
+      const px = x + (u * w) / bmp.width, py = y + (v * h) / bmp.height, dx = m.a * px + m.c * py + m.e, dy = m.b * px + m.d * py + m.f;
+      x0 = Math.min(x0, dx); y0 = Math.min(y0, dy); x1 = Math.max(x1, dx); y1 = Math.max(y1, dy);
+    }
+    x0 = Math.floor(x0) - PAD; y0 = Math.floor(y0) - PAD; x1 = Math.ceil(x1) + PAD; y1 = Math.ceil(y1) + PAD;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath();
+    ctx.rect(x0, y0, x1 - x0, y1 - y0);
+    ctx.clip();
+    ctx.setTransform(m);
+    ctx.drawImage(bmp, x, y, w, h);
+    ctx.restore();
+  }
+
   /** Draws `bmp` into the box (x, y, w, h) under ctx's transform, clipped to its inked bands. Returns false when the caller should draw it whole. */
   draw(ctx: OffscreenCanvasRenderingContext2D, bmp: ImageBitmap, x: number, y: number, w: number, h: number): boolean {
     const bands = this.bands.get(bmp);
@@ -103,8 +123,9 @@ export class SparseIndex {
     if (bands.length === 0) return true;
     if (CLEARING.has(ctx.globalCompositeOperation) || ctx.filter !== 'none' || ctx.shadowBlur > 0 || ctx.shadowOffsetX !== 0 || ctx.shadowOffsetY !== 0) return false;
     const m = ctx.getTransform();
-    if (m.b !== 0 || m.c !== 0 || m.a === 0 || m.d === 0) return false;
     const kx = w / bmp.width, ky = h / bmp.height;
+    if (m.b !== 0 || m.c !== 0) { this.drawTurned(ctx, bmp, bands, m, x, y, w, h); return true; }
+    if (m.a === 0 || m.d === 0) return false;
     const rects: { x0: number; y0: number; x1: number; y1: number }[] = [];
     for (const b of bands) {
       const ax = m.a * (x + b.x0 * kx) + m.e, bx = m.a * (x + b.x1 * kx) + m.e;

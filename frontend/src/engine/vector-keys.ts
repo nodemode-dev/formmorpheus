@@ -7,6 +7,7 @@
 import type { Anchor, LayerNode, PathData, PathNode, StrokeNode, VNode, WidthPoint } from '@formai/vector/engine/types';
 import { firstStroke, withFirstStroke } from '@formai/vector/engine/paint';
 import { loopAt, type KeyLoop } from '@formai/vector/motion/keys';
+import { mappedLoop } from './key-loops';
 import { POINT_KEYS } from './vector-doc';
 
 export type PathEase = 'linear' | 'smooth' | 'hold';
@@ -226,6 +227,13 @@ export function remapKeys<N extends KeyedNode>(n: N, map: ReadonlyMap<number, nu
   const out = keysOf(n).map((k) => (map.has(k.frame) ? { ...k, frame: Math.max(0, Math.round(map.get(k.frame) as number)) } : k));
   if (new Set(out.map((k) => k.frame)).size !== out.length) return null;
   return settle(n, out);
+}
+
+/** Every key at the frame `f` gives for it, its loop with it; of two that meet the later one stays. */
+export function stretchKeys<N extends KeyedNode>(n: N, f: (frame: number) => number): N {
+  const out = new Map<number, PointKey>();
+  for (const k of sortedKeys(n)) out.set(f(k.frame), { ...k, frame: f(k.frame), ...(k.loop ? { loop: mappedLoop(k, f) } : {}) });
+  return settle(n, [...out.values()]);
 }
 
 export function setKeyEase<N extends KeyedNode>(n: N, frame: number, kind: PathEase): N {

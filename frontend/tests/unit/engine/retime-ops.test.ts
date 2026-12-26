@@ -167,7 +167,7 @@ describe('freezeAt', () => {
     const keys = [{ kind: 'transform', channels: { x: [{ frame: 3, value: 1 }, { frame: 12, value: 2 }] } }];
     const r = freezeAt(movie([block('a', 0, 20, { keys })]), 'a', 8, 4);
     const rest = r.movie.tracks[0].content[2];
-    expect(rest.keys[0].channels.x).toEqual([{ frame: 4, value: 2 }]);
+    expect(rest.keys[0].channels.x).toEqual([{ frame: -5, value: 1 }, { frame: 4, value: 2 }]);
   });
 
   it('holds for at least one whole frame', () => {

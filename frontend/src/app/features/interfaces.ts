@@ -8,7 +8,7 @@ import * as keyOps from '../../engine/key-ops';
 import { evalLane, kindSpec, laneFrames } from '../../engine/keys';
 import { layoutOf, withLayout } from '../../engine/layout';
 import { groupCtx } from '../../engine/group-ctx';
-import type { Content, Ease, KeyKind, LibItem, Movie, Track, UiLayout } from '../../engine/types';
+import type { Content, Ease, Key, KeyKind, LibItem, Movie, Track, UiLayout } from '../../engine/types';
 import { tf } from '../../ui/i18n-fill';
 import { holdTo, insertFrames, pullBack, removeFrames, removeKeyAt } from '../../engine/frame-ops';
 import { innerBase, updateAny, withinOwner } from '../../engine/group-inner-ops';
@@ -514,7 +514,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     if (g) return g.keys.every((k) => k.ease === g.keys[0].ease) ? g.keys[0].ease : null;
     for (const k of grid.pickedKeys) {
       const c = m ? findContent(m, k.id) : null;
-      const e = c ? keyEase(c, k.kind, k.frame) : null;
+      const e = c ? keyEase(c, k.kind, k.frame, k.channel) : null;
       if (!e || (out && out !== e)) return null;
       out = e;
     }
@@ -523,6 +523,8 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
 
   /** The channel a channel command works on: the right-clicked one. */
   let menuChannel: KeyKind | null = null;
+  /** The one value of that channel, when its own row was right-clicked. */
+  let menuValue: string | undefined;
   /** The layer whose channel was right-clicked. */
   let menuChannelTrack: string | null = null;
   const allTracks = (m: Movie): Track[] => {
@@ -832,7 +834,14 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
     {
       id: 'frames-select-channel-keys', label: 'Select All Keys in Channel', enabled: () => !!menuChannel && !!menuChannelTrack, group: 'Animate',
       description: 'Picks every key of this channel on this layer, across all its blocks, ready to move, ease, copy or save.',
-      run: () => { if (menuChannel && menuChannelTrack) grid.pickChannel(menuChannelTrack, menuChannel); },
+      run: () => { if (menuChannel && menuChannelTrack) grid.pickChannel(menuChannelTrack, menuChannel, false, menuValue); },
+    },
+    {
+      id: 'frames-channel-values', label: 'Show Its Values', group: 'View',
+      enabled: () => !!menuChannel && !!menuChannelTrack && grid.laneOpen(menuChannelTrack, menuChannel) !== null,
+      checked: () => !!menuChannel && !!menuChannelTrack && !!grid.laneOpen(menuChannelTrack, menuChannel),
+      description: 'Opens the channel into a row for each of its values, such as X, Y, the scales and Rotation, with the keys of each to move on their own.',
+      run: () => { if (menuChannel && menuChannelTrack) grid.toggleLane(menuChannelTrack, menuChannel); },
     },
     {
       id: 'frames-select-layer-keys', label: 'Select All Keys on Layer', enabled: () => !!layerOf(), group: 'Animate',
@@ -845,7 +854,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       run: () => {
         const keys = grid.pickedKeys;
         const ids = [...new Set(keys.map((k) => k.id))];
-        engine.run('Reverse Keys', (mv) => ids.reduce((acc, id) => updateAny(acc, id, (x) => reverseRefs(x, keys.filter((k) => k.id === id).map((k) => ({ kind: k.kind, frame: k.frame })))), mv));
+        engine.run('Reverse Keys', (mv) => ids.reduce((acc, id) => updateAny(acc, id, (x) => reverseRefs(x, keys.filter((k) => k.id === id))), mv));
       },
     },
     {
@@ -904,7 +913,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
         const keys = grid.pickedKeys;
         const c = keys.length && m ? findContent(m, keys[0].id) : target() ?? engine.selected[0];
         if (!c) return;
-        const only = keys.length ? keys.filter((k) => k.id === c.id).map((k) => ({ kind: k.kind, frame: k.frame })) : undefined;
+        const only = keys.length ? keys.filter((k) => k.id === c.id) : undefined;
         void promptName(t('Save Action'), tf('{name} action', { name: c.name })).then((name) => {
           if (name && engine.run('Save Action', (mv) => saveAction(mv, c.id, name, only).movie)) { dock.showTab('lib'); toast(t('Saved to the Library. Double-click it there to put it on the picked block at the Playhead.'), 'info', { ms: 2600 }); }
         });
@@ -956,8 +965,10 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   setLoopSource(() => {
     if (kit.graph.picked) return { refs: kit.graph.pickedRefs };
     const m = engine.movie, tr = m && menuChannel && menuChannelTrack ? trackById(m, menuChannelTrack) : null;
-    if (tr && !grid.pickedKeys.some((k) => k.kind === menuChannel && tr.content.some((c) => c.id === k.id))) {
-      const keyed = tr.content.filter((c) => c.keys.some((l) => l.kind === menuChannel)), here = keyed.filter((c) => localOf(c) >= 0 && localOf(c) < c.duration);
+    if (tr && !grid.pickedKeys.some((k) => k.kind === menuChannel && (menuValue === undefined || k.channel === undefined || k.channel === menuValue) && tr.content.some((c) => c.id === k.id))) {
+      const value = menuValue, list = (c: Content): Key[] => (value === undefined ? [] : c.keys.find((l) => l.kind === menuChannel)?.channels[value] ?? []);
+      const keyed = tr.content.filter((c) => (value === undefined ? c.keys.some((l) => l.kind === menuChannel) : list(c).length > 0)), here = keyed.filter((c) => localOf(c) >= 0 && localOf(c) < c.duration);
+      if (value !== undefined) return { refs: (here.length ? here : keyed).map((c) => ({ id: c.id, kind: menuChannel as KeyKind, frame: list(c)[list(c).length - 1].frame, channel: value })) };
       return { refs: (here.length ? here : keyed).flatMap(lastKeys).filter((r) => r.kind === menuChannel) };
     }
     return grid.pickedKeys.length || grid.pickedPoints.length ? { refs: grid.pickedKeys, points: grid.pickedPoints } : null;
@@ -971,8 +982,9 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   /** The channel whose menu is open, while none of its keys is picked: Copy Keys then means all of them. */
   const channelKeys = (): KeyRef[] | null => {
     const m = engine.movie, kind = menuChannel, tr = m && kind && menuChannelTrack ? trackById(m, menuChannelTrack) : null;
-    if (!tr || !kind || grid.pickedKeys.some((k) => k.kind === kind && tr.content.some((c) => c.id === k.id))) return null;
-    return tr.content.flatMap((c) => c.keys.filter((l) => l.kind === kind).flatMap((l) => laneFrames(l).map((frame) => ({ id: c.id, kind, frame }))));
+    const value = menuValue;
+    if (!tr || !kind || grid.pickedKeys.some((k) => k.kind === kind && (value === undefined || k.channel === undefined || k.channel === value) && tr.content.some((c) => c.id === k.id))) return null;
+    return tr.content.flatMap((c) => c.keys.filter((l) => l.kind === kind).flatMap((l) => laneFrames(l, value).map((frame) => ({ id: c.id, kind, frame, ...(value === undefined ? {} : { channel: value }) }))));
   };
   const channels = (): boolean => (main.classList.contains('is-frames') && !main.classList.contains('is-seq')) || main.classList.contains('is-chan');
   installKeyClip(kit, { grid, channels, target, channelKeys, layer: () => menuLayer });
@@ -985,7 +997,7 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
   chanMenu.setItems(['frames-select-channel-keys', EASE_MENU, LOOP_MENU, ...KEY_ITEMS, '-', 'lib-save-action', '-', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
   const pointMenu = new PopupMenu(commands, null, true);
   pointMenu.setItems([{ label: 'Easing', items: POINT_EASES.map(([e]) => `frames-point-${e}`) }, { label: 'Loop', items: LOOP_ITEMS }, '-', 'frames-cut-keys', ...KEY_ITEMS, '-', 'frames-point-delete']);
-  chanMenu.onClose = () => { setTimeout(() => { menuChannel = null; }, 0); };
+  chanMenu.onClose = () => { setTimeout(() => { menuChannel = null; menuValue = undefined; }, 0); };
   const libMenu = new PopupMenu(commands, null, true);
   libMenu.setItems(['lib-use', 'lib-rename', '-', 'lib-delete']);
   libMenu.onClose = () => { setTimeout(() => { menuItem = null; }, 0); };
@@ -1034,9 +1046,9 @@ export function installInterfaces(kit: FeatureKit, vector: VectorKit, symbols: D
       layerMenu.openAt(x, y);
     },
     keyMenu: (_k, x, y) => keyMenu.openAt(x, y),
-    channelMenu: (kind, x, y, trackId) => {
-      menuChannel = kind; menuChannelTrack = trackId ?? null;
-      chanMenu.setItems([effectMenu(), '-', 'frames-select-channel-keys', EASE_MENU, LOOP_MENU, ...KEY_ITEMS, '-', 'lib-save-action', '-', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
+    channelMenu: (kind, x, y, trackId, value) => {
+      menuChannel = kind; menuChannelTrack = trackId ?? null; menuValue = value;
+      chanMenu.setItems([effectMenu(), '-', 'frames-select-channel-keys', EASE_MENU, LOOP_MENU, ...KEY_ITEMS, '-', 'lib-save-action', '-', 'frames-channel-values', 'frames-hide-channel', 'frames-show-channels', 'frames-all-layers']);
       chanMenu.openAt(x, y);
     },
     pointMenu: (_k, x, y) => pointMenu.openAt(x, y),

@@ -5,6 +5,7 @@ import type { Renderer } from '../engine/render';
 import type { AudioEngine } from '../media/audio';
 import type { ExportJob, ExportOptions, ExportProgress, ExportResult } from './types';
 import { openPngFrames } from './worker-host';
+import { missingVideoNote } from './worker-protocol';
 import { movieFrameAt, outFps, stepsFor } from './delivery';
 
 type Deps = { movie: Movie; renderer: Renderer; audio: AudioEngine | null };
@@ -178,6 +179,7 @@ export function startEngineExport(deps: Deps, opts: ExportOptions & { target: En
     await Promise.all(inflight);
     closeFrames?.();
     if (failure) throw failure;
+    if (frames.missing().length) warnings.push(missingVideoNote(frames.missing()));
     if (wav) await call(`/${jobId}/audio`, { method: 'PUT', body: wav });
 
     await call(`/${jobId}/run`, { method: 'POST' });

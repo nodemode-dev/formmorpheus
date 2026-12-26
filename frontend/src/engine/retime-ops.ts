@@ -1,4 +1,7 @@
 // Movie-level retime operations: speed, reverse, freeze frame. Each returns a new Movie (one undo step when run once).
+import { swayAt } from './bone-pose';
+import { shiftKeys } from './key-ops';
+import { evalChannel, evalLane } from './keys';
 import { end, locate, sortContent, sourceFrames } from './model';
 import { OpError, cloneContent, updateContent } from './ops';
 import { canRetime, clampSpeed, isFrozen, speedOf, srcFrame } from './retime';
@@ -99,7 +102,12 @@ export function freezeAt(movie: Movie, id: string, frame: number, length: number
   delete hold.reverse;
   delete hold.speedPitch;
   delete hold.transition;
-  hold.keys = [];
+  // every lane but time holds the value it has at the cut; `offset` already names the source frame
+  hold.keys = c.keys.filter((l) => l.kind !== 'time').map((l) => {
+    const now = evalLane(c, l, local);
+    return { ...l, channels: Object.fromEntries(Object.entries(l.channels).map(([k, ks]) => [k, ks.length ? [{ frame: 0, value: now[k] ?? evalChannel(ks, local) ?? ks[0].value, ease: ks[0].ease }] : []])) };
+  });
+  if (c.rig?.bones.some((b) => b.spring)) hold.sway = { held: swayAt(c, local) };
   if (hold.fadeIn !== undefined) delete hold.fadeIn;
   if (hold.fadeOut !== undefined) delete hold.fadeOut;
   const rest = cloneContent(c, frame + len);
@@ -107,8 +115,10 @@ export function freezeAt(movie: Movie, id: string, frame: number, length: number
   rest.offset = rightOff;
   rest.name = c.name;
   delete rest.transition;
-  // keys of the later part stay on the right piece, local to its new first frame
-  rest.keys = c.keys.map((l) => ({ ...l, channels: Object.fromEntries(Object.entries(l.channels).map(([k, ks]) => [k, ks.map((key) => ({ ...key, frame: key.frame - local })).filter((key) => key.frame >= 0)])) }));
+  // every key stays, local to the right piece's new first frame: those before the cut keep the motion running through it
+  const on = shiftKeys(c, -local);
+  rest.keys = on.keys;
+  if (on.sway) rest.sway = on.sway;
   const left: Content = { ...c, duration: local, offset: leftOff };
   const items = sortContent(at.track.content);
   const out: Content[] = [];

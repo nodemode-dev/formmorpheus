@@ -129,12 +129,12 @@ export class PenInput {
       const o = this.follow(s);
       if (o) { out.push(o); this.lastOut = o; }
     }
-    // the platform's own predicted points (iPad) take the place of the engine's when it has fresh ones
+    // only the platform's own predicted points (iPad): the browser's run past the pointer at every turn
     const native = this.runtime.extras ? this.runtime.extras.predicted(e) : null;
-    if (native || typeof e.getPredictedEvents === 'function') {
+    if (native) {
       // Run the rope on a scratch copy so prediction never moves the real state.
       let px = this.bx, py = this.by;
-      for (const ev of native ?? e.getPredictedEvents()) {
+      for (const ev of native) {
         const s = this.sample(ev, false);
         if (s.pressure < 0) s.pressure = this.lastPen?.pressure ?? 0.5;
         if (this.rope > 0) {

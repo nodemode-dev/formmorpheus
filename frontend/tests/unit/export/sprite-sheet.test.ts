@@ -28,7 +28,7 @@ beforeEach(() => {
   closeSrc.mockReset();
   closeBmp.mockReset();
   open.fn.mockReset();
-  open.fn.mockResolvedValue({ blob: () => Promise.resolve(new Blob(['f'])), close: closeSrc });
+  open.fn.mockResolvedValue({ blob: () => Promise.resolve(new Blob(['f'])), close: closeSrc, missing: () => [] });
   vi.stubGlobal('OffscreenCanvas', FakeCanvas);
   vi.stubGlobal('createImageBitmap', () => Promise.resolve({ close: closeBmp }));
 });

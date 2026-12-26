@@ -227,6 +227,7 @@ async function flipbookFrom(src: FrameSource, name: string, m: Movie, at: number
   if (!count) throw new Error(`${name} has no readable pictures.`);
   const cut = src.total > count ? ` Only the first ${count} of ${src.total} pictures were imported (${src.cap === 'memory' ? 'memory budget' : `${MAX_ANIMATION_FRAMES} picture limit`}).` : '';
   for (let i = 0; i < count; i++) {
+    if (!assets[i]) continue;
     cum += delays[i] / 1000;
     const end = Math.round(cum * m.fps);
     const hold = Math.max(1, end - prevEnd);
@@ -238,7 +239,7 @@ async function flipbookFrom(src: FrameSource, name: string, m: Movie, at: number
   const row: FlipTrack = { id: uid('ft'), name: 'Row 1', hidden: false, opacity: 1, blend: 'normal', highlight: 'none', frames: out };
   const total = out.reduce((n, f) => n + f.hold, 0);
   const c = content('flipbook', at, Math.max(1, total), { name, flip: [row] });
-  return { assets, contents: [c], ownTrack: [false], notice: `${count} pictures, ${(prevEnd / m.fps).toFixed(1)} s at ${m.fps} fps.${cut}` };
+  return { assets: assets.filter(Boolean), contents: [c], ownTrack: [false], notice: `${out.length} pictures, ${(prevEnd / m.fps).toFixed(1)} s at ${m.fps} fps.${cut}` };
 }
 
 interface ImageDecoderLike {
@@ -522,18 +523,26 @@ export async function importSequence(files: File[], movie: Movie, at: number, fp
   const m = SEQ_NAME.exec(files[0].name);
   const name = (m ? m[1] : baseName(files[0].name)).replace(/[\s._-]+$/, '') || 'Frames';
   const rate = Math.min(240, Math.max(1, fps));
-  let first: ImageBitmap;
-  try { first = await createImageBitmap(files[0]); } catch { throw new Error(tf('{name} could not be read as a picture.', { name: files[0].name })); }
-  const byMemory = Math.max(1, Math.floor(maxDecodeBytes() / (first.width * first.height * 4)));
+  let readable: ImageBitmap | null = null;
+  let lead = -1;
+  while (!readable && ++lead < files.length) readable = await createImageBitmap(files[lead]).catch(() => null);
+  if (!readable) throw new Error(tf('{name} could not be read as a picture.', { name: files[0].name }));
+  const first = readable, w = first.width, h = first.height, delayMs = 1000 / rate;
+  const byMemory = Math.max(1, Math.floor(maxDecodeBytes() / (w * h * 4)));
+  const unread: string[] = [];
   let at0 = 0;
   let chain: Promise<unknown> = Promise.resolve();
   const pull = async (): Promise<RawFrame | null> => {
     const i = at0++;
     if (i >= files.length) return null;
     try {
-      const bmp = i === 0 ? first : await createImageBitmap(files[i]);
-      return { image: bmp, rgba: null, w: bmp.width, h: bmp.height, delayMs: 1000 / rate };
-    } catch { return null; }
+      const bmp = i === lead ? first : await createImageBitmap(files[i]);
+      return { image: bmp, rgba: null, w: bmp.width, h: bmp.height, delayMs };
+    } catch {
+      // an empty picture keeps its place, so the ones after it keep their time
+      unread.push(files[i].name);
+      return { image: null, rgba: null, w, h, delayMs };
+    }
   };
   const src: FrameSource = {
     // chained so the lanes in flipbookFrom are answered in file order
@@ -543,7 +552,8 @@ export async function importSequence(files: File[], movie: Movie, at: number, fp
     cap: byMemory < MAX_ANIMATION_FRAMES ? 'memory' : 'count',
   };
   const r = await flipbookFrom(src, name, movie, at);
-  return { ...r, notice: tf('{n} numbered pictures became one Flipbook at {fps} frames per second.', { n: r.contents[0]?.flip?.[0]?.frames.length ?? files.length, fps: rate }) + (r.notice?.includes('Only the first') ? r.notice.slice(r.notice.indexOf(' Only the first')) : '') };
+  const left = unread.length ? ` ${tf('{name} could not be read as a picture.', { name: unread.slice(0, 3).join(', ') + (unread.length > 3 ? ` (+${unread.length - 3})` : '') })}` : '';
+  return { ...r, notice: tf('{n} numbered pictures became one Flipbook at {fps} frames per second.', { n: r.contents[0]?.flip?.[0]?.frames.length ?? files.length, fps: rate }) + left + (r.notice?.includes('Only the first') ? r.notice.slice(r.notice.indexOf(' Only the first')) : '') };
 }
 
 // ---- project files from other animation apps

@@ -22,6 +22,8 @@ export class History {
   future: Step[] = [];
   recovery: RecoveryPoint[] = [];
   private merge: string | null = null;
+  /** Where the movie stands in its steps: up with a step or a redo, down with an undo, unchanged when old steps are dropped. */
+  position = 0;
 
   /** Share of the steps kept one by one; older steps beyond it are thinned so undo reaches further back (100: no thinning). */
   recentPercent = 100;
@@ -57,6 +59,7 @@ export class History {
     }
     this.future = [];
     this.past.push({ label, movie: before });
+    this.position++;
     this.merge = merge;
     this.trim();
   }
@@ -69,6 +72,7 @@ export class History {
     const step = this.past.pop();
     if (!step) return null;
     this.future.push({ label: step.label, movie: current });
+    this.position--;
     this.merge = null;
     return step;
   }
@@ -77,6 +81,7 @@ export class History {
     const step = this.future.pop();
     if (!step) return null;
     this.past.push({ label: step.label, movie: current });
+    this.position++;
     this.merge = null;
     return step;
   }
@@ -87,6 +92,8 @@ export class History {
   }
 
   clear(): void {
+    // another movie's steps: no position remembered before this can match again
+    this.position += 1e9;
     this.past = [];
     this.future = [];
     this.merge = null;

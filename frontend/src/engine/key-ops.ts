@@ -421,7 +421,15 @@ export function composeMotion(c: Content, local: number, want: Partial<ComposePo
   return { ...withLane(c, 'move', { ...lane, channels }), transform: base };
 }
 
-export function mapFrames(c: Content, f: (frame: number) => number): Content {
+/** The block with its springs setting off where `f` puts the frame they did (Content.sway), so a cut does not still them. */
+function mapSway(c: Content, f: (frame: number) => number): Content {
+  if (!c.rig?.bones.some((b) => b.spring)) return c;
+  const { from: was = 0, ...rest } = c.sway ?? {}, from = Math.min(0, f(was));
+  return from === was ? c : { ...c, sway: { ...rest, ...(from ? { from } : {}) } };
+}
+
+export function mapFrames(content: Content, f: (frame: number) => number): Content {
+  const c = mapSway(content, f);
   if (!c.keys.length) return c;
   const keys = c.keys.map((lane) => {
     const channels: Record<string, Key[]> = {};

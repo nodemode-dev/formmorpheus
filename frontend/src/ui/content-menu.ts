@@ -13,6 +13,8 @@ import { BoilMake } from './boil-make';
 import { canConvert } from './flip-convert';
 import { canLinkPaths } from '../io/source-api';
 import { canSplitLayers, layersToTracks } from '../engine/layer-split-ops';
+import { bonesByLayer } from '../engine/bone-parts';
+import type { InkOf } from '../engine/ink';
 import { ParentPicker } from './parent-picker';
 import { TransformRows } from './stage-box-menu';
 import { ArrangeRows, EdRows } from './content-menu-ed';
@@ -87,7 +89,7 @@ export class ContentMenu {
   private readonly arrange: ArrangeRows;
   private openX = 0;
   private openY = 0;
-  constructor(private readonly engine: Engine) {
+  constructor(private readonly engine: Engine, private readonly ink: InkOf | null = null) {
     this.pop = new Popover('fm-cm', 264, true);
     const body = this.pop.body;
 
@@ -210,7 +212,10 @@ export class ContentMenu {
     this.splitLayers = popRow('layers', 'Convert Layers to Tracks');
     this.splitLayers.el.addEventListener('click', () => {
       const id = this.ids[0];
-      this.engine.run('Convert Layers to Tracks', (m) => { const r = layersToTracks(m, id); return { movie: r.movie, select: r.ids }; });
+      this.engine.run('Convert Layers to Tracks', (m) => {
+        const c = m.tracks.flatMap((t) => t.content).find((x) => x.id === id), r = layersToTracks(m, id, c?.rig ? bonesByLayer(m, c, Math.max(0, Math.min(c.duration - 1, this.engine.frame - c.start)), this.ink) : undefined);
+        return { movie: r.movie, select: r.ids };
+      });
       this.pop.hide();
     });
     this.lip = popRow('audio', 'Lip-sync from Sound...');

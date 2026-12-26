@@ -19,7 +19,7 @@ export type R4 = [number, number, number, number];
 /** Longest side a picture is read at to find its ink (a 4K layer is read at 512, so one cell is under 8 movie pixels). */
 const INK_SIDE = 512;
 /** How many pictures' ink is kept whole (a few hundred kilobytes each). */
-const MASKS_KEPT = 16;
+const MASKS_KEPT = 48;
 
 /**
  * Ink bounds of decoded pictures, read once per asset at a reduced size on one reused surface and kept by asset id

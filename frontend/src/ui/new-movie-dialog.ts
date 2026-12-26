@@ -206,7 +206,16 @@ export class NewMovieDialog extends Dialog {
     save(this.state);
   }
 
-  private create(start: Saved['start']): void {
+  /** Keeps the movie that the new one replaces; false leaves it open. */
+  beforeCreate?: () => Promise<boolean>;
+  private creating = false;
+
+  private async create(start: Saved['start']): Promise<void> {
+    if (this.creating) return;
+    this.creating = true;
+    const keep = !this.beforeCreate || (await this.beforeCreate());
+    this.creating = false;
+    if (!keep) return;
     this.state.start = start;
     save(this.state);
     const [width, height] = this.size();

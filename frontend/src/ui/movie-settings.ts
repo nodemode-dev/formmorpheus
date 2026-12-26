@@ -14,7 +14,6 @@ import { Popover } from './popover';
 import { StageOptionsBody, type BackgroundPicker } from './stage-options';
 import { MS_TAB_ICONS } from './ms-icons';
 import { t } from './i18n';
-import { api } from '../io/api';
 import { toast } from './toast';
 import { timelineSnap } from './timeline-ed';
 import { rulerDrag, snapSeconds } from './timeline-nav';
@@ -120,7 +119,7 @@ export class MovieSettings {
     else this.patch(true);
   }
 
-  constructor(private readonly engine: Engine, picker: BackgroundPicker, private readonly poster: () => Promise<Blob | null> = () => Promise.resolve(null)) {
+  constructor(private readonly engine: Engine, picker: BackgroundPicker, private readonly renameFile: (to: string) => Promise<void>, private readonly poster: () => Promise<Blob | null> = () => Promise.resolve(null)) {
     this.stage = new StageOptionsBody(engine, picker);
     this.pop = new Popover('fm-ms', 372);
     followLanguage(this.fps);
@@ -356,11 +355,8 @@ export class MovieSettings {
     const e = this.engine, m = e.movie;
     if (!m || !to || to === (e.libraryName ?? m.name)) { this.patch(true); return; }
     try {
-      if (e.libraryName) {
-        const item = await api.renameMovie(e.libraryName, to);
-        e.libraryName = item.name;
-        e.nameMovie(item.name);
-      } else this.run('Rename Movie', { name: to });
+      if (e.libraryName) await this.renameFile(to);
+      else this.run('Rename Movie', { name: to });
     } catch (err) {
       toast(err instanceof Error ? err.message : t('The movie could not be renamed.'), 'error');
     }
@@ -373,6 +369,7 @@ export class MovieSettings {
     let keepFrames = false;   // an empty movie only keeps its length in seconds
     if (m && m.tracks.some((t) => t.content.length > 0) && fps !== m.fps) {
       keepFrames = true;   // the reference keeps the frames and the speed changes
+      this.pop.hide();
       const ans = await askFpsChange(m.fps, fps, m.duration);
       if (ans === 'cancel') { this.forceCustom = false; this.patch(true); return; }
       keepFrames = ans === 'keep-frames';

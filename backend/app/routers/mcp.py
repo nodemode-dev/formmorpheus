@@ -589,6 +589,9 @@ async def t_manage_movie(a: Agent, args: dict) -> dict:
         stem = _movie(args.get("movie")).stem
     if action == "rename" and not str(args.get("to") or "").strip():
         raise ToolError("rename needs to, the new name.")
+    # the window writes its open movie under the name it has, which would bring the old file back
+    if action in ("rename", "delete") and bridge.live() and bridge.open_movie[0].casefold() == stem.casefold():
+        raise ToolError(f"Close the movie before {'renaming' if action == 'rename' else 'deleting'} it.")
     refused = await _gate(a, "changes", _what(action, args), "manage_movie", args)
     if refused:
         raise ToolError(refused)
@@ -1360,6 +1363,18 @@ async def bridge_next(request: Request) -> Response:
     window_key.require(request)
     item = await bridge.next_item(request.is_disconnected)
     return Response(status_code=204) if item is None else _json(item)
+
+
+@router.post("/api/mcp/bridge/open")
+async def bridge_open(request: Request) -> dict:
+    window_key.require(request)
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    name = body.get("movie") if isinstance(body, dict) else None
+    bridge.open_movie[0] = name if isinstance(name, str) else ""
+    return {"ok": True}
 
 
 @router.post("/api/mcp/bridge/result")

@@ -33,10 +33,12 @@ Pick a block, press Ctrl+3, set the Playhead and change the block: a key is writ
 - A value typed in Properties on a block without keys starts its Move keys at the Playhead, as a drag does (v0.87.0).
 - **Warp**, **Distort** and **Bones** are effects: on the Action menu in Keyframe mode under Filter (the Deform group), in **Add Effect**, and in the Build panel's **Layer FX**; each drag writes a key. Since v0.96.0 their cards open from every Timeline view (in Channels, Graph and Schematic on the tab strip), a strong bend no longer leaves white lines along the mesh, and **Bone color** on the Bones card sets the skeleton's color on the Stage (**Accent** goes back to the theme's). Since v0.97.0 the Warp and Distort cards have **Mesh lines**: a grid in a colour you pick, 16, 32 or 64 cells across, drawn on the picture before the bend so it follows it, in exports too.
 - **Bones** (v1.4.0): a card with three parts, which you drag by its title.
-  - **Rig**: **Add Skeleton** lays a **Person** or a **Chain** into the picture and puts its joints in the middle of the limbs; **Draw** adds bones by hand; **Move Joints** moves them while the picture stays. A picked bone has a **Name**, a **Parent**, **Keeps Its Own Angle**, **Turn Limits**, **Stretch**, **Turns With** (follows another bone's turn), **Reaches For** (a foot stays while the body moves) and **Springs** (hair and tails swing without keys).
+  - **Rig**: **Add Skeleton** lays a **Person** or a **Chain** into the picture and puts its joints in the middle of the limbs; **Draw** adds bones by hand; **Move Joints** moves them while the picture stays. A picked bone has a **Name**, a **Parent**, **Keeps Its Own Angle**, **Turn Limits**, **Stretch**, **Squash** (gets shorter and thicker when it is pushed together, v1.6.0), **Turns With** (follows another bone's turn), **Reaches For** (a foot stays while the body moves) and **Springs** (hair and tails swing without keys).
   - **Pose**: drag a bone to turn it or its tip to pull the bones before it along; Shift on a tip makes it longer. **Save Pose**, **Flip Pose** and **Reset pose**. **Smart Pose** ties the other bones to the turn of one.
-  - **Weights**: what goes with a bone, red for all of it. **Reach**, **Moves as One Piece**, and a brush that adds or subtracts.
-  - In a Vector drawing every shape bends by itself, so an arm leaves the body behind it alone. In a drawing made of pixels, bones follow what is painted, not the gaps between.
+  - **Binding** (v1.6.0, before it **Weights**): what goes with which bone, and how. For the whole skeleton, or for one drawing, layer or shape picked in the list or with Ctrl-click on the Stage: **Weights** blends at the joints, **By Point** gives each point to one bone, **Mesh** lays a mesh of its own with as many **Polygons** as you set over the drawing, layer or shape, **Rigid** hangs the whole drawing or an inner group on one bone, which plays fastest. **Strength Area** is the light area around a bone: drag its edge on the Stage, or the slider.
+  - In a group every drawing bends by itself. Groups that got their skeleton before v1.6.0 bend as one picture, as they did, until **Drawings Bend One by One** is ticked in Binding.
+  - In a Vector drawing every shape bends by itself, so an arm leaves the body behind it alone. In a drawing made of pixels every layer does (v1.6.0), and lines and colors on layers of their own stay together; within a layer bones follow what is painted, not the gaps between. A drawing that got its skeleton before v1.6.0 bends as one picture until **Layers Bend One by One** is ticked in Binding.
+  - The brush paints weights on what is picked, or with nothing picked on the top drawing, layer or shape under it.
   - A block can hang on a bone: right-click it, Transform, **Parent**.
 - **Loops** (v1.3.0): right-click a key, **Loop**. The keys before it play again until the next key or the end of the block, and follow when you change them.
   - **Loop: Repeat** starts over each time, **Loop: Additive** starts each pass where the last one ended (a step becomes a walk), **Loop: Back and Forth** plays backward and forward.
@@ -46,13 +48,13 @@ Pick a block, press Ctrl+3, set the Playhead and change the block: a key is writ
 
 ## Perform
 
-Pick a block, press Ctrl+2 (the banner says Ready), press on the block and drag: the movie plays and your motion becomes keys at the movie's frame rate. Lift to pause, drag again to continue. One Undo removes the take. The gear in the banner has **Motion filtering** and **Roll sensitivity**.
+Pick a block, press Ctrl+2 (the banner says Ready), press on the block and drag: the movie plays and your motion becomes keys at the movie's frame rate. Lift to pause, drag again to continue. One Undo removes the take. A corner records the scale of each axis (Shift keeps the proportions), a side a stretch, and a side with Ctrl or Cmd held the skew (v1.6.0). The gear in the banner has **Motion filtering** and **Roll sensitivity**.
 
 ## The Timeline's tabs
 
 | Tab | Keys | What it shows |
 |---|---|---|
-| Channels | Alt+1 | The frame grid: the blocks and key channels of the active, ticked and picked layers |
+| Channels | Alt+1 | The frame grid: the blocks and key channels of the active, ticked and picked layers. The arrow before a channel such as Move and Scale opens a row for each of its values, with keys of their own (v1.6.0) |
 | Sequencer | Alt+2 | Every layer's blocks on a time ruler, with sound, markers, scenes, transitions and the Camera lane. In Perform and Keyframe every block shows its key lanes, those inside opened groups too; the arrow beside a group's name folds and opens it, at any depth (v1.5.0) |
 | Graph | Alt+3 | The curves of the picked block, or of the part picked inside a group (v1.5.0). Delete, Copy and Cut act on the keys picked there, and a right-click on a key has Easing, Cut Keys, Copy Keys, Paste Keys and Delete Key |
 | Schematic | Alt+4 | Who follows whom, as nodes; **FX** switches to the effect order of each block |

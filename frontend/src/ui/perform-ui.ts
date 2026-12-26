@@ -89,8 +89,8 @@ class PerformState {
   /** Undo the last take (when nothing was edited since) and put the Playhead back where it began. */
   retake(engine: Engine): boolean {
     const t = this.lastTake;
-    if (!t || this.rec || engine.history.past.length !== t.after) return false;
-    while (engine.history.past.length > t.before) engine.undo();
+    if (!t || this.rec || engine.history.position !== t.after) return false;
+    while (engine.history.position > t.before && engine.history.canUndo) engine.undo();
     engine.seek(t.start);
     this.lastTake = null;
     this.emit();
@@ -221,6 +221,6 @@ export class PerformBanner {
       setHidden(this.cue, !counting);
       setText(this.cue, counting ? String(perform.countIn) : '');
     }
-    setHidden(this.retakeBtn, !perform.lastTake || perform.recording || this.engine.history.past.length !== perform.lastTake.after);
+    setHidden(this.retakeBtn, !perform.lastTake || perform.recording || this.engine.history.position !== perform.lastTake.after);
   }
 }

@@ -1019,6 +1019,15 @@ export class PaintDoc implements PaintHost {
 
   // ---- save ----
 
+  /** The last encode never reached the movie: its new pictures are made again by the next one. */
+  unsave(assetIds: ReadonlySet<string>): void {
+    for (const l of this.layers) {
+      if (l.source && assetIds.has(l.source)) l.source = null;
+      if (l.maskSource && assetIds.has(l.maskSource)) l.maskSource = null;
+    }
+    this.metaDirty = true;
+  }
+
   async encode(newAssetId: () => string): Promise<{ layers: DrawingLayer[]; assets: { asset: Asset; blob: Blob }[] }> {
     if (this.disposed) throw new Error('This drawing was closed; it can no longer be encoded.');
     const layers: DrawingLayer[] = [];

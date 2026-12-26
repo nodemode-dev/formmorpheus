@@ -5,10 +5,14 @@
 import { contentRect, grab, localToStage, type Rect } from './warp-draw';
 import type { Animated } from './keys';
 import { boneOfChannel, headOf, posed, rigIndex, stretched, tipOf, turnToward } from './bone-pose';
-import type { Bone, Content, Movie, Pose, Rig } from './types';
+import type { Bind, Bone, Content, Movie, Pose, Rig } from './types';
 import { canvasOf } from './canvas';
 import { drawnInk, type InkOf, type R4 } from './ink';
 import { alongInk, cellsOn, cornersOn, evenOut, halfWidth, onInk, type Cover } from './bone-ground';
+import { layered } from './drawing-parts';
+
+/** A canvas matrix. */
+export type Six = [number, number, number, number, number, number];
 
 export const MESH_DEFAULT = 24;
 export const MESH_MIN = 8;
@@ -87,7 +91,7 @@ export function boneArea(c: Content, movie: Movie, local: number, ink: InkOf | n
   return r ?? null;
 }
 
-function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+export function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
   const dx = bx - ax, dy = by - ay;
   const l2 = dx * dx + dy * dy;
   const t = l2 > 0 ? Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
@@ -110,10 +114,41 @@ function gridSpan(rig: Rig, rect: Rect, area: R4 | null, cover: Cover | null = n
   return { gc, gr, i0, i1, j0, j1 };
 }
 
+export const POLYS_DEFAULT = 400;
+export const POLYS_MIN = 2;
+export const POLYS_MAX = 8000;
+export const polysOf = (b: Bind | undefined): number => { const n = b?.polys; return n !== undefined && Number.isFinite(n) ? Math.min(POLYS_MAX, Math.max(POLYS_MIN, Math.round(n))) : POLYS_DEFAULT; };
+
+/** Whether the bones move this rig's picture on a mesh of its own (Bind 'mesh'). */
+const meshed = (rig: Rig): boolean => rig.bend === 'arc' && rig.bind?.how === 'mesh';
+
+/** A mesh of about `polys` polygons laid over what is drawn and nothing else: the box of the ink, cut into cells of which those with ink count. */
+function ownMesh(polys: number, rect: Rect, area: R4 | null, cover: Cover | null): { box: Rect; gc: number; gr: number } {
+  let [x0, y0, x1, y1] = area ?? [rect.x, rect.y, rect.x + rect.w, rect.y + rect.h];
+  if (cover) {
+    const { mask, box } = cover, kx = box.w / mask.w, ky = box.h / mask.h;
+    let a = mask.w, b = mask.h, c = -1, d = -1;
+    for (let y = 0; y < mask.h; y++) for (let x = 0; x < mask.w; x++) if (mask.on[y * mask.w + x]) { if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; d = y; }
+    if (c >= 0) { x0 = box.x + a * kx; y0 = box.y + b * ky; x1 = box.x + (c + 1) * kx; y1 = box.y + (d + 1) * ky; }
+  }
+  // two pixels to spare, for the soft edge of what is drawn
+  const box: Rect = { x: x0 - 2, y: y0 - 2, w: Math.max(1, x1 - x0 + 4), h: Math.max(1, y1 - y0 + 4) }, want = polys / 2;
+  let step = Math.sqrt((box.w * box.h) / want), gc = 1, gr = 1;
+  for (let pass = 0; pass < 6; pass++) {
+    gc = Math.max(1, Math.round(box.w / step)); gr = Math.max(1, Math.round(box.h / step));
+    const on = cover ? cellsOn(cover, box.x, box.y, box.w / gc, box.h / gr, gc, gr) : null;
+    let n = gc * gr;
+    if (on) { n = 0; for (const v of on) n += v; }
+    if (Math.abs(n / want - 1) < 0.04 || gc * gr > POLYS_MAX * 8) break;
+    step *= Math.sqrt(n / want);
+  }
+  return { box, gc, gr };
+}
+
 /** The skin mesh over `rect`, only over the cells that cover `area` when given (cached per rig object, rect, cells and ink). */
 export function skinOf(rig: Rig, rect: Rect, area: R4 | null = null, cover: Cover | null = null): Skin {
-  const g = gridSpan(rig, rect, area, rig.bend === 'arc' ? cover : null);
-  const key = `${rect.x},${rect.y},${rect.w},${rect.h}|${g.i0},${g.i1},${g.j0},${g.j1}|${rig.bend === 'arc' && cover ? cover.key : ''}`;
+  const g = meshed(rig) ? null : gridSpan(rig, rect, area, rig.bend === 'arc' ? cover : null);
+  const key = `${rect.x},${rect.y},${rect.w},${rect.h}|${g ? `${g.i0},${g.i1},${g.j0},${g.j1}` : cover ? '' : area?.map(Math.round)}|${rig.bend === 'arc' && cover ? cover.key : ''}`;
   let kept = skinCache.get(rig);
   const have = kept?.get(key);
   if (have) return have;
@@ -182,7 +217,13 @@ export const reachOf = (b: Bone): number => Math.max(20, b.length * REACH) * str
 
 /** What was painted for a bone at a point, between the lattice points (-1 to 1). */
 export function paintedAt(rig: Rig, id: string, x: number, y: number): number {
-  const p = rig.paint, w = p?.w[id];
+  const over = laid.get(rig)?.paint;
+  return over ? Math.min(1, Math.max(-1, over(id, x, y) + ownPaint(rig.paint, id, x, y))) : ownPaint(rig.paint, id, x, y);
+}
+
+/** What a lattice of painted weights holds for a bone at a point. */
+export function ownPaint(p: Rig['paint'], id: string, x: number, y: number): number {
+  const w = p?.w[id];
   if (!p || !w || !(p.step > 0)) return 0;
   const gx = x / p.step, gy = y / p.step, i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j;
   const at = (a: number, b: number): number => w[`${a},${b}`] ?? 0;
@@ -191,6 +232,8 @@ export function paintedAt(rig: Rig, id: string, x: number, y: number): number {
 
 /** The step of the lattice new paint goes on: the mesh as it is drawn, so a stroke shows at every point it touches. */
 export function paintStep(rig: Rig, rect: Rect): number {
+  // a mesh of its own can be much finer than the rig's cells
+  if (meshed(rig)) return Math.min(MESH_DEFAULT, Math.max(4, Math.sqrt((2 * rect.w * rect.h) / polysOf(rig.bind)) / 2));
   const g = gridSpan(rig, rect, null);
   return Math.max(rect.w / g.gc, rect.h / g.gr);
 }
@@ -201,8 +244,28 @@ export function paintStep(rig: Rig, rect: Rect): number {
  */
 export function holders(rig: Rig): boolean[] {
   const out = rig.bones.map((b) => (b.strength !== undefined ? b.strength > 0 : b.parent !== undefined || !rig.bones.some((q) => q.target === b.id) || rig.bones.some((q) => q.parent === b.id)));
+  const only = laid.get(rig)?.only, some = only ? out.map((on, i) => on && only[i] === 1) : null;
+  if (some?.includes(true)) return some;
   return out.includes(true) ? out : out.fill(true);
 }
+
+/** With fewer polygons than this for each bone a limb cannot bend at its joints. */
+const POLYS_BONE = 8;
+/** The polygons of a mesh of its own: as many as are set, and enough for the bones that move it. One bone needs no more than are set. */
+function polysHeld(rig: Rig): number {
+  let n = 0;
+  for (const on of holders(rig)) n += on ? 1 : 0;
+  return Math.max(polysOf(rig.bind), n > 1 ? n * POLYS_BONE : 0);
+}
+
+/** What a rig carried into a drawing of a group has besides its bones (bone-parts.ts): the only bones that may move the drawing, and the paint laid on the group. */
+export interface Laid { only: Uint8Array | null; paint: ((id: string, x: number, y: number) => number) | null; paints: ReadonlySet<string> }
+export const laid = new WeakMap<Rig, Laid>();
+
+/** Whether anything is painted for bone `id`. */
+export const isPainted = (rig: Rig, id: string): boolean => !!rig.paint?.w[id] || !!laid.get(rig)?.paints.has(id);
+/** Whether a rig has any painted weights. */
+export const hasPaint = (rig: Rig): boolean => !!rig.paint || !!laid.get(rig)?.paints.size;
 
 /** How many bones may share a point in a rig with round joints. */
 export const PER = 4;
@@ -222,7 +285,7 @@ export const reachIn = (rig: Rig, half: (b: Bone, i: number) => number): Float64
 /** What moves a point in a rig with round joints: up to four bones, each with a reach of its own, stiff bones, and paint. */
 export function weigher(rig: Rig): Weigher {
   const per = PER, nb = rig.bones.length, grip = holders(rig);
-  const tips = rig.bones.map(boneTip), own = Float64Array.from(rig.bones, reachOf), paint = rig.bones.map((b) => !!rig.paint?.w[b.id]);
+  const tips = rig.bones.map(boneTip), own = Float64Array.from(rig.bones, reachOf), paint = rig.bones.map((b) => isPainted(rig, b.id)), painted = hasPaint(rig);
   const held = rig.bones.filter((_, k) => grip[k]), mean = held.reduce((s, b) => s + b.length, 0) / Math.max(1, held.length), e2 = Math.pow(Math.max(4, 0.06 * mean), 2);
   const w = new Float64Array(nb);
   const dist = (k: number, x: number, y: number): number => (grip[k] ? segDist(x, y, rig.bones[k].x, rig.bones[k].y, tips[k][0], tips[k][1]) : Infinity);
@@ -246,7 +309,7 @@ export function weigher(rig: Rig): Weigher {
     if (rig.bones[near].stiff || sum <= 0) { w.fill(0); w[near] = 1; sum = 1; }
     let add = 0;
     for (let k = 0; k < nb; k++) w[k] /= sum;
-    if (rig.paint) {
+    if (painted) {
       let left = 0;
       const more = paint.map((on, k) => { const p = on ? paintedAt(rig, rig.bones[k].id, px, py) : 0; if (p < 0) w[k] *= 1 + Math.max(-1, p); left += w[k]; const a = Math.min(1, Math.max(0, p)); add += a; return a; });
       const over = Math.max(1, add), rest = 1 - Math.min(1, add);
@@ -267,10 +330,49 @@ export function weigher(rig: Rig): Weigher {
   return { near, weigh };
 }
 
+/**
+ * The bones of the corners of a mesh with wide cells (`cols` by `rows` of `cw` by `ch` over `box`), from those of the ink around
+ * each corner: the usual fine mesh is weighed, and every corner takes the mean of what lies in the cells it belongs to,
+ * the nearer the more. Few polygons then still go where the bone goes. Gives false for a corner with no ink around it.
+ */
+function weighed(rig: Rig, rect: Rect, area: R4 | null, cover: Cover, box: Rect, cw: number, ch: number, cols: number, rows: number): (v: number, bi: Int16Array, bw: Float32Array) => boolean {
+  const plain: Rig = { ...rig, bind: undefined }, over = laid.get(rig), nb = rig.bones.length;
+  if (over) laid.set(plain, over);
+  const fine = arcSkin(plain, rect, area, cover), seen = fine.on ? cornersOn(fine.on, fine.cols, fine.rows) : null, sum = new Float32Array((cols + 1) * (rows + 1) * nb);
+  for (let q = 0; q < fine.rx.length; q++) {
+    if (seen && !seen[q]) continue;
+    const x = (fine.rx[q] - box.x) / cw, y = (fine.ry[q] - box.y) / ch, i = Math.min(cols - 1, Math.max(0, Math.floor(x))), j = Math.min(rows - 1, Math.max(0, Math.floor(y)));
+    const u = Math.min(1, Math.max(0, x - i)), w = Math.min(1, Math.max(0, y - j));
+    for (const [a, b, share] of [[i, j, (1 - u) * (1 - w)], [i + 1, j, u * (1 - w)], [i, j + 1, (1 - u) * w], [i + 1, j + 1, u * w]]) {
+      if (share > 0) for (let s = q * PER; s < (q + 1) * PER; s++) sum[(b * (cols + 1) + a) * nb + fine.bi[s]] += share * fine.bw[s];
+    }
+  }
+  return (v, bi, bw) => {
+    let kept = 0, one = false;
+    for (let s = v * PER; s < (v + 1) * PER; s++) {
+      let best = 0;
+      for (let k = 1; k < nb; k++) if (sum[v * nb + k] > sum[v * nb + best]) best = k;
+      // a stiff bone has its corners to itself and none of the others'
+      if (s === v * PER) one = !!rig.bones[best].stiff;
+      const w = one ? +(s === v * PER) : rig.bones[best].stiff ? 0 : sum[v * nb + best];
+      bi[s] = best; bw[s] = w; kept += w; sum[v * nb + best] = 0;
+    }
+    if (!(kept > 1e-9)) { for (let s = v * PER; s < (v + 1) * PER; s++) { bi[s] = 0; bw[s] = 0; } return false; }
+    for (let s = v * PER; s < (v + 1) * PER; s++) bw[s] /= kept;
+    return true;
+  };
+}
+
+/** With cells `finer` times as small as the usual ones the weights are evened out over the same distance, or a joint would get sharper with more polygons. */
+const evenPasses = (finer: number): number => Math.min(48, Math.max(4, Math.round(4 * finer * finer)));
+
 /** The mesh of a rig with round joints, weighed point by point. */
 function arcSkin(rig: Rig, rect: Rect, area: R4 | null, cover: Cover | null): Skin {
-  const { gc, gr, i0, i1, j0, j1 } = gridSpan(rig, rect, area, cover), cols = i1 - i0, rows = j1 - j0, nv = (cols + 1) * (rows + 1), nb = rig.bones.length;
-  const rx = new Float32Array(nv), ry = new Float32Array(nv), bi = new Int16Array(nv * PER), bw = new Float32Array(nv * PER), of = weigher(rig);
+  const own = meshed(rig) ? ownMesh(polysHeld(rig), rect, area, cover) : null, whole = rect;
+  if (own) rect = own.box;
+  const { gc, gr, i0, i1, j0, j1 } = own ? { ...own, i0: 0, i1: own.gc, j0: 0, j1: own.gr } : gridSpan(rig, rect, area, cover), cols = i1 - i0, rows = j1 - j0, nv = (cols + 1) * (rows + 1), nb = rig.bones.length;
+  const rx = new Float32Array(nv), ry = new Float32Array(nv), of = weigher(rig), one = rig.bind?.how === 'point';
+  let per = PER, bi = new Int16Array(nv * PER), bw = new Float32Array(nv * PER);
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
     const v = j * (cols + 1) + i;
     rx[v] = rect.x + ((i0 + i) / gc) * rect.w; ry[v] = rect.y + ((j0 + j) / gr) * rect.h;
@@ -279,14 +381,20 @@ function arcSkin(rig: Rig, rect: Rect, area: R4 | null, cover: Cover | null): Sk
   const ways = on ? inkWays(rig, cover as Cover, on, cols, rows, rx, ry, cw, ch) : null, far = new Float64Array(nb);
   const ink = cover ? onInk(cover) : null, reach = ink && cover ? reachIn(rig, (b) => { const t = boneTip(b); return halfWidth(ink, cover.box.w / cover.mask.w, b.x, b.y, t[0], t[1]); }) : null;
   const drawn = on ? cornersOn(on, cols, rows) : null;
+  // the corners of a wide cell lie beside the limb it covers: there they go with the bones of the ink around them
+  const wide = own && cover && Math.max(cw, ch) > meshSize(rig) ? weighed(rig, whole, area, cover, rect, cw, ch, cols, rows) : null;
   for (let v = 0; v < nv; v++) {
     if (drawn && !drawn[v]) { bw[v * PER] = 1; continue; }
+    if (wide?.(v, bi, bw)) continue;
     let led = false;
     if (ways) for (let k = 0; k < nb; k++) { far[k] = ways[k][v]; if (far[k] < Infinity) led = true; }
     // a piece of the picture that no bone stands on goes by the plain distance
     of.weigh(rx[v], ry[v], null, bi, bw, v * PER, led ? far : null, reach);
   }
-  if (on) evenOut(bi, bw, PER, nb, (b) => !!rig.bones[b].stiff, on, cols, rows);
+  if (one) {
+    // the bone that holds most of a corner has it to itself
+    per = 1; bi = Int16Array.from({ length: nv }, (_, v) => bi[v * PER]); bw = new Float32Array(nv).fill(1);
+  } else if (on && !wide) evenOut(bi, bw, PER, nb, (b) => !!rig.bones[b].stiff, on, cols, rows, own ? evenPasses(meshSize(rig) / Math.max(cw, ch)) : undefined);
   // each cell goes with the bone that holds most of its four corners; a bone's cells come after those of the bones before it
   const nc = cols * rows, held = new Float32Array(nb), rank = new Int32Array(nb), lists: number[][] = Array.from({ length: nb }, () => []);
   rigIndex(rig).order.forEach((b, n) => { rank[b] = n; });
@@ -294,7 +402,7 @@ function arcSkin(rig: Rig, rect: Rect, area: R4 | null, cover: Cover | null): Sk
     if (on && !on[c]) continue;
     held.fill(0);
     const v = c + Math.floor(c / cols);
-    for (const p of [v, v + 1, v + cols + 1, v + cols + 2]) for (let s = p * PER; s < (p + 1) * PER; s++) held[bi[s]] += bw[s];
+    for (const p of [v, v + 1, v + cols + 1, v + cols + 2]) for (let s = p * per; s < (p + 1) * per; s++) held[bi[s]] += bw[s];
     let best = 0;
     for (let b = 1; b < nb; b++) if (held[b] > held[best]) best = b;
     lists[rank[best]].push(c);
@@ -302,7 +410,7 @@ function arcSkin(rig: Rig, rect: Rect, area: R4 | null, cover: Cover | null): Sk
   const sheets: number[] = [];
   let at = 0;
   for (const l of lists) if (l.length) { sheets.push(at * 2); at += l.length; }
-  return { rect, cols, rows, rx, ry, per: PER, bi, bw, order: Uint32Array.from(lists.flat()), sheets, on, reach };
+  return { rect, cols, rows, rx, ry, per, bi, bw, order: Uint32Array.from(lists.flat()), sheets, on, reach };
 }
 
 const wayCache = new WeakMap<Cover, Map<string, Float32Array>>();
@@ -359,11 +467,31 @@ export function posedBones(rig: Rig, pose: Pose | null): PosedBone[] {
 export const rotationToward = turnToward;
 
 /** Whether the bones move a Vector drawing's own points (vector-bones.ts), so that no mesh bends its picture. */
-export const bendsShapes = (c: Content): boolean => c.kind === 'vector' && c.rig?.shapes === true && c.rig.bend === 'arc';
+export const bendsShapes = (c: Content): boolean => c.kind === 'vector' && c.rig?.shapes === true && c.rig.bend === 'arc' && !soleBone(c);
+
+/** Whether the bones of a group move every drawing in it by itself, or those of a Drawing or Flipbook every layer (bone-parts.ts), so that no mesh bends the whole picture. */
+export const bendsParts = (c: Content): boolean => c.rig?.parts === true && c.rig.bend === 'arc' && (c.kind === 'group' || layered(c));
+
+/** The place in the rig of the bone a 'rigid' binding names; -1 without one, and then the binding counts as weights. */
+export const rigidBone = (rig: Rig, bind: Bind | undefined): number => (bind?.how === 'rigid' && bind.bone !== undefined ? rigIndex(rig).index.get(bind.bone) ?? -1 : -1);
+
+/** Whether all of a block's picture goes with one of its own bones. A Vector drawing with shapes bound otherwise goes shape by shape. */
+export const soleBone = (c: Content): boolean => !!c.rig && !bendsParts(c) && !c.rig.bind?.shapes && rigidBone(c.rig, c.rig.bind) >= 0;
+
+/** What the one bone a block goes with does to its picture, in the picture's own space; null when it does not go with one. */
+export function soleMatrix(c: Content, pose: Pose | null): Six | null {
+  return pose && c.rig && soleBone(c) ? rigidMatrix(c.rig, pose, rigidBone(c.rig, c.rig.bind)) : null;
+}
+
+/** The turn and move of bone `i` in a pose, as a matrix. */
+export function rigidMatrix(rig: Rig, pose: Pose | null, i: number): Six {
+  const r = posed(rig, pose).rigid, o = i * 4;
+  return [r[o], r[o + 1], -r[o + 1], r[o], r[o + 2], r[o + 3]];
+}
 
 /** True when the content has a rig whose mesh bends its picture at this moment: any bone is turned. */
 export function bonesActive(c: Content, a: Animated): boolean {
-  return !!c.rig && c.rig.bones.length > 0 && !!a.bones && !bendsShapes(c);
+  return !!c.rig && c.rig.bones.length > 0 && !!a.bones && !bendsShapes(c) && !bendsParts(c) && !soleBone(c);
 }
 
 // ---- Skinning --------------------------------------------------------------------
@@ -448,16 +576,30 @@ export function bender(rig: Rig, pose: Pose | null): Bender {
   };
 }
 
-/** The skin of a rig in a pose. */
-export function posedSkin(rig: Rig, skin: Skin, pose: Pose | null, out?: Float32Array): Float32Array {
+/** Where one bone alone takes a point: turned and moved with it, and drawn out along it when it is longer. */
+export function carrier(rig: Rig, pose: Pose | null): (i: number, x: number, y: number, out: Float32Array | Float64Array | number[], at: number) => void {
+  const p = posed(rig, pose), r = p.rigid;
+  return (i, x, y, out, at) => {
+    if (p.long[i] !== 1) [x, y] = stretched(rig.bones[i], p.long[i], x, y);
+    const o = i * 4;
+    out[at] = r[o] * x - r[o + 1] * y + r[o + 2]; out[at + 1] = r[o + 1] * x + r[o] * y + r[o + 3];
+  };
+}
+
+/** The skin of a rig in a pose. `into` takes the skin's own points to where the rig's bones are (a drawing inside a group with bones). */
+export function posedSkin(rig: Rig, skin: Skin, pose: Pose | null, out?: Float32Array, into: Six | null = null): Float32Array {
   if (rig.bend !== 'arc') return skinPoints(skin, boneMatrices(rig, pose), out);
-  const nv = skin.rx.length, pts = out && out.length >= nv * 2 ? out : new Float32Array(nv * 2), by = bender(rig, pose);
-  for (let v = 0; v < nv; v++) by.place(skin.rx[v], skin.ry[v], skin.bi, skin.bw, v * PER, pts, v * 2);
+  const nv = skin.rx.length, pts = out && out.length >= nv * 2 ? out : new Float32Array(nv * 2), [a, b, c, d, e, f] = into ?? [1, 0, 0, 1, 0, 0];
+  const alone = skin.per === 1 ? carrier(rig, pose) : null, by = alone ? null : bender(rig, pose);
+  for (let v = 0; v < nv; v++) {
+    const rx = skin.rx[v], ry = skin.ry[v], x = into ? a * rx + c * ry + e : rx, y = into ? b * rx + d * ry + f : ry;
+    if (alone) alone(skin.bi[v], x, y, pts, v * 2); else by!.place(x, y, skin.bi, skin.bw, v * PER, pts, v * 2);
+  }
   return pts;
 }
 
-/** The point at rest that a point of the posed skin came from (the nearest corner's beside the skin), to paint on a posed picture. */
-export function restAt(skin: Skin, pts: Float32Array, x: number, y: number): [number, number] {
+/** The point at rest that a point of the posed skin came from, to paint on a posed picture; beside the skin the nearest corner's, or with `beside` false none (NaN). */
+export function restAt(skin: Skin, pts: Float32Array, x: number, y: number, beside = true): [number, number] {
   const { cols, rows, rx, ry } = skin;
   let best = 0, bd = Infinity;
   const inside = (a: number, b: number, c: number): [number, number] | null => {
@@ -473,7 +615,7 @@ export function restAt(skin: Skin, pts: Float32Array, x: number, y: number): [nu
     const hit = inside(a, a + 1, a + cols + 1) ?? inside(a + 1, a + cols + 2, a + cols + 1);
     if (hit) return hit;
   }
-  return [rx[best], ry[best]];
+  return beside ? [rx[best], ry[best]] : [NaN, NaN];
 }
 
 /**
@@ -493,6 +635,11 @@ export function boneQuads(rig: Rig, pose: Pose | null, rect: Rect, w: number, h:
       pts[v * 2 + 1] = s[1];
     }
   }
+  return skinQuads(skin, pts);
+}
+
+/** The triangles of a skin whose points are at `pts`. */
+export function skinQuads(skin: Skin, pts: Float32Array): Float32Array {
   const { cols } = skin, cells = skin.order ? skin.order.length : cols * skin.rows;
   const out = grab('bone-quads', cells * 24);
   let p = 0;
@@ -517,8 +664,8 @@ export const boneSheets = (rig: Rig, rect: Rect, area: R4 | null = null, cover: 
 
 // ---- Rig edits (pure; each returns a new Content) -------------------------------------
 
-/** How a block's first bones are set up: round joints, and in a Vector drawing the shapes bend one by one. */
-export const newRig = (c: Content): Omit<Rig, 'bones'> => (c.kind === 'vector' ? { bend: 'arc', shapes: true } : { bend: 'arc' });
+/** How a block's first bones are set up: round joints, in a Vector drawing the shapes bend one by one, in a group the drawings, and in a Drawing or Flipbook the layers. */
+export const newRig = (c: Content): Omit<Rig, 'bones'> => (c.kind === 'vector' ? { bend: 'arc', shapes: true } : c.kind === 'group' || c.kind === 'drawing' || c.kind === 'flipbook' ? { bend: 'arc', parts: true } : { bend: 'arc' });
 
 export function addBone(c: Content, bone: Bone): Content {
   const rig: Rig = { ...(c.rig ?? newRig(c)), bones: [...(c.rig?.bones ?? []), bone] };

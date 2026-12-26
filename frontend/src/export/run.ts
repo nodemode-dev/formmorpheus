@@ -541,6 +541,7 @@ export class Run {
       else parts.push(chunk);
     });
     const digits = Math.max(5, String(total).length);
+    let size = 0;
     for (let i = 0; i < total; i++) {
       this.check();
       const mf = this.at(i);
@@ -550,6 +551,9 @@ export class Run {
       // a pattern without {n} can repeat (a ping pong, a slower rate): keep every file
       for (let k = 2; used.has(stem); k++) stem = `${frameName(o.namePattern ?? '', base, i + 1, digits, mf, fps)}_${k}`;
       used.add(stem);
+      // the zip has 4-byte sizes and offsets: past that it cannot be read (each file also costs its headers and name twice)
+      size += blob.size + 2 * new TextEncoder().encode(`${base}/${stem}.${ext}`).length + 128;
+      if (size > 0xffffffff) throw new Error('These pictures are more than one zip file can hold (4 GB). Export a shorter range, a smaller size, or JPG.');
       const entry = new ZipPassThrough(`${base}/${stem}.${ext}`);
       zip.add(entry);
       entry.push(new Uint8Array(await blob.arrayBuffer()), true);

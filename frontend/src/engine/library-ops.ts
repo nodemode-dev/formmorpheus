@@ -27,15 +27,15 @@ function top(movie: Movie, id: string): Content {
  * The block's keys as a new action (Time Remap stays with its block); its first key becomes the action's frame 0.
  * With `only`, just those keys (each a lane and a frame of the block), so a few picked properties make the action.
  */
-export function saveAction(movie: Movie, id: string, name: string, only?: { kind: KeyKind; frame: number }[]): { movie: Movie; item: LibItem } {
+export function saveAction(movie: Movie, id: string, name: string, only?: { kind: KeyKind; frame: number; channel?: string }[]): { movie: Movie; item: LibItem } {
   const c = top(movie, id);
-  const keep = (kind: KeyKind, frame: number): boolean => !only || only.some((o) => o.kind === kind && o.frame === frame);
+  const keep = (kind: KeyKind, ch: string, frame: number): boolean => !only || only.some((o) => o.kind === kind && o.frame === frame && (o.channel === undefined || o.channel === ch));
   const lanes = c.keys
     .filter((l) => l.kind !== 'time')
     .map((l) => {
       if (!only) return l;
       const channels: KeyLane['channels'] = {};
-      for (const ch in l.channels) channels[ch] = l.channels[ch].filter((k) => keep(l.kind, k.frame));
+      for (const ch in l.channels) channels[ch] = l.channels[ch].filter((k) => keep(l.kind, ch, k.frame));
       return { ...l, channels };
     })
     .filter((l) => laneFrames(l).length);

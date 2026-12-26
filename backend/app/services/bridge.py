@@ -21,6 +21,7 @@ _files: dict[str, object] = {}   # what the window may read for that request: ag
 _questions: dict[str, dict] = {}
 _ids = itertools.count(1)
 _seen = [0.0]
+open_movie = [""]   # the library name of the movie the window has open, as the window says
 
 
 def _event() -> asyncio.Event:

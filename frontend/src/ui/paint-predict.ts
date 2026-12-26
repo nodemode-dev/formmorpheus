@@ -1,9 +1,15 @@
 // The predicted tail of a stroke: where the pen is about to be, drawn on screen only. It is
 // replaced by the real points as they arrive and is never written to the layer or the undo.
 
-import type { PenSample, Point, Rect, RGB } from '../paint/types';
+import type { Brush, PenSample, Point, Rect, RGB } from '../paint/types';
 
 interface Seg { x: number; y: number; w: number }
+
+/** Whether a flat line looks like the brush's own stroke, so that it may stand in for the end of one. Under a brush with a picture, grain or scatter it would show as a bar that comes and goes. */
+export function flatStroke(b: Brush): boolean {
+  return b.tip === 'round' && !b.tipId && !b.tipImage && !b.bristle && !b.wet && b.softness <= 0.35 && b.grain <= 0.1 && b.spacing <= 0.35 && b.flow >= 0.6
+    && b.roundness >= 0.7 && !b.scatterPos && !b.pathJitter && !b.wiggle && !b.jitterSize && !b.jitterOpacity && (b.shapeCount ?? 1) <= 1 && !b.edgeBreak && !b.burnout && !b.fallOff && !b.taper;
+}
 
 export class PredictTail {
   private from: Point | null = null;

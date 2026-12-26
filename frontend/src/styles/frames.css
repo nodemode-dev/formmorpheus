@@ -426,7 +426,13 @@
 /* a layer's key channels */
 .fm-fr-fold:disabled { cursor: default; }
 .fm-fr-fold:disabled:hover { background: transparent; }
-.fm-fr-row.is-lane { padding-inline-start: calc(var(--space-1) + 22px + var(--depth, 0) * var(--fm-fr-indent)); background: var(--bg-secondary); color: var(--text-muted); font-size: var(--fs-11); }
+.fm-fr-row.is-lane { padding-inline-start: calc(var(--space-1) + 14px + var(--depth, 0) * var(--fm-fr-indent)); background: var(--bg-secondary); color: var(--text-muted); font-size: var(--fs-11); }
+/* a channel with several values has the arrow in the space before its mark; each value's row has its number at the end */
+.fm-fr-row > .fm-fr-fold { margin-inline-start: 0; }
+.fm-fr-row.is-lane > .fm-fr-fold { margin-inline-start: -24px; }
+.fm-fr-row.is-lane > .fm-fr-diamond { margin-inline: 3px 4px; }
+.fm-fr-row.is-lane.is-value { padding-inline-start: calc(var(--space-1) + 16px +var(--depth, 0) * var(--fm-fr-indent)); }
+.fm-fr-val { flex: none; margin-inline-start: auto; padding-inline: var(--space-1); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 /* the layer tree: a group or character row; a layer inside a group has no eye or lock of its own */
 .fm-fr-row.is-group { color: var(--text-primary); }
 .fm-fr-gicon { display: grid; place-items: center; width: 18px; flex: none; color: var(--text-muted); }

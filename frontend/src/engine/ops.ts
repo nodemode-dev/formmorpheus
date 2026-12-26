@@ -2,7 +2,9 @@ import type { BlendMode, Content, Highlight, MaskMode, Movie, PlaybackMode, Trac
 import { clampSide, content as makeContent, end, fits, relinkCharacter, sourceFrames, sortContent, track as makeTrack, trackName, uid, contentEnd } from './model';
 import { clampFps } from './time';
 import { tidyGuides } from './guides';
-import { scaleKeyTimes, shiftKeys } from './key-ops';
+import { shiftKeys } from './key-ops';
+import { retimedFields } from './retime-movie';
+import { carryGroup, ungroupLoses } from './ungroup-carry';
 import * as retime from './retime';
 
 export class OpError extends Error {}
@@ -179,6 +181,7 @@ export function splitContent(movie: Movie, id: string, frame: number): { movie: 
   const offs = retime.isRetimed(c) || c.speed === 0 ? retime.splitOffsets(c, leftLen) : { left: c.offset, right: c.offset + leftLen };
   const right = shiftKeys({ ...cloneContent(c, frame), duration: c.duration - leftLen, offset: offs.right, name: c.name }, -leftLen);
   const left = { ...c, duration: leftLen, offset: offs.left };
+  delete right.transition;
   // a fade belongs to the outer edge of a sound block: the cut is a hard edge
   if (c.kind === 'audio') {
     delete left.fadeOut;
@@ -304,8 +307,12 @@ export function groupContent(movie: Movie, ids: string[]): { movie: Movie; group
   if (!inner.length) throw new OpError('That content no longer exists.');
   const start = Math.min(...inner.flatMap((t) => t.content.map((c) => c.start)));
   const stop = Math.max(...inner.flatMap((t) => t.content.map(end)));
-  const rebased = inner.map((t) => ({ ...t, content: t.content.map((c) => ({ ...c, start: c.start - start })) }));
-  const group = makeContent('group', start, stop - start, { tracks: rebased, name: 'Group' });
+  // a block in a group cannot follow one outside it: where all of them follow the same one, or the same bone, the group does
+  const led = inner.flatMap((t) => t.content).filter((c) => !c.parent || !idSet.has(c.parent)), over = led[0]?.parent, bone = led[0]?.parentBone;
+  const link = over && led.every((c) => c.parent === over && c.parentBone === bone) ? { parent: over, ...(bone ? { parentBone: bone } : {}) } : null;
+  const freed = (c: Content): Content => { const { parent: _p, parentBone: _b, ...rest } = c; return rest; };
+  const rebased = inner.map((t) => ({ ...t, content: t.content.map((c) => ({ ...(link && c.parent === over ? freed(c) : c), start: c.start - start })) }));
+  const group = makeContent('group', start, stop - start, { tracks: rebased, name: 'Group', ...link });
   const stripped = deleteContent(movie, ids);
   const host = stripped.tracks[topIndex];
   const emptied = new Set(movie.tracks.filter((t, ti) => ti !== topIndex && t.content.length > 0 && t.content.every((c) => idSet.has(c.id))).map((t) => t.id));
@@ -314,25 +321,42 @@ export function groupContent(movie: Movie, ids: string[]): { movie: Movie; group
   return { movie: placed.movie, group: group.id };
 }
 
-export function ungroupContent(movie: Movie, id: string): { movie: Movie; ids: string[] } {
+export function ungroupContent(movie: Movie, id: string): { movie: Movie; ids: string[]; lost: boolean } {
   const t = findTrackOf(movie, id);
   const ti = movie.tracks.indexOf(t);
   const g = t.content.find((c) => c.id === id) as Content;
   if (g.kind !== 'group') throw new OpError('That content is not a group.');
   let m = deleteContent(movie, [id]);
   const ids: string[] = [];
+  // only a group that plays straight shows a plain window of its blocks that they can be cut to
+  const straight = !retime.isRetimed(g) && g.speed !== 0 && !g.symbol;
+  const lo = g.start, hi = g.start + g.duration;
+  const members = new Set(g.tracks.flatMap((x) => x.content.map((c) => c.id))), leads = new Set(g.tracks.flatMap((x) => x.content.map((c) => c.parent)));
+  const unplaced: Content[] = [];
   g.tracks.forEach((inner, i) => {
     const placedTrack = addTrack(m, ti + i, inner.name);
     m = placedTrack.movie;
     for (const c of inner.content) {
-      const item = { ...c, start: c.start + g.start };
+      const at = c.start + g.start - g.offset, stop = at + c.duration;
+      // a block that would lie wholly before the movie has no place on the Timeline; one that others follow stays for them, out of sight
+      if (stop <= 0) {
+        if (leads.has(c.id)) unplaced.push(shiftKeys({ ...carryGroup(movie, g, { ...c, start: at }, members), start: 0, duration: 1, hidden: true }, at));
+        continue;
+      }
+      const unseen = straight && (stop <= lo || at >= hi);
+      const item = carryGroup(movie, g, { ...c, start: at, ...(unseen ? { hidden: true as const } : {}) }, members);
       m = replaceTrack(m, placedTrack.track.id, (tr) => ({ ...tr, content: sortContent([...tr.content, item]) }));
+      const from = straight && !unseen ? lo : 0;
+      if (at < from) m = trimContent(m, item.id, 'start', from - at);
+      if (straight && !unseen && stop > hi) m = trimContent(m, item.id, 'end', hi - stop);
       ids.push(item.id);
     }
   });
+  for (const c of unplaced) m = placeContent(m, null, c, ti + g.tracks.length).movie;
   const hostEmpty = (m.tracks.find((tr) => tr.id === t.id)?.content.length ?? 1) === 0;
   if (hostEmpty) m = withTracks(m, m.tracks.filter((tr) => tr.id !== t.id));
-  return { movie: m, ids };
+  const followed = movie.tracks.some((tr) => tr.content.some((c) => c.parent === id));
+  return { movie: m, ids, lost: followed || ungroupLoses(g) };
 }
 
 export interface ContentPatch {
@@ -400,19 +424,7 @@ export function patchMovie(movie: Movie, patch: MoviePatch): Movie {
     // keepFrames: frames stay put and the movie plays faster or slower (the reference's behaviour)
     const ratio = patch.keepFrames ? 1 : fps / movie.fps;
     next.fps = fps;
-    if (ratio !== 1) {
-      const scale = (c: Content): Content => scaleKeyTimes({
-        ...c,
-        start: Math.round(c.start * ratio),
-        // round the end, not the length, so neighbours that touched still touch and never overlap
-        duration: Math.max(1, Math.round((c.start + c.duration) * ratio) - Math.round(c.start * ratio)),
-        offset: Math.round(c.offset * ratio),
-        tracks: c.tracks.map((t) => ({ ...t, content: t.content.map(scale) })),
-        flip: c.flip.map((t) => ({ ...t, frames: t.frames.map((f) => ({ ...f, hold: Math.max(1, Math.round(f.hold * ratio)) })) })),
-      }, ratio);
-      next.tracks = movie.tracks.map((t) => ({ ...t, content: t.content.map(scale) }));
-      next.duration = Math.max(1, Math.round(movie.duration * ratio));
-    }
+    if (ratio !== 1) Object.assign(next, retimedFields(movie, ratio));
   }
   if (patch.duration !== undefined) next.duration = Math.max(1, Math.round(patch.duration));
   if (patch.background !== undefined) next.background = patch.background;
