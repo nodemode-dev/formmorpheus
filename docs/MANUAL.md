@@ -667,25 +667,28 @@ Bones pose a drawing, a picture, a video or a text block with a skeleton. Pick t
 - **Springs**: the bone swings behind the motion, as hair, tails and ears do. **Looseness**, **Swing** and **Pull Down** set how. It needs no keys and is the same every time the movie plays. Split, trimming, Freeze Frame, Ungroup and a new frame rate with Keep timing leave the swing as it was.
 - **Delete bone** hangs what was on it from its parent. Shift and Delete takes that out too.
 
-![The Binding tab with Mesh chosen: a mesh of about 47 polygons over each drawing of the figure, and the strength area with its two dots around the forearm.](img/bones-binding.webp)
+![The Binding tab with Mesh chosen, on a drawing whose arm is on a layer of its own: the raised arm and the rest of the figure each have a mesh, and the forearm is red where it moves with the picked bone.](img/bones-binding.webp)
 
-**Binding** says what goes with which bone, and how. Choose the way for the whole skeleton, or for one drawing of a group or one shape of a Vector drawing: pick it under **Drawing** or **Shape**, or Ctrl-click it on the Stage (Cmd-click on a Mac).
+**Binding** says what goes with which bone, and how. Choose the way for the whole skeleton, or for one drawing of a group, one layer of a drawing or one shape of a Vector drawing: pick it under **Drawing**, **Layer** or **Shape**, or Ctrl-click it on the Stage (Cmd-click on a Mac). With one of them picked, only that one is shown in color.
 
 | Way | What it does | Good for | Speed |
 |---|---|---|---|
 | **Weights** (the usual one) | Blends the bones at the joints | Arms, legs, a torso, long hair | Slowest |
 | **By Point** | Gives each point to one bone, with nothing blended | Sharp corners, head and body turns | Fast |
-| **Mesh** | Lays a mesh of its own over each drawing, with as many **Polygons** as you set (2 to 8000) | Many polygons on a face, few on a boot | By the number of polygons |
+| **Mesh** | Lays a mesh of its own over each drawing and layer, with as many **Polygons** as you set (2 to 8000). A Vector drawing shares them out among its shapes | Many polygons on a face, few on a boot | By the number of polygons |
 | **Rigid** | Hangs the whole drawing, or a whole inner group, on one bone; it never bends | Glasses, a hat, a sword, cutout limbs | Fastest |
 
 - With **Weights** or **Mesh**, paint on the picture to give the picked bone more, and hold Alt or pick **Subtract** to take away. Red moves with the bone, blue does not.
+- The brush paints on one thing at a time: on the drawing, layer or shape you picked, also where another lies over it, or with nothing picked on the top one under the brush. Lines and colors on layers of their own are painted together, unless you pick one of them.
+- A limb needs a few polygons to bend: where several bones move a drawing, **Mesh** uses at least 8 for each of them.
 - With **By Point**, paint over points to give them to the picked bone, and hold Alt to take them away.
-- With **Rigid**, choose the bone under **Moves With** or click it on the Stage. Picked for all drawings at once, every drawing goes with the bone that runs through it.
-- **Clear Painting** undoes the painting of the picked bone.
+- With **Rigid**, choose the bone under **Moves With** or click it on the Stage. Picked for all at once, every drawing, layer or shape goes with the bone that runs through it, a whole arm with the bone at its shoulder.
+- **Clear Painting** undoes the painting of the picked bone, on what is picked or, with nothing picked, everywhere.
 - **Strength Area** is the light area around the picked bone: how far around itself the bone moves the picture. Drag one of the two dots on the edge of that area, or set the slider. At 0 the bone moves nothing and only leads other bones. **Moves as One Piece** keeps what lies nearest to the bone from bending, for a head or a shoe.
 - In a **group**, every drawing bends by itself, so a raised arm leaves the body behind it alone, and only the drawings a bone runs through are moved by it. Groups that got their skeleton before 1.6.0 still bend as one picture, exactly as they did; tick **Drawings Bend One by One** in Binding to change that, which also plays much faster.
-- In a **Vector drawing** every shape bends by itself. A bone moves the shapes it runs through, so an arm in front of a body leaves the body as it is, and small shapes such as eyes go with the bone nearest to them. Turn **Shapes Bend One by One** off in Rig to bend the drawing as one picture.
-- In a drawing made of pixels, bones follow what is painted: an arm that hangs beside a body does not take the body along across the gap. An arm painted on top of the body is one piece with it, so put it on a block of its own for wide moves.
+- In a **Vector drawing** every shape bends by itself. A bone moves the shapes it runs through, so an arm in front of a body leaves the body as it is, and small shapes such as eyes go with the bone nearest to them. Turn **Shapes Bend One by One** off in Binding to bend the drawing as one picture, also the text and pictures in it, which otherwise turn as one piece.
+- In a drawing made of pixels with several **layers**, every layer bends by itself, and so does every row of a Flipbook. Put an arm on a layer of its own and it leaves the body behind it alone. Layers that lie on the same bones, such as the lines of a figure and its colors, stay together. Drawings that got their skeleton before 1.6.0 still bend as one picture; tick **Layers Bend One by One** in Binding to change that. For a drawing in a group, pick the drawing first.
+- Within one layer, bones follow what is painted: an arm that hangs beside a body does not take the body along across the gap. An arm painted on the body's own layer is one piece with it, so give it a layer of its own for wide moves.
 
 **With other blocks:** right-click a block and open Transform, **Parent**. Under a block that has a skeleton its bones are listed. A hat hung on the head or a cup on the hand goes along with it.
 
