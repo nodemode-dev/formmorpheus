@@ -12,15 +12,16 @@ import type { Doc, LayerNode, Rect, VNode } from '@formai/vector/engine/types';
 import { bonePose } from './bone-pose';
 import { bendsShapes } from './bones';
 import { srcFrame } from './retime';
-import type { Content, Movie, Pose } from './types';
+import type { PartFit } from './bone-parts';
+import type { Content, Movie, Pose, Rig } from './types';
 import { recolorLayers, swatchesAt } from './vector-colors';
 import { libraryDoc, vecIndexAt, vecStarts, type VectorDoc } from './vector-doc';
 import { poseLayers } from './vector-keys';
-import { bendLayers, weighedPoints } from './vector-bones';
+import { bendLayers, fitsOfLayers, reachAcross, shapesIn, shapeWith, weighedPoints } from './vector-bones';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-import { vectorHooks, type Box4 } from './vector-hooks';
+import { vectorHooks, type Box4, type GroupBones } from './vector-hooks';
 
 export type { Box4 };
 
@@ -103,22 +104,60 @@ export function holdBoil(c: Content | null, local: number, draft: BoilDraft | nu
 
 const boxIn = (vec: VectorDoc, layers: LayerNode[]) => (n: VNode): Rect => visualBounds(docFor(vec, layers), n);
 
-/** The drawing a block shows with its bones at work: the same as drawingAt() for one without bones, or whose picture bends as a whole. */
-export function bentAt(c: Content, local: number, pose: Pose | null = bendsShapes(c) ? bonePose(c, local) : null): DrawingAt | null {
-  const at = drawingAt(c, local);
-  if (!at || !c.rig || !pose || !bendsShapes(c)) return at;
-  return { ...at, layers: bendLayers(c.rig, at.vec.frames[at.index].layers, at.layers, pose, boxIn(at.vec, at.layers)) };
+/** The drawing a block shows with its bones at work, and those of its group (`by`): the same as drawingAt() for one without bones, or whose picture bends as a whole. */
+export function bentAt(c: Content, local: number, pose: Pose | null = bendsShapes(c) ? bonePose(c, local) : null, by: GroupBones | null = null): DrawingAt | null {
+  let at = drawingAt(c, local);
+  if (!at) return at;
+  const stored = at.vec.frames[at.index].layers;
+  if (c.rig && pose && bendsShapes(c)) at = { ...at, layers: bendLayers(c.rig, stored, at.layers, pose, boxIn(at.vec, at.layers)) };
+  return by ? { ...at, layers: bendLayers(by.rig, stored, at.layers, null, boxIn(at.vec, at.layers), by.moved) } : at;
 }
 
 /** Every point of a drawing with its place at rest and how far bone index `bone` moves it (weighedPoints). */
-export function pointsOf(c: Content, local: number, bone: number): Float32Array | null {
+export function pointsOf(c: Content, local: number, bone: number, of: { held?: GroupBones | null; shape?: string | null; ids?: string[]; ends?: number[] } = {}): Float32Array | null {
+  const at = drawingAt(c, local), rig = of.held?.rig ?? c.rig;
+  return at && rig ? weighedPoints(rig, at.vec.frames[at.index].layers, at.layers, of.held ? null : bonePose(c, local), bone, boxIn(at.vec, at.layers), of.held?.moved ?? null, of.shape ?? null, of.ids ?? null, of.ends ?? null) : null;
+}
+
+const keys = new WeakMap<LayerNode[], string>();
+let lastKey = 0;
+
+function keyOf(c: Content, local: number): string {
   const at = drawingAt(c, local);
-  return at && c.rig ? weighedPoints(c.rig, at.vec.frames[at.index].layers, at.layers, bonePose(c, local), bone, boxIn(at.vec, at.layers)) : null;
+  if (!at || !layersBox(at.vec, at.layers)) return '';
+  let k = keys.get(at.layers);
+  if (!k) { k = String(++lastKey); keys.set(at.layers, k); }
+  return k;
+}
+
+const lies = new WeakMap<Rig, WeakMap<LayerNode[], PartFit[]>>();
+
+function fitAt(c: Content, local: number, rig: Rig): PartFit[] | null {
+  const at = drawingAt(c, local);
+  if (!at) return null;
+  const stored = at.vec.frames[at.index].layers;
+  let of = lies.get(rig);
+  if (!of) { of = new WeakMap(); lies.set(rig, of); }
+  let fit = of.get(stored);
+  if (!fit) { fit = fitsOfLayers(rig, stored, boxIn(at.vec, stored)); of.set(stored, fit); }
+  return fit;
+}
+
+function reachAt(c: Content, local: number, bone: number, by: GroupBones | null = null): number {
+  const at = drawingAt(c, local), rig = by?.rig ?? c.rig;
+  return at && rig ? reachAcross(rig, at.vec.frames[at.index].layers, bone, boxIn(at.vec, at.layers)) : 0;
+}
+
+const shapesAt = (c: Content, local: number): { id: string; name: string; deep: number }[] => { const at = drawingAt(c, local); return at ? shapesIn(at.layers) : []; };
+
+function shapeAt(c: Content, local: number, x: number, y: number, slop: number, by: GroupBones | null = null): string | null {
+  const at = bentAt(c, local, undefined, by), hit = at ? hitTest(docFor(at.vec, at.layers), { x, y }, { tol: Math.max(0.5, slop), outline: false }) : null;
+  return at && hit ? shapeWith(at.layers, hit.id) : null;
 }
 
 /** Draws what block `c` shows at its own local frame `local`. */
-export function drawVector(ctx: Ctx, c: Content, local: number, movie?: Movie, pose?: Pose | null): void {
-  const at = bentAt(c, local, pose);
+export function drawVector(ctx: Ctx, c: Content, local: number, movie?: Movie, pose?: Pose | null, by: GroupBones | null = null): void {
+  const at = bentAt(c, local, pose, by);
   if (!at) return;
   setBoilFrame(local);
   setDrawStyles(boilStylesAt(c, local, at.vec.frames[at.index].layers));
@@ -165,6 +204,11 @@ export function vectorBox(c: Content, local: number): Box4 | null {
 }
 
 vectorHooks.points = pointsOf;
+vectorHooks.key = keyOf;
+vectorHooks.fit = fitAt;
+vectorHooks.reach = reachAt;
+vectorHooks.shapes = shapesAt;
+vectorHooks.shapeAt = shapeAt;
 vectorHooks.draw = drawVector;
 vectorHooks.box = vectorBox;
 vectorHooks.paints = vectorPaints;

@@ -242,6 +242,8 @@ export interface Bone {
   free?: boolean;
   /** How much longer the bone may get when it is pulled, as a share of its length. */
   stretch?: number;
+  /** How much shorter (and with it thicker) the bone may get when it is pushed together, as a share of its length (0 to 0.9). */
+  squash?: number;
   /** Turns by `turn` times what another bone turns. */
   follow?: { bone: string; turn: number };
   /** The bones up to this one reach for the head of another bone, so a foot stays where that bone is. */
@@ -268,6 +270,27 @@ export interface Rig {
   smart?: { id: string; bone: string; at: number; values: Pose }[];
   /** Painted weights, on a lattice of `step` pixels from the content's corner: what is added to (or taken from) a bone at "column,row", -1 to 1. */
   paint?: { step: number; w: Record<string, Record<string, number>> };
+  /** Groups: every drawing inside bends by itself (bone-parts.ts); absent, the group bends as one picture. */
+  parts?: boolean;
+  /** How the bones move the picture; in a group whose drawings bend by themselves, those with no binding of their own. */
+  bind?: Bind;
+}
+
+/** How bones move a picture. Absent: weights blended over a mesh of the rig's cells, or over a Vector drawing's own points. */
+export interface Bind {
+  /** 'point': every point goes with one bone, nothing is blended. 'mesh': blended over a mesh of its own. 'rigid': all of it goes with one bone, unbent.
+   *  'weight' is said only where something in a block is to differ from the block. */
+  how?: 'weight' | 'point' | 'mesh' | 'rigid';
+  /** The bone of 'rigid'. */
+  bone?: string;
+  /** The polygons of 'mesh', laid over what is drawn. */
+  polys?: number;
+  /** Points of a Vector drawing given to a bone by hand: the bone by the point's id. */
+  points?: Record<string, string>;
+  /** Shapes of a Vector drawing bound in a way of their own, by the shape's id. */
+  shapes?: Record<string, Bind>;
+  /** Painted weights of a drawing in a group, as Rig.paint, in the drawing's own pixels. */
+  paint?: Rig['paint'];
 }
 
 /** How the springs of a block go on after an edit moved its start, its frame rate or its place in a turned group. */
@@ -313,6 +336,8 @@ export interface Content {
   parent?: string;
   /** With `parent`: the bone of the parent's rig it hangs from, so it goes where that bone goes. */
   parentBone?: string;
+  /** Inside a group whose bones move its drawings one by one (Rig.parts): how they move this one. Absent: as the group says. */
+  bind?: Bind;
   /** Lanes of a kind this build does not know (a newer file): kept out of `keys`, written back on save, restored on load once the kind exists. */
   unknownLanes?: KeyLane[];
   /** Drawing and Flipbook only: the canvas its pictures cover, in movie pixels from the movie's top-left (may reach past the Stage). Absent: the movie rectangle. A Flipbook's frames all share it. */

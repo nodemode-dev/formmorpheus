@@ -5,8 +5,8 @@ import { animate, type Animated } from './keys';
 import { contentRect, drawTriangles, drawWarped, setStagePost } from './warp-draw';
 import { canvasOf, MAX_CANVAS_SIDE } from './canvas';
 import { memberMatrix, mul, ownMatrix, postMatrix, topMatrix, viewMat, type Mat } from './transform';
-import { boneArea, boneQuads, boneRect, bonesActive, boneSheets } from './bones';
-import { coverOf } from './bone-ground';
+import { boneArea, boneQuads, boneRect, bonesActive, boneSheets, soleMatrix } from './bones';
+import { groundOf, heldAs, holdOf, type Held, type Hold } from './bone-parts';
 import { inkIndex, type InkOf } from './ink';
 import { gaussianBlur, hsb, lensBlur, noise, sharpen } from '../paint/filters';
 import { boil } from '../paint/boil';
@@ -17,7 +17,8 @@ import { hasTree } from '../paint/layer-tree';
 import { drawLayerTree } from './layer-draw';
 import { blendCanvasOnto, isPixelBlend } from './blend';
 import type { VideoSource } from '../media/types';
-import type { BlendMode, CanvasRect, Content, Movie, Track } from './types';
+import type { BlendMode, CanvasRect, Content, Movie, Rig, Track } from './types';
+import type { Moved } from './vector-bones';
 import { GpuCompositor, type GpuHost } from './gpu/compositor';
 import { probeGpu, type ProbeResult } from './gpu/probe';
 import { liveSet } from './gpu/live';
@@ -80,6 +81,12 @@ function flatScale(movie: Movie, view: View): number {
   const k = Math.min(1, FLAT_SIDE / Math.max(w, h), Math.sqrt(memory.get('flatArea') / (w * h)));
   return view.scale * k;
 }
+
+/** Surfaces kept for the drawings of a group that bend on a mesh. */
+const PARTS_KEPT = 24;
+
+/** A content's values with its own place taken off, to draw its picture flat. */
+const laidFlat = (a: Animated): Animated => ({ ...a, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, px: 0, py: 0 });
 
 export function fitView(movie: Movie, width: number, height: number, margin = 0.06): View {
   const room = 1 - margin * 2;
@@ -796,8 +803,8 @@ export class Renderer {
       const was = this.flat;
       try {
         this.flat = c;
-        try { this.drawContent(fc, c, local, fview, movie, { ...t, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, flipH: false, flipV: false, px: 0, py: 0, warp: null, distort: null, bones: null }); } finally { this.flat = was; }
-        const brect = boneRect(c, movie), area = boneArea(c, movie, local, this.ink), cover = coverOf(c, movie, local, this.ink), sheets = boneSheets(c.rig, brect, area, cover);
+        try { this.drawContent(fc, c, local, fview, movie, { ...t, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, px: 0, py: 0, warp: null, distort: null, bones: null }); } finally { this.flat = was; }
+        const brect = boneRect(c, movie), area = boneArea(c, movie, local, this.ink), cover = groundOf(c, movie, local, this.ink), sheets = boneSheets(c.rig, brect, area, cover);
         if (t.warp || t.distort) {
           sk = take();
           drawTriangles(sk, fc.canvas, boneQuads(c.rig, t.bones, brect, movie.width, movie.height, null, area, cover), { scale: fs, ox: 0, oy: 0 }, sheets);
@@ -828,7 +835,7 @@ export class Renderer {
       const was = this.flat;
       try {
         this.flat = c;
-        try { this.drawContent(fc, c, local, { ...view, scale: fs, ox: 0, oy: 0 }, movie, { ...t, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, flipH: false, flipV: false, warp: null, distort: null }); } finally { this.flat = was; }
+        try { this.drawContent(fc, c, local, { ...view, scale: fs, ox: 0, oy: 0 }, movie, { ...t, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, warp: null, distort: null }); } finally { this.flat = was; }
         setStagePost(this.postFor(movie, c, local));
         drawWarped(ctx, flat, t, { scale: view.scale, ox: view.ox, oy: view.oy, srcScale: fs }, movie.width, movie.height, contentRect(c, movie));
       } finally {
@@ -845,14 +852,22 @@ export class Renderer {
       ? mul(viewMat(view), ownMatrix(t, movie))
       : nested ? memberMatrix(movie, c, this.nest[this.nest.length - 1], t) : topMatrix(movie, c, this.frameNow, t, view);
     ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
+    // a picture that goes with one of its bones: turned and moved, never bent
+    const sole = soleMatrix(c, t.bones);
+    if (sole) ctx.transform(...sole);
     switch (c.kind) {
       case 'image': this.drawImageContent(ctx, c, movie); break;
       case 'video': this.drawVideoContent(ctx, c, local, movie); break;
       case 'drawing': this.drawLayers(ctx, c.layers, movie, canvasOf(c, movie)); break;
       case 'flipbook': this.drawFlipbook(ctx, c, srcFrame(c, local), movie); break;
-      case 'vector': vectorHooks.draw?.(ctx, c, local, movie, t.bones); break;
+      case 'vector': vectorHooks.draw?.(ctx, c, local, movie, t.bones, this.held?.c === c ? this.held.by : null); break;
       case 'text': this.drawText(ctx, c, movie, textPhase(c, local, t, movie)); break;
-      case 'group': this.drawGroup(ctx, c, srcFrame(c, local), movie); break;
+      case 'group': {
+        const f = srcFrame(c, local), was = this.hold;
+        this.hold = this.held?.c === c && this.held.hold ? this.held.hold : holdOf(movie, c, t.bones, f, this.ink);
+        try { this.drawGroup(ctx, c, f, movie); } finally { this.hold = was; }
+        break;
+      }
       case 'shape': case 'solid': if (c.shape) paintShape(ctx, c.shape, resolveShape(c.shape, t.shape), movie, false, c.kind === 'solid'); break;
       case 'adjust':
         // the mask outline (when set) in white; a thumbnail shows a light and dark tile instead
@@ -866,7 +881,7 @@ export class Renderer {
 
   /** The parents-and-camera matrix Warp / Distort / bones add after a content's own transform; null when none or outside a frame draw. */
   private postFor(movie: Movie, c: Content, _local: number): Mat | null {
-    if (this.frameNow < 0) return null;
+    if (this.frameNow < 0 || this.flat === c) return null;
     const nested = this.nest.length > 0;
     return postMatrix(movie, c, this.frameNow, nested, nested ? this.nest[this.nest.length - 1] : 0);
   }
@@ -1108,7 +1123,7 @@ export class Renderer {
       const s = this.surface(ctx.canvas.width, ctx.canvas.height);
       const sc = s.getContext('2d') as OffscreenCanvasRenderingContext2D;
       sc.setTransform(m);
-      this.drawContent(sc, c, local, unit, movie, a);
+      this.drawMember(sc, c, local, unit, movie, a);
       return { s, o: Math.max(0, Math.min(1, a.opacity)) };
     };
     const A = side(tx.a, tx.aLocal), B = side(tx.b, tx.bLocal);
@@ -1168,7 +1183,7 @@ export class Renderer {
           const s = this.surface(ctx.canvas.width, ctx.canvas.height);
           const sc = s.getContext('2d') as OffscreenCanvasRenderingContext2D;
           sc.setTransform(ctx.getTransform());
-          this.drawContent(sc, c, local - c.start, unit, movie, a);
+          this.drawMember(sc, c, local - c.start, unit, movie, a);
           blendCanvasOnto(ctx, s, c.blend, alpha);
           this.release(s);
           continue;
@@ -1176,12 +1191,58 @@ export class Renderer {
         ctx.save();
         ctx.globalAlpha = alpha;
         if (c.blend !== 'normal' && c.blend !== 'passthrough') ctx.globalCompositeOperation = BLEND_OP[c.blend];
-        this.drawContent(ctx, c, local - c.start, unit, movie, a);
+        this.drawMember(ctx, c, local - c.start, unit, movie, a);
         ctx.restore();
       }
     } finally {
       this.nest.pop();
     }
+  }
+
+  /** The bones of the group being drawn, when they move its drawings one by one (bone-parts.ts). */
+  private hold: Hold | null = null;
+  /** What those bones do to the member being drawn: to a Vector drawing's points, or to what a folder holds. */
+  private held: { c: Content; by: { rig: Rig; moved: Moved } | null; hold: Hold | null } | null = null;
+  private readonly partPool = new Map<string, OffscreenCanvas>();
+
+  /** One member of a group, as the group's bones move it. */
+  private drawMember(ctx: OffscreenCanvasRenderingContext2D, c: Content, local: number, unit: View, movie: Movie, a: Animated): void {
+    const by = this.hold ? heldAs(this.hold, c, local + c.start, a) : null;
+    if (!by) { this.drawContent(ctx, c, local, unit, movie, a); return; }
+    if (by.how === 'mesh') { this.drawOnMesh(ctx, c, local, movie, a, by); return; }
+    if (by.how === 'bone') {
+      ctx.save();
+      ctx.transform(...by.m);
+      this.drawContent(ctx, c, local, unit, movie, a);
+      ctx.restore();
+      return;
+    }
+    const was = this.held;
+    this.held = { c, by: by.how === 'points' ? by : null, hold: by.how === 'folder' ? by.hold : null };
+    try { this.drawContent(ctx, c, local, unit, movie, a); } finally { this.held = was; }
+  }
+
+  /** A member drawn flat, only as large as what it draws, and laid through the mesh the group's bones bend over it. */
+  private drawOnMesh(ctx: OffscreenCanvasRenderingContext2D, c: Content, local: number, movie: Movie, a: Animated, by: Extract<Held, { how: 'mesh' }>): void {
+    const g = ctx.getTransform(), { box } = by, own = Math.max(Math.abs(a.scaleX), Math.abs(a.scaleY)) * Math.max(Math.hypot(g.a, g.b), Math.hypot(g.c, g.d));
+    const fs = Math.min(Math.max(0.02, own), FLAT_SIDE / Math.max(box.w, box.h), Math.sqrt(memory.get('flatArea') / (box.w * box.h)));
+    const fw = Math.max(1, Math.ceil(box.w * fs)), fh = Math.max(1, Math.ceil(box.h * fs));
+    let s = this.partPool.get(c.id);
+    if (!s || s.width < fw || s.height < fh || s.width * s.height > fw * fh * 4 + 65536) {
+      s = new OffscreenCanvas(Math.ceil(fw / 64) * 64, Math.ceil(fh / 64) * 64);
+      if (this.partPool.size >= PARTS_KEPT) this.partPool.delete(this.partPool.keys().next().value as string);
+      this.partPool.set(c.id, s);
+    }
+    const fc = s.getContext('2d') as OffscreenCanvasRenderingContext2D;
+    fc.setTransform(1, 0, 0, 1, 0, 0);
+    fc.clearRect(0, 0, s.width, s.height);
+    const was = this.flat;
+    this.flat = c;
+    try { this.drawContent(fc, c, local, { scale: fs, ox: -box.x * fs, oy: -box.y * fs, width: fw, height: fh }, movie, laidFlat(a)); } finally { this.flat = was; }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    drawTriangles(ctx, s, by.quads([g.a, g.b, g.c, g.d, g.e, g.f]), { scale: 1, ox: 0, oy: 0, srcScale: fs }, by.skin.sheets ?? null);
+    ctx.restore();
   }
 
   thumb(ctx: CanvasRenderingContext2D, movie: Movie, c: Content, local: number, w: number, h: number, toCanvas = false): void {

@@ -3,10 +3,10 @@
 // sits in, and the movie camera (Movie.camera). Matrices are [a, b, c, d, e, f] like a canvas transform:
 // x' = a x + c y + e, y' = b x + d y + f. Stage space is movie pixels. Pure, no DOM.
 import { animate, evalChannel, type Animated } from './keys';
-import { bonePose, posed } from './bone-pose';
+import { bonePose, posed, rigIndex } from './bone-pose';
 import { srcFrame } from './retime';
 import { shakeAt } from './camera-shake';
-import type { Content, KeyLane, Movie, Track } from './types';
+import type { Bind, Content, KeyLane, Movie, Track } from './types';
 
 export type Mat = [number, number, number, number, number, number];
 
@@ -132,7 +132,7 @@ function indexOf(movie: Movie): Index {
     for (const t of tracks) for (const c of t.content) {
       const e: Entry = { c, container, root: root ?? t };
       byId.set(c.id, e);
-      if (c.parent) fx = true;
+      if (c.parent || c.rig?.parts) fx = true;
       if (c.kind === 'group') walk(c.tracks, e, root ?? t);
     }
   };
@@ -190,8 +190,52 @@ function onBone(e: Entry, p: Entry, local: number, m: Mat): Mat {
   return mul(m, [r[o], r[o + 1], -r[o + 1], r[o], r[o + 2], r[o + 3]]);
 }
 
+/** How an entry is bound to the bones of a group: its own way, else that of the content it follows. One that says no way still has what was painted on it. */
+function bindIn(idx: Index, e: Entry): Bind | undefined {
+  let q: Entry | null = e;
+  for (let n = 0; q && n < MAX_DEPTH; n++) { if (q.c.bind?.how) return q.c.bind; q = e.container ? parentOf(idx, q) : null; }
+  return e.c.bind;
+}
+
+/** How a content is bound to the bones of the group it sits in; undefined when neither it nor what it follows says so. */
+export function bindOf(movie: Movie, c: Content): Bind | undefined {
+  const idx = indexOf(movie), e = idx.byId.get(c.id);
+  return e ? bindIn(idx, e) : c.bind;
+}
+
+/** The group whose bones move an entry by itself, and how. A folder inside that group hands the bones on to what it holds, unless it is bound itself. */
+function heldBy(idx: Index, e: Entry): { g: Entry; bind: Bind | undefined } | null {
+  const bind = bindIn(idx, e);
+  for (let q = e.container; q; q = q.container) {
+    const rig = q.c.rig;
+    if (rig) return rig.parts && rig.bend === 'arc' ? { g: q, bind: bind?.how ? bind : rig.bind } : null;
+    if (bindIn(idx, q)?.how) return null;
+  }
+  return null;
+}
+
+/** What lies between the group `g` and an entry's own transform: what it follows and the folders it sits in. */
+function under(movie: Movie, idx: Index, e: Entry, g: Entry, frame: number, depth: number): Mat {
+  if (depth > MAX_DEPTH) return IDENT;
+  const own = (q: Entry): Mat => ownMatrix(animate(q.c, levelFrame(q, frame) - q.c.start), movie), p = parentOf(idx, e);
+  if (p) return onBone(e, p, levelFrame(p, frame) - p.c.start, mul(under(movie, idx, p, g, frame, depth + 1), own(p)));
+  return !e.container || e.container === g ? IDENT : mul(under(movie, idx, e.container, g, frame, depth + 1), own(e.container));
+}
+
+/** The one bone a content in a group goes with (Bind 'rigid'), as the group's matrix for it at a frame, and that group. */
+function rigidIn(idx: Index, e: Entry, frame: number): { g: Entry; m: Mat } | null {
+  const h = e.container ? heldBy(idx, e) : null, rig = h?.g.c.rig;
+  if (!h || !rig || h.bind?.how !== 'rigid' || h.bind.bone === undefined) return null;
+  const i = rigIndex(rig).index.get(h.bind.bone), pose = i === undefined ? null : bonePose(h.g.c, levelFrame(h.g, frame) - h.g.c.start);
+  if (i === undefined || !pose) return null;
+  const r = posed(rig, pose).rigid, o = i * 4;
+  return { g: h.g, m: [r[o], r[o + 1], -r[o + 1], r[o], r[o + 2], r[o + 3]] };
+}
+
 /** Everything above an entry's own transform: its parent chain, else the group it sits in, else nothing. */
 function baseTop(movie: Movie, idx: Index, e: Entry, frame: number, depth: number): Mat {
+  const held = depth > MAX_DEPTH ? null : rigidIn(idx, e, frame);
+  if (held) return mul(mul(chainTop(movie, idx, held.g, frame, undefined, depth + 1), held.m), under(movie, idx, e, held.g, frame, depth + 1));
   const p = parentOf(idx, e);
   if (p) return onBone(e, p, levelFrame(p, frame) - p.c.start, chainTop(movie, idx, p, frame, undefined, depth + 1));
   if (e.container) return chainTop(movie, idx, e.container, frame, undefined, depth + 1);
