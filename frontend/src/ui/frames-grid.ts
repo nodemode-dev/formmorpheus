@@ -17,6 +17,7 @@ import { folderFold, folderInk } from './folder-fold';
 import { timecode } from '../engine/time';
 import { isBlankDrawing, vecStarts } from '../engine/vector-doc';
 import { findContent } from '../engine/transform';
+import { layerName } from '../engine/character-ops';
 import { groupCtx } from '../engine/group-ctx';
 import { innerBase, moveInner, ownerGroup, trimInner } from '../engine/group-inner-ops';
 import { retimeBlock } from '../engine/frame-ops';
@@ -1532,7 +1533,7 @@ export class FrameGrid {
       // no tree: a layer inside a group says where it is in its name instead of an indent
       // a layer in a folder sits under the folder's own row, so its name stands alone
       const holder = line.inner && !this.scope ? groupOfTrack(m.tracks, track.id) : null;
-      setText(q(row, '.fm-fr-name'), holder ? `${holder.name} / ${track.name}` : track.name);
+      setText(q(row, '.fm-fr-name'), holder ? `${layerName(m, holder.id)} / ${track.name}` : track.name);
       const eye = q<HTMLButtonElement>(row, '[data-act="eye"]');
       const lock = q<HTMLButtonElement>(row, '[data-act="lock"]');
       const eyeState = track.hidden ? 'off' : 'on';
@@ -1581,7 +1582,7 @@ export class FrameGrid {
     this.patchNames(m, rows);
     this.patchBar();
     setHidden(this.crumb, !open);
-    if (open) setText(q(this.crumb, '.fm-fr-scope'), open.name);
+    if (open) setText(q(this.crumb, '.fm-fr-scope'), layerName(m, open.id));
     this.root.classList.toggle('is-scoped', !!open);
     this.root.classList.toggle('is-focus', !open && !this.all);
     setText(this.readout, `${timecode(this.engine.frame, m.fps)} · ${this.engine.frame + 1} / ${m.duration} · ${m.fps} ${t('fps')}`);

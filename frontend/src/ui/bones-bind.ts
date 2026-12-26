@@ -83,7 +83,8 @@ export function rowsOf(c: Content, local: number, at: BindAt): Row[] {
   if (c.kind !== 'group') { layers(c, undefined, 0); return numbered(out); }
   const walk = (tracks: Track[], f: number, deep: number): void => {
     for (const x of shownIn(tracks, f)) {
-      out.push({ at: { part: x.id }, name: x.name, deep });
+      // by the name of its layer, as the Layers panel and Channels list it
+      out.push({ at: { part: x.id }, name: tracks.find((t) => t.content.includes(x))?.name || x.name, deep });
       if (x.kind === 'group' && !x.rig && !x.bind?.how && deep < 6) walk(x.tracks, srcFrame(x, f - x.start), deep + 1);
       else if (x.kind === 'vector' && at.part === x.id) shapes(x, f - x.start, x.id, deep + 1);
       else if (at.part === x.id && !x.rig && !x.bind?.whole && x.bind?.how !== 'rigid') layers(x, x.id, deep + 1);

@@ -433,7 +433,7 @@ export class BonesCard {
     setHidden(this.of.el, !rows.length);
     if (rows.length) {
       setText(q(this.of.el, 'span'), kind);
-      this.of.show([[NONE, t(`All ${kind}s`)], ...rows.map((r) => [key(r.at), `${'  '.repeat(r.deep)}${r.name}`] as const)], all ? NONE : key(at));
+      this.of.show([[NONE, t(`All ${kind}s`)], ...rows.map((r) => [key(r.at), `${'\u00a0'.repeat(4 * r.deep)}${r.name}`] as const)], all ? NONE : key(at));
     }
     this.how.show(how);
     const rigid = how === 'rigid', each = rigid && all && (!!h || Object.values(rig.bind?.shapes ?? {}).some((s) => s.how === 'rigid'));
