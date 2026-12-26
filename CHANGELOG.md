@@ -2,6 +2,16 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.7.0 · 2026-12-26
+
+- **Effects on a layer or group inside a group show on the Stage.** They got their keyframes on the Timeline and changed nothing in the picture. All of them show now, in exports too, and their cards and Stage handles work on the picked part.
+- **Warp and Distort go on a part as well.** Pick a group or a layer inside a group and bend that alone. A group and what is inside it cannot both have one: a question says where it is already, and **Remove and Add** takes it off there and adds it here, in one undo step.
+- **Lines keep an even width in a stretched Vector drawing.** The outline of an oval was thick at the top and thin at the sides, and changed as you turned it. A drawing whose block has unequal scales looks different now.
+- **No dark clouds round ink after Undo.** In the Raster Studio a wet brush, such as Pooled ink, Sumi or Ink wash line, ran into strokes you had undone: grey clouds, straight cut lines and lines turning green.
+- **Ink keeps its color.** The rim of a yellow line was brown, and yellow over yellow went orange and red. The rim is a deeper yellow now, and a second line of the same color deepens it only a little. This holds for watercolor too.
+- **Binding names what the Layers panel names.** Its list said Group and Drawing for everything in a group. Channels and Layer FX use the same names.
+- **Mirror is whole in exports.** On a block with a clear background the mirrored half was cut off.
+
 ## 1.6.0 · 2026-12-26
 
 Bones got ways of binding, for each drawing by itself. The manual has a table of them under Bones.

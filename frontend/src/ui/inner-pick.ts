@@ -49,6 +49,12 @@ export function stageTargets(engine: Engine): Content[] {
   return engine.isOver(p.group) ? [p.view] : [];
 }
 
+/** The one block an effect's card and its handles work on, with the Playhead on it: the picked part (its start as `view` has it), else the one selected block. */
+export function oneTarget(engine: Engine): Content | null {
+  const s = stageTargets(engine);
+  return s.length === 1 && engine.isOver(s[0]) ? s[0] : null;
+}
+
 /** A content the Stage edits, by id: the picked part as `stageTargets` gives it, or a top-level block. */
 export function stageFind(engine: Engine, m: Movie, id: string): { content: Content; locked: boolean } | null {
   const p = pickedPart(engine);

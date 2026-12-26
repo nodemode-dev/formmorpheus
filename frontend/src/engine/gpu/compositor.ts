@@ -500,6 +500,7 @@ export class GpuCompositor {
       if (!c || c.opacity <= 0) continue;
       const a = animate(c, frame - c.start);
       if (a.blur > 0 || a.sharpen > 0 || a.lens || a.hsb || a.noise || a.fx) return true;
+      if (c.kind === 'group' && this.needsFloat(c.tracks, srcFrame(c, frame - c.start))) return true;
     }
     return false;
   }
@@ -668,7 +669,17 @@ export class GpuCompositor {
             if (ma.opacity <= 0) continue;
             if (mc.kind === 'adjust') { this.adjust(host, dst, mc, g - mc.start, ma, gview, movie, { local: g, m }); continue; }
             // the opacity and blend of a group in a group reach what it holds, as in the CPU group draw
-            this.member(host, dst, mc, g - mc.start, unit, movie, ma, m, iso ? ma.opacity : alpha * ma.opacity, !iso && (mc.blend === 'normal' || mc.blend === 'passthrough') ? mode : MODE[mc.blend]);
+            const op = iso ? ma.opacity : alpha * ma.opacity, how = !iso && (mc.blend === 'normal' || mc.blend === 'passthrough') ? mode : MODE[mc.blend];
+            if (hasFilters(ma)) {
+              // a member's own live filters run on a surface of its own, at the scale the group is drawn at (render.ts memberSurface)
+              let layer = this.acquire(dst.w, dst.h, 'u8', true);
+              this.member(host, layer, mc, g - mc.start, unit, movie, ma, m, 1, 0);
+              layer = this.filters(layer, ma, gview, movie);
+              this.quad(dst, layer.tex, IDENT, 0, 0, dst.w, dst.h, op, how);
+              this.release(layer);
+              continue;
+            }
+            this.member(host, dst, mc, g - mc.start, unit, movie, ma, m, op, how);
           }
           if (iso) this.quad(target, dst.tex, IDENT, 0, 0, target.w, target.h, alpha, mode);
         } finally {

@@ -12,6 +12,7 @@ import { cloneRaster, eachParkedTile, isParked, noteUse, parkRaster, parkedEmpty
 import { BLEND_OP, SurfacePool, blockEnd, drawTree, isInside } from './layer-tree';
 import type { TreeHooks } from './layer-tree';
 import { LayerCache, type CacheItem } from './layer-cache';
+import { wetForget } from './wetmap';
 
 export { PaintHistory } from './history';
 export type { LayerSnapshot, PaintEntry } from './history';
@@ -788,12 +789,14 @@ export class PaintDoc implements PaintHost {
 
   commitPatch(patch: PixelPatch, label = 'Paint'): void {
     this.uncommitted = false;
+    if (label !== 'Paint' && label !== 'Smudge') wetForget(patch.layer);
     this.history.push({ kind: 'pixels', label, patch });
   }
 
   /** One undo step for pixel changes on several layers (a transform of a multi-layer selection). */
   commitPatches(patches: PixelPatch[], label: string): void {
     this.uncommitted = false;
+    for (const p of patches) wetForget(p.layer);
     if (patches.length === 1) { this.history.push({ kind: 'pixels', label, patch: patches[0] }); return; }
     if (patches.length) this.history.push({ kind: 'pixels', label, patches });
   }

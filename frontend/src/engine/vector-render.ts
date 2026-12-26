@@ -1,9 +1,10 @@
 // A Vector block's drawing at a frame, drawn and bounded with formvector: the drawing that shows, its animated paths
 // posed and its keyed colors applied, then the library's own renderer, layer by layer (a layer with clipBelow, the
 // 0.83.0 object-layer clip, is masked by the one below it there). Pure apart from the canvas it is given; no DOM.
-import { visualBounds } from '@formai/vector/engine/bounds';
+import { penBounds, visualBounds } from '@formai/vector/engine/bounds';
 import { isEmptyRect } from '@formai/vector/engine/geometry';
 import { hitTest } from '@formai/vector/engine/hit';
+import { penFor, type Pen } from '@formai/vector/engine/pen';
 import { renderNodes, type RenderContext } from '@formai/vector/engine/render';
 import { enableLineBoil, setBoilFrame } from '@formai/vector/extras/styles/kinds';
 import { setDrawStyles, type DrawStyleOf } from '@formai/vector/extras/styles/list';
@@ -11,7 +12,9 @@ import { boilName, boilStylesAt, type BoilDraft } from './vector-boil';
 import type { Doc, LayerNode, Rect, VNode } from '@formai/vector/engine/types';
 import { bonePose } from './bone-pose';
 import { bendsShapes } from './bones';
+import { animate } from './keys';
 import { srcFrame } from './retime';
+import { ownMatrix } from './transform';
 import type { PartFit } from './bone-parts';
 import type { Content, Movie, Pose, Rig } from './types';
 import { recolorLayers, swatchesAt } from './vector-colors';
@@ -73,12 +76,13 @@ const drawList = (ctx: Ctx, list: VNode[], rc: RenderContext): void => renderNod
 
 /**
  * Draws layers of block `vec` in movie pixels on `ctx` (whose transform maps movie pixels to the canvas). `tint`
- * paints everything in that color, for onion skins.
+ * paints everything in that color, for onion skins. Lines are as wide all round in a block that is wider than it is high
+ * or slanted (formvector engine/pen.ts); `seen` is how the block lies on the Stage where that transform does not say it.
  */
-export function drawLayers(ctx: Ctx, vec: VectorDoc, layers: LayerNode[], opts: { tint?: string; movie?: { width: number; height: number } } = {}): void {
+export function drawLayers(ctx: Ctx, vec: VectorDoc, layers: LayerNode[], opts: { tint?: string; movie?: { width: number; height: number }; seen?: readonly number[] | null } = {}): void {
   const doc = docFor(vec, layers, opts.movie);
   const m = ctx.getTransform();
-  const rc: RenderContext = { doc, scale: Math.hypot(m.a, m.b) || 1, outline: false, assets: noAssets };
+  const rc: RenderContext = { doc, scale: Math.hypot(m.a, m.b) || 1, outline: false, assets: noAssets, pen: penFor(opts.seen ?? [m.a, m.b, m.c, m.d]) };
   if (!opts.tint) { drawList(ctx, layers, rc); return; }
   const s = surface(ctx);
   drawList(s.ctx, layers, rc);
@@ -156,25 +160,28 @@ function mapsAt(c: Content, local: number, bone: number, of: { held?: GroupBones
 const shapesAt = (c: Content, local: number): { id: string; name: string; deep: number }[] => { const at = drawingAt(c, local); return at ? shapesIn(at.layers) : []; };
 
 function shapeAt(c: Content, local: number, x: number, y: number, slop: number, by: GroupBones | null = null): string | null {
-  const at = bentAt(c, local, undefined, by), hit = at ? hitTest(docFor(at.vec, at.layers), { x, y }, { tol: Math.max(0.5, slop), outline: false }) : null;
+  const at = bentAt(c, local, undefined, by), hit = at ? hitTest(docFor(at.vec, at.layers), { x, y }, { tol: Math.max(0.5, slop), outline: false, pen: ownPen(c, local) }) : null;
   return at && hit ? shapeWith(at.layers, hit.id) : null;
 }
 
 /** Draws what block `c` shows at its own local frame `local`. */
-export function drawVector(ctx: Ctx, c: Content, local: number, movie?: Movie, pose?: Pose | null, by: GroupBones | null = null): void {
+export function drawVector(ctx: Ctx, c: Content, local: number, movie?: Movie, pose?: Pose | null, by: GroupBones | null = null, seen: readonly number[] | null = null): void {
   const at = bentAt(c, local, pose, by);
   if (!at) return;
   setBoilFrame(local);
   setDrawStyles(boilStylesAt(c, local, at.vec.frames[at.index].layers));
-  try { drawLayers(ctx, at.vec, at.layers, { movie }); } finally { setBoilFrame(held.frame); setDrawStyles(held.styles); }
+  try { drawLayers(ctx, at.vec, at.layers, { movie, seen }); } finally { setBoilFrame(held.frame); setDrawStyles(held.styles); }
 }
 
-const boxes = new WeakMap<LayerNode[], Box4 | null>();
+/** The pen of a block's lines at a frame, from its own scale and skew; null when they are even. */
+const ownPen = (c: Content, local: number): Pen | null => penFor(ownMatrix(animate(c, local), { width: 0, height: 0 } as Movie));
 
-/** The box of a set of posed layers: shown items only, gap lines left out; null when nothing is drawn. */
-export function layersBox(vec: VectorDoc, layers: LayerNode[]): Box4 | null {
-  const have = boxes.get(layers);
-  if (have !== undefined) return have;
+const boxes = new WeakMap<LayerNode[], { key: string; box: Box4 | null }>();
+
+/** The box of a set of posed layers: shown items only, gap lines left out; null when nothing is drawn. `pen`: the pen its lines are drawn with. */
+export function layersBox(vec: VectorDoc, layers: LayerNode[], pen: Pen | null = null): Box4 | null {
+  const have = boxes.get(layers), key = pen?.key ?? '';
+  if (have && have.key === key) return have.box;
   const doc = docFor(vec, layers);
   let out: Box4 | null = null;
   const walk = (list: VNode[]): void => {
@@ -182,13 +189,13 @@ export function layersBox(vec: VectorDoc, layers: LayerNode[]): Box4 | null {
       if (n.hidden) continue;
       if (n.kind === 'layer') { walk(n.children); continue; }
       if ((n.kind === 'path' || n.kind === 'stroke') && n.guide) continue;
-      const b = visualBounds(doc, n);
+      const b = penBounds(doc, n, pen);
       if (isEmptyRect(b) || !Number.isFinite(b.w) || !Number.isFinite(b.h)) continue;
       out = out ? [Math.min(out[0], b.x), Math.min(out[1], b.y), Math.max(out[2], b.x + b.w), Math.max(out[3], b.y + b.h)] : [b.x, b.y, b.x + b.w, b.y + b.h];
     }
   };
   walk(layers);
-  boxes.set(layers, out);
+  boxes.set(layers, { key, box: out });
   return out;
 }
 
@@ -199,13 +206,13 @@ export function layersBox(vec: VectorDoc, layers: LayerNode[]): Box4 | null {
 export function vectorPaints(c: Content, local: number, x: number, y: number, slop: number): boolean {
   const at = bentAt(c, local);
   if (!at) return c.kind !== 'vector';
-  return !!hitTest(docFor(at.vec, at.layers), { x, y }, { tol: Math.max(0.5, slop), outline: false });
+  return !!hitTest(docFor(at.vec, at.layers), { x, y }, { tol: Math.max(0.5, slop), outline: false, pen: ownPen(c, local) });
 }
 
 /** What a Vector block draws at its own local frame `local`; null for other content and for a blank drawing. */
 export function vectorBox(c: Content, local: number): Box4 | null {
   const at = bentAt(c, local);
-  return at ? layersBox(at.vec, at.layers) : null;
+  return at ? layersBox(at.vec, at.layers, ownPen(c, local)) : null;
 }
 
 vectorHooks.points = pointsOf;

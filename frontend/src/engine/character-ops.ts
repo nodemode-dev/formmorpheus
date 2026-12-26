@@ -21,6 +21,12 @@ export function findDeep(movie: Movie, id: string): Found | null {
   return walk(movie.tracks, []);
 }
 
+/** What a block goes by where only its layer is listed, as in the Layers panel and Channels: the layer's name, else its own. */
+export function layerName(movie: Movie, id: string): string {
+  const f = findDeep(movie, id);
+  return f ? f.track.name || f.content.name : '';
+}
+
 /** The movie frame a content found by `findDeep` starts on (group offsets counted; a group's speed is not). */
 export function movieStart(f: Found): number {
   let s = f.content.start;

@@ -5,9 +5,12 @@ import type { Engine } from '../engine/engine';
 import type { Renderer, View } from '../engine/render';
 import { laneOf } from '../engine/keys';
 import * as keyOps from '../engine/key-ops';
-import * as ops from '../engine/ops';
-import type { Content, KeyKind, Movie } from '../engine/types';
+import { ownerGroup } from '../engine/group-inner-ops';
+import { updateFree } from '../engine/lock-ops';
+import { worldMatrix } from '../engine/transform';
+import type { Content, KeyKind, Movie, Track } from '../engine/types';
 import { ensureLane, newKeyState } from './action-menu';
+import { oneTarget } from './inner-pick';
 import type { StageNav } from './stage-nav';
 import { el, setClass } from './dom';
 import '../styles/fx-stage.css';
@@ -65,8 +68,8 @@ export class FxStageTools {
     this.svg.removeAttribute('hidden');
     const box = `0 0 ${view.width} ${view.height}`;
     if (box !== this.box) { this.svg.setAttribute('viewBox', box); this.box = box; }
-    const v = valuesAt(c, this.engine.frame - c.start);
-    const x = view.ox + (m.width / 2 + v.centerX) * view.scale, y = view.oy + (m.height / 2 + v.centerY) * view.scale;
+    const v = valuesAt(c, this.engine.frame - c.start), g = effectSpace(m, c, this.engine.frame);
+    const x = view.ox + (g.x + (m.width / 2 + v.centerX) * g.k) * view.scale, y = view.oy + (g.y + (m.height / 2 + v.centerY) * g.k) * view.scale;
     const set = (n: string, a: Record<string, string>): void => { const t = this.svg.querySelector(n) as SVGElement; for (const k in a) t.setAttribute(k, a[k]); };
     const f = (n: number): string => n.toFixed(1);
     set('.fm-fx-ring', { cx: f(x), cy: f(y) });
@@ -94,11 +97,12 @@ export class FxStageTools {
 
   private move(e: PointerEvent): void {
     if (e.pointerId !== this.pointer) return;
-    const m = this.engine.movie, c = this.engine.selected[0], p = this.movieXY(e);
+    const m = this.engine.movie, c = oneTarget(this.engine), p = this.movieXY(e);
     if (!m || !c || !p) return;
-    const vals = { centerX: Math.round(p[0] - m.width / 2), centerY: Math.round(p[1] - m.height / 2) };
+    const g = effectSpace(m, c, this.engine.frame);
+    const vals = { centerX: Math.round((p[0] - g.x) / g.k - m.width / 2), centerY: Math.round((p[1] - g.y) / g.k - m.height / 2) };
     const local = this.engine.frame - c.start, ease = newKeyState().lastEase;
-    this.engine.run('Radial Blur keyframe', (mv) => ops.updateContent(mv, c.id, (cc) => keyOps.setKeys(laneOf(cc, RADIAL) ? cc : ensureLane(cc, RADIAL, local, mv.addKeyAtStart, ease), RADIAL, local, vals)), this.tag);
+    this.engine.run('Radial Blur keyframe', (mv) => updateFree(mv, c.id, (cc) => keyOps.setKeys(laneOf(cc, RADIAL) ? cc : ensureLane(cc, RADIAL, local, mv.addKeyAtStart, ease), RADIAL, local, vals)), this.tag);
   }
 
   private up(e: PointerEvent): void {
@@ -113,7 +117,7 @@ export class FxStageTools {
     if (!done) return;
     e.preventDefault();
     e.stopPropagation();
-    const c = this.engine.selected.length === 1 ? this.engine.selected[0] : null;
+    const c = oneTarget(this.engine);
     const p = this.movieXY(e);
     this.cancel();
     const m = this.engine.movie;
@@ -124,9 +128,12 @@ export class FxStageTools {
 
   /** The colour of the content's own picture at a movie position: the content alone (its transform, parents and camera, none of its effects), a 5 by 5 average. */
   private sample(m: Movie, c: Content, mx: number, my: number): [number, number, number] | null {
-    if (!m.tracks.some((t) => t.content.some((x) => x.id === c.id))) return null;
-    const clean: Content = { ...c, keys: (c.keys ?? []).filter((l) => !l.kind.startsWith('fx:')), mask: 'none', blend: 'normal', opacity: 1 };
-    const solo: Movie = { ...m, transparent: true, tracks: m.tracks.map((t) => (t.content.some((x) => x.id === c.id) ? { ...t, hidden: false, content: t.content.map((x) => (x.id === c.id ? clean : x)) } : { ...t, hidden: true })) };
+    const holds = (x: Content): boolean => x.id === c.id || (x.kind === 'group' && x.tracks.some((t) => t.content.some(holds)));
+    if (!m.tracks.some((t) => t.content.some(holds))) return null;
+    // a part of a group comes with the groups around it, for their move alone
+    const clean = (x: Content): Content => ({ ...x, keys: (x.keys ?? []).filter((l) => !l.kind.startsWith('fx:')), mask: 'none', blend: 'normal', opacity: 1, ...(x.id === c.id ? {} : { tracks: alone(x.tracks) }) });
+    const alone = (tracks: Track[]): Track[] => tracks.map((t) => (t.content.some(holds) ? { ...t, hidden: false, content: t.content.map((x) => (holds(x) ? clean(x) : x)) } : { ...t, hidden: true }));
+    const solo: Movie = { ...m, transparent: true, tracks: alone(m.tracks) };
     const k = Math.min(1, 1600 / Math.max(m.width, m.height));
     const w = Math.max(1, Math.round(m.width * k)), h = Math.max(1, Math.round(m.height * k));
     const cv = new OffscreenCanvas(w, h), cx = cv.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
@@ -139,6 +146,14 @@ export class FxStageTools {
     for (let i = 0; i < d.length; i += 4) { const al = d[i + 3]; r += d[i] * al; g += d[i + 1] * al; b += d[i + 2] * al; a += al; }
     return a > 0 ? [r / a / 255, g / a / 255, b / a / 255] : null;
   }
+}
+
+/** Where the effects of a content measure from, in movie pixels: the movie itself, or for a part of a group the group's place and scale (render.ts memberSurface). */
+function effectSpace(m: Movie, c: Content, frame: number): { k: number; x: number; y: number } {
+  const g = ownerGroup(m.tracks, c.id);
+  if (!g) return { k: 1, x: 0, y: 0 };
+  const w = worldMatrix(m, g, frame);
+  return { k: Math.max(1e-4, Math.hypot(w[0], w[1])), x: w[4], y: w[5] };
 }
 
 function valuesAt(c: Content, local: number): { centerX: number; centerY: number } {
@@ -169,11 +184,11 @@ export function eyedropButton(engine: Engine, label: string): HTMLButtonElement 
   return b;
 }
 
-/** Writes a picked key colour to the chroma lane of the selected content at the Playhead. */
+/** Writes a picked key colour to the chroma lane of the selected content, or the part picked in a group, at the Playhead. */
 export function writeKeyColor(engine: Engine, rgb: [number, number, number]): void {
-  const c = engine.selected.length === 1 ? engine.selected[0] : null;
+  const c = oneTarget(engine);
   if (!c) return;
   const local = engine.frame - c.start, ease = newKeyState().lastEase;
   const vals = { keyR: rgb[0], keyG: rgb[1], keyB: rgb[2] };
-  engine.run('Chroma Key keyframe', (mv) => ops.updateContent(mv, c.id, (cc) => keyOps.setKeys(laneOf(cc, KEY) ? cc : ensureLane(cc, KEY, local, mv.addKeyAtStart, ease), KEY, local, vals)));
+  engine.run('Chroma Key keyframe', (mv) => updateFree(mv, c.id, (cc) => keyOps.setKeys(laneOf(cc, KEY) ? cc : ensureLane(cc, KEY, local, mv.addKeyAtStart, ease), KEY, local, vals)));
 }

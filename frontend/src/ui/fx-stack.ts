@@ -5,7 +5,7 @@ import type { Engine } from '../engine/engine';
 import { allEffects, fxKind } from '../engine/fx/registry';
 import { clearFx, copyFx, fxLanes, moveFx, pasteFx, setFxOff, type FxPreset } from '../engine/fx/stack';
 import { kindSpec } from '../engine/keys';
-import * as ops from '../engine/ops';
+import { updateFree } from '../engine/lock-ops';
 import type { Content, KeyKind, KeyLane } from '../engine/types';
 import { el, patchList, q, setClass, setDisabled, setHidden, setText } from './dom';
 import { onLanguage, t as tr } from './i18n';
@@ -86,7 +86,7 @@ export class FxStack {
         const t = this.target;
         if (!t) return;
         const off = sw.getAttribute('aria-checked') === 'true';
-        this.engine.run(off ? 'Effect off' : 'Effect on', (m) => ops.updateContent(m, t.id, (cc) => setFxOff(cc, kind, off)));
+        this.engine.run(off ? 'Effect off' : 'Effect on', (m) => updateFree(m, t.id, (cc) => setFxOff(cc, kind, off)));
       });
       setText(name, e.label);
       const grip = q<HTMLButtonElement>(row, '.fm-fxs-grip');
@@ -179,13 +179,13 @@ export class FxStack {
   private apply(lanes: KeyLane[] | null, replace: boolean, label: string): void {
     const t = this.target;
     if (!t || !lanes || !lanes.length) return;
-    this.engine.run(label, (m) => ops.updateContent(m, t.id, (cc) => pasteFx(cc, lanes, replace)));
+    this.engine.run(label, (m) => updateFree(m, t.id, (cc) => pasteFx(cc, lanes, replace)));
   }
 
   private commitMove(kind: KeyKind, to: number): void {
     const t = this.target;
     if (!t || to < 0 || to >= this.order.length) return;
-    this.engine.run('Reorder effects', (m) => ops.updateContent(m, t.id, (cc) => moveFx(cc, kind, to)));
+    this.engine.run('Reorder effects', (m) => updateFree(m, t.id, (cc) => moveFx(cc, kind, to)));
   }
 
   /** Drag by the handle: rows swap places live (CSS order only), one undo step on release. */
@@ -222,7 +222,7 @@ export class FxStack {
       const to = this.order.indexOf(d.kind);
       if (e.type === 'pointerup' && to !== d.from) {
         const t = this.target;
-        if (t) this.engine.run('Reorder effects', (m) => ops.updateContent(m, t.id, (cc) => moveFx(cc, d.kind, to)));
+        if (t) this.engine.run('Reorder effects', (m) => updateFree(m, t.id, (cc) => moveFx(cc, d.kind, to)));
       } else if (this.target) this.sync(this.target);
     };
     row.grip.addEventListener('pointermove', move);
@@ -233,6 +233,6 @@ export class FxStack {
   /** Removes every effect from the target (kept for a Clear all hook). */
   clearAll(): void {
     const t = this.target;
-    if (t) this.engine.run('Clear effects', (m) => ops.updateContent(m, t.id, (cc) => clearFx(cc)));
+    if (t) this.engine.run('Clear effects', (m) => updateFree(m, t.id, (cc) => clearFx(cc)));
   }
 }

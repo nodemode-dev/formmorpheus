@@ -229,6 +229,7 @@ The Vector Studio's tools are formvector's, the vector library FormMorpheus shar
 - **The panels** dock down the right of the Stage: **Color**, **Swatches**, **Swatch Libraries**, **Stroke**, **Brushes**, **Brush Libraries**, **Pattern Options**, **Gradient**, **Linked Palette**, **Style Palette**, **Brush Strokes** and **Objects**. See The drawing panels below.
 - **Keys.** While the Studio is open and the Stage has the focus, the tools' keys are FormPath's: V Selection, A Direct Selection, P Pen, N Pencil, B Paintbrush, Shift+F Vector Brush, Shift+E Eraser, Shift+K Magnet, Shift+W Width, I Eyedropper, G Gradient, K Fill Regions Bucket, H Hand, Z Zoom and the rest, as each tooltip shows. These letters keep their FormMorpheus meaning everywhere else (the Timeline, the Stage with no drawing open). Inside the Studio, Shift+Q is the flip (it was Q, now Lasso's) and Animate Points has its button only (Shift+K is the Magnet's). Space held pans the Stage, the arrows nudge a selection, and Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+A copy, cut, paste and select within the drawing. Delete takes the selected objects out; with nothing selected it does nothing. After a dialog, a list or a number field closes, these keys work again at once. While the Timeline has the focus its own keys come first (Delete there deletes the block), and a tool's key that it does not use still picks the tool.
 - **A turned, stretched or slanted block.** The Studio draws over the block exactly as the movie places it, with its Rotation, Scale X and Y and Skew X and Y and the Stage's own turn, so points, handles, the Magnet circle and the lit line sit on the drawing. Handles, anchor squares, the Magnet circle and the selection lines keep FormPath's size and shape however the block is stretched or slanted; the Free Transform and Perspective Grid widgets sit beside the drawing, upright.
+- **Lines keep an even width.** The outline of an oval in a stretched or slanted block is as wide at the top as at the sides, and stays so while you turn it, in the Studio, on the Stage and in exports. Pencil, Paintbrush, Vector Brush and Blob Brush lines too. The outline of live text still stretches with its block.
 - **Exact values.** As in FormPath, Enter, a double-click on the tool or an Alt-click opens Rotate, Reflect, Scale or Shear with typed values (Copy makes a transformed copy); a click without a drag with a shape tool asks for its size; a double-click on a corner widget opens Corners; and the Width tool's Width Point Edit, the graph tools' Graph Data and Graph Type, and the Perspective Grid's Define Grid, Attach, Release, Match Plane and Edit Text all work. Every dialog previews on the drawing and is one undo step.
 - **Text.** The Type tools (T and their group) set point text with a click and area text with a drag; double-click text with Selection to edit it. **Font** lists FormMorpheus's fonts, the bundled ones first, and a font loads the first time text uses it, so it may show in a plain face for a moment.
 - **Pattern swatches** show the pattern itself, small and repeated.
@@ -629,6 +630,7 @@ Both are effects now, with Bones: on the **Action** menu in Keyframe mode they a
 
 - **Distort** skews the picture by its four corners. Drag a corner.
 - **Warp** bends it through a mesh of nodes. Drag a node. **Mesh size** on the card picks 2x2 up to 6x6; the shape you made is kept when the size changes.
+- **On a group, or on what is inside it.** Pick a group to bend it as one picture, or pick a group or layer inside it to bend that part alone. One group and the parts inside it cannot both have Warp or Distort. When one is there already, a question says where it is, and **Remove and Add** takes it off there and puts the new one here, in one undo step. Two layers beside each other can each have one.
 - Each drag writes a key at the Playhead. **Reset** puts every node back at the Playhead, and **Done** closes the card.
 - The offsets are in the picture's own pixels and apply before move, scale and rotation.
 - The mesh and the corners sit on the block's box, the area its drawing covers, as the Warp and Distort of Draw & Paint and Flipbook Edit do. For a Flipbook or a Vector drawing that changes size from frame to frame, the box covers every frame, so a bend keeps its place. Anything drawn outside the box later is not bent. Warp and Distort keyed in earlier versions keep the whole canvas, so older movies look the same.
@@ -669,7 +671,7 @@ Bones pose a drawing, a picture, a video or a text block with a skeleton. Pick t
 
 ![The Binding tab with Mesh chosen, on a drawing whose arm is on a layer of its own: the raised arm and the rest of the figure each have a mesh, and the forearm is red where it moves with the picked bone.](img/bones-binding.webp)
 
-**Binding** says what goes with which bone, and how. Choose the way for the whole skeleton, or for one drawing of a group, one layer of a drawing or one shape of a Vector drawing: pick it under **Drawing**, **Layer** or **Shape**, or Ctrl-click it on the Stage (Cmd-click on a Mac). With one of them picked, only that one is shown in color.
+**Binding** says what goes with which bone, and how. Choose the way for the whole skeleton, or for one drawing of a group, one layer of a drawing or one shape of a Vector drawing: pick it under **Drawing**, **Layer** or **Shape**, or Ctrl-click it on the Stage (Cmd-click on a Mac). With one of them picked, only that one is shown in color. The list has the names of the Layers panel, in its order, and what is in a group stands under the group's name.
 
 | Way | What it does | Good for | Speed |
 |---|---|---|---|
@@ -864,7 +866,8 @@ To move, turn or key one part of a character, such as an arm, pick that part.
 - **What it changes.** While a part is picked, Move, rotate, scale, the pivot (Edit anchor, or dragging it), motion path nodes and the keys written in Keyframe mode apply to that part only, and the character's other parts do not move. A part on a locked track is not grabbed.
 - **Its lanes.** In Keyframe mode the Timeline shows the picked part's own lanes under the character's block, in place of the character's, and a key you drag there belongs to the part.
 - **It follows the group.** The part's box, handles, pivot and motion path sit on the part at every frame while the character or group moves, turns and scales, and a drag of the part follows the pointer under a turned or scaled group.
-- **Not yet.** Flip, Reset and Warp in the box menu, Bones and the effect tools on the Stage still act on the whole character.
+- **Effects on a part.** Layer FX, Add Effect and the Action menu put an effect on the picked part, also when the part is a group itself. Its card, Warp's nodes, Distort's corners, the Radial Blur center and the color picker of Chroma Key work on that part.
+- **Not yet.** Flip and Reset in the box menu, and Bones, still act on the whole character.
 
 ### The Characters panel
 
@@ -1035,7 +1038,8 @@ A scene effect is weather, particles or light drawn over the whole frame: choose
 - Pick a layer or block on the Timeline or the Stage. The top of the list names what the effects will go on; with nothing picked it says what to pick.
 - Tap a card, or its **Add** button, to add the effect at the Playhead. That is one undo step. Warp, Distort and Bones open their card and Stage handles; Bones adds its lane with the first pose.
 - A card the block already has reads **Added**. **Open** (or a tap on the card) opens its settings on the Action menu card, and **Remove** takes it off with its keys.
-- Warp, Distort and Bones go on one whole block, not on a part picked inside a group, and Warp and Distort need a picture, so an adjustment layer cannot take them; their cards are dimmed and say why. A sound takes no layer effects.
+- An effect goes on what is picked: a whole group, a group inside it, or one of its layers. The top of the list has its name as the Layers panel shows it.
+- Bones go on one whole block, not on a part picked inside a group, and Warp and Distort need a picture, so an adjustment layer cannot take them; their cards are dimmed and say why. A sound takes no layer effects.
 
 ![A looping demonstration: snow falling over a park scene.](img/demo-snow.webp)
 
