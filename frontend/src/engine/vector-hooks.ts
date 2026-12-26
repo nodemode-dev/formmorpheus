@@ -3,7 +3,7 @@
 // free of the library's curve kernel, whose paper.js needs a real canvas the moment it is imported. Pure; no DOM.
 import type { PartFit } from './bone-parts';
 import type { Content, KeyKind, Movie, Pose, Rig } from './types';
-import type { Moved } from './vector-bones';
+import type { Moved, ShapeMap } from './vector-bones';
 
 /** x0, y0, x1, y1 in movie pixels. */
 export type Box4 = [number, number, number, number];
@@ -26,10 +26,12 @@ export const vectorHooks: {
   key: ((c: Content, local: number) => string) | null;
   /** How each shape of the drawing lies on the bones of a rig given in the drawing's own space. */
   fit: ((c: Content, local: number, rig: Rig) => PartFit[] | null) | null;
-  /** How far a bone reaches in the shapes it moves. */
-  reach: ((c: Content, local: number, bone: number, held?: GroupBones | null) => number) | null;
+  /** The weights of bone index `bone` over every shape as it is posed, the top one last (engine/vector-bones.ts); with `shape` of that shape or layer alone. */
+  maps: ((c: Content, local: number, bone: number, of?: { held?: GroupBones | null; shape?: string | null }) => ShapeMap[]) | null;
+  /** How far a bone reaches in the shapes it moves, or in one of them. */
+  reach: ((c: Content, local: number, bone: number, held?: GroupBones | null, shape?: string | null) => number) | null;
   /** The layers and shapes of the drawing at a frame, the top one first. */
   shapes: ((c: Content, local: number) => { id: string; name: string; deep: number }[]) | null;
   /** The shape under a point of the picture's space, as `shapes` lists them. */
   shapeAt: ((c: Content, local: number, x: number, y: number, slop: number, held?: GroupBones | null) => string | null) | null;
-} = { draw: null, box: null, paints: null, whose: null, points: null, key: null, fit: null, reach: null, shapes: null, shapeAt: null };
+} = { draw: null, box: null, paints: null, whose: null, points: null, key: null, fit: null, maps: null, reach: null, shapes: null, shapeAt: null };

@@ -9,6 +9,7 @@ import type { Bind, Bone, Content, Movie, Pose, Rig } from './types';
 import { canvasOf } from './canvas';
 import { drawnInk, type InkOf, type R4 } from './ink';
 import { alongInk, cellsOn, cornersOn, evenOut, halfWidth, onInk, type Cover } from './bone-ground';
+import { layered } from './drawing-parts';
 
 /** A canvas matrix. */
 export type Six = [number, number, number, number, number, number];
@@ -248,6 +249,15 @@ export function holders(rig: Rig): boolean[] {
   return out.includes(true) ? out : out.fill(true);
 }
 
+/** With fewer polygons than this for each bone a limb cannot bend at its joints. */
+const POLYS_BONE = 8;
+/** The polygons of a mesh of its own: as many as are set, and enough for the bones that move it. One bone needs no more than are set. */
+function polysHeld(rig: Rig): number {
+  let n = 0;
+  for (const on of holders(rig)) n += on ? 1 : 0;
+  return Math.max(polysOf(rig.bind), n > 1 ? n * POLYS_BONE : 0);
+}
+
 /** What a rig carried into a drawing of a group has besides its bones (bone-parts.ts): the only bones that may move the drawing, and the paint laid on the group. */
 export interface Laid { only: Uint8Array | null; paint: ((id: string, x: number, y: number) => number) | null; paints: ReadonlySet<string> }
 export const laid = new WeakMap<Rig, Laid>();
@@ -353,9 +363,12 @@ function weighed(rig: Rig, rect: Rect, area: R4 | null, cover: Cover, box: Rect,
   };
 }
 
+/** With cells `finer` times as small as the usual ones the weights are evened out over the same distance, or a joint would get sharper with more polygons. */
+const evenPasses = (finer: number): number => Math.min(48, Math.max(4, Math.round(4 * finer * finer)));
+
 /** The mesh of a rig with round joints, weighed point by point. */
 function arcSkin(rig: Rig, rect: Rect, area: R4 | null, cover: Cover | null): Skin {
-  const own = meshed(rig) ? ownMesh(polysOf(rig.bind), rect, area, cover) : null, whole = rect;
+  const own = meshed(rig) ? ownMesh(polysHeld(rig), rect, area, cover) : null, whole = rect;
   if (own) rect = own.box;
   const { gc, gr, i0, i1, j0, j1 } = own ? { ...own, i0: 0, i1: own.gc, j0: 0, j1: own.gr } : gridSpan(rig, rect, area, cover), cols = i1 - i0, rows = j1 - j0, nv = (cols + 1) * (rows + 1), nb = rig.bones.length;
   const rx = new Float32Array(nv), ry = new Float32Array(nv), of = weigher(rig), one = rig.bind?.how === 'point';
@@ -381,7 +394,7 @@ function arcSkin(rig: Rig, rect: Rect, area: R4 | null, cover: Cover | null): Sk
   if (one) {
     // the bone that holds most of a corner has it to itself
     per = 1; bi = Int16Array.from({ length: nv }, (_, v) => bi[v * PER]); bw = new Float32Array(nv).fill(1);
-  } else if (on && !wide) evenOut(bi, bw, PER, nb, (b) => !!rig.bones[b].stiff, on, cols, rows);
+  } else if (on && !wide) evenOut(bi, bw, PER, nb, (b) => !!rig.bones[b].stiff, on, cols, rows, own ? evenPasses(meshSize(rig) / Math.max(cw, ch)) : undefined);
   // each cell goes with the bone that holds most of its four corners; a bone's cells come after those of the bones before it
   const nc = cols * rows, held = new Float32Array(nb), rank = new Int32Array(nb), lists: number[][] = Array.from({ length: nb }, () => []);
   rigIndex(rig).order.forEach((b, n) => { rank[b] = n; });
@@ -454,10 +467,10 @@ export function posedBones(rig: Rig, pose: Pose | null): PosedBone[] {
 export const rotationToward = turnToward;
 
 /** Whether the bones move a Vector drawing's own points (vector-bones.ts), so that no mesh bends its picture. */
-export const bendsShapes = (c: Content): boolean => c.kind === 'vector' && c.rig?.shapes === true && c.rig.bend === 'arc' && c.rig.bind?.how !== 'mesh' && !soleBone(c);
+export const bendsShapes = (c: Content): boolean => c.kind === 'vector' && c.rig?.shapes === true && c.rig.bend === 'arc' && !soleBone(c);
 
-/** Whether the bones of a group move every drawing in it by itself (bone-parts.ts), so that no mesh bends the group's picture. */
-export const bendsParts = (c: Content): boolean => c.kind === 'group' && c.rig?.parts === true && c.rig.bend === 'arc';
+/** Whether the bones of a group move every drawing in it by itself, or those of a Drawing or Flipbook every layer (bone-parts.ts), so that no mesh bends the whole picture. */
+export const bendsParts = (c: Content): boolean => c.rig?.parts === true && c.rig.bend === 'arc' && (c.kind === 'group' || layered(c));
 
 /** The place in the rig of the bone a 'rigid' binding names; -1 without one, and then the binding counts as weights. */
 export const rigidBone = (rig: Rig, bind: Bind | undefined): number => (bind?.how === 'rigid' && bind.bone !== undefined ? rigIndex(rig).index.get(bind.bone) ?? -1 : -1);
@@ -651,8 +664,8 @@ export const boneSheets = (rig: Rig, rect: Rect, area: R4 | null = null, cover: 
 
 // ---- Rig edits (pure; each returns a new Content) -------------------------------------
 
-/** How a block's first bones are set up: round joints, in a Vector drawing the shapes bend one by one, and in a group the drawings. */
-export const newRig = (c: Content): Omit<Rig, 'bones'> => (c.kind === 'vector' ? { bend: 'arc', shapes: true } : c.kind === 'group' ? { bend: 'arc', parts: true } : { bend: 'arc' });
+/** How a block's first bones are set up: round joints, in a Vector drawing the shapes bend one by one, in a group the drawings, and in a Drawing or Flipbook the layers. */
+export const newRig = (c: Content): Omit<Rig, 'bones'> => (c.kind === 'vector' ? { bend: 'arc', shapes: true } : c.kind === 'group' || c.kind === 'drawing' || c.kind === 'flipbook' ? { bend: 'arc', parts: true } : { bend: 'arc' });
 
 export function addBone(c: Content, bone: Bone): Content {
   const rig: Rig = { ...(c.rig ?? newRig(c)), bones: [...(c.rig?.bones ?? []), bone] };

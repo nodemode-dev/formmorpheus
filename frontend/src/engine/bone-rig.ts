@@ -79,7 +79,7 @@ function tidied(c: Content): Content {
 
 // ---- Binding --------------------------------------------------------------------------
 
-/** What a binding is set for: a drawing in a group (`part`), a shape in a Vector drawing (`shape`), or with neither the block's own picture. */
+/** What a binding is set for: a drawing in a group (`part`), a shape or layer in a Vector drawing, a layer of a Drawing or a row of a Flipbook (`shape`), or with neither the block's own picture. */
 export interface BindAt { part?: string; shape?: string }
 
 /** A binding without what names no bone that is there, and without what says nothing. */
@@ -132,13 +132,15 @@ export function setBind(c: Content, at: BindAt, fn: (b: Bind) => Bind): Content 
   return at.part && next.rig ? { ...next, tracks: eachIn(next.tracks, (x) => (x.id === at.part ? withOwn(x, change(x.bind)) : x)) } : next;
 }
 
-/** One way of binding for a block and all in it: what a drawing or a shape had of its own goes, but not its painting. `bones`: with 'rigid' the bone each drawing goes with. */
-export function bindAll(c: Content, how: NonNullable<Bind['how']>, bones: ReadonlyMap<string, string>): Content {
-  const bare = (b: Bind | undefined): Bind => { const { how: _h, bone: _b, shapes: _s, ...rest } = b ?? {}; return rest; };
-  const next = setBind(c, {}, (b) => (how === 'weight' || how === 'rigid' ? bare(b) : { ...bare(b), how }));
-  if (!next.rig?.parts || next.kind !== 'group') return next;
-  const tracks = eachIn(next.tracks, (x) => { const bone = how === 'rigid' ? bones.get(x.id) : undefined; return bone || x.bind ? withOwn(x, boundTo({ ...bare(x.bind), ...(bone ? { how: 'rigid', bone } : {}) }, null)) : x; });
-  return tracks === next.tracks ? next : { ...next, tracks };
+/** One way of binding for a block and all in it: what a drawing, a layer or a shape had of its own goes, but not its painting. `bones`: with 'rigid' the bone each of them goes with. */
+export function bindAll(c: Content, how: NonNullable<Bind['how']>, bones: readonly { at: BindAt; bone: string }[]): Content {
+  const bare = (b: Bind | undefined): Bind => {
+    const { how: _h, bone: _b, shapes, ...rest } = b ?? {};
+    return shapes ? { ...rest, shapes: Object.fromEntries(Object.entries(shapes).map(([k, v]) => [k, bare(v)])) } : rest;
+  };
+  let next = setBind(c, {}, (b) => (how === 'weight' || how === 'rigid' ? bare(b) : { ...bare(b), how }));
+  if (next.rig?.parts && next.kind === 'group') next = { ...next, tracks: eachIn(next.tracks, (x) => (x.bind ? withOwn(x, boundTo(bare(x.bind), null)) : x)) };
+  return how === 'rigid' ? bones.reduce((x, { at, bone }) => setBind(x, at, (b) => ({ ...b, how: 'rigid', bone })), next) : next;
 }
 
 /** The drawings of a group bent one by one, or the group as one picture. */
@@ -334,25 +336,43 @@ export function paintWeight(c: Content, rect: Rect, id: string, x: number, y: nu
   });
 }
 
-/** The same on one drawing of a group, in that drawing's own pixels; `rig`: the group's bones as they lie in it. */
-export function paintPart(c: Content, part: string, rig: Rig, rect: Rect, id: string, x: number, y: number, radius: number, by: number): Content {
-  return setBind(c, { part }, (b) => { const paint = dabbed(b.paint, b.paint?.step ?? paintStep(rig, rect), id, x, y, radius, by, rig.bind?.how === 'point'); return paint === b.paint ? b : { ...b, paint }; });
+/** The same on one drawing of a group, one layer or one shape alone, in the drawing's own pixels; `rig`: the bones as they lie in it. */
+export function paintPart(c: Content, at: BindAt, rig: Rig, rect: Rect, id: string, x: number, y: number, radius: number, by: number): Content {
+  return setBind(c, at, (b) => { const paint = dabbed(b.paint, b.paint?.step ?? paintStep(rig, rect), id, x, y, radius, by, rig.bind?.how === 'point'); return paint === b.paint ? b : { ...b, paint }; });
+}
+
+/** A binding without what the brush gave bone `id`, on what it is for and on all it holds; the same one when there is nothing. `mine`: the points to look at, when not all. */
+function unpainted(b: Bind, id: string, mine: ReadonlySet<string> | null): Bind {
+  const { paint, points, shapes } = b, out: Bind = { ...b };
+  let changed = false;
+  if (paint?.w[id]) { const { [id]: _w, ...w } = paint.w; out.paint = { ...paint, w }; changed = true; }
+  if (points && Object.entries(points).some(([k, v]) => v === id && (!mine || mine.has(k)))) { out.points = Object.fromEntries(Object.entries(points).filter(([k, v]) => v !== id || (mine && !mine.has(k)))); changed = true; }
+  if (shapes) for (const [k, v] of Object.entries(shapes)) { const n = unpainted(v, id, mine); if (n !== v) { out.shapes = { ...out.shapes, [k]: n }; changed = true; } }
+  return changed ? out : b;
+}
+
+/** Takes away what the brush gave a bone: on what is named and on all it holds, or with nothing named everywhere in the block. `mine`: the ids of the points of a shape. */
+export function clearPaint(c: Content, id: string, at: BindAt = {}, mine: ReadonlySet<string> | null = null): Content {
+  if (at.shape) {
+    const there = bindAt(c, at), whole = bindAt(c, { part: at.part }), painted = there ? unpainted(there, id, null) : undefined;
+    let out = painted !== there && painted ? setBind(c, at, () => painted) : c;
+    if (whole?.points && mine) { const points = unpainted({ points: whole.points }, id, mine).points; if (points !== whole.points) out = setBind(out, { part: at.part }, (b) => ({ ...b, points })); }
+    return out;
+  }
+  const bare = (x: Content): Content => { const b = x.bind ? unpainted(x.bind, id, null) : undefined; return b === x.bind ? x : withOwn(x, b && boundTo(b, null)); };
+  if (at.part) {
+    const tracks = eachIn(c.tracks, (x) => (x.id !== at.part ? x : x.kind === 'group' && !x.rig ? { ...bare(x), tracks: eachIn(x.tracks, bare) } : bare(x)));
+    return tracks === c.tracks ? c : { ...c, tracks };
+  }
+  const next = withRig(c, (rig) => {
+    const bind = rig.bind ? unpainted(rig.bind, id, null) : undefined;
+    if (!rig.paint?.w[id] && bind === rig.bind) return rig;
+    const { paint, bind: _b, ...rest } = rig, w = Object.fromEntries(Object.entries(paint?.w ?? {}).filter(([k]) => k !== id)), left = bind && boundTo(bind, null);
+    return { ...rest, ...(paint && Object.keys(w).length ? { paint: { ...paint, w } } : {}), ...(left ? { bind: left } : {}) };
+  });
+  const tracks = c.kind === 'group' ? eachIn(next.tracks, bare) : next.tracks;
+  return tracks === next.tracks ? next : { ...next, tracks };
 }
 
 /** Whether anything was painted, or any point given by hand, for a bone. */
-export function hasHand(c: Content, at: BindAt, id: string): boolean {
-  const b = bindAt(c, { part: at.part });
-  return !!(at.part ? b?.paint?.w[id] : c.rig?.paint?.w[id]) || (!!b?.points && Object.values(b.points).includes(id));
-}
-
-export function clearPaint(c: Content, id: string, at: BindAt = {}): Content {
-  const without = (p: Paint | undefined): Paint | undefined => { if (!p?.w[id]) return p; const { [id]: _w, ...w } = p.w; return Object.keys(w).length ? { ...p, w } : undefined; };
-  const hand = bindAt(c, { part: at.part })?.points;
-  const free = hand && Object.values(hand).includes(id) ? bindPoints(c, at, Object.keys(hand), null, id) : c;
-  if (at.part) return setBind(free, { part: at.part }, (b) => ({ ...b, paint: without(b.paint) }));
-  return withRig(free, (rig) => {
-    if (!rig.paint?.w[id]) return rig;
-    const { paint: _p, ...rest } = rig, left = without(rig.paint);
-    return left ? { ...rest, paint: left } : rest;
-  });
-}
+export const hasHand = (c: Content, at: BindAt, id: string, mine: ReadonlySet<string> | null = null): boolean => clearPaint(c, id, at, mine) !== c;

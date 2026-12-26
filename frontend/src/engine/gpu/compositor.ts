@@ -35,7 +35,7 @@ import { ATOP, GpuTree } from './tree';
 import { MeshDrawer, flatScaleOf } from './mesh';
 import { contentRect, setStagePost, warpActive, warpQuads } from '../warp-draw';
 import { boneArea, boneQuads, boneRect, bonesActive, soleMatrix } from '../bones';
-import { groundOf, heldAs, holdOf, type Hold } from '../bone-parts';
+import { drawnAs, groundOf, heldAs, holdOf, type Hold } from '../bone-parts';
 import type { InkOf } from '../ink';
 import { postMatrix } from '../transform';
 import { FS_ADJUST } from './shaders-shape';
@@ -598,6 +598,14 @@ export class GpuCompositor {
   private content(host: GpuHost, target: Surf, c: Content, local: number, view: ViewLike, movie: Movie, a: Animated, parent: Mat, alpha: number, mode: number): void {
     if (parent === IDENT && host.cpu(c, a, local)) { this.raster(host, target, c, local, view, movie, a, alpha, mode); return; }
     if (a.warp || a.distort || bonesActive(c, a)) { this.meshContent(host, target, c, local, view, movie, a, parent, alpha, mode); return; }
+    // a Drawing or Flipbook whose layers the bones move one by one is drawn as the group of them
+    const inn = c.kind !== 'drawing' && c.kind !== 'flipbook' ? null : this.folder?.c === c ? this.folder.hold : a.bones ? holdOf(movie, c, a.bones, srcFrame(c, local), host.ink) : null;
+    if (inn) {
+      const was = this.folder, g = drawnAs(inn, c);
+      this.folder = { c: g, hold: inn };
+      try { this.content(host, target, g, local, view, movie, a, parent, alpha, mode); } finally { this.folder = was; }
+      return;
+    }
     // top level: view, camera, parents and own (engine/transform.ts); a group member: own and same-group parents, inside the group's matrix
     const fm = this.flatMat;
     this.flatMat = null;
@@ -659,7 +667,8 @@ export class GpuCompositor {
             // keyed opacity counts, as in the CPU group draw
             if (ma.opacity <= 0) continue;
             if (mc.kind === 'adjust') { this.adjust(host, dst, mc, g - mc.start, ma, gview, movie, { local: g, m }); continue; }
-            this.member(host, dst, mc, g - mc.start, unit, movie, ma, m, ma.opacity, MODE[mc.blend]);
+            // the opacity and blend of a group in a group reach what it holds, as in the CPU group draw
+            this.member(host, dst, mc, g - mc.start, unit, movie, ma, m, iso ? ma.opacity : alpha * ma.opacity, !iso && (mc.blend === 'normal' || mc.blend === 'passthrough') ? mode : MODE[mc.blend]);
           }
           if (iso) this.quad(target, dst.tex, IDENT, 0, 0, target.w, target.h, alpha, mode);
         } finally {

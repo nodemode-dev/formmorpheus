@@ -19,7 +19,8 @@ import type { Bone, Content, Ease, Movie, Pose, Rig } from '../engine/types';
 import { cameraMode } from './camera-view';
 import { stageMovie } from './stage-world';
 import { el, setText } from './dom';
-import { dabbed, holdNow, howOf, mapsOf, reachNow, under, type Shown } from './bones-bind';
+import { dabbed, holdNow, howOf, mapsOf, reachNow, under } from './bones-bind';
+import { drawMaps } from './bones-map';
 import { BonesCard } from './bones-card';
 import { newKeyState } from './action-menu';
 import { perform } from './perform-ui';
@@ -111,18 +112,6 @@ type Drag =
   /** `unit`: how far the bone reaches at 100 %; `off`: from the pointer to the edge when the press began. */
   | { kind: 'edge'; id: string; bone: string; unit: number; off: number; tag: string; pointer: number };
 
-/** Weight colour: blue at 0 through green to red at 1 (opaque; the canvas itself is translucent). */
-function heat(w: number): string {
-  return `hsl(${Math.round(240 * (1 - Math.min(1, Math.max(0, w))))} 85% 50%)`;
-}
-
-/** Colour steps of the weights overlay: each step is filled as one path. */
-const HEAT_STEPS = 48;
-const HEAT = Array.from({ length: HEAT_STEPS }, (_, i) => heat(i / (HEAT_STEPS - 1)));
-/** Screen size of one overlay cell (CSS pixels) and the most cells it draws. */
-const FINE_PX = 5;
-const FINE_MAX = 40000;
-
 export class BonesOverlay {
   readonly root: HTMLElement;
   private readonly svg: SVGSVGElement;
@@ -145,11 +134,6 @@ export class BonesOverlay {
   private readonly pt = [0, 0];
   private readonly card: BonesCard;
   private readonly panel: HTMLElement;
-  /** The weights overlay's fine grid, reused between draws: screen x, y and weight per point, and the cells by colour step. */
-  private fx = new Float32Array(0);
-  private fy = new Float32Array(0);
-  private fw = new Float32Array(0);
-  private readonly steps: number[][] = Array.from({ length: HEAT_STEPS }, () => []);
 
   constructor(host: HTMLElement, private readonly engine: Engine, private readonly ink: InkOf | null = null) {
     this.root = el('<div class="fm-bones-ov" hidden><canvas class="fm-bones-wt" aria-hidden="true"></canvas><svg class="fm-bones-svg" aria-label="Bones"></svg></div>');
@@ -348,117 +332,11 @@ export class BonesOverlay {
     const pw = Math.round(view.width * dpr), ph = Math.round(view.height * dpr);
     if (this.cw !== pw || this.ch !== ph) { this.wt.width = pw; this.wt.height = ph; this.cw = pw; this.ch = ph; }
     const ctx = this.wt.getContext('2d') as CanvasRenderingContext2D;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, view.width, view.height);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, pw, ph);
     const bi = Math.max(0, c.rig.bones.findIndex((b) => b.id === bonesMode.selected));
-    const maps = mapsOf(c, m, this.engine.frame - c.start, this.ink, bi, bonesMode.at, rot), dots = maps.filter((x) => x.points);
-    // meshes are tinted at half strength, points and lines at full
-    setCls(this.wt, 'is-points', dots.length > 0);
-    for (const x of maps.reverse()) if (x.mesh) this.tint(ctx, x.mesh, a, m, rect, view);
-    if (!dots.length) return;
-    if (dots.length < maps.length) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'destination-in'; ctx.globalAlpha = 0.5; ctx.fillRect(0, 0, pw, ph); ctx.restore(); }
-    for (const x of dots.reverse()) if (x.points) this.dots(ctx, x.points, a, m, rect, view);
-  }
-
-  /** The points of a drawing's shapes and the lines between them, each in the colour of its weight. */
-  private dots(ctx: CanvasRenderingContext2D, { q, ends }: NonNullable<Shown['points']>, a: Animated, m: Movie, rect: Rect, view: View): void {
-    const n = q.length / 5, at = Array.from({ length: n }, (_, i) => this.place(a, m, rect, view, q[i * 5], q[i * 5 + 1]));
-    ctx.lineCap = 'round';
-    ctx.lineWidth = 5;
-    ctx.globalAlpha = 0.45;
-    let from = 0;
-    for (const e of ends) {
-      const to = Math.abs(e), last = e < 0 ? to : to - 1;
-      for (let i = from; i < last; i++) {
-        const j = i + 1 < to ? i + 1 : from;
-        ctx.strokeStyle = heat((q[i * 5 + 4] + q[j * 5 + 4]) / 2);
-        ctx.beginPath(); ctx.moveTo(at[i][0], at[i][1]); ctx.lineTo(at[j][0], at[j][1]); ctx.stroke();
-      }
-      from = to;
-    }
-    ctx.globalAlpha = 1;
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgb(0 0 0 / 45%)';
-    for (let i = 0; i < n; i++) {
-      ctx.beginPath();
-      ctx.arc(at[i][0], at[i][1], 3, 0, Math.PI * 2);
-      ctx.fillStyle = heat(q[i * 5 + 4]);
-      ctx.fill();
-      ctx.stroke();
-    }
-  }
-
-  /** A mesh in the colours of its weights, over what is drawn and nothing else. */
-  private tint(ctx: CanvasRenderingContext2D, { skin, pts, weight, on, lines }: NonNullable<Shown['mesh']>, a: Animated, m: Movie, rect: Rect, view: View): void {
-    const { cols, rows } = skin, end = skin.rx.length - 1, rw = skin.rx[end] - skin.rx[0], rh = skin.ry[end] - skin.ry[0];
-    // each skin cell is split into k x k overlay cells, placed on the skin's own two triangles, so the tint is smooth at any zoom
-    let lo = Infinity, hi = -Infinity, top = Infinity, bot = -Infinity;
-    for (let v = 0; v < skin.rx.length; v++) {
-      const [x, y] = this.place(a, m, rect, view, pts[v * 2], pts[v * 2 + 1]);
-      if (x < lo) lo = x; if (x > hi) hi = x; if (y < top) top = y; if (y > bot) bot = y;
-    }
-    const cellPx = Math.max((hi - lo) / cols, (bot - top) / rows);
-    let k = Math.min(16, Math.max(1, Math.ceil(cellPx / FINE_PX)));
-    while (k > 1 && cols * rows * k * k > FINE_MAX) k--;
-    const fc = cols * k, fr = rows * k, n = (fc + 1) * (fr + 1);
-    if (this.fx.length < n) { this.fx = new Float32Array(n); this.fy = new Float32Array(n); this.fw = new Float32Array(n); }
-    const fx = this.fx, fy = this.fy, fw = this.fw;
-    for (let J = 0; J <= fr; J++) {
-      const j = Math.min(rows - 1, Math.floor(J / k)), v = J / k - j;
-      for (let I = 0; I <= fc; I++) {
-        const i = Math.min(cols - 1, Math.floor(I / k)), u = I / k - i;
-        const p0 = j * (cols + 1) + i, p1 = p0 + 1, p2 = p0 + cols + 1, p3 = p2 + 1;
-        // the triangles boneQuads draws: (top-left, top-right, bottom-left) and (top-right, bottom-right, bottom-left)
-        let o: number, e1: number, e2: number, s: number, t: number;
-        if (u + v <= 1) { o = p0; e1 = p1; e2 = p2; s = u; t = v; } else { o = p3; e1 = p2; e2 = p1; s = 1 - u; t = 1 - v; }
-        const x = pts[o * 2] + s * (pts[e1 * 2] - pts[o * 2]) + t * (pts[e2 * 2] - pts[o * 2]);
-        const y = pts[o * 2 + 1] + s * (pts[e1 * 2 + 1] - pts[o * 2 + 1]) + t * (pts[e2 * 2 + 1] - pts[o * 2 + 1]);
-        const wo = weight(o);
-        const f = J * (fc + 1) + I;
-        const [qx, qy] = this.place(a, m, rect, view, x, y);
-        fx[f] = qx; fy[f] = qy;
-        fw[f] = wo + s * (weight(e1) - wo) + t * (weight(e2) - wo);
-      }
-    }
-    const steps = this.steps;
-    for (const s of steps) s.length = 0;
-    for (let J = 0; J < fr; J++) {
-      for (let I = 0; I < fc; I++) {
-        if (skin.on && !skin.on[Math.floor(J / k) * cols + Math.floor(I / k)]) continue;
-        if (on && !on(skin.rx[0] + ((I + 0.5) / fc) * rw, skin.ry[0] + ((J + 0.5) / fr) * rh)) continue;
-        const f = J * (fc + 1) + I, g = f + fc + 1;
-        const wq = (fw[f] + fw[f + 1] + fw[g] + fw[g + 1]) / 4;
-        steps[Math.min(HEAT_STEPS - 1, Math.max(0, Math.round(wq * (HEAT_STEPS - 1))))].push(f);
-      }
-    }
-    ctx.lineWidth = 0.75;
-    ctx.lineJoin = 'round';
-    for (let h = 0; h < HEAT_STEPS; h++) {
-      const list = steps[h];
-      if (!list.length) continue;
-      ctx.beginPath();
-      for (const f of list) {
-        const g = f + fc + 1;
-        ctx.moveTo(fx[f], fy[f]); ctx.lineTo(fx[f + 1], fy[f + 1]); ctx.lineTo(fx[g + 1], fy[g + 1]); ctx.lineTo(fx[g], fy[g]);
-        ctx.closePath();
-      }
-      ctx.fillStyle = HEAT[h];
-      ctx.strokeStyle = HEAT[h];
-      ctx.fill();
-      ctx.stroke();
-    }
-    if (!lines || cellPx < 4) return;
-    // the polygons themselves, where the binding is about them
-    const p = Array.from({ length: skin.rx.length }, (_, v) => { const [x, y] = this.place(a, m, rect, view, pts[v * 2], pts[v * 2 + 1]); return [x, y] as const; });
-    ctx.beginPath();
-    for (let c = 0; c < cols * rows; c++) {
-      if (skin.on && !skin.on[c]) continue;
-      const o = c + Math.floor(c / cols), r = o + 1, d = o + cols + 1, e = d + 1;
-      ctx.moveTo(...p[r]); ctx.lineTo(...p[o]); ctx.lineTo(...p[d]); ctx.lineTo(...p[r]); ctx.lineTo(...p[e]); ctx.lineTo(...p[d]);
-    }
-    ctx.strokeStyle = 'rgb(0 0 0 / 70%)';
-    ctx.lineWidth = 0.75;
-    ctx.stroke();
+    const place = (x: number, y: number): [number, number] => { const [px, py] = this.place(a, m, rect, view, x, y); return [px * dpr, py * dpr]; };
+    drawMaps(ctx, mapsOf(c, m, this.engine.frame - c.start, this.ink, bi, bonesMode.at, rot), bi, place, view.scale * dpr * Math.abs(a.scaleX), dpr);
   }
 
   private target(): Content | null {

@@ -17,7 +17,7 @@ import type { Content, Movie, Pose, Rig } from './types';
 import { recolorLayers, swatchesAt } from './vector-colors';
 import { libraryDoc, vecIndexAt, vecStarts, type VectorDoc } from './vector-doc';
 import { poseLayers } from './vector-keys';
-import { bendLayers, fitsOfLayers, reachAcross, shapesIn, shapeWith, weighedPoints } from './vector-bones';
+import { bendLayers, fitsOfLayers, reachAcross, shapeMaps, shapesIn, shapeWith, weighedPoints, type ShapeMap } from './vector-bones';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -143,9 +143,14 @@ function fitAt(c: Content, local: number, rig: Rig): PartFit[] | null {
   return fit;
 }
 
-function reachAt(c: Content, local: number, bone: number, by: GroupBones | null = null): number {
+function reachAt(c: Content, local: number, bone: number, by: GroupBones | null = null, shape: string | null = null): number {
   const at = drawingAt(c, local), rig = by?.rig ?? c.rig;
-  return at && rig ? reachAcross(rig, at.vec.frames[at.index].layers, bone, boxIn(at.vec, at.layers)) : 0;
+  return at && rig ? reachAcross(rig, at.vec.frames[at.index].layers, bone, boxIn(at.vec, at.layers), shape) : 0;
+}
+
+function mapsAt(c: Content, local: number, bone: number, of: { held?: GroupBones | null; shape?: string | null } = {}): ShapeMap[] {
+  const at = drawingAt(c, local), rig = of.held?.rig ?? c.rig;
+  return at && rig ? shapeMaps(rig, at.vec.frames[at.index].layers, at.layers, of.held ? null : bonePose(c, local), bone, boxIn(at.vec, at.layers), of.held?.moved ?? null, of.shape ?? null) : [];
 }
 
 const shapesAt = (c: Content, local: number): { id: string; name: string; deep: number }[] => { const at = drawingAt(c, local); return at ? shapesIn(at.layers) : []; };
@@ -206,6 +211,7 @@ export function vectorBox(c: Content, local: number): Box4 | null {
 vectorHooks.points = pointsOf;
 vectorHooks.key = keyOf;
 vectorHooks.fit = fitAt;
+vectorHooks.maps = mapsAt;
 vectorHooks.reach = reachAt;
 vectorHooks.shapes = shapesAt;
 vectorHooks.shapeAt = shapeAt;

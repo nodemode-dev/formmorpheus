@@ -6,7 +6,7 @@ import { contentRect, drawTriangles, drawWarped, setStagePost } from './warp-dra
 import { canvasOf, MAX_CANVAS_SIDE } from './canvas';
 import { memberMatrix, mul, ownMatrix, postMatrix, topMatrix, viewMat, type Mat } from './transform';
 import { boneArea, boneQuads, boneRect, bonesActive, boneSheets, soleMatrix } from './bones';
-import { groundOf, heldAs, holdOf, type Held, type Hold } from './bone-parts';
+import { drawnAs, groundOf, heldAs, holdOf, type Held, type Hold } from './bone-parts';
 import { inkIndex, type InkOf } from './ink';
 import { gaussianBlur, hsb, lensBlur, noise, sharpen } from '../paint/filters';
 import { boil } from '../paint/boil';
@@ -82,8 +82,8 @@ function flatScale(movie: Movie, view: View): number {
   return view.scale * k;
 }
 
-/** Surfaces kept for the drawings of a group that bend on a mesh. */
-const PARTS_KEPT = 24;
+/** Surfaces kept for the drawings of a group, or the layers of a Drawing, that bend on a mesh. */
+const PARTS_KEPT = 48;
 
 /** A content's values with its own place taken off, to draw its picture flat. */
 const laidFlat = (a: Animated): Animated => ({ ...a, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, px: 0, py: 0 });
@@ -858,8 +858,8 @@ export class Renderer {
     switch (c.kind) {
       case 'image': this.drawImageContent(ctx, c, movie); break;
       case 'video': this.drawVideoContent(ctx, c, local, movie); break;
-      case 'drawing': this.drawLayers(ctx, c.layers, movie, canvasOf(c, movie)); break;
-      case 'flipbook': this.drawFlipbook(ctx, c, srcFrame(c, local), movie); break;
+      case 'drawing': if (!this.drawParts(ctx, c, local, movie, t)) this.drawLayers(ctx, c.layers, movie, canvasOf(c, movie)); break;
+      case 'flipbook': if (!this.drawParts(ctx, c, local, movie, t)) this.drawFlipbook(ctx, c, srcFrame(c, local), movie); break;
       case 'vector': vectorHooks.draw?.(ctx, c, local, movie, t.bones, this.held?.c === c ? this.held.by : null); break;
       case 'text': this.drawText(ctx, c, movie, textPhase(c, local, t, movie)); break;
       case 'group': {
@@ -1204,6 +1204,16 @@ export class Renderer {
   /** What those bones do to the member being drawn: to a Vector drawing's points, or to what a folder holds. */
   private held: { c: Content; by: { rig: Rig; moved: Moved } | null; hold: Hold | null } | null = null;
   private readonly partPool = new Map<string, OffscreenCanvas>();
+
+  /** A Drawing or Flipbook whose layers the bones move one by one, drawn as the group of them; false when they do not. */
+  private drawParts(ctx: OffscreenCanvasRenderingContext2D, c: Content, local: number, movie: Movie, t: Animated): boolean {
+    const f = srcFrame(c, local), hold = this.held?.c === c && this.held.hold ? this.held.hold : t.bones ? holdOf(movie, c, t.bones, f, this.ink) : null;
+    if (!hold) return false;
+    const was = this.hold;
+    this.hold = hold;
+    try { this.drawGroup(ctx, drawnAs(hold, c), f, movie); } finally { this.hold = was; }
+    return true;
+  }
 
   /** One member of a group, as the group's bones move it. */
   private drawMember(ctx: OffscreenCanvasRenderingContext2D, c: Content, local: number, unit: View, movie: Movie, a: Animated): void {

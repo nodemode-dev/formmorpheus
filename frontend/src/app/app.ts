@@ -227,7 +227,7 @@ export function startApp(): void {
   engine.on('projects', () => { if (!engine.movie) { renderer.forget(); video.forget(); audio.forget(); } });
   stage = new StageView(q(root, '.fm-stage-wrap'), engine, renderer);
   const commands = new Commands();
-  const contentMenu = new ContentMenu(engine);
+  const contentMenu = new ContentMenu(engine, renderer.ink);
   const lipsyncDialog = new LipsyncDialog(engine, () => audio);
   contentMenu.onLipsync = () => lipsyncDialog.show();
   audio.setScrub(loadScrubPref());

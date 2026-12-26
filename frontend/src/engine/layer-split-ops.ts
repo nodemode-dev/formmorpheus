@@ -2,7 +2,7 @@
 // of a Drawing becomes its own Drawing on a new track; a hidden one becomes a hidden track. Pure model code: no DOM.
 import { content as makeContent, track as makeTrack, uid } from './model';
 import { OpError, deleteContent } from './ops';
-import type { Content, DrawingLayer, Movie, Track } from './types';
+import type { Bind, Content, DrawingLayer, Movie, Rig, Track } from './types';
 
 /** Visible bundles, bottom first: a layer plus what hangs on it (group members, layers clipped to it). */
 function bundles(layers: DrawingLayer[]): DrawingLayer[][] {
@@ -56,8 +56,14 @@ function fresh(bundle: DrawingLayer[]): DrawingLayer[] {
   });
 }
 
-/** The Drawing is replaced by one new track per layer (the first track of a movie is its bottom one, as the first layer is), same span, canvas, transform, keys and mask. */
-export function layersToTracks(movie: Movie, id: string): { movie: Movie; ids: string[] } {
+/** The skeleton for the block of one layer: the layer's own binding, and what was painted on it, are the block's then. `moves`: the bones that move the layer; the others reach nothing in it. */
+function rigOf(rig: Rig, layer: string, moves: ReadonlySet<string> | undefined): Rig {
+  const { bind, ...rest } = JSON.parse(JSON.stringify(rig)) as Rig, { shapes, ...all } = bind ?? {}, { paint, ...own } = shapes?.[layer] ?? {}, now: Bind = own.how ? { ...all, ...own } : { ...own, ...all };
+  return { ...rest, bones: moves ? rest.bones.map((b) => (moves.has(b.id) ? b : { ...b, strength: 0 })) : rest.bones, ...(paint ? { paint } : {}), ...(Object.keys(now).length ? { bind: now } : {}) };
+}
+
+/** The Drawing is replaced by one new track per layer (the first track of a movie is its bottom one, as the first layer is), same span, canvas, transform, keys and mask. `moves`: the bones that move each layer, by its id, when the layers bend one by one (bone-parts.ts bonesByLayer). */
+export function layersToTracks(movie: Movie, id: string, moves: ReadonlyMap<string, ReadonlySet<string>> = new Map()): { movie: Movie; ids: string[] } {
   const host = movie.tracks.findIndex((t) => t.content.some((c) => c.id === id));
   if (host < 0) throw new OpError('That content no longer exists.');
   const hostTrack = movie.tracks[host];
@@ -76,7 +82,7 @@ export function layersToTracks(movie: Movie, id: string): { movie: Movie; ids: s
     };
     if (src.canvas) extra.canvas = { ...src.canvas };
     if (src.pivot) extra.pivot = { ...src.pivot };
-    if (src.rig) extra.rig = JSON.parse(JSON.stringify(src.rig)) as Content['rig'];
+    if (src.rig) extra.rig = rigOf(src.rig, head.id, moves.get(head.id));
     if (src.onion) extra.onion = { ...src.onion };
     if (src.sway) extra.sway = src.sway;
     if (src.parent) extra.parent = src.parent;

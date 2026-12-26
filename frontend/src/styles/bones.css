@@ -1,8 +1,7 @@
 /* Bones on the Stage (skeleton, weights tint) and the Bones card */
 .fm-bones-ov { --fm-bone-c: var(--fm-bone, var(--accent-color)); position: absolute; inset: 0; pointer-events: none; z-index: var(--z-raised); }
 .fm-bones-ov[hidden], .fm-bones-ov [hidden] { display: none; }
-.fm-bones-wt { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .5; pointer-events: none; }
-.fm-bones-wt.is-points { opacity: 1; }
+.fm-bones-wt { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .fm-bones-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .fm-bones-hit { fill: transparent; pointer-events: none; cursor: crosshair; }
 .fm-bones-ov.is-rig .fm-bones-hit, .fm-bones-ov.is-weights .fm-bones-hit { pointer-events: all; }

@@ -270,7 +270,7 @@ export interface Rig {
   smart?: { id: string; bone: string; at: number; values: Pose }[];
   /** Painted weights, on a lattice of `step` pixels from the content's corner: what is added to (or taken from) a bone at "column,row", -1 to 1. */
   paint?: { step: number; w: Record<string, Record<string, number>> };
-  /** Groups: every drawing inside bends by itself (bone-parts.ts); absent, the group bends as one picture. */
+  /** Groups: every drawing inside bends by itself, and of a Drawing or Flipbook every layer (bone-parts.ts); absent, the block bends as one picture. */
   parts?: boolean;
   /** How the bones move the picture; in a group whose drawings bend by themselves, those with no binding of their own. */
   bind?: Bind;
@@ -287,10 +287,12 @@ export interface Bind {
   polys?: number;
   /** Points of a Vector drawing given to a bone by hand: the bone by the point's id. */
   points?: Record<string, string>;
-  /** Shapes of a Vector drawing bound in a way of their own, by the shape's id. */
+  /** Shapes and layers of a Vector drawing, layers of a Drawing or rows of a Flipbook bound in a way of their own, by their id. */
   shapes?: Record<string, Bind>;
-  /** Painted weights of a drawing in a group, as Rig.paint, in the drawing's own pixels. */
+  /** Painted weights of what this binding is for (a drawing in a group, a layer, a shape), as Rig.paint, in the drawing's own pixels. */
   paint?: Rig['paint'];
+  /** A Drawing or Flipbook in a group bends as one picture, not layer by layer. */
+  whole?: boolean;
 }
 
 /** How the springs of a block go on after an edit moved its start, its frame rate or its place in a turned group. */
