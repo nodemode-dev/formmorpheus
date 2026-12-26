@@ -46,7 +46,7 @@ The Props tab (or Content, **Add Prop...**): 49 objects in three styles (Flat, O
 
 ## Scene effects and layer effects
 
-The Build panel's Effects tab has two large buttons: **Movie FX** and **Layer FX**. **Layer FX** (or Content, **Layer Effects...**) lists every Add Effect effect in its groups (Deform, Color, Blur and Sharpen, Light and Shadow, Stylize, Keying) as cards with a picture; a tap adds one to the picked layer or block at the Playhead in one undo step, and a card the block already has reads Added, with Open and Remove. No right-click is needed.
+The Build panel's Effects tab has two large buttons: **Movie FX** and **Layer FX**. **Layer FX** (or Content, **Layer Effects...**) lists every Add Effect effect in its groups (Deform, Color, Blur and Sharpen, Light and Shadow, Stylize, Keying) as cards with a picture; a tap adds one to the picked layer or block at the Playhead in one undo step, and a card the block already has reads Added, with Open and Remove. No right-click is needed. With a group or layer picked inside a group the effect goes on that part and shows on the Stage and in exports (v1.7.0).
 
 Movie, **Scene Effects**, or the Effects tab's Movie FX: Weather (Rain, Snow, Fog, Blowing Leaves), Particles (Dust, Confetti, Fireflies, Bubbles) and Light (Sun Rays, Sunset Glow, Night, Spotlight, Lightning). Each effect in the movie has **Strength**, **From the Playhead**, **To the Playhead** and a remove button. **Remove All Scene Effects** takes them all out. Effects are drawn over the content and under the subtitles, outside the camera.
 
