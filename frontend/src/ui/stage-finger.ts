@@ -13,6 +13,9 @@ const OWN = '.fm-box-ring, .fm-gd-hit';
 const PIVOT = '.fm-pivot.is-editing .fm-pivot-hit';
 /** On a bone, its tip comes first this near to it. */
 const BONE_BODY = 12;
+/** The dots on the edge of a bone's strength area, in the middle of what a finger paints on: a shorter reach. */
+const EDGE = '.fm-bones-edge';
+const EDGE_REACH = 14;
 
 /** Where the finger really is while a handle beside it gets its press; null at any other time. */
 export const fingerAt: { point: { clientX: number; clientY: number } | null } = { point: null };
@@ -48,6 +51,7 @@ function nearest(space: Element, x: number, y: number, reach: number): { node: E
     for (const n of host.querySelectorAll(BOXED)) take(n, middle(n), 0, limit);
   }
   for (const n of space.querySelectorAll(LOOSE)) take(n, middle(n));
+  for (const n of space.querySelectorAll(EDGE)) take(n, middle(n), 0, EDGE_REACH);
   for (const n of space.querySelectorAll<SVGPolygonElement>(BONE)) take(n, onBone(n, x, y), BONE_BODY);
   return best;
 }

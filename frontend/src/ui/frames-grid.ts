@@ -353,6 +353,9 @@ export class FrameGrid {
     });
     window.addEventListener('pointermove', (e) => this.move(e));
     window.addEventListener('pointerup', (e) => this.up(e));
+    window.addEventListener('pointercancel', () => this.letGo());
+    // a finger that took a key or an edge drags it; anywhere else it scrolls the grid
+    this.body.addEventListener('touchmove', (e) => { if (e.cancelable && (this.keyDrag || this.stretch || this.span)) e.preventDefault(); }, { passive: false });
     // a Library row over the cells or the layer names: the row and the frames it would take light up as it moves
     for (const target of [this.body, this.names]) {
       target.addEventListener('dragover', (e) => this.dragOver(e, target === this.names));
@@ -1189,6 +1192,15 @@ export class FrameGrid {
     if (!p || !e || e.pointerId !== p.pointer) return;
     this.tap = null;
     this.engine.seek(p.frame);
+  }
+
+  /** The browser took the press over (a finger that scrolls): what it began ends where it is, and it is no tap. */
+  private letGo(): void {
+    if (this.drag?.moved || this.keyDrag?.moved || this.span?.done) this.engine.endGesture();
+    this.stretch?.s.end();
+    this.drag = this.keyDrag = this.span = this.lasso = this.tap = this.stretch = null;
+    this.scrubbing = false;
+    this.schedule();
   }
 
   private up(e?: PointerEvent): void {
