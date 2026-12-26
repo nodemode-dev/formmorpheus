@@ -1,6 +1,5 @@
 import '../styles/shell-f3s.css';
 import type { Engine } from '../engine/engine';
-import { api } from '../io/api';
 import { el } from './dom';
 import { Popover } from './popover';
 import { toast } from './toast';
@@ -19,7 +18,7 @@ export class TitleName {
   private readonly pop = new Popover('cv-th-title', 260);
   private readonly input = el<HTMLInputElement>('<input class="cv-th-title-input" type="text" maxlength="80" spellcheck="false" aria-label="Name">');
 
-  constructor(private readonly btn: HTMLElement, private readonly engine: Engine) {
+  constructor(private readonly btn: HTMLElement, private readonly engine: Engine, private readonly renameFile: (to: string) => Promise<void>) {
     btn.setAttribute('role', 'button');
     btn.tabIndex = 0;
     btn.title = t('Rename movie');
@@ -49,9 +48,7 @@ export class TitleName {
     if (!m || !to || to === m.name) return;
     const from = e.libraryName;
     if (from && to !== from) {
-      const item = await api.renameMovie(from, to);
-      e.libraryName = item.name;
-      e.nameMovie(item.name);
+      await this.renameFile(to);
     } else {
       e.nameMovie(to);
     }

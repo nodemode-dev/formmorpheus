@@ -48,6 +48,7 @@ export class EdRows {
   private readonly trColor: ColourSwatch;
   private readonly trColorRow: HTMLElement;
   private readonly trSep: HTMLElement;
+  private drag: { from: Content; left: Content } | null = null;
 
   constructor(private readonly engine: Engine, host: Popover, private readonly ids: () => string[], private readonly close: () => void) {
     // ---- size
@@ -82,7 +83,7 @@ export class EdRows {
       presets.appendChild(b);
     }
     this.slider.addEventListener('input', () => this.applySpeed(toSpeed(this.slider.valueAsNumber), false));
-    this.slider.addEventListener('change', () => this.engine.endGesture());
+    this.slider.addEventListener('change', () => { this.drag = null; this.engine.endGesture(); });
     this.pitch = popRow(null, 'Keep pitch', { check: true });
     this.pitch.el.addEventListener('click', () => {
       const id = this.ids()[0];
@@ -200,7 +201,11 @@ export class EdRows {
     const id = c.id;
     const keep = !c.speedPitch;
     const speed = once ? s : Math.round(s * 20) / 20;
-    this.engine.run('Speed', (m) => rt.setSpeed(m, id, speed, keep), once ? null : `speed-${id}`);
+    // every step of a drag starts from the block as the drag found it, so a next block that cut it short does not keep it short
+    const from = !once && this.drag?.left === c ? this.drag.from : c;
+    this.engine.run('Speed', (m) => rt.setSpeed(from === c ? m : ops.updateContent(m, id, () => from), id, speed, keep), once ? null : `speed-${id}`);
+    const left = this.first();
+    this.drag = !once && left ? { from, left } : null;
     if (once) this.engine.endGesture();
     this.paintSpeed();
   }

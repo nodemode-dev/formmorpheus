@@ -2,10 +2,103 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v1.5.0
-Last updated: 2026-12-25 · v1.5.0: key lanes inside opened groups, and one clipboard of keys apart from the one of blocks; v1.4.0: the bones made anew; v1.3.0: loops on keys, brushes of one's own, a line and its fill picked together, FormPath's brushes for the Paintbrush, and the built-in brush styles from the start; 2026-12-24 · v1.2.0: the line, the erasing and the snap place shown while drawing, Freehand selection in the Studio and on the Stage, Auto Drawing, and on Android files called saved only when they are, finger reach, the keyboard and the layout; right-click menus for blocks in Channels, the edit commands on what is seen, no New Frame-by-Frame Layer button, the studios' keys after a dialog; v1.1.3: the Vector Studio hides the open drawing while the Playhead is outside its block; v1.1.2: Fill, Stroke color and Stroke in the Vector Studio's Properties open pop-ups; v1.1.1: the empty title bar drags the window on Windows and Linux; v1.1.0: Tahoma2D and OpenToonz projects, the Vector switch refuses what is not a Vector drawing, one Add new list; v1.0.8: one rule for the browser's right-click menu, and Refresh, Back and closing the window ask before a take is lost; v1.0.7: a long Flipbook in the Sequencer without lag, the styles of the selected objects; v1.0.6: every way into the Raster Studio, no tool column there; 2026-12-22 · v1.0.5: Stage, Vector and Raster studios over one Timeline, Rasterize, groups inside groups, Channels zoom and loop, the Vector Studio in groups, motion and effects in formvector; 2026-12-22 · v0.99.1: Line boil keys for each object, and clicking a clipping mask picks the mask; 2026-12-21 · v0.99.0: Home's side panel, the dock tour once, all 26 family themes, the gear last in the title bar; 2026-12-21 · v0.98.1: Boil Start and Stop beside Line boil, Remove from Stroke, and the Build panel's button in the title bar; 2026-12-21 · v0.98.0: Line boil plays in the open Vector Studio, and Start and Stop keys time it on one channel, each Start with its own Style Palette; 2026-12-21 · v0.97.0: Mesh lines on Warp and Distort; 2026-12-21 · v0.96.0: Warp and Distort from every Timeline view; no white lines on a warped, distorted or posed picture; a Bone color on the Bones card; 2026-12-21 · v0.95.0: clipping masks as in Rive, the same from Ctrl+7 and the Objects panel, and Release gives every object back; the Vector Studio closes with its movie; a drawing on a hidden or locked layer does not open; workspaces leave the drawing panels alone; 2026-12-20 · v0.94.0: the Style Palette with Moho's Stroke Brush settings, stamps on fills and Line boil; Properties and Stroke in the Vector Studio's drawing panels, the same as FormPath's, Properties first; the panels' icon column, which scrolls a panel to the top or opens it beside the column with the panels hidden; one Objects panel for a Vector drawing; every string in its language, also after a switch; Window, Workspace with Canvas Only; Form Patterns back under Swatch Libraries > Patterns; Done readable in light themes; menus above floating panels; 2026-12-19 · v0.93.0: the Vector Studio is built from formvector 0.3.0's UI kit, shared with FormPath, with the Objects panel's layer menu; Escape never closes it; its rail takes the tools column's spot so nothing moves when it opens; point keys survive edits that add or drop points, the Width tool keys widths, stroke keys paste on any stroke; every language, right to left included; 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the vector library FormMorpheus shares with FormPath (its tools, option bars and panels, Vector drawings stored as its nodes in project format 2, older movies migrated on open, the pin fetched by hash and followed by a daily update workflow); 2026-12-19 · v0.91.0: the Magnet tool in the Vector studio, and Direct Selection grabs the lines between the points (two user requests); 2026-12-18 · v0.90.1: Dream shows the Stage again and the side panels leave it room, the panels button in Frames, a smaller Movie FX and Layer FX switch, grouping picked objects keeps them and Group and Group Picked leave the Objects bar (Discord, Morpheus), and a new movie no longer freezes the window with the engine down; 2026-12-18 · Warp, Distort and Bones under Add Effect, Movie FX and Layer FX, Warp and Distort on the drawing's box, bone weights on the drawing (Discord, Morpheus), and the loose ends of 0.89.0; 2026-12-18 · Palette styles, vector fills and strokes, the docked Vector studio and gradient points, the colour picker from FormVis, Board tools, timeline folders (issue #103) and point keys picked together (Discord Bug 2.2); 2026-12-17 · Ripple keys missing from Channels and Properties (Discord Batch 2, Bug 2.1); 2026-12-17 · The Objects panel and the tablet panels from the second Discord round; 2026-12-17 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
+Current build version: v1.5.1
+Last updated: 2026-12-25 · v1.5.1: painted strokes and waiting edits written before a movie is left, Keep timing for everything that counts frames, springs that keep their swing through a cut, blocks that stay on their bone, Ungroup, Freeze Frame and Split without a jump, hidden blocks silent, exports with every frame once; v1.5.0: key lanes inside opened groups, and one clipboard of keys apart from the one of blocks; v1.4.0: the bones made anew; v1.3.0: loops on keys, brushes of one's own, a line and its fill picked together, FormPath's brushes for the Paintbrush, and the built-in brush styles from the start; 2026-12-24 · v1.2.0: the line, the erasing and the snap place shown while drawing, Freehand selection in the Studio and on the Stage, Auto Drawing, and on Android files called saved only when they are, finger reach, the keyboard and the layout; right-click menus for blocks in Channels, the edit commands on what is seen, no New Frame-by-Frame Layer button, the studios' keys after a dialog; v1.1.3: the Vector Studio hides the open drawing while the Playhead is outside its block; v1.1.2: Fill, Stroke color and Stroke in the Vector Studio's Properties open pop-ups; v1.1.1: the empty title bar drags the window on Windows and Linux; v1.1.0: Tahoma2D and OpenToonz projects, the Vector switch refuses what is not a Vector drawing, one Add new list; v1.0.8: one rule for the browser's right-click menu, and Refresh, Back and closing the window ask before a take is lost; v1.0.7: a long Flipbook in the Sequencer without lag, the styles of the selected objects; v1.0.6: every way into the Raster Studio, no tool column there; 2026-12-22 · v1.0.5: Stage, Vector and Raster studios over one Timeline, Rasterize, groups inside groups, Channels zoom and loop, the Vector Studio in groups, motion and effects in formvector; 2026-12-22 · v0.99.1: Line boil keys for each object, and clicking a clipping mask picks the mask; 2026-12-21 · v0.99.0: Home's side panel, the dock tour once, all 26 family themes, the gear last in the title bar; 2026-12-21 · v0.98.1: Boil Start and Stop beside Line boil, Remove from Stroke, and the Build panel's button in the title bar; 2026-12-21 · v0.98.0: Line boil plays in the open Vector Studio, and Start and Stop keys time it on one channel, each Start with its own Style Palette; 2026-12-21 · v0.97.0: Mesh lines on Warp and Distort; 2026-12-21 · v0.96.0: Warp and Distort from every Timeline view; no white lines on a warped, distorted or posed picture; a Bone color on the Bones card; 2026-12-21 · v0.95.0: clipping masks as in Rive, the same from Ctrl+7 and the Objects panel, and Release gives every object back; the Vector Studio closes with its movie; a drawing on a hidden or locked layer does not open; workspaces leave the drawing panels alone; 2026-12-20 · v0.94.0: the Style Palette with Moho's Stroke Brush settings, stamps on fills and Line boil; Properties and Stroke in the Vector Studio's drawing panels, the same as FormPath's, Properties first; the panels' icon column, which scrolls a panel to the top or opens it beside the column with the panels hidden; one Objects panel for a Vector drawing; every string in its language, also after a switch; Window, Workspace with Canvas Only; Form Patterns back under Swatch Libraries > Patterns; Done readable in light themes; menus above floating panels; 2026-12-19 · v0.93.0: the Vector Studio is built from formvector 0.3.0's UI kit, shared with FormPath, with the Objects panel's layer menu; Escape never closes it; its rail takes the tools column's spot so nothing moves when it opens; point keys survive edits that add or drop points, the Width tool keys widths, stroke keys paste on any stroke; every language, right to left included; 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the vector library FormMorpheus shares with FormPath (its tools, option bars and panels, Vector drawings stored as its nodes in project format 2, older movies migrated on open, the pin fetched by hash and followed by a daily update workflow); 2026-12-19 · v0.91.0: the Magnet tool in the Vector studio, and Direct Selection grabs the lines between the points (two user requests); 2026-12-18 · v0.90.1: Dream shows the Stage again and the side panels leave it room, the panels button in Frames, a smaller Movie FX and Layer FX switch, grouping picked objects keeps them and Group and Group Picked leave the Objects bar (Discord, Morpheus), and a new movie no longer freezes the window with the engine down; 2026-12-18 · Warp, Distort and Bones under Add Effect, Movie FX and Layer FX, Warp and Distort on the drawing's box, bone weights on the drawing (Discord, Morpheus), and the loose ends of 0.89.0; 2026-12-18 · Palette styles, vector fills and strokes, the docked Vector studio and gradient points, the colour picker from FormVis, Board tools, timeline folders (issue #103) and point keys picked together (Discord Bug 2.2); 2026-12-17 · Ripple keys missing from Channels and Properties (Discord Batch 2, Bug 2.1); 2026-12-17 · The Objects panel and the tablet panels from the second Discord round; 2026-12-17 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
 
 ---
+
+## 1.5.1 · Springs go on through a cut, a held frame and a new frame rate
+
+- refers-to: engine/types.ts :: Sway, Content.sway; engine/bone-pose.ts :: pace, swings, swayAt, bonePose; engine/key-ops.ts :: mapSway, mapFrames; engine/retime-ops.ts :: freezeAt; engine/retime-movie.ts :: retimedFields; engine/ungroup-carry.ts :: carryGroup; engine/layer-split-ops.ts :: layersToTracks
+- kind: fix
+- logged: 2026-12-25
+
+`swings` works a spring out from the block's first frame in steps of a frame. A cut gives the right part another first frame, so its springs began again from rest, although its keys before the cut were all still there. `Content.sway` says what the block alone cannot: where the springs set off, how many frames a step takes, which way is down, and for a held frame the swing itself. It is absent until an edit needs it, and then nothing changes.
+
+- `mapFrames` moves `from` with the keys, so everything that shifts keys is right by itself: Split, trimming, Freeze Frame's rest, Ungroup of a trimmed group. It is never past the first frame: a start pulled out to the left sets the springs off there, as before.
+- Keep timing changes the length of a step, not the three settings of a spring. Those are shares of a step and have no exact counterpart at another rate; with the steps kept, the swing is the same at the same second.
+- A held frame has no motion a spring could be worked out from, so it keeps the turns the springs added (`held`), not a pose: written into the keys, they would also turn the bones that follow a springy one.
+- Springs hang down in the space of the block's own move. In a turned group that is the group's down, so Ungroup hands the turn over as `down`.
+- It is on the block, not in the rig: skins are kept by rig, and a new rig at every step of a trim would weigh the picture again each time.
+- An older build ignores `sway` and keeps it in the file; there the springs start at the cut, as they did.
+
+## 1.5.1 · What a block hangs on goes with it
+
+- refers-to: engine/ops.ts :: groupContent, ungroupContent; engine/ungroup-carry.ts :: carryGroup, ungroupLoses; engine/layer-split-ops.ts :: layersToTracks
+- kind: fix
+- logged: 2026-12-25
+
+- A block in a group can only follow one in the same group, so a link to one outside does nothing there. Where all blocks of a new group follow the same block or bone, the link goes to the group and off the blocks; left on them, it would come back to life with Ungroup after the group was unparented. Blocks that follow different ones lose their links as before.
+- Ungroup gives the group's link to the blocks that do not follow another one of them.
+- A block that would lie wholly before the first frame has no place, but where others follow it, it stays: one frame long, hidden, on a layer of its own below.
+
+## 1.5.1 · A new frame rate moves everything that counts frames
+
+- refers-to: engine/retime-movie.ts (new) :: retimedFields, scaleHolds, scalePointKeys; engine/vector-keys.ts :: stretchKeys (new); engine/key-loops.ts :: mappedLoop; engine/ops.ts :: patchMovie; ui/movie-settings.ts :: setFps; ui/lipsync-dialog.ts; engine/time.ts :: parseTime
+- kind: fix; removed code
+- logged: 2026-12-25
+
+- The scaling that stood in `patchMovie` is gone; `retimedFields` lists every field of a movie that counts frames. A new field of that kind belongs there, or it stays on its old frame.
+- Ends and running starts are rounded, not lengths. Rounded one by one, 24 drawings of one frame each would stay 24 frames in a block of 12.
+- Library items and character actions are left alone: an action has its own `fps`. So are copied keys and blocks: a clipboard holds frames.
+- A loop goes through `mappedLoop`, so its start and length move as its keys do, on point keys too. A loop whose length is no whole number of frames at the new rate is rounded once, and over many passes that adds up.
+- Two marks or scenes on one frame: the first stays. Two keys: the later one, as `putKey` does.
+- The question hides Movie Settings first, because a popover lies above a dialog.
+
+## 1.5.1 · Ungroup, Freeze Frame, Split and symbols keep the picture
+
+- refers-to: engine/ungroup-carry.ts (new) :: carryGroup, steadied, ungroupLoses; engine/ops.ts :: ungroupContent, splitContent; engine/retime-ops.ts :: freezeAt; engine/symbols.ts :: convertToSymbol; ui/content-menu-ed.ts :: applySpeed; ui/i18n/ungroup (new)
+- kind: fix
+- logged: 2026-12-25
+
+- A group's move, turn, even scale, opacity and volume can be given to each block exactly. Its keys, a stretch, a skew, a mask, a blend mode and effects cannot, so a notice says that something is lost and Undo is the way back. Under a faded group, blocks that overlap can look a little different, since each is now faded by itself.
+- A block the trimmed group did not show stays on its layer, hidden: taking it away would lose work. One that would lie wholly before the first frame has no place and goes, unless others follow it.
+- A turn mixes x and y, so both need a key wherever one has one, and an added key ends a loop. `steadied` therefore writes loops out as keys where x and y do not loop in step, and keys every frame where their eases differ. Where only one of them moves, the other gets its keys too, standing still, and the loop stays a loop.
+- After a cut all keys stay, those before the block's first frame too. They carry the motion, and the loops, through the cut.
+- A transition belongs to a block's start, so the right half of a split has none.
+- A symbol loops, so the wait of a group that was pulled out to the left goes into the symbol's own timeline. A Button starts at its Up frame.
+
+## 1.5.1 · Work is written before a movie is left
+
+- refers-to: app/app.ts :: keepWork, askToKeep, renameOpen, guardClose, visibilitychange; ui/paint-view.ts :: keepPainted, holdsUnkept, queueSave, unsaved; paint/doc.ts :: unsave; io/recovery.ts :: pagehide; ui/new-movie-dialog.ts :: beforeCreate; ui/close-guard.ts
+- kind: fix
+- logged: 2026-12-25
+
+- The Raster Studio keeps its own document until Finish, and only exports asked it to write. Every way out of a movie now asks `paint.keepPainted()` first. It is not part of `writeOnce`: a commit triggers a save, so each automatic save would encode the open picture.
+- A picture that could not be written stays parked with its strokes, and its assets are made again by the next try.
+- The Vector Studio, poses and painted weights need none of this: each stroke is an edit of the movie as soon as the pen is lifted, and a dab of the weight brush at once.
+- The crash snapshot is dropped on `pagehide` only when nothing waits to be written.
+- Rename takes its turn in `writeChain`. Before, a write already running made the old file again.
+
+## 1.5.1 · What is hidden is not heard
+
+- refers-to: media/audio.ts :: clips, trackSig; media/recorder.ts :: generation
+- kind: fix (a change a person can hear in a movie already saved)
+- logged: 2026-12-25
+
+- `clips` looked at a layer's `hidden`, never at a block's. Hiding a layer silenced it and hiding a block did not, on the Stage and in exports. Both are silent now. Opacity 0 keeps the sound, as before.
+- A group with Time Remap is silent like a group at another speed: its time is no straight shift of the movie's.
+- `close()` counts `generation` on, so a microphone that arrives after it is stopped at once.
+
+## 1.5.1 · Exports, the HTML page and imports
+
+- refers-to: export/delivery.ts :: movieFrameAt; export/run.ts :: sequence; export/worker-protocol.ts :: missingVideoNote; io/html-export.ts :: tick; media/import.ts :: importSequence
+- kind: fix
+- logged: 2026-12-25
+
+- `(11 * 29.97) / 29.97` comes out a hair under 11, so `floor` took frame 10 twice. 1e-6 is added before it.
+- fflate writes 4-byte sizes and no zip64, and says nothing past 4 GB. The sequence counts its bytes and stops there. Up to 4 GB the zip is valid.
+- The page's `tick` keeps the time beyond a frame. A frame may come 5 percent early, or a 60 fps movie on a 60 Hz screen would drop one now and then.
+- A picture that cannot be read becomes an empty drawing, not a gap closed, so the ones after it keep their time.
+
+## 1.5.1 · A take, and Retake
+
+- refers-to: ui/stage-view.ts, ui/bones-view.ts, ui/warp-view.ts :: beginRec; engine/history.ts :: position; ui/perform-ui.ts :: markTake, retake
+- kind: fix
+- logged: 2026-12-25
+
+- A take ends at `playSpan().last`, where playback turns round, not at the movie's end. Each of the three views has the line.
+- `history.past.length` stops growing once the history is full, so it cannot tell where the movie stands. `position` counts steps whatever is trimmed.
 
 ## 1.5.0 · Keys copied across blocks, apart from blocks
 

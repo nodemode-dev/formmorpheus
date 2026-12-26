@@ -878,17 +878,17 @@ export class StageView {
       armedAt = Math.max(armedAt, Math.floor(m.loopFrom));
       punchTo = Math.floor(m.loopTo);
     }
-    g.rec = { id, rec: new Recorder('move', MOVE_CHANNELS), start: at.content.start, last: null, twist: e.pointerType === 'pen' && loadPrefs().penRoll ? e.twist : null, twistSum: 0, twisted: false, armedAt, punchTo, prev: null, frozen: [0, 0], turn: 0, zoom: 0, held: { r: this.modsHeld.r, s: this.modsHeld.s }, before: this.engine.history.past.length };
+    g.rec = { id, rec: new Recorder('move', MOVE_CHANNELS), start: at.content.start, last: null, twist: e.pointerType === 'pen' && loadPrefs().penRoll ? e.twist : null, twistSum: 0, twisted: false, armedAt, punchTo, prev: null, frozen: [0, 0], turn: 0, zoom: 0, held: { r: this.modsHeld.r, s: this.modsHeld.s }, before: this.engine.history.position };
     if (g.kind === 'move' && g.ids.length > 1) {
       const others = g.ids.slice(1).map((oid) => locate(m, oid)).filter((x): x is NonNullable<ReturnType<typeof locate>> => !!x).map((x) => ({ c: x.content, pose: this.pose(x.content) }));
       g.rec.followers = makeFollowers(others, MOVE_CHANNELS);
       g.rec.leadBase = this.pose(at.content);
     }
     perform.setRecording(true);
-    // a take ends at the movie's end (or the punch-out): playback stops there instead of looping under the pen
+    // a take ends where playback ends (or at the punch-out): playback stops there instead of looping under the pen
     this.offWrap?.();
     this.offWrap = this.engine.on('wrap', () => {
-      const last = punchTo ?? (this.engine.movie?.duration ?? 1) - 1;
+      const last = punchTo ?? this.engine.playSpan().last;
       this.engine.stop();
       queueMicrotask(() => this.engine.seek(last));
     });
@@ -1008,7 +1008,7 @@ export class StageView {
     this.engine.stop();
     this.commitRec(g, r, perform.filtering);
     perform.setRecording(false);
-    perform.markTake(r.before, this.engine.history.past.length, r.armedAt);
+    perform.markTake(r.before, this.engine.history.position, r.armedAt);
   }
 
   private cancelRecording(): void {

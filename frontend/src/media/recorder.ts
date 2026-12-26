@@ -71,6 +71,7 @@ export class Recorder {
   private scratch: Float32Array<ArrayBuffer> = new Float32Array(1024);
   /** Peak since the last call to `level`, held for the meter. */
   private peakHold = 0;
+  private generation = 0;
   deviceId = '';
 
   get sampleRate(): number { return this.ctx?.sampleRate ?? 48000; }
@@ -90,6 +91,8 @@ export class Recorder {
 
   async openInput(deviceId = ''): Promise<void> {
     this.close();
+    // close() moves this on: an input that arrives for an older count is no longer wanted and must be stopped
+    const wanted = this.generation;
     let stream: MediaStream;
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new MicError('insecure', '');
@@ -101,7 +104,12 @@ export class Recorder {
         },
       });
     } catch (e) {
+      if (wanted !== this.generation) return;
       throw micError(e);
+    }
+    if (wanted !== this.generation) {
+      for (const t of stream.getTracks()) t.stop();
+      return;
     }
     this.stream = stream;
     this.deviceId = stream.getAudioTracks()[0]?.getSettings().deviceId ?? deviceId;
@@ -118,12 +126,15 @@ export class Recorder {
     try {
       const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
       try { await ctx.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+      // close() has already stopped this input and its context
+      if (wanted !== this.generation) return;
       const node = new AudioWorkletNode(ctx, 'fm-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 2, channelCountMode: 'max' });
       node.port.onmessage = (ev: MessageEvent<Float32Array[]>) => this.take(ev.data);
       this.source.connect(node);
       node.connect(mute);
       this.sink = node;
     } catch {
+      if (wanted !== this.generation) return;
       const sp = ctx.createScriptProcessor(2048, 2, 2);
       sp.onaudioprocess = (ev) => {
         const n = ev.inputBuffer.numberOfChannels;
@@ -204,6 +215,7 @@ export class Recorder {
   }
 
   close(): void {
+    this.generation++;
     this.capturing = false;
     this.chunks = [];
     this.frames = 0;

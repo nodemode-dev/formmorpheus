@@ -449,8 +449,9 @@ In Compose you build the structure of the movie.
 - **Trim** by dragging either edge. Hold Alt for **Free Trim**, which ripples the neighbours.
 - **Split** at the Playhead with Ctrl+B.
 - **Duplicate** (Ctrl+D) copies every picked block; copies from one track share a new track above it. **Duplicate After** (Alt+Ctrl+D) puts the copy behind the block, and **Fill Duration** stretches a block to the next one.
-- **Group** (Ctrl+G) and **Ungroup** (Shift+Ctrl+G).
+- **Group** (Ctrl+G) and **Ungroup** (Shift+Ctrl+G). Blocks that all hang on the same block or bone hang there as a group, too. Ungroup gives the blocks the group's place, turn, size, opacity and volume and what it hangs on, so nothing moves on the Stage. What they cannot take over, such as the group's own keys, effects or mask, is gone: a notice says so, and Undo brings the group back.
 - **Copy, Cut, Paste** with Ctrl+C, Ctrl+X, Ctrl+V, or from a block's right-click menu. Paste is at the Playhead on the active track. Blocks copied from several tracks keep their tracks and their distances; where there is no room, they go on a new track above. Keys have a clipboard of their own: see Copying keys, under Keyframes and easing.
+- **Hide** the picked blocks with H, or one block with an Alt-click on its checkbox. A hidden block is neither seen nor heard, on the Stage and in what you export. To keep the sound of a video whose picture you do not want, set its opacity to 0 instead.
 - **Delete** with Delete or Backspace. A Preferences option asks first.
 - **Inside a group**, with one part picked, all of these act on that part and stay in its group. On a locked track the menus dim Cut, Paste and Delete, and their keys say that the track is locked.
 - **Right-click** a block for its options: cut, copy, paste, duplicate, opacity, volume, rename, highlight color, blend mode, mask, invert, reverse keyframes, convert to Flipbook, group, and at the foot, always in view, track options and delete.
@@ -661,7 +662,7 @@ Bones pose a drawing, a picture, a video or a text block with a skeleton. Pick t
 - **Stretch**: how much longer the bone may get to reach something.
 - **Turns With**: it follows another bone's turn by an **Amount**. Below zero it turns the other way, so a head can stay level as the chest leans.
 - **Reaches For**: the bones up to this one reach for the start of another bone. Draw a bone by itself at a foot, pick the shin and choose that bone: the foot stays there while the hips move.
-- **Springs**: the bone swings behind the motion, as hair, tails and ears do. **Looseness**, **Swing** and **Pull Down** set how. It needs no keys and is the same every time the movie plays.
+- **Springs**: the bone swings behind the motion, as hair, tails and ears do. **Looseness**, **Swing** and **Pull Down** set how. It needs no keys and is the same every time the movie plays. Split, trimming, Freeze Frame, Ungroup and a new frame rate with Keep timing leave the swing as it was.
 - **Delete bone** hangs what was on it from its parent. Shift and Delete takes that out too.
 
 **Weights** say what goes with which bone.
@@ -727,7 +728,7 @@ Perform records a gesture instead of placing keys by hand.
 
 1. Select a block and switch to Perform (Ctrl+2). A banner says Ready.
 2. Press on the block on the Stage and drag. The movie plays and your motion is recorded as keys at the movie's frame rate. The banner says Recording.
-3. Lift to pause. Press and drag again to continue. A take stops at the movie's end.
+3. Lift to pause. Press and drag again to continue. A take stops where playback ends: at the movie's end, or at the end of the loop range or of the visible part of the Timeline when playback loops those.
 4. Undo once to remove the whole take.
 
 **Modifications** (the gear in the banner): **Motion filtering** thins the keys while keeping the visible motion, and **Roll sensitivity** sets how much a pen's barrel roll turns the block. Sliders on the block's card (opacity, blur and the other filters) also record while the movie plays.

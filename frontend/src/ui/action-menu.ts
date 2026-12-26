@@ -513,7 +513,7 @@ export class ActionMenu {
   private beginRec(kind: KeyKind, channel: string): void {
     const t = targetOf(this.engine);
     if (this.engine.mode !== 'perform' || !t || this.take) return;
-    this.take = { id: t.c.id, kind, channel, rec: new Recorder(kind, [channel]), start: t.c.start, last: null, tag: this.cardTag ?? `kc-rec-${Date.now()}`, before: this.engine.history.past.length, from: this.engine.frame };
+    this.take = { id: t.c.id, kind, channel, rec: new Recorder(kind, [channel]), start: t.c.start, last: null, tag: this.cardTag ?? `kc-rec-${Date.now()}`, before: this.engine.history.position, from: this.engine.frame };
     perform.setRecording(true);
     this.engine.play();
     const stop = (): void => { window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop); this.endRec(); };
@@ -543,7 +543,7 @@ export class ActionMenu {
     this.engine.stop();
     this.commitTake(r, perform.filtering);
     perform.setRecording(false);
-    perform.markTake(r.before, this.engine.history.past.length, r.from);
+    perform.markTake(r.before, this.engine.history.position, r.from);
     this.engine.endGesture();
   }
 

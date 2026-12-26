@@ -4,6 +4,7 @@
 // other instance. Ids inside an instance are the symbol's ids behind the instance's own id and a tilde.
 import { content as makeContent, end, identity, uid } from './model';
 import { OpError, groupContent, placeContent } from './ops';
+import { timeKeys } from './retime';
 import type { ButtonAction, Content, FrameLabel, Movie, SymbolDef, SymbolPlay, SymbolType, Track } from './types';
 
 const SEP = '~';
@@ -218,14 +219,17 @@ export function convertToSymbol(m: Movie, ids: string[], name: string, type: Sym
   const g = findIn(movie.tracks, gid);
   if (!g) throw new OpError('That content no longer exists.');
   const sid = uid('s');
-  const tracks = toTemplate(g.tracks, g.id);
+  // a group grown to the left waits before its first frame; a symbol loops, so the wait goes into its own timeline
+  const wait = type === 'button' || timeKeys(g) ? 0 : Math.max(0, Math.ceil(-g.offset));
+  const inner = wait ? g.tracks.map((tr) => ({ ...tr, content: tr.content.map((c) => ({ ...c, start: c.start + wait })) })) : g.tracks;
+  const tracks = toTemplate(inner, g.id);
   const span = spanOf(tracks);
   const duration = type === 'button' ? Math.max(4, span) : span;
   const labels: FrameLabel[] | undefined = type === 'button' ? BUTTON_LABELS.map((n, i) => ({ frame: i, name: n })) : undefined;
   const title = freeSymbolName(movie, name);
   const def: SymbolDef = { id: sid, name: title, type, tracks, duration, ...(labels ? { labels } : {}) };
   movie = { ...movie, symbols: [...symbolsOf(movie), def] };
-  movie = updateDeep(movie, gid, (c) => ({ ...c, name: title, offset: 0, symbol: { id: sid, play: playFor(type), len: duration } }));
+  movie = updateDeep(movie, gid, (c) => ({ ...c, name: title, offset: type === 'button' ? 0 : c.offset + wait, tracks: inner, symbol: { id: sid, play: playFor(type), len: duration } }));
   return { movie, id: gid, symbol: sid };
 }
 

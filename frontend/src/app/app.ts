@@ -13,7 +13,7 @@ import type { Asset, Content } from '../engine/types';
 import { api, ApiError, capabilities, onServiceChange, serviceReady } from '../io/api';
 import { packMovie, unpackMovie } from '../io/fmo';
 import { Recovery } from '../io/recovery';
-import { freeName } from '../io/library-name';
+import { cleanName, freeName } from '../io/library-name';
 import { drawingToFormvis, frameToFormvis, movieToFormvfx } from '../io/round-trip';
 import { characterToSvg } from '../io/svg-export';
 import { canLinkPaths, sourceApi, trustSource } from '../io/source-api';
@@ -254,7 +254,7 @@ export function startApp(): void {
   const trackMenu = new TrackMenu(engine);
   trackMenu.onRecord = () => { aiVoice.close(); subtitlesPanel.close(); voicePanel.show(); };
   const stageOptions = new StageOptions(engine);
-  const movieSettings = new MovieSettings(engine, stageOptions.picker, () => stage?.snapshot(360) ?? Promise.resolve(null));
+  const movieSettings = new MovieSettings(engine, stageOptions.picker, (to) => renameOpen(to), () => stage?.snapshot(360) ?? Promise.resolve(null));
   const stageAt = (): { x: number; y: number } => { const r = q(root, '.fm-stage').getBoundingClientRect(); return { x: r.right - 360, y: r.top + 24 }; };
   const stageMenu = new PopupMenu(commands, null, true);
   let lastContext: { x: number; y: number } | null = null;
@@ -403,16 +403,26 @@ export function startApp(): void {
   const menus: MenuDef[] = [];
   const palette = new CommandPalette(commands, () => menus);
 
+  const keepWork = async (): Promise<boolean> => {
+    const painted = await paint.keepPainted();
+    let written = !engine.movie || (await save(false, { quiet: true, poster: true }));
+    // an edit made while that write ran
+    if (written && engine.movie && engine.modified) written = await save(false, { quiet: true });
+    if (engine.movie && (!painted || (!written && engine.modified))) {
+      // the one case with something to lose: the write failed (or the engine is not running), so the choice is the person's
+      return confirmAction('Could not save', t('"{name}" could not be written, so closing it now loses the latest changes.').replace('{name}', engine.movie.name), 'Close anyway', true, 'Stay');
+    }
+    // no stroke may land in a movie that is being left
+    await paint.done(false);
+    return true;
+  };
   const askToKeep = async (): Promise<boolean> => {
     // an export reads this movie's pictures and sound until it finishes
     if (exportDialog.running) { toast('An export is running: wait for it, or cancel it, before closing this movie.'); return false; }
     // leaving a movie never asks: the work is written (poster from the Playhead frame) and the tile follows
-    if (engine.movie && !(await save(false, { quiet: true, poster: true })) && engine.modified) {
-      // the one case with something to lose: the write failed (or the engine is not running), so the choice is the person's
-      return confirmAction('Could not save', t('"{name}" could not be written, so closing it now loses the latest changes.').replace('{name}', engine.movie.name), 'Close anyway', true, 'Stay');
-    }
-    return true;
+    return keepWork();
   };
+  newMovie.beforeCreate = askToKeep;
 
   /** Everything the first picture needs (fonts, pictures, each visible video's first frame) is decoded while the old movie or Home stays shown; then the old movie's media is dropped. */
   async function prepareOpen(data: Pick<Awaited<ReturnType<typeof unpackMovie>>, 'movie' | 'assets'>): Promise<void> {
@@ -513,13 +523,29 @@ export function startApp(): void {
   let lastCost = 0;
   let failedOnce = false;
   const freeLibraryName = async (base: string): Promise<string> =>
-    freeName(base, (await api.library().catch(() => [])).map((i) => i.name));
+    freeName(cleanName(base) || base, (await api.library().catch(() => [])).map((i) => i.name));
 
   /** Writes the open movie now. `poster` takes a fresh poster from the Playhead frame (leaving); otherwise one up to 5 s old is reused. */
   function save(asCopy: boolean, opts: SaveOpts = {}): Promise<boolean> {
     if (asCopy) return saveCopy();
     writeChain = writeChain.then(() => writeOnce(opts), () => writeOnce(opts));
     return writeChain;
+  }
+
+  /** Renames the open movie's file in turn with the saves, so none of them writes the old name again. */
+  function renameOpen(to: string): Promise<void> {
+    const id = engine.movie?.id, was = engine.libraryName;
+    const renamed = writeChain.catch(() => false).then(async () => {
+      const same = engine.movie?.id === id;
+      const from = same ? engine.libraryName : was;
+      if (!from) return;
+      const item = await api.renameMovie(from, to);
+      if (!same || engine.movie?.id !== id) return;
+      engine.libraryName = item.name;
+      engine.nameMovie(item.name);
+    });
+    writeChain = renamed.then(() => true, () => false);
+    return renamed;
   }
 
   async function writeOnce(opts: SaveOpts): Promise<boolean> {
@@ -596,7 +622,14 @@ export function startApp(): void {
     }, Math.max(0, wait));
   }
   engine.on('history', () => { if (recording()) takeUnwritten = true; if (engine.modified) scheduleSave(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && engine.modified && engine.libraryName) void save(false, { quiet: true }); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    void (async () => {
+      // a page sent to the background may be ended there, so what is painted goes in first
+      if (!paint.stroking) await paint.keepPainted();
+      if (engine.modified && engine.libraryName) await save(false, { quiet: true });
+    })();
+  });
 
   /** Puts a movie that has no library name into the library at once (New Movie, a file opened from outside, a recovered movie). */
   let adopting = false;
@@ -780,8 +813,8 @@ export function startApp(): void {
     { id: 'new-flipbook', label: 'New Flipbook...', run: () => newMovie.show(true) },
     { id: 'open', label: 'Open...', keys: ['Mod+O'], run: () => home.show('projects') },
     { id: 'open-file', label: 'Open Movie File...', keys: ['Shift+Mod+O'], run: () => { pickMode = 'open'; picker.accept = '.fmo'; picker.click(); } },
-    { id: 'save', label: 'Save', keys: ['Mod+S'], enabled: has, run: () => { void save(false, { poster: true, notice: true }); } },
-    { id: 'save-as', label: 'Duplicate as...', keys: ['Shift+Mod+S'], enabled: has, run: () => { void save(true); } },
+    { id: 'save', label: 'Save', keys: ['Mod+S'], enabled: has, run: () => { void paint.keepPainted().then((ok) => save(false, { poster: true, notice: ok })); } },
+    { id: 'save-as', label: 'Duplicate as...', keys: ['Shift+Mod+S'], enabled: has, run: () => { void paint.keepPainted().then((ok) => { if (ok) void save(true); }); } },
     { id: 'export-fmo', label: 'Share Movie File', enabled: has, run: () => { void exportFile(false); } },
     { id: 'export-fmo-history', label: 'Share Movie File with History', enabled: has, run: () => { void exportFile(true); } },
     { id: 'export-fvd', label: 'Current frame as formvis document...', enabled: has, run: () => { void roundTripOut('frame'); } },
@@ -1122,7 +1155,7 @@ export function startApp(): void {
   enhanceAllSelects();
 
   const docTitle = q(root, '.cv-tb-doc');
-  new TitleName(docTitle, engine);
+  new TitleName(docTitle, engine, renameOpen);
   let windowTitle = '';
   const syncTitle = (): void => {
     const m = engine.movie;
@@ -1281,9 +1314,14 @@ export function startApp(): void {
     const dropOpts: ImportOptions = tl ? { drop: { where: 'timeline', frame: tl.frame, index: tl.index } } : onStage ? { drop: { where: 'stage' } } : {};
     void filesOfDrop(e.dataTransfer).then((fs) => importFiles(fs, dropOpts));
   });
-  window.addEventListener('beforeunload', (e) => { if (engine.movie && engine.modified && !('__TAURI_INTERNALS__' in window)) e.preventDefault(); });
+  window.addEventListener('beforeunload', (e) => { if (engine.movie && (engine.modified || paint.holdsUnkept) && !('__TAURI_INTERNALS__' in window)) e.preventDefault(); });
   holdPageWhile(holdsTake);
-  guardClose(recording, async () => !holdsTake() || askToKeep());
+  // the desktop window closes once painted pictures and waiting edits are written; an export does not hold it open
+  guardClose(recording, async () => {
+    if (holdsTake()) return askToKeep();
+    const painted = await paint.keepPainted();
+    return (painted && !(engine.movie && engine.modified)) || keepWork();
+  });
 
   status.setEngine('Engine: checking');
   const probe = (): void => {

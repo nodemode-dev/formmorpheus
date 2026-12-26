@@ -101,7 +101,7 @@ canvas { display: block; width: 100%; height: 100%; }
 <body>
 <div class="stage"><canvas width="${w}" height="${h}" aria-label="${esc(m.name)}"></canvas><button class="pp" type="button" aria-label="Play or pause"></button></div>
 <script>
-const D = ${JSON.stringify(data)};
+const D = ${JSON.stringify(data).replace(/</g, '\\u003c')};
 const cv = document.querySelector('canvas'), ctx = cv.getContext('2d'), pp = document.querySelector('.pp');
 const PLAY = '<svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>', PAUSE = '<svg viewBox="0 0 16 16"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z" fill="currentColor"/></svg>';
 const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(i); i.src = src; });
@@ -122,11 +122,14 @@ function paint() {
   pp.innerHTML = playing ? PAUSE : PLAY;
 }
 function tick(t) {
-  if (playing && t - last >= 1000 / D.fps) {
-    last = t;
-    if (frame + 1 < D.frames.length) frame++;
-    else if (D.loop) frame = 0;
-    else playing = false;
+  const step = 1000 / D.fps, gap = t - last;
+  let n = Math.floor(gap / step + 0.05);
+  if (!playing || !last) last = t;
+  else if (n > 0) {
+    if (gap > step + 1000) { n = 1; last = t; } else last += n * step;
+    if (frame + n < D.frames.length) frame += n;
+    else if (D.loop) frame = (frame + n) % D.frames.length;
+    else { frame = D.frames.length - 1; playing = false; }
     paint();
   }
   requestAnimationFrame(tick);

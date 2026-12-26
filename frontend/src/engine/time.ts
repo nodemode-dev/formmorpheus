@@ -59,10 +59,14 @@ export function parseTime(text: string, fps: number): number | null {
   if (!s) return null;
   if (/^[+-]?\d+f?$/.test(s)) return Number(s.replace('f', ''));
   if (/^[+-]?\d*\.?\d+s$/.test(s)) return Math.round(parseFloat(s) * fps);
+  // the form `durationLabel` writes: 1h 2m 3.5s, in real seconds
+  const words = /^(?=\d|\.)(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:(\d*\.?\d+)s)?$/.exec(s);
+  if (words) return Math.round((Number(words[1] ?? 0) * 3600 + Number(words[2] ?? 0) * 60 + Number(words[3] ?? 0)) * fps);
   const parts = s.split(/[:;]/).map((x) => Number(x));
   if (parts.some((x) => Number.isNaN(x))) return null;
   const rate = Math.round(fps);
   while (parts.length < 4) parts.unshift(0);
   const [h, m, sec, fr] = parts.slice(-4);
-  return Math.round((h * 3600 + m * 60 + sec) * fps) + Math.round(fr * (fps / rate));
+  // `timecode` counts whole frames to a second, so reading it back must too
+  return Math.round((h * 3600 + m * 60 + sec) * rate + fr);
 }

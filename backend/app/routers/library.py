@@ -23,14 +23,24 @@ from app.routers import trash
 router = APIRouter()
 
 _BAD = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
+# Linux and macOS give a file name 255 bytes; a save's part file and a deleted movie's date take the rest
+_NAME_BYTES = 230
 
 
 def clean_name(name: str) -> str:
     stem = name[: -len(config.PROJECT_EXT)] if name.lower().endswith(config.PROJECT_EXT) else name
     stem = _BAD.sub("-", stem).strip().strip(".")
-    if not stem or len(stem) > 180:
+    if not stem or len(stem) > 180 or (os.name != "nt" and len(stem.encode("utf-8")) > _NAME_BYTES and not _on_disk(stem)):
         raise HTTPException(400, "That project name cannot be used.")
     return stem
+
+
+def _on_disk(stem: str) -> bool:
+    """A movie that already has such a long name still opens, saves and can be renamed."""
+    try:
+        return find_movie(stem) is not None
+    except OSError:
+        return False
 
 
 # Stacks are real folders of the library: Library/<Stack>/<movie>.fmo, one level deep (a stack never holds a

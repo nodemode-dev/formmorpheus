@@ -3,7 +3,8 @@
 import type { Engine } from '../engine/engine';
 import { applyLipsync, guessMapping, looksLikeMouth, mouthChartRow, NEW_ROW } from '../engine/lipsync-ops';
 import { findDeep, listCharacters, movieStart } from '../engine/character-ops';
-import { freeSpan, locate } from '../engine/model';
+import { freeSpan } from '../engine/model';
+import { isRetimed, srcFrame } from '../engine/retime';
 import type { Content, Movie } from '../engine/types';
 import type { AudioEngine } from '../media/audio';
 import { lipsync, mono, VISEMES, VISEME_NAMES, type Viseme } from '../media/lipsync';
@@ -151,7 +152,14 @@ export class LipsyncDialog extends Dialog {
 
   private cur(): { m: Movie; snd: Content | null; fb: Content | null } {
     const m = this.engine.movie as Movie;
-    return { m, snd: locate(m, this.sound.value)?.content ?? null, fb: findDeep(m, this.book.value)?.content ?? null };
+    return { m, snd: findDeep(m, this.sound.value)?.content ?? null, fb: findDeep(m, this.book.value)?.content ?? null };
+  }
+
+  /** The movie frames a sound is heard on, and the one its first frame falls on: a group cuts off what lies outside it. */
+  private heard(m: Movie, snd: Content): { first: number; start: number; end: number } {
+    const s = this.span(m, snd);
+    const g = findDeep(m, snd.id)?.groups[0];
+    return { first: s.start, start: g ? Math.max(s.start, g.start) : s.start, end: g ? Math.min(s.end, g.start + g.duration) : s.end };
   }
 
   private pickBook(): void {
@@ -185,7 +193,8 @@ export class LipsyncDialog extends Dialog {
   private pickSound(): void {
     const { m, snd, fb } = this.cur();
     if (snd) {
-      const lo = fb ? Math.max(snd.start, this.span(m, fb).start) : snd.start;
+      const { start } = this.heard(m, snd);
+      const lo = fb ? Math.max(start, this.span(m, fb).start) : start;
       this.from.value = String(lo + 1);
       this.to.value = String(this.limit(snd, fb));
     }
@@ -194,7 +203,7 @@ export class LipsyncDialog extends Dialog {
 
   /** Last frame (1-based, inclusive) the sound can fill: the sound's end, cut to the room the Flipbook has. */
   private limit(snd: Content, fb: Content | null): number {
-    let stop = snd.start + snd.duration;
+    let stop = this.heard(this.cur().m, snd).end;
     if (fb) {
       const f = findDeep(this.cur().m, fb.id);
       // the room after the block on its own track, counted in that track's frames, then moved to movie frames
@@ -250,12 +259,22 @@ export class LipsyncDialog extends Dialog {
       if (!buf) { this.engine.notice(t('That sound could not be read.'), 'error'); return; }
       const r = this.range();
       const fps = m.fps;
-      const from = Math.max(r.from, snd.start);
+      const { first, start } = this.heard(m, snd);
+      const from = Math.max(r.from, start);
       const count = r.count - (from - r.from);
       const chans: Float32Array[] = [];
       for (let c = 0; c < buf.numberOfChannels; c++) chans.push(buf.getChannelData(c));
-      const startSec = (from - snd.start + snd.offset) / fps;
-      const shapes = lipsync(mono(chans), buf.sampleRate, startSec, count, fps, { sensitivity: this.sens.valueAsNumber / 100 });
+      const samples = mono(chans), opts = { sensitivity: this.sens.valueAsNumber / 100 };
+      let shapes: Viseme[];
+      if (isRetimed(snd)) {
+        // analysed in the sound's own time, then read back at the speed and direction it is heard
+        const at = Array.from({ length: Math.max(0, count) }, (_, i) => Math.floor(srcFrame(snd, from - first + i) + 1e-6));
+        const lo = at.reduce((a, b) => Math.min(a, b), at[0] ?? 0), hi = at.reduce((a, b) => Math.max(a, b), lo);
+        const own = lipsync(samples, buf.sampleRate, lo / fps, hi - lo + 1, fps, opts);
+        shapes = at.map((f) => own[f - lo]);
+      } else {
+        shapes = lipsync(samples, buf.sampleRate, (from - first + snd.offset) / fps, count, fps, opts);
+      }
       const map = {} as Record<Viseme, number>;
       for (const v of VISEMES) map[v] = Number((this.maps.get(v) as HTMLSelectElement).value) || 0;
       const row = Number(this.rowSel.value);
