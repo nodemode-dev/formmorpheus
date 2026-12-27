@@ -1,5 +1,5 @@
 // Pure keyframe edits: every function returns a new Content (structural sharing) and never mutates.
-import type { Content, Ease, Key, KeyKind, KeyLane } from './types';
+import type { Content, Ease, Key, KeyKind, KeyLane, MeshNet } from './types';
 import { animate, baseValues, dynamicSpec, easeAt, evalLane, laneRank, kindSpec, laneFrames, laneOf, warpRows, warpSize } from './keys';
 import { WARP_MAX, WARP_MIN, meshOffset, warpId } from './warp-draw';
 import { mirrorSpan, withEase } from './graph-ops';
@@ -144,8 +144,12 @@ export function deleteKey(c: Content, kind: KeyKind, at: number, channel?: strin
   return changed ? withLane(c, kind, tidy({ ...lane, channels })) : c;
 }
 
+/** A lane less. The Mesh effect goes with its lane, net and all. */
 export function deleteLane(c: Content, kind: KeyKind): Content {
-  return laneOf(c, kind) ? withLane(c, kind, null) : c;
+  const out = laneOf(c, kind) ? withLane(c, kind, null) : c;
+  if (kind !== 'mesh' || !out.mesh) return out;
+  const { mesh: _m, ...rest } = out;
+  return rest;
 }
 
 export function setEase(c: Content, kind: KeyKind, at: number, ease: Ease, channel?: string): Content {
@@ -281,6 +285,8 @@ export interface KeyClip {
   kind: KeyKind;
   span: number;
   channels: Record<string, Key[]>;
+  /** Mesh keys: the net their points are of, for a block that has none. */
+  mesh?: MeshNet;
 }
 
 /** A copy of a key `by` frames on, its loop with it. */
@@ -301,11 +307,15 @@ export function copyKeys(c: Content, kind: KeyKind, at?: number): KeyClip | null
   }
   if (first === Infinity) return null;
   for (const id in channels) channels[id] = channels[id].map((k) => shifted(k, -first));
-  return { kind, span: last - first, channels };
+  return { kind, span: last - first, channels, ...(kind === 'mesh' && c.mesh ? { mesh: c.mesh } : {}) };
 }
 
 export function pasteKeys(c: Content, clip: KeyClip, at: number): Content {
   const base = Math.round(at);
+  if (clip.kind === 'mesh' && !c.mesh) {
+    if (!clip.mesh) return c;
+    c = { ...c, mesh: clip.mesh };
+  }
   const lane = laneOf(c, clip.kind) ?? newLane(clip.kind);
   const channels: Record<string, Key[]> = { ...lane.channels };
   for (const id in clip.channels) {

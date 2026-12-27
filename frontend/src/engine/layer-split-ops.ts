@@ -85,6 +85,7 @@ export function layersToTracks(movie: Movie, id: string, moves: ReadonlyMap<stri
     if (src.canvas) extra.canvas = { ...src.canvas };
     if (src.pivot) extra.pivot = { ...src.pivot };
     if (src.rig) extra.rig = rigOf(src.rig, head.id, moves.get(head.id));
+    if (src.mesh) extra.mesh = src.mesh;
     if (src.onion) extra.onion = { ...src.onion };
     if (src.sway) extra.sway = src.sway;
     if (src.parent) extra.parent = src.parent;

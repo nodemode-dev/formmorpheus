@@ -60,6 +60,7 @@ export function poseMoves(m0: Mat, m1: Mat, a0: Animated, a1: Animated): boolean
   for (let i = 0; i < 6; i++) if (Math.abs(m0[i] - m1[i]) > 1e-4) return true;
   if (arrDiffer(a0.distort, a1.distort)) return true;
   if ((a0.warp || a1.warp) && (arrDiffer(a0.warp?.dx ?? null, a1.warp?.dx ?? null) || arrDiffer(a0.warp?.dy ?? null, a1.warp?.dy ?? null))) return true;
+  if ((a0.mesh || a1.mesh) && arrDiffer(a0.mesh ? Array.from(a0.mesh.v) : null, a1.mesh ? Array.from(a1.mesh.v) : null)) return true;
   if (a0.bones || a1.bones) {
     const ids = new Set([...Object.keys(a0.bones ?? {}), ...Object.keys(a1.bones ?? {})]);
     for (const id of ids) if (Math.abs((a0.bones?.[id] ?? 0) - (a1.bones?.[id] ?? 0)) > 1e-3) return true;

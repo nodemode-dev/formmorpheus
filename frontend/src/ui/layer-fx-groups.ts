@@ -1,4 +1,4 @@
-// The layer effects and how Add Effect files them: Deform (Warp, Distort, Bones, which were under Move & Scale) and
+// The layer effects and how Add Effect files them: Deform (Warp, Distort, Mesh, Bones, which were under Move & Scale) and
 // the registry effects by what they do. The Sequencer, Channels and Schematic menus, the Action menu's Filter list and
 // the Build panel's Layer FX tab all read this order. Pure data, no DOM.
 import { allEffects, fxKind } from '../engine/fx/registry';
@@ -6,8 +6,8 @@ import { kindSpec } from '../engine/keys';
 import type { KeyKind } from '../engine/types';
 import '../engine/fx';
 
-export type DeformKind = 'warp' | 'distort' | 'bones';
-export const DEFORM: readonly DeformKind[] = ['warp', 'distort', 'bones'];
+export type DeformKind = 'warp' | 'distort' | 'mesh' | 'bones';
+export const DEFORM: readonly DeformKind[] = ['warp', 'distort', 'mesh', 'bones'];
 export const isDeform = (id: string): id is DeformKind => (DEFORM as readonly string[]).includes(id);
 
 /** `rest`: registry effects no group names land here. */

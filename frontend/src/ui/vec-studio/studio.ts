@@ -1,6 +1,7 @@
 import { actsOf, Engine as VEngine, extras, getTool, kindsOf, panelList, type Doc, type Mat, type ToolId, type VNode } from '@formai/vector';
 import { defaultGradient, solid, NONE } from '@formai/vector/engine/paint';
 import { renderDocument } from '@formai/vector/engine/render';
+import { anchorUi } from '@formai/vector/tools/util';
 import { AUTO_DRAWINGS, autoDrawingMode, onAutoDrawing, setAutoDrawingMode } from '../../engine/auto-drawing';
 import type { Engine } from '../../engine/engine';
 import { findContent } from '../../engine/transform';
@@ -89,7 +90,9 @@ const TOOL_OF: Record<string, ToolId> = {
 /** Whether the block has a look the Studio's own picture leaves out: effects, opacity, a blend mode or a mask. */
 const hasLook = (c: Content): boolean => c.opacity < 1 || c.blend !== 'normal' || c.mask !== 'none' || c.keys.some((l) => l.kind !== 'move' && l.kind !== 'time' && !isBoilLane(l.kind));
 /** Lanes that bend the picture: with these on show, the points would not lie on it, so the look starts off. */
-const BENDS = new Set<string>(['warp', 'distort', 'bones']);
+const BENDS = new Set<string>(['warp', 'distort', 'mesh', 'bones']);
+// points and handles a third larger where fingers do the work
+if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) anchorUi.scale = 1.35;
 
 const TIMELINE = '.cv-timeline, .fm-timeline, .fm-tl, [data-scope="timeline"]';
 /** Inputs that take no typing. */

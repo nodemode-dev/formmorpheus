@@ -355,6 +355,11 @@ export function drawLanes(c: CanvasRenderingContext2D, item: Content, top: numbe
           parts.push(tt('Warp {cols}x{rows} mesh').replace('{cols}', String(cols)).replace('{rows}', String(rows)));
           if (off) parts.push(tt('{n} offsets').replace('{n}', String(off)));
         }
+        // and a Mesh lane how many of its points are
+        if (kind === 'mesh' && item.mesh) {
+          const all = item.mesh.points, off = all.filter((p) => ['x', 'y', 'r', 's'].some((k) => Math.abs(vals[`${p.id}.${k}`] ?? 0) > (k === 's' ? 0.0005 : 0.05))).length;
+          parts.push(tt('{n} of {m} points').replace('{n}', String(off)).replace('{m}', String(all.length)));
+        }
         for (const ch of kind === 'warp' ? [] : spec.channels) {
           if (parts.length >= 2) break;
           if (!slot.lane.channels[ch.id]?.length || ch.id === 'px' || ch.id === 'py' || !Number.isFinite(vals[ch.id])) continue;

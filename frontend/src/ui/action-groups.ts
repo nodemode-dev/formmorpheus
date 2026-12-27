@@ -13,11 +13,11 @@ export const MOTION_GROUPS: ActionGroup[] = [
   { title: 'Time', kinds: ['time', 'textanim'] },
 ];
 
-/** The reference's six in its order, Warp, Distort and Bones (the effects that bend the picture), then everything this
+/** The reference's six in its order, Warp, Distort, Mesh and Bones (the effects that bend the picture), then everything this
  *  app adds under More (which is also where a kind with no entry lands). */
 export const FILTER_GROUPS: ActionGroup[] = [
   { title: 'Filters', kinds: ['opacity', 'blur', 'sharpen', 'noise', 'hsb', 'lensblur'] },
-  { title: 'Deform', kinds: ['warp', 'distort', 'bones'] },
+  { title: 'Deform', kinds: ['warp', 'distort', 'mesh', 'bones'] },
   {
     title: 'More',
     rest: true,

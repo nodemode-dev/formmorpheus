@@ -19,6 +19,7 @@ import { followLead, makeFollowers, sampleFollowers, type Follower } from './per
 import { applyTake, Recorder, roomFor } from '../engine/perform';
 import { WarpOverlay, warpMode } from './warp-view';
 import { BonesOverlay, bonesMode } from './bones-view';
+import { MeshOverlay, meshMode } from './mesh-view';
 import { PathView } from './path-view';
 import { hugBox, inkIndex, mapPt, screenMat, stageMovie, unmapPt } from './stage-world';
 import { CameraOverlay, cameraMode } from './camera-view';
@@ -144,6 +145,7 @@ export class StageView {
   private readonly banner: PerformBanner;
   private readonly warp: WarpOverlay;
   private readonly bones: BonesOverlay;
+  private readonly mesh: MeshOverlay;
   private readonly paths: PathView;
   /** Grid and glow around the frame. */
   private readonly surround: Surround;
@@ -289,6 +291,8 @@ export class StageView {
     this.root.addEventListener('dblclick', dbl);
     this.bones = new BonesOverlay(this.space, engine, renderer.ink);
     bonesMode.onChange(() => this.schedule());
+    this.mesh = new MeshOverlay(this.space, engine, renderer);
+    meshMode.onChange(() => this.schedule());
     engine.on('mode', () => { this.cancelRecording(); this.ringAt = null; this.schedule(); });
     engine.on('time', () => this.sampleHold());
     document.addEventListener('nm:ui-settings-changed', () => { this.readColours(); this.schedule(); });
@@ -392,13 +396,13 @@ export class StageView {
   }
 
   private rest: { of: Movie; id: string; movie: Movie } | null = null;
-  /** The movie with the block that is being rigged at rest, so its joints lie where the picture was drawn. */
+  /** The movie with the block whose bones or Mesh are being laid out at rest, so its joints and points lie where the picture was drawn. */
   private resting(m: Movie): Movie {
-    const id = this.engine.playing ? null : bonesMode.restId;
+    const id = this.engine.playing ? null : bonesMode.restId ?? meshMode.restId;
     if (!id) { this.rest = null; return m; }
     if (this.rest?.of !== m || this.rest.id !== id) {
-      const tracks = m.tracks.map((t) => (t.content.some((c) => c.id === id && c.rig) ? { ...t, content: t.content.map((c) => { if (c.id !== id) return c; const { rig: _r, ...rest } = c; return rest as Content; }) } : t));
-      this.rest = { of: m, id, movie: { ...m, tracks } };
+      const still = (c: Content): Content => { const { rig: _r, mesh: _m, ...rest } = c; return rest; };
+      this.rest = { of: m, id, movie: findContent(m, id) ? updateAny(m, id, still) : m };
     }
     return this.rest.movie;
   }
@@ -701,8 +705,8 @@ export class StageView {
     this.surround.sync(this.view, m.width, m.height, !this.nav.preview);
     this.textStage.sync();
     this.shapeStage.sync();
-    const warpShown = this.warp.sync(this.view, sel), bonesShown = this.bones.sync(this.view, sel);
-    const handles = warpShown || bonesShown;
+    const warpShown = this.warp.sync(this.view, sel), bonesShown = this.bones.sync(this.view, sel), meshShown = this.mesh.sync(this.view, sel);
+    const handles = warpShown || bonesShown || meshShown;
     this.paths.sync(handles ? null : this.view, sel);
     this.fxTools.sync(handles ? null : this.view, sel);
     const show = sel.length === 1 && !!this.view && !handles;

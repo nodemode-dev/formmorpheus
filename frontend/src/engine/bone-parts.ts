@@ -3,7 +3,7 @@
 // with one bone. The bones are carried into the drawing's own space to find what they hold there, and its points into the
 // group's space to be moved. Pure apart from reading the ink.
 import { coverOf, onInk, drawnCover, type Cover } from './bone-ground';
-import { bender, bendsParts, boneArea, boneRect, boneTip, holders, laid, meshSize, ownPaint, pictureRig, posedSkin, rigidBone, rigidMatrix, skinOf, skinQuads, weigher, type Bender, type Laid, type Skin } from './bones';
+import { bender, bendsParts, bentFirst, boneArea, boneRect, boneTip, holders, laid, meshSize, ownPaint, pictureRig, posedSkin, rigidBone, rigidMatrix, skinOf, skinQuads, weigher, type Bender, type First, type Laid, type Skin } from './bones';
 import { rigIndex } from './bone-pose';
 import { asOne, letGo, listed, ownWays, polysOf, STILL, together } from './bone-ways';
 import type { BindAt } from './bone-rig';
@@ -125,7 +125,7 @@ interface Within { bind: Bind | undefined; base?: Rig['paint']; part?: string; a
  * whose layers are being laid; `top`: the same for all of it, when the block is such a Drawing. `ties`: what is worked out
  * once for the whole of it.
  */
-export interface Hold { movie: Movie; group: Content; rig: Rig; pose: Pose | null; /** The group's own frame, as its drawings count it. */ f: number; up: Mat; ink: InkOf | null; inn?: Within; top?: Within; ties: { of: Map<string, Uint8Array> | null; kin?: Map<string, string[]>; parts?: Part[]; held?: Map<string, Holding> } }
+export interface Hold { movie: Movie; group: Content; rig: Rig; pose: Pose | null; /** The group's own frame, as its drawings count it. */ f: number; up: Mat; ink: InkOf | null; inn?: Within; top?: Within; /** The Mesh of the group, which bends its picture before the bones do. */ first?: First | null; ties: { of: Map<string, Uint8Array> | null; kin?: Map<string, string[]>; parts?: Part[]; held?: Map<string, Holding> } }
 
 const handedOn = new WeakMap<Bind, Bind>();
 /** A binding as those take it over that have none: the bones that were picked for the one thing are not theirs, but say which may be (`among`). */
@@ -137,11 +137,11 @@ function handed(b: Bind | undefined): Bind | undefined {
 }
 const amongOf = (b: Bind | undefined, more: Among | undefined): { among?: Among } => (b?.bones ? { among: [...(more ?? []), b.bones] } : more ? { among: more } : {});
 
-export function holdOf(movie: Movie, group: Content, pose: Pose | null, f: number, ink: InkOf | null): Hold | null {
+export function holdOf(movie: Movie, group: Content, pose: Pose | null, f: number, ink: InkOf | null, first: First | null = null): Hold | null {
   const { rig } = group;
   if (!rig || !bendsParts(group) || !rig.bones.length) return null;
   const all: Within = { bind: handed(rig.bind), ...amongOf(rig.bind, undefined) };
-  return { movie, group: asGroup(group), rig, pose, f, up: IDENT, ink, ...(group.kind === 'group' ? {} : { top: all, inn: all }), ties: { of: null } };
+  return { movie, group: asGroup(group), rig, pose, f, up: IDENT, ink, first, ...(group.kind === 'group' ? {} : { top: all, inn: all }), ties: { of: null } };
 }
 
 /** A part of the group as the bones find it: its place in the group and how it is bound. `at`: what an edit of its binding names. */
@@ -461,20 +461,21 @@ export function bonesByLayer(movie: Movie, c: Content, local: number, ink: InkOf
 
 /** How the group's bones move points that are given in a drawing's own space. */
 export function throughTo(h: Hold, to: Mat): Moved {
-  const by = bender(h.rig, h.pose), back = invert(to) ?? IDENT, q = [0, 0];
-  const moved: Bender = {
+  const back = invert(to) ?? IDENT, q = [0, 0], size = Math.sqrt(Math.abs(to[0] * to[3] - to[1] * to[2])) || 1, first = h.first ? { ...h.first, piece: h.first.piece / size } : null;
+  const into = (by: Bender): Bender => ({
     longer: by.longer,
+    first,
     place: (x, y, bi, bw, from, out, at) => { by.place(to[0] * x + to[2] * y + to[4], to[1] * x + to[3] * y + to[5], bi, bw, from, q, 0); out[at] = back[0] * q[0] + back[2] * q[1] + back[4]; out[at + 1] = back[1] * q[0] + back[3] * q[1] + back[5]; },
-    matrix: (bi, bw, from) => mul(back, mul(by.matrix(bi, bw, from), to)),
-  };
-  return { by: moved, sig: `${JSON.stringify(h.pose)}|${to.join()}` };
+    matrix: (bi, bw, from, x = 0, y = 0) => mul(back, mul(by.matrix(bi, bw, from, to[0] * x + to[2] * y + to[4], to[1] * x + to[3] * y + to[5]), to)),
+  });
+  return { by: into(bentFirst(bender(h.rig, h.pose), first)), ...(first ? { still: into(bentFirst(bender(h.rig, null), first)) } : {}), sig: `${JSON.stringify(h.pose)}|${to.join()}${first ? `|${first.sig}` : ''}` };
 }
 
 /** The mesh over a drawing, in the drawing's own space. */
 export function meshOf(h: Hold, p: Part): Skin {
   const { movie } = h, a = animate(p.c, p.local);
   // one that bends by itself first may reach anywhere
-  if (a.warp || a.distort || p.c.rig?.bones.length) return skinOf(heldRig(h, p), boneRect(p.c, movie));
+  if (a.warp || a.distort || a.mesh || p.c.rig?.bones.length) return skinOf(heldRig(h, p), boneRect(p.c, movie));
   const { cover, area } = groundIn(h, p);
   return skinOf(heldRig(h, p), meshRect(p.c, movie, area), area, p.c.kind === 'video' ? null : cover);
 }
@@ -499,15 +500,17 @@ export function heldAs(h: Hold, c: Content, f: number, a: Animated): Held | null
   const to = mul(h.up, memberMatrix(h.movie, c, f, a)), local = f - c.start;
   if (opens(h.movie, c)) return { how: 'folder', hold: { ...h, up: to, inn: c.kind === 'group' ? undefined : withinOf(h, c) } };
   const back = invert(h.up) ?? IDENT, p = partAs(h, c, local, to, h.inn), sole = plainly(h, p) ? rigidBone(h.rig, p.bind) : holdingOf(h, p).sole;
-  if (sole === STILL) return null;
-  if (sole >= 0) return { how: 'bone', m: mul(back, mul(rigidMatrix(h.rig, h.pose, sole), h.up)) };
-  if (c.kind === 'vector') return { how: 'points', rig: heldRig(h, p), moved: throughTo(h, to) };
-  const skin = meshOf(h, p), n = skin.rx.length - 1;
+  const first = h.first ?? null;
+  if (sole === STILL && !first) return null;
+  if (sole >= 0 && !first) return { how: 'bone', m: mul(back, mul(rigidMatrix(h.rig, h.pose, sole), h.up)) };
+  if (c.kind === 'vector' && sole === -1) return { how: 'points', rig: heldRig(h, p), moved: throughTo(h, to) };
+  // what goes with one bone, or with none, is bent by the group's Mesh all the same
+  const all = meshOf(h, p), skin: Skin = sole === -1 ? all : { ...all, per: 1, bi: new Int16Array(all.rx.length).fill(Math.max(0, sole)), bw: new Float32Array(all.rx.length).fill(1) }, pose = sole === STILL ? null : h.pose, n = skin.rx.length - 1;
   const box: Rect = { x: skin.rx[0], y: skin.ry[0], w: skin.rx[n] - skin.rx[0], h: skin.ry[n] - skin.ry[0] };
   return {
     how: 'mesh', skin, box,
     quads: (post) => {
-      const pts = posedSkin(h.rig, skin, h.pose, grab('part-pts', skin.rx.length * 2), to), m = mul(post, back);
+      const pts = posedSkin(h.rig, skin, pose, grab('part-pts', skin.rx.length * 2), to, first), m = mul(post, back);
       for (let i = 0; i < skin.rx.length * 2; i += 2) { const x = pts[i], y = pts[i + 1]; pts[i] = m[0] * x + m[2] * y + m[4]; pts[i + 1] = m[1] * x + m[3] * y + m[5]; }
       const out = skinQuads(skin, pts);
       for (let i = 0; i < out.length; i += 12) for (let k = 0; k < 6; k += 2) { out[i + k] -= box.x; out[i + k + 1] -= box.y; }
@@ -520,4 +523,4 @@ export function heldAs(h: Hold, c: Content, f: number, a: Animated): Held | null
 export const partWith = (h: Hold, id: string): Part | undefined => partsOf(h).find((p) => p.c.id === id);
 
 /** Where a pose has the points of a drawing's skin, in the group's space. */
-export const skinInGroup = (h: Hold, p: Part, skin: Skin): Float32Array => posedSkin(h.rig, skin, h.pose, undefined, p.to);
+export const skinInGroup = (h: Hold, p: Part, skin: Skin): Float32Array => posedSkin(h.rig, skin, h.pose, undefined, p.to, h.first);

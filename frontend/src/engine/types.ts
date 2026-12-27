@@ -169,7 +169,7 @@ export interface SpatialTangents {
   linear?: boolean;
 }
 
-export type KeyKind = 'camera' | 'move' | 'warp' | 'distort' | 'bones' | 'opacity' | 'blur' | 'sharpen' | 'noise' | 'hsb' | 'lensblur' | 'boil' | 'volume' | 'shape' | 'textanim' | 'time' | 'palette' | 'lineboil' | `lineboil:${string}` | `fx:${string}`;
+export type KeyKind = 'camera' | 'move' | 'warp' | 'distort' | 'mesh' | 'bones' | 'opacity' | 'blur' | 'sharpen' | 'noise' | 'hsb' | 'lensblur' | 'boil' | 'volume' | 'shape' | 'textanim' | 'time' | 'palette' | 'lineboil' | `lineboil:${string}` | `fx:${string}`;
 
 /** One lane under a content: a set of channels keyed together (Move & Scale has x, y, scaleX, scaleY, rotation). */
 export interface KeyLane {
@@ -301,6 +301,24 @@ export interface Bind {
   whole?: boolean;
 }
 
+/** A point of a Mesh at rest, in the block's own picture space. */
+export interface MeshPoint { id: string; x: number; y: number }
+
+/** The net of the Mesh effect (mesh-net.ts). A 'mesh' lane keys its points: `<id>.x` and `<id>.y` in pixels from rest, `<id>.r` a turn in degrees, `<id>.s` how much larger or smaller. */
+export interface MeshNet {
+  points: MeshPoint[];
+  /** The outlines, each a closed row of point ids; what lies in none of them does not show. */
+  rings: string[][];
+  /** Edges drawn by hand, which the triangles keep. */
+  edges?: [string, string][];
+  /** What lies outside the outlines shows too, and is drawn along by their edge. */
+  outside?: boolean;
+  /** The picture bends in flat triangles; absent, it bends smoothly from point to point. */
+  flat?: boolean;
+  /** The outline is still the box round all that is drawn, so it cuts nothing away. */
+  whole?: boolean;
+}
+
 /** How the springs of a block go on after an edit moved its start, its frame rate or its place in a turned group. */
 export interface Sway {
   /** The block's own frame the springs set off at, before 0 where the start was cut away. Absent: its first. */
@@ -338,6 +356,8 @@ export interface Content {
   pivot?: { x: number; y: number };
   /** Bones skinned onto this content; absent when unused. Applied before Warp / Distort. */
   rig?: Rig;
+  /** The Mesh effect's net; absent when unused. Applied after the bones, whose moves its points follow, and before Warp / Distort. */
+  mesh?: MeshNet;
   /** With springs in the rig: absent, they set off at the block's first frame, a step a frame, and hang straight down. */
   sway?: Sway;
   /** Id of the content this one follows: its transform is applied inside the parent's. Absent: none. */

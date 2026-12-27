@@ -26,6 +26,7 @@ import { Popover, popRow, popSep, type PopRow } from './popover';
 import { WarpCard } from './warp-card';
 import { warpMode } from './warp-view';
 import { bonesMode } from './bones-view';
+import { meshMode, openMesh } from './mesh-view';
 import '../engine/fx';
 import { eyedropButton } from './fx-stage-tools';
 import { ActionGroups, FILTER_GROUPS, MOTION_GROUPS } from './action-groups';
@@ -253,6 +254,7 @@ export class ActionMenu {
   editKey(anchor: HTMLElement, kind: KeyKind): void {
     const t = targetOf(this.engine);
     if (!t || kind === 'bones' || !laneOf(t.c, kind)) return;
+    if (kind === 'mesh') { this.toMesh(); return; }
     if (kind === 'shape') { document.dispatchEvent(new CustomEvent('fm:command', { detail: 'shape-options' })); return; }
     this.anchor = anchor;
     this.cardTag = null;
@@ -328,12 +330,12 @@ export class ActionMenu {
     setHidden(this.passHint, !(t && t.c.kind === 'group' && t.c.blend === 'passthrough'));
     this.stack.sync(t ? t.c : null);
     for (const [kind, r] of this.keyRows) {
-      const on = !!t && laneOf(t.c, kind) !== null;
+      const on = !!t && (laneOf(t.c, kind) !== null || (kind === 'mesh' && !!t.c.mesh));
       setClass(r.wrap, 'is-keyed', on);
       setHidden(r.clear, !on);
       if (kind === 'time') setHidden(r.wrap, !t || !(t.c.kind === 'video' || t.c.kind === 'flipbook' || t.c.kind === 'group'));
       if (kind === 'textanim') setHidden(r.wrap, !t || t.c.kind !== 'text');
-      if (kind === 'warp' || kind === 'distort') {
+      if (kind === 'warp' || kind === 'distort' || kind === 'mesh') {
         // an adjustment layer has no picture of its own to bend: the row stays, off, and says why
         const off = !!t && t.c.kind === 'adjust';
         r.row.setDisabled(off);
@@ -362,7 +364,8 @@ export class ActionMenu {
     const { c, local } = t;
     const ease = this.state.lastEase;
     // Bones keeps its card on the Stage (it must outlive this menu, which closes on any outside press); the lane appears with the first pose
-    if (kind === 'bones') { warpMode.set(null); bonesMode.open(c.id); this.pop.hide(); return; }
+    if (kind === 'bones') { warpMode.set(null); meshMode.open(null); bonesMode.open(c.id); this.pop.hide(); return; }
+    if (kind === 'mesh') { this.toMesh(); return; }
     if ((kind === 'warp' || kind === 'distort') && !laneOf(c, kind)) {
       const near = this.engine.movie ? bentNear(this.engine.movie, c.id) : [];
       if (near.length) { void this.bendHere(t, kind, near); return; }
@@ -372,6 +375,9 @@ export class ActionMenu {
     this.engine.run(`Add ${kindSpec(kind).label} keyframe`, (m) => updateFree(m, c.id, (cc) => ensureLane(cc, kind, local, m.addKeyAtStart, ease)), this.cardTag);
     this.openCard(kind);
   }
+
+  /** Mesh keeps its card on the Stage too. */
+  private toMesh(): void { warpMode.set(null); bonesMode.open(null); openMesh(this.engine); this.pop.hide(); }
 
   /** Warp and Distort go on a group or on what is inside it: asks to take them off the other level first, in one undo step with adding `kind` here. */
   private async bendHere(at: Target, kind: 'warp' | 'distort', near: Content[]): Promise<void> {
@@ -396,6 +402,7 @@ export class ActionMenu {
     warpMode.set(kind === 'warp' || kind === 'distort' ? kind : null, target?.c.id ?? null);
     warpMode.tag = this.cardTag;
     bonesMode.open(null);
+    meshMode.open(null);
     this.view = 'card';
     for (const k of ['action', 'motion', 'filter'] as const) setHidden(this.views[k], true);
     setHidden(this.cardHost, false);

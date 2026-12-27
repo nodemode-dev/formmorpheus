@@ -7,7 +7,7 @@ import { bezSub, flattenSub, inflate, isLineSeg, pathBounds, segLength, segments
 import { gradientGeom } from '@formai/vector/engine/render';
 import { nodeLabel } from '@formai/vector/engine/doc';
 import type { Anchor, Appearance, GroupNode, LayerNode, PathData, PathNode, Rect, StrokeNode, VNode } from '@formai/vector/engine/types';
-import { PER, bender, boneTip, buildSkin, hasPaint, holders, laid, ownPaint, reachIn, reachOf, rigidBone, weightAt, weigher, type Bender, type Skin, type Weigher } from './bones';
+import { PER, bender, bentFirst, boneTip, buildSkin, hasPaint, holders, laid, ownPaint, reachIn, reachOf, rigidBone, weightAt, weigher, type Bender, type First, type Skin, type Weigher } from './bones';
 import { asOne, letGo, listed, ownWays, polysOf, STILL, together } from './bone-ways';
 import { alongInk, cellsOn, cornersOn, halfWidth } from './bone-ground';
 import type { PartFit } from './bone-parts';
@@ -345,7 +345,7 @@ function bind(all: Rig, n: VNode, only: Uint8Array, box: BoxOf, whole: VNode, wa
   if (have) return have;
   // what is painted on this shape is for it alone
   const alone = way.bind?.how === 'point', rig = ownBones(way) ? shapeRig(all, whole, only, way) : all, k = keptOf(rig);
-  const fine = alone ? Infinity : pieceOf(rig, only), grid = way.bind?.how === 'mesh' && fine !== Infinity && bends(whole) ? gridOf(all, whole, only, box, way) : null;
+  const share = pieceOf(rig, only), fine = alone ? Infinity : Math.min(share, pieces.get(all) ?? Infinity), grid = way.bind?.how === 'mesh' && share !== Infinity && bends(whole) ? gridOf(all, whole, only, box, way) : null;
   // on a mesh a line bends where the polygons meet
   const piece = grid ? Math.max(4, Math.min(fine, Math.max(grid.rect.w / grid.cols, grid.rect.h / grid.rows))) : fine;
   const pts: number[] = [], parts: Bound['parts'] = [], ids: string[] = [];
@@ -436,11 +436,14 @@ function placed(b: Bound, by: Bender): Float64Array {
   return out;
 }
 
+/** What a pose does to the middle of a bound shape. */
+const middle = (b: Bound, by: Bender): ReturnType<Bender['matrix']> => by.matrix(b.bi, b.bw, b.centre * PER, b.at[b.centre * 2], b.at[b.centre * 2 + 1]);
+
 /** Gradients and patterns turned with the middle of their shape. One that follows the shape's box is pinned to the box at rest first. */
 function painted(ap: Appearance, b: Bound, by: Bender): Appearance {
   if (!ap.items.some((i) => i.paint.type === 'gradient' || i.paint.type === 'pattern')) return ap;
   const items = ap.items.map((i) => (i.paint.type === 'gradient' && !i.paint.gradient.geom && i.paint.gradient.kind !== 'freeform' ? { ...i, paint: { ...i.paint, gradient: { ...i.paint.gradient, geom: gradientGeom(i.paint.gradient, i.kind === 'stroke' ? inflate(b.box, i.width / 2) : b.box) } } } : i));
-  return xfAppearance({ ...ap, items }, by.matrix(b.bi, b.bw, b.centre * PER), { strokes: false, patterns: true, gradients: true });
+  return xfAppearance({ ...ap, items }, middle(b, by), { strokes: false, patterns: true, gradients: true });
 }
 
 function pathAt(n: PathNode, b: Bound, by: Bender): PathNode {
@@ -464,8 +467,32 @@ function strokeAt(n: StrokeNode, b: Bound, by: Bender): StrokeNode {
 
 const shownAs = new WeakMap<LayerNode[], { rig: Rig; sig: string; out: LayerNode[] }>();
 
-/** How a rig carried into the space of a drawing moves its points there, and what tells one such pose from another (bone-parts.ts). */
-export interface Moved { by: Bender; sig: string }
+/** How a rig carried into the space of a drawing moves its points there, and what tells one such pose from another (bone-parts.ts). `still`: how a Mesh moves those that no bone holds. */
+export interface Moved { by: Bender; sig: string; still?: Bender }
+
+/** The bones of a block at work after its Mesh has bent the shapes; null without one, and then the pose says it all. */
+export const meshedBones = (rig: Rig, pose: Pose | null, first: First | null): Moved | null => (first ? { by: bentFirst(bender(rig, pose), first), still: bentFirst(bender(rig, null), first), sig: `${JSON.stringify(pose)}|${first.sig}` } : null);
+
+/** How long a side of a shape may be in the rigs that `finer` gave. */
+const pieces = new WeakMap<Rig, number>();
+const finers = new WeakMap<Rig, Rig>();
+
+/** The rig for shapes that a Mesh bends before the bones do: cut finely enough for it, also where one bone has all of a shape. */
+function finer(rig: Rig, piece: number): Rig {
+  const have = finers.get(rig);
+  if (have && pieces.get(have) === piece) return have;
+  const out: Rig = { ...rig }, more = laid.get(rig);
+  if (more) laid.set(out, more);
+  pieces.set(out, piece);
+  finers.set(rig, out);
+  return out;
+}
+
+/** A bound shape as one bone alone has it. */
+const onOne = (b: Bound, bone: number): Bound => {
+  const bi = new Int16Array(b.bi.length).fill(bone), bw = Float32Array.from(b.bw, (_, i) => (i % PER ? 0 : 1));
+  return { ...b, bi, bw, mesh: null };
+};
 
 /** The bones one weight each: what a bone alone does to a shape. */
 const only1 = (i: number): [Int16Array, Float32Array] => [Int16Array.from({ length: PER }, () => i), Float32Array.from({ length: PER }, (_, s) => (s ? 0 : 1))];
@@ -477,23 +504,27 @@ const boundIn = (rig: Rig, n: GroupNode | LayerNode): boolean => !!rig.bind?.sha
 export function bendLayers(rig: Rig, stored: LayerNode[], shown: LayerNode[], pose: Pose | null, box: BoxOf, moved: Moved | null = null): LayerNode[] {
   const sig = moved?.sig ?? JSON.stringify(pose), was = shownAs.get(shown);
   if (was && was.rig === rig && was.sig === sig) return was.out;
-  const ties = tiesOf(rig, stored, box), by = moved?.by ?? bender(rig, pose), none = new Uint8Array(rig.bones.length).fill(1), { apart } = keptOf(rig);
+  const all = moved?.by ?? bender(rig, pose), first = all.first ?? null, given = rig;
+  // a Mesh bends every shape, also those that one bone has all of, or none
+  if (first) rig = finer(rig, first.piece);
+  const ties = tiesOf(rig, stored, box), none = new Uint8Array(rig.bones.length).fill(1), { apart } = keptOf(rig);
   const bend = (n: VNode, whole: VNode | null, up: Way): VNode => {
     if (n.hidden) return n;
     const own = wayOf(rig, up, n), { only, way, sole } = opens(n) && apart ? { only: none, way: own, sole: -1 } : heldIn(rig, whole ?? n, own, ties, box);
-    if (sole === STILL) return n;
+    if (sole === STILL && !first) return n;
     // a shape in here may still go another way
-    if (sole >= 0 && !(opens(n) && boundIn(rig, n))) { const [bi, bw] = only1(sole); return transformNode(n, by.matrix(bi, bw, 0)); }
+    if (sole >= 0 && !first && !(opens(n) && boundIn(rig, n))) { const [bi, bw] = only1(sole); return transformNode(n, all.matrix(bi, bw, 0)); }
+    const by = sole === STILL ? moved?.still ?? all : all, held = (of: VNode): Bound => { const b = bind(rig, n, only, box, of, way); return first && sole !== -1 ? onOne(b, Math.max(0, sole)) : b; };
     let m: VNode;
     if (opens(n)) m = { ...n, children: n.children.map((x) => bend(x, null, own)) };
-    else if (n.kind === 'path') m = pathAt(n, bind(rig, n, only, box, whole ?? n, way), by);
-    else if (n.kind === 'stroke') m = strokeAt(n, bind(rig, n, only, box, n, way), by);
-    else if (n.kind === 'compound') m = { ...n, ap: painted(n.ap, bind(rig, n, only, box, n, way), by), children: n.children.map((x) => bend(x, n, own) as PathNode) };
-    else { const b = bind(rig, n, only, box, n, way); return transformNode(n, by.matrix(b.bi, b.bw, b.centre * PER)); }
+    else if (n.kind === 'path') m = pathAt(n, held(whole ?? n), by);
+    else if (n.kind === 'stroke') m = strokeAt(n, held(n), by);
+    else if (n.kind === 'compound') m = { ...n, ap: painted(n.ap, held(n), by), children: n.children.map((x) => bend(x, n, own) as PathNode) };
+    else return transformNode(n, middle(held(n), by));
     return n.mask?.linked ? { ...m, mask: { ...n.mask, art: bend(n.mask.art, null, own) } } as VNode : m;
   };
   const root = wayFrom(rig, shown), out = shown.map((l) => bend(l, null, root) as LayerNode);
-  shownAs.set(shown, { rig, sig, out });
+  shownAs.set(shown, { rig: given, sig, out });
   return out;
 }
 
@@ -517,7 +548,7 @@ export function weighedPoints(rig: Rig, stored: LayerNode[], shown: LayerNode[],
     const grid = sole === -1 ? b.mesh : null, there = grid ? placed(b, by) : null;
     // of a path its anchors, not their handles
     for (let i = one === 3 ? 1 : 0; i < count; i += one) {
-      if (sole === STILL) { q[0] = b.at[i * 2]; q[1] = b.at[i * 2 + 1]; } else if (there) { q[0] = there[i * 2]; q[1] = there[i * 2 + 1]; } else if (sole >= 0) by.place(b.at[i * 2], b.at[i * 2 + 1], si, sw, 0, q, 0); else by.place(b.at[i * 2], b.at[i * 2 + 1], b.bi, b.bw, i * PER, q, 0);
+      if (sole === STILL && moved?.still) moved.still.place(b.at[i * 2], b.at[i * 2 + 1], si, sw, 0, q, 0); else if (sole === STILL) { q[0] = b.at[i * 2]; q[1] = b.at[i * 2 + 1]; } else if (there) { q[0] = there[i * 2]; q[1] = there[i * 2 + 1]; } else if (sole >= 0) by.place(b.at[i * 2], b.at[i * 2 + 1], si, sw, 0, q, 0); else by.place(b.at[i * 2], b.at[i * 2 + 1], b.bi, b.bw, i * PER, q, 0);
       let w = sole === bone ? 1 : 0;
       if (grid) for (let s = i * 3; s < i * 3 + 3; s++) w += grid.by[s] * weightAt(grid.skin, bone, grid.at[s]);
       else if (sole === -1) for (let s = i * PER; s < (i + 1) * PER; s++) if (b.bi[s] === bone) w += b.bw[s];
@@ -585,9 +616,13 @@ export function shapeMaps(rig: Rig, stored: LayerNode[], shown: LayerNode[], pos
     // a line, and a drawing whose points go one by one, show the points they have
     const line = bends(n) && (!fit.area || point) ? lineOf(n) : null, skin = mesh ? gridOf(rig, n, only, box, way) : line ? null : tintOf(rig, n, only, box, way, step);
     let pts: Float32Array = new Float32Array(0);
-    if (skin && sole === STILL) pts = Float32Array.from({ length: skin.rx.length * 2 }, (_, i) => (i & 1 ? skin.ry : skin.rx)[i >> 1]);
+    if (skin && sole !== -1 && by.first) {
+      const [si, sw] = only1(Math.max(0, sole)), go = sole === STILL ? moved?.still ?? by : by;
+      pts = new Float32Array(skin.rx.length * 2);
+      for (let v = 0; v < skin.rx.length; v++) go.place(skin.rx[v], skin.ry[v], si, sw, 0, pts, v * 2);
+    } else if (skin && sole === STILL) pts = Float32Array.from({ length: skin.rx.length * 2 }, (_, i) => (i & 1 ? skin.ry : skin.rx)[i >> 1]);
     else if (skin && (sole >= 0 || !bends(n))) {
-      const b = bind(rig, n, only, box, n, way), [si, sw] = only1(Math.max(0, sole)), m = sole >= 0 ? by.matrix(si, sw, 0) : by.matrix(b.bi, b.bw, b.centre * PER);
+      const b = bind(rig, n, only, box, n, way), [si, sw] = only1(Math.max(0, sole)), m = sole >= 0 ? by.matrix(si, sw, 0) : middle(b, by);
       pts = Float32Array.from({ length: skin.rx.length * 2 }, (_, i) => { const x = skin.rx[i >> 1], y = skin.ry[i >> 1]; return i & 1 ? m[1] * x + m[3] * y + m[5] : m[0] * x + m[2] * y + m[4]; });
     } else if (skin) pts = cornersIn(skin, by);
     out.push({ id: id ?? n.id, point, skin, pts, lines: mesh, sole, edge: fit.area ? outline(posed.get(n.id) ?? n, box).filter((p) => p.pts.length >= 6).map((p) => p.pts) : [], line });

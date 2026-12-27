@@ -5,10 +5,12 @@ import { bonePose } from '../engine/bone-pose';
 import { autoOn, boneFor, carrierOf, groundOf, heldRig, holdingOf, holdOf, inkOf, kinWith, meshOf, partsOf, shownIn, skinInGroup, throughTo, type Hold, type Part } from '../engine/bone-parts';
 import { onInk, type Cover } from '../engine/bone-ground';
 import { listed, polysOf, STILL } from '../engine/bone-ways';
-import { bendsParts, bendsShapes, boneArea, boneRect, holders, laid, pictureRig, posedSkin, reachOf, restAt, rigidBone, skinOf, soleOf, type Skin } from '../engine/bones';
+import { bendsParts, bendsShapes, boneArea, boneRect, holders, laid, pictureRig, posedSkin, reachOf, restAt, rigidBone, skinOf, soleOf, type First, type Skin } from '../engine/bones';
 import { bindAt, bindPoints, paintPart, paintWeight, type BindAt, type Holds } from '../engine/bone-rig';
 import { layered, layerRows } from '../engine/drawing-parts';
 import type { InkOf } from '../engine/ink';
+import { laneOf } from '../engine/keys';
+import { meshFirst, meshPose } from '../engine/mesh-draw';
 import { srcFrame } from '../engine/retime';
 import { apply, invert } from '../engine/transform';
 import type { Bind, Content, Movie, Pose, Rig, Track } from '../engine/types';
@@ -24,8 +26,11 @@ export interface Shown {
   mesh?: { skin: Skin; pts: Float32Array; sole: number; cover: Cover | null; edge: number[][] | null; lines: number };
 }
 
+/** What the block's own Mesh does to it before the bones in a pose do; nothing at rest. */
+const meshNow = (c: Content, local: number, pose: Pose | null): First | null => (c.mesh && pose ? meshFirst(meshPose(c, laneOf(c, 'mesh'), local, pose)) : null);
+
 /** The group's hold on its drawings at a frame, also at rest. */
-export const holdNow = (c: Content, movie: Movie, local: number, ink: InkOf | null, pose: Pose | null = bonePose(c, local)): Hold | null => holdOf(movie, c, pose, srcFrame(c, local), ink);
+export const holdNow = (c: Content, movie: Movie, local: number, ink: InkOf | null, pose: Pose | null = bonePose(c, local)): Hold | null => holdOf(movie, c, pose, srcFrame(c, local), ink, meshNow(c, local, pose));
 
 const heldBy = (h: Hold, p: Part): GroupBones => ({ rig: heldRig(h, p), moved: throughTo(h, p.to) });
 const byPoints = (p: Part): boolean => p.c.kind === 'vector';
@@ -190,13 +195,13 @@ function shapeShown(c: Content, local: number, bone: number, of: GroupBones | nu
 const meshMap = (sole: number, skin: Skin, pts: Float32Array, cover: Cover | null, bind: Bind | undefined): Shown => ({ mesh: { skin, pts, sole: shownSole(sole), cover, edge: null, lines: bind?.how === 'mesh' ? 3 : bind?.how === 'point' ? 8 : 0 } });
 
 /** Where a pose has the points of a skin that is not bent: all of them go with bone `sole`, or stay where they are when none holds it. */
-const unbent = (rig: Rig, skin: Skin, sole: number, pose: Pose | null, to?: Part['to']): Float32Array => posedSkin(rig, { ...skin, per: 1, bi: new Int16Array(skin.rx.length).fill(Math.max(0, sole)), bw: new Float32Array(skin.rx.length).fill(1) }, sole === STILL ? null : pose, undefined, to);
+const unbent = (rig: Rig, skin: Skin, sole: number, pose: Pose | null, to?: Part['to'], first?: First | null): Float32Array => posedSkin(rig, { ...skin, per: 1, bi: new Int16Array(skin.rx.length).fill(Math.max(0, sole)), bw: new Float32Array(skin.rx.length).fill(1) }, sole === STILL ? null : pose, undefined, to, first);
 
 /** The mesh over a drawing of the group, where the pose has its points, and what the bones make of it together. */
 function laidOut(h: Hold, p: Part): { skin: Skin; pts: Float32Array; sole: number; bind: Bind | undefined } {
   const { sole, bind } = holdingOf(h, p), skin = meshOf(h, p.bind?.how === 'rigid' && bind === p.bind ? { ...p, bind: undefined } : p);
   // a drawing that goes with one bone is not bent, so every point goes where that bone takes it
-  return { skin, pts: sole === -1 ? skinInGroup(h, p, skin) : unbent(h.rig, skin, sole, h.pose, p.to), sole, bind };
+  return { skin, pts: sole === -1 ? skinInGroup(h, p, skin) : unbent(h.rig, skin, sole, h.pose, p.to, h.first), sole, bind };
 }
 
 /** What a bone moves of what is being bound, as it is posed, in the block's own space, the top one first. */
@@ -209,7 +214,7 @@ export function mapsOf(c: Content, movie: Movie, local: number, ink: InkOf | nul
   });
   if (c.kind === 'vector' && rig.shapes && rig.bend === 'arc') return shapeShown(c, local, bone, null, at.shape, null);
   const { rig: one, sole } = pictureRig(rig), plain = sole === -1 ? ownSkin(c, rig, movie, local, ink) : skinOf({ ...rig, bind: undefined }, boneRect(c, movie), boneArea(c, movie, local, ink), inkOf(c, movie, local, ink));
-  return [meshMap(sole, plain, sole === -1 ? posedSkin(rig, plain, pose) : unbent(rig, plain, sole, pose), inkOf(c, movie, local, ink), one.bind)];
+  return [meshMap(sole, plain, sole === -1 ? posedSkin(rig, plain, pose, undefined, null, meshNow(c, local, pose)) : unbent(rig, plain, sole, pose), inkOf(c, movie, local, ink), one.bind)];
 }
 
 /** Whether `id` is the drawing `part` or lies in it (a folder). */
@@ -305,6 +310,6 @@ export function dabbed(c: Content, movie: Movie, local: number, ink: InkOf | nul
   }
   if (bendsShapes(c)) return onShape(c, c, local, null, rig, {}, x, y, r);
   if (rig.bind?.bones?.[bone] === false) return c;
-  const pose = bonePose(c, local), skin = pose ? ownSkin(c, rig, movie, local, ink) : null, rest = skin ? restAt(skin, posedSkin(rig, skin, pose), x, y) : [x, y] as [number, number];
+  const pose = bonePose(c, local), skin = pose ? ownSkin(c, rig, movie, local, ink) : null, rest = skin ? restAt(skin, posedSkin(rig, skin, pose, undefined, null, meshNow(c, local, pose)), x, y) : [x, y] as [number, number];
   return paintWeight(c, boneRect(c, movie), bone, rest[0], rest[1], r, by, (own ?? rig.bind?.how) === 'point');
 }
