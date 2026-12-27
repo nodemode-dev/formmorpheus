@@ -3,8 +3,9 @@
 // with one bone. The bones are carried into the drawing's own space to find what they hold there, and its points into the
 // group's space to be moved. Pure apart from reading the ink.
 import { coverOf, onInk, drawnCover, type Cover } from './bone-ground';
-import { bender, bendsParts, boneArea, boneRect, boneTip, holders, laid, meshSize, ownPaint, polysOf, posedSkin, rigidBone, rigidMatrix, skinOf, skinQuads, weigher, type Bender, type Laid, type Skin } from './bones';
+import { bender, bendsParts, boneArea, boneRect, boneTip, holders, laid, meshSize, ownPaint, pictureRig, posedSkin, rigidBone, rigidMatrix, skinOf, skinQuads, weigher, type Bender, type Laid, type Skin } from './bones';
 import { rigIndex } from './bone-pose';
+import { asOne, letGo, listed, ownWays, polysOf, STILL, together } from './bone-ways';
 import type { BindAt } from './bone-rig';
 import { asGroup, isPart, layered, layerOf } from './drawing-parts';
 import type { InkOf, R4 } from './ink';
@@ -108,12 +109,15 @@ export function inkBox({ box, mask }: Cover): Rect {
 }
 
 /** Where a block has ink, for the mesh its own bones bend it with. A picture made before 1.6.0, whose binding was never touched, keeps the mesh it had. */
-export const groundOf = (c: Content, movie: Movie, local: number, ink: InkOf | null): Cover | null => (c.rig?.bind?.how ? inkOf(c, movie, local, ink) : coverOf(c, movie, local, ink));
+export const groundOf = (c: Content, movie: Movie, local: number, ink: InkOf | null): Cover | null => (c.rig && pictureRig(c.rig).rig.bind?.how ? inkOf(c, movie, local, ink) : coverOf(c, movie, local, ink));
 
 // ---- A drawing on the group's bones ---------------------------------------------------
 
+/** Bones picked by hand for what holds a part: of the bones that run through the part only these move it. */
+type Among = readonly Readonly<Record<string, boolean>>[];
+
 /** A layer's way to be bound where its Drawing says nothing, what is painted on that Drawing, and the Drawing's own id when it sits in a group. */
-interface Within { bind: Bind | undefined; base?: Rig['paint']; part?: string }
+interface Within { bind: Bind | undefined; base?: Rig['paint']; part?: string; among?: Among }
 
 /**
  * A group whose bones move its drawings one by one, or a Drawing or Flipbook whose bones move its layers, at a moment.
@@ -121,12 +125,27 @@ interface Within { bind: Bind | undefined; base?: Rig['paint']; part?: string }
  * whose layers are being laid; `top`: the same for all of it, when the block is such a Drawing. `ties`: what is worked out
  * once for the whole of it.
  */
-export interface Hold { movie: Movie; group: Content; rig: Rig; pose: Pose | null; /** The group's own frame, as its drawings count it. */ f: number; up: Mat; ink: InkOf | null; inn?: Within; top?: Within; ties: { of: Map<string, Uint8Array> | null; kin?: Map<string, string[]>; parts?: Part[] } }
+export interface Hold { movie: Movie; group: Content; rig: Rig; pose: Pose | null; /** The group's own frame, as its drawings count it. */ f: number; up: Mat; ink: InkOf | null; inn?: Within; top?: Within; ties: { of: Map<string, Uint8Array> | null; kin?: Map<string, string[]>; parts?: Part[]; held?: Map<string, Holding> } }
 
-export const holdOf = (movie: Movie, group: Content, pose: Pose | null, f: number, ink: InkOf | null): Hold | null => (group.rig && bendsParts(group) && group.rig.bones.length ? { movie, group: asGroup(group), rig: group.rig, pose, f, up: IDENT, ink, ...(group.kind === 'group' ? {} : { top: { bind: group.rig.bind }, inn: { bind: group.rig.bind } }), ties: { of: null } } : null);
+const handedOn = new WeakMap<Bind, Bind>();
+/** A binding as those take it over that have none: the bones that were picked for the one thing are not theirs, but say which may be (`among`). */
+function handed(b: Bind | undefined): Bind | undefined {
+  if (!b?.bones) return b;
+  let out = handedOn.get(b);
+  if (!out) { const { bones: _b, ...rest } = b; out = rest; handedOn.set(b, out); }
+  return out;
+}
+const amongOf = (b: Bind | undefined, more: Among | undefined): { among?: Among } => (b?.bones ? { among: [...(more ?? []), b.bones] } : more ? { among: more } : {});
+
+export function holdOf(movie: Movie, group: Content, pose: Pose | null, f: number, ink: InkOf | null): Hold | null {
+  const { rig } = group;
+  if (!rig || !bendsParts(group) || !rig.bones.length) return null;
+  const all: Within = { bind: handed(rig.bind), ...amongOf(rig.bind, undefined) };
+  return { movie, group: asGroup(group), rig, pose, f, up: IDENT, ink, ...(group.kind === 'group' ? {} : { top: all, inn: all }), ties: { of: null } };
+}
 
 /** A part of the group as the bones find it: its place in the group and how it is bound. `at`: what an edit of its binding names. */
-export interface Part { c: Content; local: number; to: Mat; bind: Bind | undefined; at: BindAt; base?: Rig['paint'] }
+export interface Part { c: Content; local: number; to: Mat; bind: Bind | undefined; at: BindAt; base?: Rig['paint']; among?: Among }
 
 /** Whether a folder in the group hands the bones on to what it holds: it has no binding and no bones of its own. A Drawing hands them on to its layers unless it goes with one bone or is to bend as one picture. */
 function opens(movie: Movie, c: Content): boolean {
@@ -152,15 +171,18 @@ const inner = new WeakMap<Bind, Bind>();
 
 /** What the layers of a Drawing in the group take over from it. Its painting lies under theirs. */
 function withinOf(h: Hold, c: Content): Within {
-  const way = wayOf(h, c, h.rig.bind);
-  if (!way?.paint && !way?.shapes) return { bind: way, part: c.id };
+  const way = wayOf(h, c, handed(h.rig.bind)), among = amongOf(way, amongOf(h.rig.bind, undefined).among);
+  if (!way?.paint && !way?.shapes) return { bind: handed(way), part: c.id, ...among };
   let bind = inner.get(way);
-  if (!bind) { const { paint: _p, shapes: _s, ...rest } = way; bind = rest; inner.set(way, bind); }
-  return { bind, part: c.id, ...(way.paint ? { base: way.paint } : {}) };
+  if (!bind) { const { paint: _p, shapes: _s, bones: _b, ...rest } = way; bind = rest; inner.set(way, bind); }
+  return { bind, part: c.id, ...(way.paint ? { base: way.paint } : {}), ...among };
 }
 
 /** What names a part for an edit: a drawing of the group, or a layer of a Drawing. */
 const placeOf = (c: Content, inn: Within | undefined): BindAt => (inn ? { ...(inn.part !== undefined ? { part: inn.part } : {}), shape: layerOf(c.id) } : { part: c.id });
+
+/** A drawing where it lies, with its binding: its own, or that of the group or the Drawing (`inn`) it is in. */
+const partAs = (h: Hold, c: Content, local: number, to: Mat, inn: Within | undefined): Part => ({ c, local, to, bind: wayOf(h, c, inn ? inn.bind : handed(h.rig.bind)), at: placeOf(c, inn), ...(inn?.base ? { base: inn.base } : {}), ...(inn ? amongOf(undefined, inn.among) : amongOf(h.rig.bind, undefined)) });
 
 /** Every drawing the group's bones move by itself, the top one first. */
 export function partsOf(h: Hold): Part[] {
@@ -169,7 +191,7 @@ export function partsOf(h: Hold): Part[] {
     for (const c of shownIn(tracks, f)) {
       const local = f - c.start, at = mul(to, memberMatrix(h.movie, c, f, animate(c, local)));
       if (opens(h.movie, c) && deep < 8) walk(asGroup(c).tracks, srcFrame(c, local), at, deep + 1, c.kind === 'group' ? undefined : withinOf(h, c));
-      else out.push({ c, local, to: at, bind: wayOf(h, c, inn ? inn.bind : h.rig.bind), at: placeOf(c, inn), ...(inn?.base ? { base: inn.base } : {}) });
+      else out.push(partAs(h, c, local, at, inn));
     }
   };
   walk(h.group.tracks, h.f, IDENT, 0, h.top);
@@ -184,17 +206,25 @@ const carriedRigs = new WeakMap<Bone[], Map<string, Carried[]>>();
 const written = new WeakMap<object, string>();
 const paintSig = (p: Rig['paint']): string => { if (!p) return ''; let s = written.get(p); if (s === undefined) { s = JSON.stringify(p); written.set(p, s); } return s; };
 
+/** Whether two lists of bones picked by hand say the same. */
+function sameList(a: Bind['bones'], b: Bind['bones']): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const ids = Object.keys(a);
+  return ids.length === Object.keys(b).length && ids.every((id) => a[id] === b[id]);
+}
+
 /** Whether two parts of a kind are bound alike. What a Drawing has for its layers does not matter to a layer. `painted`: whether paint that says the same counts as the same. */
 function alikeBound(a: Bind | undefined, b: Bind | undefined, vector: boolean, painted = false): boolean {
   if (a === b) return true;
-  return a?.how === b?.how && a?.bone === b?.bone && a?.polys === b?.polys && a?.points === b?.points && (!vector || a?.shapes === b?.shapes) && (a?.paint === b?.paint || (painted && paintSig(a?.paint) === paintSig(b?.paint)));
+  return a?.how === b?.how && a?.bone === b?.bone && a?.polys === b?.polys && sameList(a?.bones, b?.bones) && a?.points === b?.points && (!vector || a?.shapes === b?.shapes) && (a?.paint === b?.paint || (painted && paintSig(a?.paint) === paintSig(b?.paint)));
 }
 
-/** The group's bones as they lie in a drawing's own space, with the drawing's binding; `only`: the bones that may move it. The same object while nothing about them changed, also when another drawing was painted. */
-export function rigIn(h: Hold, p: Part, only: Uint8Array | null): Rig {
+/** The group's bones as they lie in a drawing's own space, with the drawing's binding; `only`: the bones that may move it; `as`: what they make of it together, where that was set bone by bone. The same object while nothing about them changed, also when another drawing was painted. */
+export function rigIn(h: Hold, p: Part, only: Uint8Array | null, as: Holding | null = null): Rig {
   let all = carriedRigs.get(h.rig.bones);
   if (!all) { all = new Map(); carriedRigs.set(h.rig.bones, all); }
-  const list = all.get(p.c.id) ?? [], sig = `${p.to.join()}|${only ? only.join('') : ''}|${meshSize(h.rig)}`;
+  const list = all.get(p.c.id) ?? [], sig = `${p.to.join()}|${only ? only.join('') : ''}|${meshSize(h.rig)}${as ? `|${as.on?.join('') ?? ''}` : ''}`;
   const have = list.find((x) => x.sig === sig && x.base === p.base && x.under === h.rig.paint && alikeBound(x.bind, p.bind, p.c.kind === 'vector'));
   if (have) return have.rig;
   const back = invert(p.to) ?? IDENT, size = Math.sqrt(Math.abs(p.to[0] * p.to[3] - p.to[1] * p.to[2])) || 1;
@@ -202,8 +232,10 @@ export function rigIn(h: Hold, p: Part, only: Uint8Array | null): Rig {
     const t = boneTip(b), [x, y] = apply(back, b.x, b.y), [tx, ty] = apply(back, t[0], t[1]);
     return { ...b, x, y, length: Math.max(1e-3, Math.hypot(tx - x, ty - y)), angle: (Math.atan2(ty - y, tx - x) * 180) / Math.PI };
   });
-  const rig: Rig = { bones, bend: 'arc', shapes: true, mesh: meshSize(h.rig) / size, ...(p.bind ? { bind: p.bind } : {}), ...(p.bind?.paint ? { paint: p.bind.paint } : {}) };
-  const over = h.rig.paint, { to } = p, more: Laid = { only, paint: null, paints: new Set(over ? Object.keys(over.w) : []) };
+  // the shapes of a Vector drawing put the ways of their own bones together
+  const one = as && p.c.kind !== 'vector', bind = as ? as.bind : p.bind;
+  const rig: Rig = { bones: one ? asOne(bones, as.solid) : bones, bend: 'arc', shapes: true, mesh: meshSize(h.rig) / size, ...(bind ? { bind } : {}), ...(p.bind?.paint ? { paint: p.bind.paint } : {}) };
+  const over = h.rig.paint, { to } = p, more: Laid = { only, paint: null, paints: new Set(over ? Object.keys(over.w) : []), ...(as ? { not: letGo(p.bind?.bones), auto: as.on } : {}) };
   if (over) more.paint = (id, x, y) => ownPaint(over, id, ...apply(to, x, y));
   if (p.base) {
     // what is painted on the Drawing a layer belongs to, in the pixels they share
@@ -352,7 +384,7 @@ function groundIn(h: Hold, p: Part): { cover: Cover | null; area: R4 | null } {
   tiesOf(h);
   const ids = cover ? h.ties.kin?.get(p.c.id) : undefined;
   if (!ids) return { cover, area };
-  const with0 = partsOf(h).filter((q) => ids.includes(q.c.id) && q.bind?.how === p.bind?.how && polysOf(q.bind) === polysOf(p.bind) && rigidBone(h.rig, q.bind) < 0);
+  const mine = holdingOf(h, p).bind, with0 = partsOf(h).filter((q) => { if (!ids.includes(q.c.id)) return false; const { bind, sole } = holdingOf(h, q); return bind?.how === mine?.how && polysOf(bind) === polysOf(mine) && sole === -1; });
   const leaves: Leaf[] = with0.flatMap((q) => { const c = inkOf(q.c, h.movie, q.local, h.ink); return c ? [{ cover: c, box: [c.box.x, c.box.y, c.box.x + c.box.w, c.box.y + c.box.h] as R4, to: IDENT, key: c.key }] : []; });
   if (leaves.length < 2) return { cover, area };
   const all = laidOver(leaves, boneRect(p.c, h.movie));
@@ -381,13 +413,49 @@ export function boneFor(h: Hold, p: Part): string {
   return carrierOf(h.rig, much, (i) => fit.some((s) => s.share[i] >= IN && s.mid[i] >= MIDDLE));
 }
 
+/** What the bones of the group make of one drawing: those that hold it (`on`), the bone that has all of it (-1 when they share it, STILL when none holds it), and how they are bound to it together. `wide`: `on` with the bones that were given a shape of it alone. */
+export interface Holding { on: Uint8Array | null; sole: number; bind: Bind | undefined; solid: Uint8Array | null; wide?: Uint8Array }
+
+/** Whether nothing was set bone by bone that matters to a drawing: then it is held as rigs from before 1.8.0 hold it. */
+const plainly = (h: Hold, p: Part): boolean => !p.bind?.bones && !p.among && !ownWays(h.rig.bones) && !(p.c.kind === 'vector' && Object.values(p.bind?.shapes ?? {}).some((s) => s.bones));
+
+export function holdingOf(h: Hold, p: Part): Holding {
+  const { bones } = h.rig, one = rigidBone(h.rig, p.bind);
+  if (plainly(h, p)) return { on: tiesOf(h).get(p.c.id) ?? null, sole: one, bind: p.bind, solid: null };
+  const kept = (h.ties.held ??= new Map()), have = kept.get(p.c.id);
+  if (have) return have;
+  const grip = holders(h.rig), on = p.bind?.bones ? listed(bones, p.bind.bones, grip) : autoOn(h, p);
+  const out: Holding = { on, ...together(bones, p.bind, on) };
+  if (p.c.kind === 'vector') {
+    const given = Object.values(p.bind?.shapes ?? {}).filter((s) => s.bones || s.how), wide = on.slice();
+    for (const s of given) if (s.bones) listed(bones, s.bones, grip).forEach((v, i) => { wide[i] |= v; });
+    out.wide = wide;
+    out.bind = handed(p.bind);
+    if (given.length && (out.sole !== STILL || wide.includes(1))) out.sole = -1;
+  }
+  kept.set(p.c.id, out);
+  return out;
+}
+
+/** The bones that hold a drawing while none was picked for it by hand. */
+export function autoOn(h: Hold, p: Part): Uint8Array {
+  const { bones } = h.rig, one = rigidBone(h.rig, p.bind), all = one >= 0 ? Uint8Array.from(bones, (_, i) => +(i === one)) : tiesOf(h).get(p.c.id) ?? Uint8Array.from(holders(h.rig), Number);
+  if (!p.among) return all;
+  const may = (i: number): boolean => (p.among as Among).every((l) => l[bones[i].id] === true), left = all.map((v, i) => +(v === 1 && may(i)));
+  return left.includes(1) ? left : Uint8Array.from(holders(h.rig), (on, i) => +(on && may(i)));
+}
+
 /** The bones of a drawing's own space for what the group makes of it now. */
-export const heldRig = (h: Hold, p: Part): Rig => rigIn(h, p, tiesOf(h).get(p.c.id) ?? null);
+export function heldRig(h: Hold, p: Part): Rig {
+  if (plainly(h, p)) return rigIn(h, p, tiesOf(h).get(p.c.id) ?? null);
+  const as = holdingOf(h, p);
+  return rigIn(h, p, as.wide ?? as.on, as);
+}
 
 /** The ids of the bones that move each layer of a Drawing that bends layer by layer, by the layer's id. Empty for any other block. */
 export function bonesByLayer(movie: Movie, c: Content, local: number, ink: InkOf | null): Map<string, ReadonlySet<string>> {
   const h = c.kind === 'group' ? null : holdOf(movie, c, null, srcFrame(c, local), ink), out = new Map<string, ReadonlySet<string>>();
-  if (h) for (const p of partsOf(h)) { const on = tiesOf(h).get(p.c.id); if (on && p.at.shape !== undefined) out.set(p.at.shape, new Set(h.rig.bones.filter((_, i) => on[i]).map((b) => b.id))); }
+  if (h) for (const p of partsOf(h)) { const { on } = holdingOf(h, p); if (on && p.at.shape !== undefined) out.set(p.at.shape, new Set(h.rig.bones.filter((_, i) => on[i]).map((b) => b.id))); }
   return out;
 }
 
@@ -428,11 +496,11 @@ export type Held =
 /** How a content laid at the group's (or a folder's) frame `f` with its own values `a` is to be drawn; null as it is. */
 export function heldAs(h: Hold, c: Content, f: number, a: Animated): Held | null {
   if (!h.pose || c.kind === 'audio' || c.kind === 'adjust') return null;
-  const to = mul(h.up, memberMatrix(h.movie, c, f, a)), local = f - c.start, bind = wayOf(h, c, h.inn ? h.inn.bind : h.rig.bind);
+  const to = mul(h.up, memberMatrix(h.movie, c, f, a)), local = f - c.start;
   if (opens(h.movie, c)) return { how: 'folder', hold: { ...h, up: to, inn: c.kind === 'group' ? undefined : withinOf(h, c) } };
-  const back = invert(h.up) ?? IDENT, sole = rigidBone(h.rig, bind);
+  const back = invert(h.up) ?? IDENT, p = partAs(h, c, local, to, h.inn), sole = plainly(h, p) ? rigidBone(h.rig, p.bind) : holdingOf(h, p).sole;
+  if (sole === STILL) return null;
   if (sole >= 0) return { how: 'bone', m: mul(back, mul(rigidMatrix(h.rig, h.pose, sole), h.up)) };
-  const p: Part = { c, local, to, bind, at: placeOf(c, h.inn), ...(h.inn?.base ? { base: h.inn.base } : {}) };
   if (c.kind === 'vector') return { how: 'points', rig: heldRig(h, p), moved: throughTo(h, to) };
   const skin = meshOf(h, p), n = skin.rx.length - 1;
   const box: Rect = { x: skin.rx[0], y: skin.ry[0], w: skin.rx[n] - skin.rx[0], h: skin.ry[n] - skin.ry[0] };

@@ -1,6 +1,6 @@
 // Edits of a skeleton: joints moved at rest, bones hung elsewhere or taken out, a ready skeleton laid into a picture,
 // poses kept, flipped and made smart, and weights painted. Each returns a new Content; the pose maths is bone-pose.ts.
-import { boneLabel, boneTip, newRig, paintStep } from './bones';
+import { boneLabel, boneTip, holders, newRig, paintStep } from './bones';
 import { boneOfChannel, flipsSign, rigIndex } from './bone-pose';
 import { uid } from './model';
 import type { Bind, Bone, Content, Pose, Rig, Track } from './types';
@@ -14,8 +14,8 @@ const near = (x: number, y: number, p: readonly [number, number]): boolean => Ma
 
 /** A bone with some settings changed; one set to undefined is taken off. */
 export function patchBone(c: Content, id: string, patch: Partial<Bone>): Content {
-  // reach and stiffness are the round joints' own; a rig from before 1.4.0 gets those with the first of them
-  const round = patch.strength !== undefined || patch.stiff !== undefined;
+  // reach, stiffness and a way of holding are the round joints' own; a rig from before 1.4.0 gets those with the first of them
+  const round = patch.strength !== undefined || patch.stiff !== undefined || patch.how !== undefined;
   return withRig(c, (rig) => ({
     ...rig, ...(round ? { bend: 'arc' as const } : {}), bones: rig.bones.map((b) => {
       if (b.id !== id) return b;
@@ -84,9 +84,12 @@ export interface BindAt { part?: string; shape?: string }
 
 /** A binding without what names no bone that is there, and without what says nothing. */
 function boundTo(b: Bind, has: ReadonlySet<string> | null): Bind | undefined {
-  const { bone, points, shapes, paint, ...rest } = b, out: Bind = rest, kept = <T>(o: Record<string, T>, keep: (v: T, k: string) => boolean): Record<string, T> | undefined => { const l = Object.entries(o).filter(([k, v]) => keep(v, k)); return l.length ? Object.fromEntries(l) : undefined; };
+  const { bone, bones, points, shapes, paint, ...rest } = b, out: Bind = rest, kept = <T>(o: Record<string, T>, keep: (v: T, k: string) => boolean): Record<string, T> | undefined => { const l = Object.entries(o).filter(([k, v]) => keep(v, k)); return l.length ? Object.fromEntries(l) : undefined; };
   if (bone !== undefined && (!has || has.has(bone))) out.bone = bone;
   if (out.how === 'rigid' && out.bone === undefined) delete out.how;
+  // what loses the last bone it was given to goes with those that run through it again
+  const list = bones && (has ? kept(bones, (_v, k) => has.has(k)) : bones), any = (o: Record<string, boolean>): boolean => Object.values(o).includes(true);
+  if (bones && list && (any(list) || !any(bones))) out.bones = list;
   const p = points && kept(points, (v) => !has || has.has(v)), w = paint && kept(paint.w, (v, k) => (!has || has.has(k)) && Object.keys(v).length > 0);
   if (p) out.points = p;
   if (paint && w) out.paint = { step: paint.step, w };
@@ -141,6 +144,65 @@ export function bindAll(c: Content, how: NonNullable<Bind['how']>, bones: readon
   let next = setBind(c, {}, (b) => (how === 'weight' || how === 'rigid' ? bare(b) : { ...bare(b), how }));
   if (next.rig?.parts && next.kind === 'group') next = { ...next, tracks: eachIn(next.tracks, (x) => (x.bind ? withOwn(x, boundTo(bare(x.bind), null)) : x)) };
   return how === 'rigid' ? bones.reduce((x, { at, bone }) => setBind(x, at, (b) => ({ ...b, how: 'rigid', bone })), next) : next;
+}
+
+/** One thing that bones hold: where its binding is set, and the bones that hold it now and that would with none picked by hand, by their ids. */
+export interface Holds { at: BindAt; on: readonly string[]; auto: readonly string[] }
+
+const trues = (ids: readonly string[]): Record<string, boolean> => Object.fromEntries(ids.map((id) => [id, true]));
+
+/**
+ * Gives things to bone `id`, or takes them from it. Each then goes with the bones that held it and this one, or without it;
+ * with 'alone' it goes with this one and no other. `how`: the way the bone holds what it holds, which it keeps from then on
+ * whatever is set for the others.
+ */
+export function giveTo(c: Content, id: string, list: readonly Holds[], on: boolean | 'alone', how: NonNullable<Bind['how']>): Content {
+  const rig = c.rig, b = rig?.bones.find((x) => x.id === id);
+  if (!rig || !b) return c;
+  let next = b.how === undefined ? patchBone(c, id, { how }) : c;
+  // one that reaches nowhere can hold nothing
+  if (on && !holders(rig)[rig.bones.indexOf(b)]) next = setStrength(next, id, 1);
+  const alone = on === 'alone' ? Object.fromEntries(rig.bones.map((x) => [x.id, x.id === id])) : null;
+  return list.reduce((x, { at, on: now }) => setBind(x, at, (q) => ({ ...q, bones: alone ?? { ...(q.bones ?? trues(now)), [id]: !!on } })), next);
+}
+
+/** The way bone `id` holds what it moves, in `list`. A thing that is its own alone is noted down as such, so that what goes with one bone is known without looking at the drawing. */
+export function setWay(c: Content, id: string, how: NonNullable<Bind['how']>, list: readonly Holds[]): Content {
+  const next = patchBone(c, id, { how });
+  return how !== 'rigid' ? next : list.filter((x) => x.on.length === 1 && x.on[0] === id).reduce((x, { at, on }) => setBind(x, at, (q) => (q.bones ? q : { ...q, bones: trues(on) })), next);
+}
+
+/** What a thing is in whose own bones say which of them may move it: the Drawing of a layer, and the block. */
+const above = (at: BindAt): BindAt[] => (at.part && at.shape ? [{ part: at.part }, {}] : at.part || at.shape ? [{}] : []);
+/** Whether a thing was taken from a bone, or given to it, by hand, itself or as part of what it is in. */
+export const handSet = (c: Content, { at, auto }: Holds, id: string): boolean => { const own = bindAt(c, at)?.bones; return (!!own && (own[id] === true) !== auto.includes(id)) || above(at).some((a) => bindAt(c, a)?.bones?.[id] === false); };
+
+/** Bone `id` as it was before anything was set for it in Binding: in the way of the block, holding what it runs through. */
+export function freeBone(c: Content, id: string, list: readonly Holds[]): Content {
+  const open = list.flatMap((x) => above(x.at)).reduce((x, at) => (bindAt(x, at)?.bones?.[id] !== false ? x : setBind(x, at, (q) => {
+    const { bones, ...rest } = q, next = { ...bones, [id]: true };
+    return Object.values(next).every(Boolean) ? rest : { ...rest, bones: next };
+  })), c);
+  return list.reduce((x, { at, auto }) => (!bindAt(x, at)?.bones ? x : setBind(x, at, (q) => {
+    const { [id]: _was, ...others } = q.bones ?? {}, bones: Record<string, boolean> = auto.includes(id) ? { ...others, [id]: true } : others, now = Object.keys(bones).filter((k) => bones[k]);
+    const { bones: _b, ...rest } = q;
+    return now.length === auto.length && now.every((k) => auto.includes(k)) ? rest : { ...rest, bones };
+  })), patchBone(open, id, { how: undefined, polys: undefined }));
+}
+
+/** Whether anything is set in Binding, on a bone or on what the bones hold, but for what was painted. */
+export function anySet(c: Content): boolean {
+  const some = (b: Bind | undefined): boolean => !!b && (b.how !== undefined || b.bones !== undefined || b.polys !== undefined || Object.values(b.shapes ?? {}).some(some));
+  const within = (tracks: Track[]): boolean => tracks.some((t) => t.content.some((x) => some(x.bind) || (x.kind === 'group' && !x.rig && within(x.tracks))));
+  return !!c.rig && (c.rig.bones.some((b) => b.how !== undefined || b.polys !== undefined) || some(c.rig.bind) || (c.kind === 'group' && !!c.rig.parts && within(c.tracks)));
+}
+
+/** The whole block as it was before anything was set in Binding, but for what was painted. */
+export function freeAll(c: Content): Content {
+  const bare = (b: Bind): Bind => { const { how: _h, bone: _o, bones: _b, polys: _p, shapes, ...rest } = b; return shapes ? { ...rest, shapes: Object.fromEntries(Object.entries(shapes).map(([k, v]) => [k, bare(v)])) } : rest; };
+  let next = withRig(c, (rig) => { const { bind, ...rest } = rig, b = bind && boundTo(bare(bind), null); return { ...rest, ...(b ? { bind: b } : {}), bones: rig.bones.map((x) => { const { how: _h, polys: _p, ...own } = x; return own; }) }; });
+  if (next.kind === 'group' && next.rig?.parts) next = { ...next, tracks: eachIn(next.tracks, (x) => (x.bind ? withOwn(x, boundTo(bare(x.bind), null)) : x)) };
+  return next;
 }
 
 /** The drawings of a group bent one by one, or the group as one picture. */
@@ -328,17 +390,17 @@ function dabbed(paint: Paint | undefined, step: number, id: string, x: number, y
   return changed ? { step, w: next } : paint;
 }
 
-/** One dab of the weight brush at (x, y): `by` is added to bone `id` in the middle of the brush, less toward its edge. */
-export function paintWeight(c: Content, rect: Rect, id: string, x: number, y: number, radius: number, by: number): Content {
+/** One dab of the weight brush at (x, y): `by` is added to bone `id` in the middle of the brush, less toward its edge; with `whole` all under it is the bone's. */
+export function paintWeight(c: Content, rect: Rect, id: string, x: number, y: number, radius: number, by: number, whole = c.rig?.bind?.how === 'point'): Content {
   return withRig(c, (rig) => {
-    const paint = dabbed(rig.paint, rig.paint?.step ?? paintStep(rig, rect), id, x, y, radius, by, rig.bind?.how === 'point');
+    const paint = dabbed(rig.paint, rig.paint?.step ?? paintStep(rig, rect), id, x, y, radius, by, whole);
     return paint === rig.paint ? rig : { ...rig, bend: 'arc', paint };
   });
 }
 
 /** The same on one drawing of a group, one layer or one shape alone, in the drawing's own pixels; `rig`: the bones as they lie in it. */
-export function paintPart(c: Content, at: BindAt, rig: Rig, rect: Rect, id: string, x: number, y: number, radius: number, by: number): Content {
-  return setBind(c, at, (b) => { const paint = dabbed(b.paint, b.paint?.step ?? paintStep(rig, rect), id, x, y, radius, by, rig.bind?.how === 'point'); return paint === b.paint ? b : { ...b, paint }; });
+export function paintPart(c: Content, at: BindAt, rig: Rig, rect: Rect, id: string, x: number, y: number, radius: number, by: number, whole = rig.bind?.how === 'point'): Content {
+  return setBind(c, at, (b) => { const paint = dabbed(b.paint, b.paint?.step ?? paintStep(rig, rect), id, x, y, radius, by, whole); return paint === b.paint ? b : { ...b, paint }; });
 }
 
 /** A binding without what the brush gave bone `id`, on what it is for and on all it holds; the same one when there is nothing. `mine`: the points to look at, when not all. */

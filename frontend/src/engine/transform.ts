@@ -190,10 +190,10 @@ function onBone(e: Entry, p: Entry, local: number, m: Mat): Mat {
   return mul(m, [r[o], r[o + 1], -r[o + 1], r[o], r[o + 2], r[o + 3]]);
 }
 
-/** How an entry is bound to the bones of a group: its own way, else that of the content it follows. One that says no way still has what was painted on it. */
+/** How an entry is bound to the bones of a group: its own way or its own bones, else those of the content it follows. One that says neither still has what was painted on it. */
 function bindIn(idx: Index, e: Entry): Bind | undefined {
   let q: Entry | null = e;
-  for (let n = 0; q && n < MAX_DEPTH; n++) { if (q.c.bind?.how) return q.c.bind; q = e.container ? parentOf(idx, q) : null; }
+  for (let n = 0; q && n < MAX_DEPTH; n++) { if (q.c.bind?.how || q.c.bind?.bones) return q.c.bind; q = e.container ? parentOf(idx, q) : null; }
   return e.c.bind;
 }
 
@@ -203,12 +203,12 @@ export function bindOf(movie: Movie, c: Content): Bind | undefined {
   return e ? bindIn(idx, e) : c.bind;
 }
 
-/** The group whose bones move an entry by itself, and how. A folder inside that group hands the bones on to what it holds, unless it is bound itself. */
-function heldBy(idx: Index, e: Entry): { g: Entry; bind: Bind | undefined } | null {
+/** The group whose bones move an entry by itself, how, and the bones that were picked for it by hand. A folder inside that group hands the bones on to what it holds, unless it is bound itself. */
+function heldBy(idx: Index, e: Entry): { g: Entry; bind: Bind | undefined; bones: Bind['bones'] } | null {
   const bind = bindIn(idx, e);
   for (let q = e.container; q; q = q.container) {
     const rig = q.c.rig;
-    if (rig) return rig.parts && rig.bend === 'arc' ? { g: q, bind: bind?.how ? bind : rig.bind } : null;
+    if (rig) return rig.parts && rig.bend === 'arc' ? { g: q, bind: bind?.how ? bind : rig.bind, bones: bind?.bones } : null;
     if (bindIn(idx, q)?.how) return null;
   }
   return null;
@@ -222,11 +222,13 @@ function under(movie: Movie, idx: Index, e: Entry, g: Entry, frame: number, dept
   return !e.container || e.container === g ? IDENT : mul(under(movie, idx, e.container, g, frame, depth + 1), own(e.container));
 }
 
-/** The one bone a content in a group goes with (Bind 'rigid'), as the group's matrix for it at a frame, and that group. */
+/** The one bone a content in a group goes with ('rigid', on the bone or in its Bind), as the group's matrix for it at a frame, and that group. */
 function rigidIn(idx: Index, e: Entry, frame: number): { g: Entry; m: Mat } | null {
   const h = e.container ? heldBy(idx, e) : null, rig = h?.g.c.rig;
-  if (!h || !rig || h.bind?.how !== 'rigid' || h.bind.bone === undefined) return null;
-  const i = rigIndex(rig).index.get(h.bind.bone), pose = i === undefined ? null : bonePose(h.g.c, levelFrame(h.g, frame) - h.g.c.start);
+  if (!h || !rig) return null;
+  const { bones, bind } = h, all = bones ? rig.bones.filter((b) => bones[b.id] && b.strength !== 0) : bind?.how === 'rigid' ? rig.bones.filter((b) => b.id === bind.bone) : [];
+  if (all.length !== 1 || (all[0].how ?? bind?.how) !== 'rigid') return null;
+  const i = rigIndex(rig).index.get(all[0].id), pose = i === undefined ? null : bonePose(h.g.c, levelFrame(h.g, frame) - h.g.c.start);
   if (i === undefined || !pose) return null;
   const r = posed(rig, pose).rigid, o = i * 4;
   return { g: h.g, m: [r[o], r[o + 1], -r[o + 1], r[o], r[o + 2], r[o + 3]] };
