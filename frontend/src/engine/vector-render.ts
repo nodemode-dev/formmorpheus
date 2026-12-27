@@ -20,7 +20,7 @@ import type { Content, Movie, Pose, Rig } from './types';
 import { recolorLayers, swatchesAt } from './vector-colors';
 import { libraryDoc, vecIndexAt, vecStarts, type VectorDoc } from './vector-doc';
 import { poseLayers } from './vector-keys';
-import { bendLayers, fitsOfLayers, reachAcross, shapeMaps, shapesIn, shapeWith, weighedPoints, type ShapeMap } from './vector-bones';
+import { bendLayers, fitsOfLayers, reachAcross, shapeMaps, shapesHeld, shapesIn, shapeWith, weighedPoints, type ShapeHeld, type ShapeMap } from './vector-bones';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -157,6 +157,11 @@ function mapsAt(c: Content, local: number, bone: number, of: { held?: GroupBones
   return at && rig ? shapeMaps(rig, at.vec.frames[at.index].layers, at.layers, of.held ? null : bonePose(c, local), bone, boxIn(at.vec, at.layers), of.held?.moved ?? null, of.shape ?? null) : [];
 }
 
+function holdsAt(c: Content, local: number, by: GroupBones | null = null): ShapeHeld[] {
+  const at = drawingAt(c, local), rig = by?.rig ?? c.rig;
+  return at && rig ? shapesHeld(rig, at.vec.frames[at.index].layers, at.layers, boxIn(at.vec, at.layers)) : [];
+}
+
 const shapesAt = (c: Content, local: number): { id: string; name: string; deep: number }[] => { const at = drawingAt(c, local); return at ? shapesIn(at.layers) : []; };
 
 function shapeAt(c: Content, local: number, x: number, y: number, slop: number, by: GroupBones | null = null): string | null {
@@ -222,6 +227,7 @@ vectorHooks.maps = mapsAt;
 vectorHooks.reach = reachAt;
 vectorHooks.shapes = shapesAt;
 vectorHooks.shapeAt = shapeAt;
+vectorHooks.holds = holdsAt;
 vectorHooks.draw = drawVector;
 vectorHooks.box = vectorBox;
 vectorHooks.paints = vectorPaints;

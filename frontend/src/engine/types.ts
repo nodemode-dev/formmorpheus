@@ -235,6 +235,10 @@ export interface Bone {
   strength?: number;
   /** What lies nearest to this bone moves with it as one piece, with no soft bend at the joints. */
   stiff?: boolean;
+  /** How this bone holds what it moves (bone-ways.ts). Absent: as that is bound (Bind.how). */
+  how?: Bind['how'];
+  /** The polygons of its 'mesh'. */
+  polys?: number;
   /** How far the bone may turn from rest, in degrees. */
   min?: number;
   max?: number;
@@ -283,6 +287,8 @@ export interface Bind {
   how?: 'weight' | 'point' | 'mesh' | 'rigid';
   /** The bone of 'rigid'. */
   bone?: string;
+  /** The bones that hold it, picked by hand: true for each that does, false for one it was taken from. Absent: the bones that run through it. */
+  bones?: Record<string, boolean>;
   /** The polygons of 'mesh', laid over what is drawn. */
   polys?: number;
   /** Points of a Vector drawing given to a bone by hand: the bone by the point's id. */

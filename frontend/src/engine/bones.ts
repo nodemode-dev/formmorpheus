@@ -5,6 +5,7 @@
 import { contentRect, grab, localToStage, type Rect } from './warp-draw';
 import type { Animated } from './keys';
 import { boneOfChannel, headOf, posed, rigIndex, stretched, tipOf, turnToward } from './bone-pose';
+import { asOne, letGo, listed, ownWays, polysOf, POLYS_MAX, together } from './bone-ways';
 import type { Bind, Bone, Content, Movie, Pose, Rig } from './types';
 import { canvasOf } from './canvas';
 import { drawnInk, type InkOf, type R4 } from './ink';
@@ -114,11 +115,6 @@ function gridSpan(rig: Rig, rect: Rect, area: R4 | null, cover: Cover | null = n
   return { gc, gr, i0, i1, j0, j1 };
 }
 
-export const POLYS_DEFAULT = 400;
-export const POLYS_MIN = 2;
-export const POLYS_MAX = 8000;
-export const polysOf = (b: Bind | undefined): number => { const n = b?.polys; return n !== undefined && Number.isFinite(n) ? Math.min(POLYS_MAX, Math.max(POLYS_MIN, Math.round(n))) : POLYS_DEFAULT; };
-
 /** Whether the bones move this rig's picture on a mesh of its own (Bind 'mesh'). */
 const meshed = (rig: Rig): boolean => rig.bend === 'arc' && rig.bind?.how === 'mesh';
 
@@ -145,8 +141,24 @@ function ownMesh(polys: number, rect: Rect, area: R4 | null, cover: Cover | null
   return { box, gc, gr };
 }
 
+const asPicture = new WeakMap<Rig, { rig: Rig; sole: number }>();
+
+/** A block's bones as they bend its one picture together, and the bone that has all of it (-1 without one, STILL when none holds it). The rig itself while nothing was set bone by bone. */
+export function pictureRig(rig: Rig): { rig: Rig; sole: number } {
+  const list = rig.bind?.bones, one = rigidBone(rig, rig.bind);
+  if (!list && !ownWays(rig.bones)) return { rig, sole: one };
+  const have = asPicture.get(rig);
+  if (have) return have;
+  const grip = holders(rig), only = list ? listed(rig.bones, list, grip) : Uint8Array.from(grip, (on, i) => +(one < 0 ? on : i === one));
+  const { sole, bind, solid } = together(rig.bones, rig.bind, only), out = { rig: { ...rig, bend: 'arc' as const, bones: asOne(rig.bones, solid), bind }, sole };
+  laid.set(out.rig, { only, paint: null, paints: new Set(), not: letGo(list) });
+  asPicture.set(rig, out);
+  return out;
+}
+
 /** The skin mesh over `rect`, only over the cells that cover `area` when given (cached per rig object, rect, cells and ink). */
-export function skinOf(rig: Rig, rect: Rect, area: R4 | null = null, cover: Cover | null = null): Skin {
+export function skinOf(of: Rig, rect: Rect, area: R4 | null = null, cover: Cover | null = null): Skin {
+  const { rig } = pictureRig(of);
   const g = meshed(rig) ? null : gridSpan(rig, rect, area, rig.bend === 'arc' ? cover : null);
   const key = `${rect.x},${rect.y},${rect.w},${rect.h}|${g ? `${g.i0},${g.i1},${g.j0},${g.j1}` : cover ? '' : area?.map(Math.round)}|${rig.bend === 'arc' && cover ? cover.key : ''}`;
   let kept = skinCache.get(rig);
@@ -231,7 +243,8 @@ export function ownPaint(p: Rig['paint'], id: string, x: number, y: number): num
 }
 
 /** The step of the lattice new paint goes on: the mesh as it is drawn, so a stroke shows at every point it touches. */
-export function paintStep(rig: Rig, rect: Rect): number {
+export function paintStep(of: Rig, rect: Rect): number {
+  const { rig } = pictureRig(of);
   // a mesh of its own can be much finer than the rig's cells
   if (meshed(rig)) return Math.min(MESH_DEFAULT, Math.max(4, Math.sqrt((2 * rect.w * rect.h) / polysOf(rig.bind)) / 2));
   const g = gridSpan(rig, rect, null);
@@ -259,11 +272,17 @@ function polysHeld(rig: Rig): number {
 }
 
 /** What a rig carried into a drawing of a group has besides its bones (bone-parts.ts): the only bones that may move the drawing, and the paint laid on the group. */
-export interface Laid { only: Uint8Array | null; paint: ((id: string, x: number, y: number) => number) | null; paints: ReadonlySet<string> }
+export interface Laid {
+  only: Uint8Array | null; paint: ((id: string, x: number, y: number) => number) | null; paints: ReadonlySet<string>;
+  /** Bones the thing was taken from by hand: nothing painted for them counts. */
+  not?: ReadonlySet<string>;
+  /** Of the bones in `only` those that move a shape by running through it; the others are there for shapes that were given to them. */
+  auto?: Uint8Array | null;
+}
 export const laid = new WeakMap<Rig, Laid>();
 
 /** Whether anything is painted for bone `id`. */
-export const isPainted = (rig: Rig, id: string): boolean => !!rig.paint?.w[id] || !!laid.get(rig)?.paints.has(id);
+export const isPainted = (rig: Rig, id: string): boolean => { const over = laid.get(rig); return !over?.not?.has(id) && (!!rig.paint?.w[id] || !!over?.paints.has(id)); };
 /** Whether a rig has any painted weights. */
 export const hasPaint = (rig: Rig): boolean => !!rig.paint || !!laid.get(rig)?.paints.size;
 
@@ -475,12 +494,22 @@ export const bendsParts = (c: Content): boolean => c.rig?.parts === true && c.ri
 /** The place in the rig of the bone a 'rigid' binding names; -1 without one, and then the binding counts as weights. */
 export const rigidBone = (rig: Rig, bind: Bind | undefined): number => (bind?.how === 'rigid' && bind.bone !== undefined ? rigIndex(rig).index.get(bind.bone) ?? -1 : -1);
 
+/** The bone all of a block's picture goes with; -1 when its bones share it or its parts go one by one, STILL when none holds it. */
+export function soleOf(c: Content): number {
+  const { rig } = c;
+  if (!rig || bendsParts(c)) return -1;
+  // the shapes of a Vector drawing go one by one as soon as anything is set for a shape or a bone
+  const own = !!rig.bind?.bones || ownWays(rig.bones), each = c.kind === 'vector' && rig.shapes === true && rig.bend === 'arc';
+  return rig.bind?.shapes ? (each || !own ? -1 : pictureRig(rig).sole) : each && own ? -1 : pictureRig(rig).sole;
+}
+
 /** Whether all of a block's picture goes with one of its own bones. A Vector drawing with shapes bound otherwise goes shape by shape. */
-export const soleBone = (c: Content): boolean => !!c.rig && !bendsParts(c) && !c.rig.bind?.shapes && rigidBone(c.rig, c.rig.bind) >= 0;
+export const soleBone = (c: Content): boolean => soleOf(c) >= 0;
 
 /** What the one bone a block goes with does to its picture, in the picture's own space; null when it does not go with one. */
 export function soleMatrix(c: Content, pose: Pose | null): Six | null {
-  return pose && c.rig && soleBone(c) ? rigidMatrix(c.rig, pose, rigidBone(c.rig, c.rig.bind)) : null;
+  const i = pose && c.rig ? soleOf(c) : -1;
+  return c.rig && i >= 0 ? rigidMatrix(c.rig, pose, i) : null;
 }
 
 /** The turn and move of bone `i` in a pose, as a matrix. */
@@ -491,7 +520,7 @@ export function rigidMatrix(rig: Rig, pose: Pose | null, i: number): Six {
 
 /** True when the content has a rig whose mesh bends its picture at this moment: any bone is turned. */
 export function bonesActive(c: Content, a: Animated): boolean {
-  return !!c.rig && c.rig.bones.length > 0 && !!a.bones && !bendsShapes(c) && !bendsParts(c) && !soleBone(c);
+  return !!c.rig && c.rig.bones.length > 0 && !!a.bones && !bendsShapes(c) && !bendsParts(c) && soleOf(c) === -1;
 }
 
 // ---- Skinning --------------------------------------------------------------------

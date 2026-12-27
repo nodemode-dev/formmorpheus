@@ -2,6 +2,17 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.8.0 · 2026-12-27
+
+- **Binding is set bone by bone.** The bone stands at the top. Under it are the drawings, layers or shapes it moves, each with a tick, and the way it holds them: Weights, By Point, Mesh or Rigid.
+- **Every bone keeps its own.** Its ticks, its way and its number of polygons are stored with it and come back when you pick it again. Setting one bone never changes another's.
+- **One drawing can go with several bones**, each in its own way: an arm that blends at the elbow under a hand that stays in one piece. The number beside a row, such as **+2**, says how many other bones hold it; press it to give the drawing to this bone alone.
+- **With Rigid, a click on a drawing on the Stage** gives it to the bone or takes it away.
+- **All Bones** sets the way of every bone that has none of its own, and **Reset Binding** gives a bone what it runs through again.
+- **The options are in the tabs they belong to.** Keeps Its Own Angle, Turn Limits, Stretch, Squash, Turns With, Reaches For and Springs are in **Pose** now, and Skin mesh is in **Binding**. Rig keeps the drawing of bones, Name, Parent, Delete bone and Bone color.
+- **Skeletons you have bend exactly as they did**, also those with a way of binding set for a drawing, until you change something in Binding.
+- In Chinese, Rig and Binding had the same name.
+
 ## 1.7.0 · 2026-12-26
 
 - **Effects on a layer or group inside a group show on the Stage.** They got their keyframes on the Timeline and changed nothing in the picture. All of them show now, in exports too, and their cards and Stage handles work on the picked part.
