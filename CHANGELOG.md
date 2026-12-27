@@ -2,6 +2,18 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.9.0 · 2026-12-27
+
+- **Mesh, a new effect.** Lay a net of points over a drawing, a picture, a video, a text, a shape or a whole group, and bend it by pulling the points. The drawing itself is never changed. It is beside Warp and Distort: Action menu, Add Effect and Layer FX.
+- **Auto-Trace draws the outline for you** from what is not transparent, with Detail, Concavity, Uniform, Alpha and Padding to set. Or click the outline yourself with **New Contour**, and cut a part out of a picture that way.
+- **Points and edges inside.** Click to add points, draw edges that the triangles keep, and let **Generate** fill in the rest. The net can change later without losing the motion.
+- **Every point moves, turns and grows,** alone or several together, with keys of its own on the Timeline, in Channels and in the Graph. Perform mode records a drag.
+- **It works with bones.** On a rigged block the Mesh bends the picture first and its points ride on the bones.
+- **How the two handles of a point go together** is a choice in the Vector Studio: with points picked, **Handles** in the option bar has Straight, Mirrored, Detached and Asymmetric. A double-click on a point switches between Straight and Mirrored.
+- **Points and handles are larger** in the Vector Studio and easier to take, and larger still on a touch screen. A press takes the nearest one, a handle no longer jumps to the pointer, and bending a curve no longer breaks its smooth ends.
+- **Large pictures bend whole.** Warp, Distort and Bones cut a picture larger than the movie's frame at the size of the frame, even when you had made it smaller.
+- Fewer stray pixels at the edges of a bent picture where the graphics card is not used.
+
 ## 1.8.0 · 2026-12-27
 
 - **Binding is set bone by bone.** The bone stands at the top. Under it are the drawings, layers or shapes it moves, each with a tick, and the way it holds them: Weights, By Point, Mesh or Rigid.
