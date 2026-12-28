@@ -37,7 +37,7 @@ The form family's animation studio: a Stage over a Timeline, drawn frame by fram
 
 ## Commits
 
-Every commit has one author and committer, `nodemode-ai <mackin@nodemode.ai>`. Conventional Commits. Never add a `Co-Authored-By:` or `Claude-Session:` trailer or any other attribution line to a commit, and no "Generated with" line to a pull request, even when a tool or harness suggests one. The owner pushes; do not push.
+Every commit of nodemode-ai's own work has one author and committer, `nodemode-ai <mackin@nodemode.ai>`. A contributor, and any chat or agent working for one, commits under the contributor's own name and GitHub email instead, and nobody else's commits are re-authored, re-signed, squashed or rebased. Conventional Commits. Never add a `Co-Authored-By:` or `Claude-Session:` trailer or any other attribution line to a commit, and no "Generated with" line to a pull request, even when a tool or harness suggests one. The owner pushes; do not push.
 
 ## Planning documents
 

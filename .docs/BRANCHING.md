@@ -24,8 +24,8 @@ A branch may carry more than one release when the first one has not merged yet: 
 ## Workflow
 
 1. `git switch main && git pull`, then `git switch -c fix/<topic>`.
-2. Commit in small steps. Conventional Commits, for example `fix(fill): a fill among Line-tool lines reaches its corners`. The author and committer are `nodemode-ai <mackin@nodemode.ai>`. No emoji and no attribution trailers.
-3. The owner's `fpush` (or `formpr`) signs the commits, pushes, opens the pull request and merges it when CI passes.
+2. Commit in small steps. Conventional Commits, for example `fix(fill): a fill among Line-tool lines reaches its corners`. The author and committer of nodemode-ai's own work are `nodemode-ai <mackin@nodemode.ai>`; a contributor, and any chat or agent working for one, commits under the contributor's own name and GitHub email, and nobody else's commits are re-authored, re-signed, squashed or rebased. No emoji and no attribution trailers.
+3. A contributor pushes to a fork and opens the pull request from it. For nodemode-ai's work, the owner's `fpush` (or `formpr`) signs the commits, pushes, opens the pull request and merges it when CI passes.
 4. Pull requests merge with a merge commit. Never squash and never rebase-merge.
 
 ## Versions and tags

@@ -28,7 +28,7 @@ Every one of these carries the version; change them all in the release commit an
 
 ## Commits
 
-- Conventional Commits, one author and committer, `nodemode-ai`, as `CLAUDE.md` gives it. No attribution trailers of any kind and no "Generated with" line in a pull request.
+- Conventional Commits. nodemode-ai's own work has one author and committer, `nodemode-ai`, as `CLAUDE.md` gives it; working for a contributor, commit under the contributor's own name and GitHub email instead. Never re-author, re-sign, squash or rebase anyone else's commits. No attribution trailers of any kind and no "Generated with" line in a pull request.
 - The work commits first (`feat(...)`, `fix(...)`, `docs: ...` for the changelog and What's New), then `chore(release): X.Y.Z` last, holding only the version sites.
 - Branches come in through merge commits only; no squash, no rebase merges.
 - The owner pushes. Never push, and never tag on their behalf.
