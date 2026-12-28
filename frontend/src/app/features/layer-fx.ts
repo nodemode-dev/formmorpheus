@@ -3,7 +3,7 @@
 // tablet reaches every effect without a right-click. The choice is kept.
 import * as keyOps from '../../engine/key-ops';
 import { updateAny } from '../../engine/group-inner-ops';
-import { groupCtx } from '../../engine/group-ctx';
+import { layerName } from '../../engine/character-ops';
 import { el, q, setClass, setHidden, setText } from '../../ui/dom';
 import { onLanguage, t } from '../../ui/i18n';
 import { icon } from '../../ui/icons';
@@ -33,13 +33,13 @@ export function installLayerFx(kit: FeatureKit, movieRoot: HTMLElement): void {
       const at = effectTarget(engine);
       if (!at) return { c: null, why: 'Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.' };
       if (at.c.kind === 'audio') return { c: null, why: 'A sound has no picture for layer effects. Pick a picture layer or block.' };
-      return { c: at.c, part: !!groupCtx.picked };
+      return { c: at.c, name: (engine.movie && layerName(engine.movie, at.c.id)) || at.c.name };
     },
     deformWhy: (fx) => (isDeform(fx.id) ? deformBlock(engine, fx.id).why : null),
     add: (fx) => commands.run(effectAddId(fx.id)),
     open: (fx) => {
-      const sel = engine.selected;
-      if (sel.length === 1 && !groupCtx.picked) openEffectCard(engine, sel[0], fx.kind, false);
+      const at = effectTarget(engine);
+      if (at) openEffectCard(engine, at.c, fx.kind, false);
     },
     remove: (fx) => {
       const at = effectTarget(engine);

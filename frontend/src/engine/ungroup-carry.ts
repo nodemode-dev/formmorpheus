@@ -17,7 +17,7 @@ function carriesMove(g: Content): boolean {
 export function ungroupLoses(g: Content): boolean {
   // an effect lane works without any key, so its being there counts
   return !carriesMove(g) || g.keys.some((l) => l.kind !== 'move' && (l.kind !== 'opacity' && l.kind !== 'volume' || hasKeys(g, l.kind)))
-    || g.mask !== 'none' || g.blend !== 'normal' || !!(g.rig || g.fx || g.transition || g.character || g.symbol)
+    || g.mask !== 'none' || g.blend !== 'normal' || !!(g.rig || g.mesh || g.fx || g.transition || g.character || g.symbol)
     || g.speed !== undefined && g.speed !== 1 || !!g.reverse;
 }
 

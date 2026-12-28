@@ -2,7 +2,7 @@
 // themselves live on the Stage (warp-view.ts); this card only chooses the mesh and resets the pose.
 import type { Engine } from '../engine/engine';
 import * as keyOps from '../engine/key-ops';
-import * as ops from '../engine/ops';
+import { updateFree } from '../engine/lock-ops';
 import { evalLane, laneChannels, laneOf, warpRows, warpSize } from '../engine/keys';
 import { DISTORT_IDS, MESH_LINES_DEFAULT, WARP_MAX, WARP_MIN, meshLinesOf, warpId } from '../engine/warp-draw';
 import { colourSwatch, type ColourSwatch } from './colour/swatch';
@@ -13,6 +13,7 @@ const MAX_HANDLES = WARP_MAX * WARP_MAX;
 const CORNERS = ['Top left', 'Top right', 'Bottom right', 'Bottom left'];
 import { warpMode, type WarpKind } from './warp-view';
 import { ensureLane, newKeyState } from './action-menu';
+import { oneTarget } from './inner-pick';
 
 const HINT: Record<WarpKind, string> = {
   warp: 'Drag a node on the Stage to bend the picture. Each drag writes a keyframe at the Playhead.',
@@ -150,14 +151,14 @@ export class WarpCard {
   private setLines(color: string | null): void {
     const t = this.target();
     if (!t || !laneOf(t.c, this.kind)) return;
-    this.engine.run('Mesh lines', (m) => ops.updateContent(m, t.c.id, (cc) => (color ? keyOps.setLaneOption(cc, this.kind, 'lines', color) : keyOps.clearLaneOption(cc, this.kind, 'lines'))));
+    this.engine.run('Mesh lines', (m) => updateFree(m, t.c.id, (cc) => (color ? keyOps.setLaneOption(cc, this.kind, 'lines', color) : keyOps.clearLaneOption(cc, this.kind, 'lines'))));
   }
 
   /** The default count leaves no field in the file. */
   private setLineCount(n: number): void {
     const t = this.target();
     if (!t || !laneOf(t.c, this.kind)) return;
-    this.engine.run('Mesh lines', (m) => ops.updateContent(m, t.c.id, (cc) => (n === MESH_LINES_DEFAULT ? keyOps.clearLaneOption(cc, this.kind, 'lineCount') : keyOps.setLaneOption(cc, this.kind, 'lineCount', n))));
+    this.engine.run('Mesh lines', (m) => updateFree(m, t.c.id, (cc) => (n === MESH_LINES_DEFAULT ? keyOps.clearLaneOption(cc, this.kind, 'lineCount') : keyOps.setLaneOption(cc, this.kind, 'lineCount', n))));
   }
 
   /** Smooth is the default and leaves no field in the file; the other two are written on the lane. */
@@ -165,7 +166,7 @@ export class WarpCard {
     const t = this.target();
     const lane = t ? laneOf(t.c, this.kind) : null;
     if (!t || !lane) return;
-    this.engine.run('Resample quality', (m) => ops.updateContent(m, t.c.id, (cc) => (id === 'smooth' ? keyOps.clearLaneOption(cc, this.kind, 'resample') : keyOps.setLaneOption(cc, this.kind, 'resample', id))));
+    this.engine.run('Resample quality', (m) => updateFree(m, t.c.id, (cc) => (id === 'smooth' ? keyOps.clearLaneOption(cc, this.kind, 'resample') : keyOps.setLaneOption(cc, this.kind, 'resample', id))));
   }
 
   private count(): number { return this.kind === 'distort' ? 4 : warpSize(this.last?.lane ?? null) * warpRows(this.last?.lane ?? null); }
@@ -176,7 +177,7 @@ export class WarpCard {
     const lane = laneOf(t.c, 'warp');
     if (!lane) return;
     const cols = warpSize(lane) + (axis === 'col' ? 1 : 0), rows = warpRows(lane) + (axis === 'row' ? 1 : 0);
-    this.engine.run(axis === 'col' ? 'Add warp column' : 'Add warp row', (m) => ops.updateContent(m, t.c.id, (cc) => keyOps.setWarpGrid(cc, cols, rows)));
+    this.engine.run(axis === 'col' ? 'Add warp column' : 'Add warp row', (m) => updateFree(m, t.c.id, (cc) => keyOps.setWarpGrid(cc, cols, rows)));
   }
 
   private ids(i: number): [string, string] {
@@ -218,7 +219,7 @@ export class WarpCard {
     const vals = { ...(lane ? evalLane(c, lane, local) : {}), [ix]: x, [iy]: y };
     const ease = newKeyState().lastEase;
     // one commit, one undo step; a card opened before any drag makes the lane first
-    this.engine.run(this.kind === 'warp' ? 'Warp Keyframe' : 'Distort Keyframe', (m) => ops.updateContent(m, c.id, (cc) => keyOps.setKeys(laneOf(cc, this.kind) ? cc : ensureLane(cc, this.kind, local, m.addKeyAtStart, ease), this.kind, local, vals)));
+    this.engine.run(this.kind === 'warp' ? 'Warp Keyframe' : 'Distort Keyframe', (m) => updateFree(m, c.id, (cc) => keyOps.setKeys(laneOf(cc, this.kind) ? cc : ensureLane(cc, this.kind, local, m.addKeyAtStart, ease), this.kind, local, vals)));
   }
 
   private toggleBilinear(): void {
@@ -226,13 +227,12 @@ export class WarpCard {
     const lane = t ? laneOf(t.c, this.kind) : null;
     if (!t || !lane) return;
     const on = lane.options.bilinear !== true;
-    this.engine.run('Bilinear', (m) => ops.updateContent(m, t.c.id, (cc) => keyOps.setLaneOption(cc, this.kind, 'bilinear', on)));
+    this.engine.run('Bilinear', (m) => updateFree(m, t.c.id, (cc) => keyOps.setLaneOption(cc, this.kind, 'bilinear', on)));
   }
 
   private target(): { c: Content; local: number } | null {
-    const sel = this.engine.selected;
-    const c = sel.length === 1 ? sel[0] : null;
-    return c && this.engine.isOver(c) ? { c, local: this.engine.frame - c.start } : null;
+    const c = oneTarget(this.engine);
+    return c ? { c, local: this.engine.frame - c.start } : null;
   }
 
   /** Every node (or corner) back to rest at the Playhead, as a key. */
@@ -243,13 +243,13 @@ export class WarpCard {
     const zero: Record<string, number> = {};
     for (const s of laneChannels(lane)) zero[s.id] = 0;
     const { c, local } = t;
-    this.engine.run(this.kind === 'warp' ? 'Reset Warp' : 'Reset Distort', (m) => ops.updateContent(m, c.id, (cc) => keyOps.setKeys(cc, this.kind, local, zero)));
+    this.engine.run(this.kind === 'warp' ? 'Reset Warp' : 'Reset Distort', (m) => updateFree(m, c.id, (cc) => keyOps.setKeys(cc, this.kind, local, zero)));
   }
 
   private resize(n: number): void {
     const t = this.target();
     if (!t) return;
     const { c } = t;
-    this.engine.run('Warp mesh size', (m) => ops.updateContent(m, c.id, (cc) => keyOps.setWarpSize(cc, n)));
+    this.engine.run('Warp mesh size', (m) => updateFree(m, c.id, (cc) => keyOps.setWarpSize(cc, n)));
   }
 }

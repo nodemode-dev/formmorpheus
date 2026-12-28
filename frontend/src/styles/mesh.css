@@ -1,0 +1,25 @@
+/* The Mesh effect's net on the Stage; its card looks as the Bones card does (bones.css) */
+.fm-mesh-ov { position: absolute; inset: 0; pointer-events: none; z-index: var(--z-raised); }
+.fm-mesh-ov[hidden], .fm-mesh-ov [hidden] { display: none; }
+.fm-mesh-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; touch-action: none; }
+.fm-mesh-hit { fill: transparent; pointer-events: all; cursor: default; }
+.fm-mesh-ov.is-contour .fm-mesh-hit { cursor: crosshair; }
+.fm-mesh-veil { fill: #000; fill-opacity: .55; pointer-events: none; }
+.fm-mesh-tris, .fm-mesh-edges, .fm-mesh-rings, .fm-mesh-ghost { fill: none; stroke: var(--accent-color); stroke-linejoin: round; pointer-events: none; }
+.fm-mesh-tris { stroke-width: 1; stroke-opacity: .5; }
+.fm-mesh-edges { stroke-width: 2.5; stroke-opacity: .85; }
+.fm-mesh-rings { stroke-width: 2; }
+.fm-mesh-ghost { stroke-width: 1.5; stroke-dasharray: 5 4; }
+.fm-mesh-ov.is-drawing .fm-mesh-ghost { stroke-dasharray: none; stroke-width: 2; }
+/* points are taken by how near the press is, so the marks themselves need no press */
+.fm-mesh-dot { fill: var(--bg-secondary); stroke: var(--accent-color); stroke-width: 1.75; pointer-events: none; }
+.fm-mesh-dot.is-inner { stroke-width: 1.5; }
+.fm-mesh-dot.is-picked { fill: var(--accent-color); stroke: var(--bg-secondary); }
+.fm-mesh-band { fill: color-mix(in srgb, var(--accent-color) 12%, transparent); stroke: var(--accent-color); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
+.fm-mesh-line { fill: none; stroke: var(--accent-color); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
+.fm-mesh-arm { stroke: var(--accent-color); stroke-width: 1; pointer-events: none; }
+.fm-mesh-ring { fill: none; stroke: var(--accent-color); stroke-width: 1; stroke-opacity: .7; pointer-events: none; }
+.fm-mesh-knob, .fm-mesh-turn, .fm-mesh-size { fill: var(--bg-secondary); stroke: var(--accent-color); stroke-width: 1.5; pointer-events: all; cursor: grab; }
+.fm-mesh-knob { cursor: pointer; }
+.fm-mesh-knob:hover, .fm-mesh-turn:hover, .fm-mesh-size:hover { fill: var(--accent-color); }
+.fm-mesh-nums input:disabled { opacity: .4; }

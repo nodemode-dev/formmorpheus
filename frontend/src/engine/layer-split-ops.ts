@@ -59,6 +59,8 @@ function fresh(bundle: DrawingLayer[]): DrawingLayer[] {
 /** The skeleton for the block of one layer: the layer's own binding, and what was painted on it, are the block's then. `moves`: the bones that move the layer; the others reach nothing in it. */
 function rigOf(rig: Rig, layer: string, moves: ReadonlySet<string> | undefined): Rig {
   const { bind, ...rest } = JSON.parse(JSON.stringify(rig)) as Rig, { shapes, ...all } = bind ?? {}, { paint, ...own } = shapes?.[layer] ?? {}, now: Bind = own.how ? { ...all, ...own } : { ...own, ...all };
+  // the bones that were picked for the layer itself
+  if (own.bones) now.bones = own.bones;
   return { ...rest, bones: moves ? rest.bones.map((b) => (moves.has(b.id) ? b : { ...b, strength: 0 })) : rest.bones, ...(paint ? { paint } : {}), ...(Object.keys(now).length ? { bind: now } : {}) };
 }
 
@@ -83,6 +85,7 @@ export function layersToTracks(movie: Movie, id: string, moves: ReadonlyMap<stri
     if (src.canvas) extra.canvas = { ...src.canvas };
     if (src.pivot) extra.pivot = { ...src.pivot };
     if (src.rig) extra.rig = rigOf(src.rig, head.id, moves.get(head.id));
+    if (src.mesh) extra.mesh = src.mesh;
     if (src.onion) extra.onion = { ...src.onion };
     if (src.sway) extra.sway = src.sway;
     if (src.parent) extra.parent = src.parent;

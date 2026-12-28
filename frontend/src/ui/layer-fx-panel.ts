@@ -11,8 +11,8 @@ import { isDeform, layerFxGroups, type LayerFx } from './layer-fx-groups';
 import { LayerFxThumbs, THUMB_H, THUMB_W } from './layer-fx-thumbs';
 
 export interface LayerFxActions {
-  /** The block or part effects go on, or null with what to say. */
-  target(): { c: Content; part: boolean } | { c: null; why: string };
+  /** The block or part effects go on, with its layer's name, or null with what to say. */
+  target(): { c: Content; name: string } | { c: null; why: string };
   /** Why this deform kind cannot go on the target, or null. */
   deformWhy(fx: LayerFx): string | null;
   add(fx: LayerFx): void;
@@ -23,7 +23,6 @@ export interface LayerFxActions {
 interface Card { fx: LayerFx; root: HTMLElement; tile: HTMLButtonElement; add: HTMLButtonElement; open: HTMLButtonElement; remove: HTMLButtonElement; badge: HTMLElement }
 
 const PICK = 'Pick a layer or block on the Timeline or the Stage, then tap an effect to add it at the Playhead.';
-const PART_OPEN = 'An effect\'s card opens for a whole block. Pick the block itself to set it.';
 
 export class LayerFxPanel {
   readonly root: HTMLElement;
@@ -62,11 +61,7 @@ export class LayerFxPanel {
       const what = b.dataset.do ?? (has ? 'open' : 'add');
       if (what === 'remove') { if (has) this.act.remove(card.fx); return; }
       if (why) { this.engine.notice(why, 'info', { kind: t(card.fx.label) }); return; }
-      if (what === 'open') {
-        if (tgt.part && !isDeform(card.fx.id)) this.engine.notice(PART_OPEN);
-        else if (has) this.act.open(card.fx);
-        return;
-      }
+      if (what === 'open') { if (has) this.act.open(card.fx); return; }
       if (!has) this.act.add(card.fx);
     });
     onLanguage(() => { for (const l of this.labels) setText(l.node, t(l.text)); for (const c of this.cards.values()) this.name(c); this.patch(); });
@@ -125,10 +120,9 @@ export class LayerFxPanel {
     const tgt = this.act.target();
     const c = tgt.c;
     setClass(this.who, 'is-none', !c);
-    setText(this.whoName, c ? c.name || t('Untitled') : t('Nothing picked'));
+    setText(this.whoName, tgt.c ? tgt.name || t('Untitled') : t('Nothing picked'));
     if (!c) this.noTarget = tgt.why;
     setText(this.note, c ? t('Tap an effect to add it at the Playhead. Tap an added one to set it.') : t(this.noTarget));
-    const part = !!c && tgt.part;
     for (const card of this.cards.values()) {
       const has = !!c && !!laneOf(c, card.fx.kind);
       const why = c && isDeform(card.fx.id) ? this.act.deformWhy(card.fx) : null;
@@ -138,9 +132,7 @@ export class LayerFxPanel {
       setHidden(card.add, has);
       setHidden(card.open, !has);
       setHidden(card.remove, !has);
-      // the card of an effect opens on the Action menu, which works on a whole block: a part's effects open from its block
       setDisabled(card.open, !!why);
-      setTitle(card.open, part && !isDeform(card.fx.id) ? t(PART_OPEN) : '');
       setTitle(card.tile, why ? t(why).replace('{kind}', t(card.fx.label)) : has ? t('Open') : c ? t('Add') : '');
       card.tile.setAttribute('aria-pressed', String(has));
     }

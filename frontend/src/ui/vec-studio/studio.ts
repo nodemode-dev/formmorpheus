@@ -1,6 +1,7 @@
 import { actsOf, Engine as VEngine, extras, getTool, kindsOf, panelList, type Doc, type Mat, type ToolId, type VNode } from '@formai/vector';
 import { defaultGradient, solid, NONE } from '@formai/vector/engine/paint';
 import { renderDocument } from '@formai/vector/engine/render';
+import { anchorUi } from '@formai/vector/tools/util';
 import { AUTO_DRAWINGS, autoDrawingMode, onAutoDrawing, setAutoDrawingMode } from '../../engine/auto-drawing';
 import type { Engine } from '../../engine/engine';
 import { findContent } from '../../engine/transform';
@@ -89,7 +90,9 @@ const TOOL_OF: Record<string, ToolId> = {
 /** Whether the block has a look the Studio's own picture leaves out: effects, opacity, a blend mode or a mask. */
 const hasLook = (c: Content): boolean => c.opacity < 1 || c.blend !== 'normal' || c.mask !== 'none' || c.keys.some((l) => l.kind !== 'move' && l.kind !== 'time' && !isBoilLane(l.kind));
 /** Lanes that bend the picture: with these on show, the points would not lie on it, so the look starts off. */
-const BENDS = new Set<string>(['warp', 'distort', 'bones']);
+const BENDS = new Set<string>(['warp', 'distort', 'mesh', 'bones']);
+// points and handles a third larger where fingers do the work
+if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) anchorUi.scale = 1.35;
 
 const TIMELINE = '.cv-timeline, .fm-timeline, .fm-tl, [data-scope="timeline"]';
 /** Inputs that take no typing. */
@@ -719,7 +722,7 @@ export class VecStudio {
     if (!this.onion) return;
     const o = m.onion, cs = getComputedStyle(this.root);
     const back = o.backColor ?? (cs.getPropertyValue('--danger').trim() || '#ef4444'), fore = o.foreColor ?? (cs.getPropertyValue('--accent-color').trim() || '#7c6cff');
-    const base = Math.max(0.1, Math.min(0.8, (o.opacity ?? 0.4) * 0.75)), tr = g.getTransform(), key = `${tr.a},${tr.b},${tr.c},${tr.d},${tr.e},${tr.f},${g.canvas.width},${g.canvas.height}`;
+    const base = Math.max(0.1, Math.min(0.8, (o.opacity ?? 0.4) * 0.75)), tr = g.getTransform(), pen = this.lib.pen, key =`${pen?.key ?? ''},${tr.a},${tr.b},${tr.c},${tr.d},${tr.e},${tr.f},${g.canvas.width},${g.canvas.height}`;
     const keep = new Map<Doc, { key: string; bmp: HTMLCanvasElement }>();
     const draw = (offset: number, color: string): void => {
       const doc = this.host.docAt(id, offset);
@@ -731,7 +734,7 @@ export class VecStudio {
         const c = bmp.getContext('2d');
         if (!c) return;
         c.setTransform(tr);
-        try { renderDocument(c, { doc, scale: tr.a, outline: false, assets: () => null, pixelRatio: 1 }); } catch { return; }
+        try { renderDocument(c, { doc, scale: tr.a, outline: false, assets: () => null, pixelRatio: 1, pen }); } catch { return; }
         if (o.tint !== false) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = color; c.fillRect(0, 0, bmp.width, bmp.height); c.globalCompositeOperation = 'source-over'; }
         skin = { key: `${key}|${color}`, bmp };
       }

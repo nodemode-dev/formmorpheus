@@ -2,10 +2,145 @@
 
 Living log of all comment content, explainers, rationale, TODOs, & removed code for the interface. Source files stay comment-free; everything they would have said lives here, indexed. Read this first, then edit code surgically.
 
-Current build version: v1.6.0
-Last updated: 2026-12-26 · v1.6.0: four ways of binding to bones, for each drawing by itself, a halo that can be pulled, bones that squash, the values of a channel in Channels, stretch and skew in Perform, and formvector 0.6.1; 2026-12-25 · v1.5.1: painted strokes and waiting edits written before a movie is left, Keep timing for everything that counts frames, springs that keep their swing through a cut, blocks that stay on their bone, Ungroup, Freeze Frame and Split without a jump, hidden blocks silent, exports with every frame once; v1.5.0: key lanes inside opened groups, and one clipboard of keys apart from the one of blocks; v1.4.0: the bones made anew; v1.3.0: loops on keys, brushes of one's own, a line and its fill picked together, FormPath's brushes for the Paintbrush, and the built-in brush styles from the start; 2026-12-24 · v1.2.0: the line, the erasing and the snap place shown while drawing, Freehand selection in the Studio and on the Stage, Auto Drawing, and on Android files called saved only when they are, finger reach, the keyboard and the layout; right-click menus for blocks in Channels, the edit commands on what is seen, no New Frame-by-Frame Layer button, the studios' keys after a dialog; v1.1.3: the Vector Studio hides the open drawing while the Playhead is outside its block; v1.1.2: Fill, Stroke color and Stroke in the Vector Studio's Properties open pop-ups; v1.1.1: the empty title bar drags the window on Windows and Linux; v1.1.0: Tahoma2D and OpenToonz projects, the Vector switch refuses what is not a Vector drawing, one Add new list; v1.0.8: one rule for the browser's right-click menu, and Refresh, Back and closing the window ask before a take is lost; v1.0.7: a long Flipbook in the Sequencer without lag, the styles of the selected objects; v1.0.6: every way into the Raster Studio, no tool column there; 2026-12-22 · v1.0.5: Stage, Vector and Raster studios over one Timeline, Rasterize, groups inside groups, Channels zoom and loop, the Vector Studio in groups, motion and effects in formvector; 2026-12-22 · v0.99.1: Line boil keys for each object, and clicking a clipping mask picks the mask; 2026-12-21 · v0.99.0: Home's side panel, the dock tour once, all 26 family themes, the gear last in the title bar; 2026-12-21 · v0.98.1: Boil Start and Stop beside Line boil, Remove from Stroke, and the Build panel's button in the title bar; 2026-12-21 · v0.98.0: Line boil plays in the open Vector Studio, and Start and Stop keys time it on one channel, each Start with its own Style Palette; 2026-12-21 · v0.97.0: Mesh lines on Warp and Distort; 2026-12-21 · v0.96.0: Warp and Distort from every Timeline view; no white lines on a warped, distorted or posed picture; a Bone color on the Bones card; 2026-12-21 · v0.95.0: clipping masks as in Rive, the same from Ctrl+7 and the Objects panel, and Release gives every object back; the Vector Studio closes with its movie; a drawing on a hidden or locked layer does not open; workspaces leave the drawing panels alone; 2026-12-20 · v0.94.0: the Style Palette with Moho's Stroke Brush settings, stamps on fills and Line boil; Properties and Stroke in the Vector Studio's drawing panels, the same as FormPath's, Properties first; the panels' icon column, which scrolls a panel to the top or opens it beside the column with the panels hidden; one Objects panel for a Vector drawing; every string in its language, also after a switch; Window, Workspace with Canvas Only; Form Patterns back under Swatch Libraries > Patterns; Done readable in light themes; menus above floating panels; 2026-12-19 · v0.93.0: the Vector Studio is built from formvector 0.3.0's UI kit, shared with FormPath, with the Objects panel's layer menu; Escape never closes it; its rail takes the tools column's spot so nothing moves when it opens; point keys survive edits that add or drop points, the Width tool keys widths, stroke keys paste on any stroke; every language, right to left included; 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the vector library FormMorpheus shares with FormPath (its tools, option bars and panels, Vector drawings stored as its nodes in project format 2, older movies migrated on open, the pin fetched by hash and followed by a daily update workflow); 2026-12-19 · v0.91.0: the Magnet tool in the Vector studio, and Direct Selection grabs the lines between the points (two user requests); 2026-12-18 · v0.90.1: Dream shows the Stage again and the side panels leave it room, the panels button in Frames, a smaller Movie FX and Layer FX switch, grouping picked objects keeps them and Group and Group Picked leave the Objects bar (Discord, Morpheus), and a new movie no longer freezes the window with the engine down; 2026-12-18 · Warp, Distort and Bones under Add Effect, Movie FX and Layer FX, Warp and Distort on the drawing's box, bone weights on the drawing (Discord, Morpheus), and the loose ends of 0.89.0; 2026-12-18 · Palette styles, vector fills and strokes, the docked Vector studio and gradient points, the colour picker from FormVis, Board tools, timeline folders (issue #103) and point keys picked together (Discord Bug 2.2); 2026-12-17 · Ripple keys missing from Channels and Properties (Discord Batch 2, Bug 2.1); 2026-12-17 · The Objects panel and the tablet panels from the second Discord round; 2026-12-17 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
+Current build version: v1.9.0
+Last updated: 2026-12-27 · v1.9.0: Mesh, a net of points that bends any picture, also under bones, large pictures bent whole, and formvector 0.7.0 with the joints of a point's handles; v1.8.0: Binding set bone by bone, each bone with what it holds and its own way, and the Bones card's options in the tabs they belong to; 2026-12-26 · v1.7.0: effects, Warp and Distort on what is inside a group, the Layers panel's names in Binding, even lines in a stretched Vector drawing, wet ink that forgets what was undone, and formvector 0.6.2; v1.6.0: four ways of binding to bones, for each drawing by itself, a halo that can be pulled, bones that squash, the values of a channel in Channels, stretch and skew in Perform, and formvector 0.6.1; 2026-12-25 · v1.5.1: painted strokes and waiting edits written before a movie is left, Keep timing for everything that counts frames, springs that keep their swing through a cut, blocks that stay on their bone, Ungroup, Freeze Frame and Split without a jump, hidden blocks silent, exports with every frame once; v1.5.0: key lanes inside opened groups, and one clipboard of keys apart from the one of blocks; v1.4.0: the bones made anew; v1.3.0: loops on keys, brushes of one's own, a line and its fill picked together, FormPath's brushes for the Paintbrush, and the built-in brush styles from the start; 2026-12-24 · v1.2.0: the line, the erasing and the snap place shown while drawing, Freehand selection in the Studio and on the Stage, Auto Drawing, and on Android files called saved only when they are, finger reach, the keyboard and the layout; right-click menus for blocks in Channels, the edit commands on what is seen, no New Frame-by-Frame Layer button, the studios' keys after a dialog; v1.1.3: the Vector Studio hides the open drawing while the Playhead is outside its block; v1.1.2: Fill, Stroke color and Stroke in the Vector Studio's Properties open pop-ups; v1.1.1: the empty title bar drags the window on Windows and Linux; v1.1.0: Tahoma2D and OpenToonz projects, the Vector switch refuses what is not a Vector drawing, one Add new list; v1.0.8: one rule for the browser's right-click menu, and Refresh, Back and closing the window ask before a take is lost; v1.0.7: a long Flipbook in the Sequencer without lag, the styles of the selected objects; v1.0.6: every way into the Raster Studio, no tool column there; 2026-12-22 · v1.0.5: Stage, Vector and Raster studios over one Timeline, Rasterize, groups inside groups, Channels zoom and loop, the Vector Studio in groups, motion and effects in formvector; 2026-12-22 · v0.99.1: Line boil keys for each object, and clicking a clipping mask picks the mask; 2026-12-21 · v0.99.0: Home's side panel, the dock tour once, all 26 family themes, the gear last in the title bar; 2026-12-21 · v0.98.1: Boil Start and Stop beside Line boil, Remove from Stroke, and the Build panel's button in the title bar; 2026-12-21 · v0.98.0: Line boil plays in the open Vector Studio, and Start and Stop keys time it on one channel, each Start with its own Style Palette; 2026-12-21 · v0.97.0: Mesh lines on Warp and Distort; 2026-12-21 · v0.96.0: Warp and Distort from every Timeline view; no white lines on a warped, distorted or posed picture; a Bone color on the Bones card; 2026-12-21 · v0.95.0: clipping masks as in Rive, the same from Ctrl+7 and the Objects panel, and Release gives every object back; the Vector Studio closes with its movie; a drawing on a hidden or locked layer does not open; workspaces leave the drawing panels alone; 2026-12-20 · v0.94.0: the Style Palette with Moho's Stroke Brush settings, stamps on fills and Line boil; Properties and Stroke in the Vector Studio's drawing panels, the same as FormPath's, Properties first; the panels' icon column, which scrolls a panel to the top or opens it beside the column with the panels hidden; one Objects panel for a Vector drawing; every string in its language, also after a switch; Window, Workspace with Canvas Only; Form Patterns back under Swatch Libraries > Patterns; Done readable in light themes; menus above floating panels; 2026-12-19 · v0.93.0: the Vector Studio is built from formvector 0.3.0's UI kit, shared with FormPath, with the Objects panel's layer menu; Escape never closes it; its rail takes the tools column's spot so nothing moves when it opens; point keys survive edits that add or drop points, the Width tool keys widths, stroke keys paste on any stroke; every language, right to left included; 2026-12-19 · v0.92.0: the Vector studio runs on formvector, the vector library FormMorpheus shares with FormPath (its tools, option bars and panels, Vector drawings stored as its nodes in project format 2, older movies migrated on open, the pin fetched by hash and followed by a daily update workflow); 2026-12-19 · v0.91.0: the Magnet tool in the Vector studio, and Direct Selection grabs the lines between the points (two user requests); 2026-12-18 · v0.90.1: Dream shows the Stage again and the side panels leave it room, the panels button in Frames, a smaller Movie FX and Layer FX switch, grouping picked objects keeps them and Group and Group Picked leave the Objects bar (Discord, Morpheus), and a new movie no longer freezes the window with the engine down; 2026-12-18 · Warp, Distort and Bones under Add Effect, Movie FX and Layer FX, Warp and Distort on the drawing's box, bone weights on the drawing (Discord, Morpheus), and the loose ends of 0.89.0; 2026-12-18 · Palette styles, vector fills and strokes, the docked Vector studio and gradient points, the colour picker from FormVis, Board tools, timeline folders (issue #103) and point keys picked together (Discord Bug 2.2); 2026-12-17 · Ripple keys missing from Channels and Properties (Discord Batch 2, Bug 2.1); 2026-12-17 · The Objects panel and the tablet panels from the second Discord round; 2026-12-17 · Fill among Line-tool lines (#99), and the Layers panel and Frames bar from the Discord bug reports
 
 ---
+
+## 1.9.0 · Mesh
+
+- refers-to: engine/types.ts :: MeshNet, MeshPoint, Content.mesh; engine/mesh-net.ts; engine/mesh-draw.ts; engine/mesh-ops.ts; engine/mesh-trace.ts; engine/keys.ts :: meshSpec, evalLane, animate; engine/normalize.ts :: meshNet; ui/mesh-view.ts; ui/mesh-card.ts; ui/carry-panel.ts; ui/action-menu.ts :: toMesh; styles/mesh.css
+- kind: feature (a tester's request, after the Meshes of Rive)
+- logged: 2026-12-27
+
+The net is part of the content and its motion is a lane, so keys can be copied, looped and retimed as others are, and a net without keys can still cut a picture out.
+
+**How the picture bends.** Rive moves points and draws flat triangles between them. The request wants points that also turn and grow, and a triangle knows nothing of a turn. So each corner answers for its surroundings: a place goes where it would if it were fixed to that corner, turned and sized with it, and the answers of the three corners are blended with the squares of their shares, which makes the bend smooth across the edges.
+
+- What a corner does to its surroundings is the turn and stretch that best takes its neighbours to where they are, times its own turn and size as far as the neighbours are not turned with it. Without the first part a dragged point pulled a cone; without the second, a group turned together was turned twice.
+- Between two keys that turn a point it goes round on an arc, not straight (`place`). Points turned together keep their distances on the way.
+- `flat` leaves plain triangles.
+
+**The net.** Constrained Delaunay (`Weave`), written here: no library is needed for a few hundred points. Rings and drawn edges are kept. The largest net has 400 points. 400 random outlines were cut into triangles and their areas add up, with every kept edge there.
+
+- `withNet` changes a net and keeps the motion: every key is asked where the old net took the places of the new points, and the points get that as their values.
+- The trace works on a picture of the alpha, at most 480 px, opened up by Padding. Concavity is the radius of a closing. The outline is then thinned with a check that no ink is cut; in five settings it cut none.
+
+**Folds.** A net that folds over itself wiped out what it lay on, since triangles overwrite each other (an arm swung over a body). `layers` puts triangles that cover others a layer up, by a grid of cells of which no two triangles share the middle, and every layer is laid on as a whole. What went farthest from rest, less what all of it went, is on top. Nothing is sorted where nothing folds.
+
+**With bones** (`First`, `bentFirst`, `meshFirst`). The first try bent the posed picture once more. Two limbs over one another are one picture then, so a raised hand came apart. Now the Mesh is a function of the rest picture that goes before the bones: `posedSkin` and the points of Vector shapes (`bendLayers`) call it on every point and then pose it with the weights of the point at rest. It holds for every way of binding, for groups, layers and shapes, and shapes stay sharp lines. A shape or a drawing that goes with one bone is bent on a mesh for it.
+
+- Round the outline the pull fades out in a wide margin and nothing is cut, because a skin has no outline to cut along. Show What Is Outside is not offered there.
+- `finer` gives a rig a second identity while a Mesh is at work, so shapes are cut into shorter pieces without losing the ones worked out before.
+- Without a Mesh none of this runs. 37 scenes with bones against 1.8.0 on the graphics card: the same to the pixel, but for 12 pixels in one that the processor draws there. On the processor up to 107 of 921,600 pixels differ, from the fix below, and come nearer to the graphics card's.
+
+**Contour shows the picture at rest** (`meshMode.restId`), as Rig does for bones.
+
+## 1.9.0 · Bent pictures, whole and without specks
+
+- refers-to: engine/warp-draw.ts :: flatRect, drawTris; engine/render.ts :: drawContent; engine/gpu/compositor.ts :: meshContent; engine/gpu/mesh.ts :: draw
+- kind: fix (found while Mesh was tested)
+- logged: 2026-12-27
+
+What is bent is drawn flat first, on a surface as large as the movie. A picture of 6000 px in a movie of 3840 lost its edges, also when it was scaled down to fit. The surface covers the content and its bend now, up to three frames on each side.
+
+- On the processor a triangle lost pixels at its tips. Two reasons: the browser gives a picture slanted by next to nothing (a rounding error of 1e-15) a soft rim, and the rectangle sampled for a triangle ended right at it, so that rim cleared pixels of the neighbour. The slant is set to 0 and the rectangle has a pixel and a half more of room, counted on the target. 60 strongly bent meshes went from 263 lost pixels to none.
+
+## 1.9.0 · Handles, and larger points (formvector 0.7.0)
+
+- refers-to: formvector engine/joints.ts, tools/joints.ts, tools/select.ts, tools/util.ts :: anchorUi; ui/vec-studio/studio.ts
+- kind: feature (a tester's request)
+- logged: 2026-12-27
+
+The joints and the sizes are the library's; its own log has the reasons. Here only `anchorUi.scale` is set, to 1.35 where the pointer is coarse.
+
+## 1.8.0 · Binding, bone by bone
+
+- refers-to: engine/types.ts :: Bone.how, Bone.polys, Bind.bones; engine/bone-ways.ts; engine/bones.ts :: pictureRig, soleOf, Laid.not, Laid.auto; engine/bone-parts.ts :: holdingOf, autoOn, heldRig, partAs, handed; engine/vector-bones.ts :: heldIn, shapesHeld, shapeRig; engine/bone-rig.ts :: giveTo, setWay, freeBone, freeAll; engine/transform.ts :: bindIn, rigidIn; ui/bones-bind.ts :: heldRows, wayIn, dabbed; ui/bones-card.ts :: Ticks, paintBinding, bindHow, turn; ui/bones-view.ts :: EVERY, settle
+- kind: feature (a tester's report)
+- logged: 2026-12-27
+
+Until now a drawing had a way of binding and, for Rigid, a bone. The tester works the other way round: pick a bone, give it drawings and a way, go to the next. With the way on the drawing, the second bone overwrote what the first had set.
+
+**What is stored where.** The way and the polygons are the bone's (`Bone.how`, `Bone.polys`). Who holds a drawing is noted on the drawing (`Bind.bones`: true for a bone that holds it, false for one it was taken from), because a drawing is copied, split and pasted with a new id and a list on the bone would lose it. The card shows it from the bone's side.
+
+- No list means the bones that run through it, worked out as before. The first tick that is changed writes down who holds the drawing at that moment and changes that one entry, so the picture moves by that change alone. From then on the list is what counts.
+- false is more than missing: what was painted for that bone counts no more. A bone that is neither has no weight of its own there but keeps what was painted for it, as before.
+- A drawing whose list has no true stays still (`STILL`). When the last bone of a list is deleted the list goes, and the drawing goes with what runs through it.
+- A list on something that holds others, from when it bent as one picture, is a filter for them (`among`): it says which bones may, and running through decides.
+
+**Several ways on one drawing** (`together`). One Rigid bone alone has all of it, unbent, as Rigid was. Bones that all are Rigid or By Point share it out point by point. Where one blends, the drawing is blended, on a mesh of its own when a bone has Mesh, and Rigid or By Point bones are stiff in it: they keep what is nearest to them. The polygons are the mean of the Mesh bones' numbers, so that every slider does something; with the largest, all but one would be dead.
+
+- The renderers were not touched. They ask bone-parts.ts and bones.ts, which put the ways together into one binding first.
+- A rig with nothing set bone by bone goes the old way through every function (`plainly`, `apart`). Checked against 1.7.0: 37 scenes with every way, on groups, layers, shapes, painted and whole pictures and a skeleton from before 1.4.0, on the processor and the graphics card, not one pixel different. The same way set on every bone, and the lists written out as they are, give the picture of the old binding for all, also to the pixel.
+- `rigidIn` places the Stage's box of a member. It has no ink to work out who holds what, so picking Rigid writes the list down for what the bone holds alone.
+
+**The card.** Ticks show what is, not what was set: a dash for a part. The first bone is picked when Binding opens. `EVERY` stands for All Bones: the old binding for all, which every bone without a way of its own follows. A bone's number of others (`+2`) came from trying it: a body that 13 bones run through could be given to one of them only by 12 visits.
+
+- `movedBy` counts a bone that something was painted for as holding it, since it moves it.
+- The brush looks for the top drawing the bone holds and falls back to the top one, so it does not land on what merely lies over it.
+- `under` found the wrong place on a Rigid drawing that was turned: it laid it out as if it were blended (`laidOut`).
+- Gone with it: picking the drawing first, and Moves With. The other options only changed tabs.
+
+## 1.7.0 · Effects on what is inside a group
+
+- refers-to: engine/render.ts :: memberSurface, drawGroupTransition, drawGroupMembers, applyFilters; engine/gpu/compositor.ts :: the group case, needsFloat; ui/inner-pick.ts :: oneTarget; ui/action-menu.ts :: targetOf; ui/fx-stage-tools.ts :: effectSpace, sample; ui/timeline.ts :: cardAnchor; app/features/effect-add.ts, app/features/layer-fx.ts
+- kind: fix (a tester's report)
+- logged: 2026-12-26
+
+The Timeline wrote keyframes for a picked part, and neither renderer ran them: both filtered blocks at the top of the movie only. A member with effects is drawn on a surface of its own now, filtered there and laid on with its opacity and blend.
+
+- The effects of a member are measured in the space of its group: `scale` is the group's, the origin is where the group's own corner lies. A blur of 10 px in a group at half size is 5 px on the Stage, as everything else in it is. `effectSpace` gives the Radial Blur handle the same place.
+- `memberSurface` sets the surface's transform back to none before it filters. The browser's blur drew the picture once more through the group's transform, so blurred eyes sat beside the face in a turned group.
+- Checked on a subgroup in a group that is scaled, turned and moved: 28 effects, graphics card against processor. They differ by 6 levels at most, 24 for Sharpen Radius at an edge. Mirror was cut on the processor; that was formvector's (0.6.2).
+- The cards, the Stage handles and the keys ask `oneTarget`: the picked part, else the one picked block. Edits go through `updateFree`, which finds a block at any depth and refuses a locked one.
+
+## 1.7.0 · Warp and Distort on a part
+
+- refers-to: engine/warp-box.ts :: bentNear, unbend; ui/action-menu.ts :: choose, bendHere, the selection listener; app/features/effect-add.ts :: deformBlock; ui/warp-view.ts, ui/warp-card.ts
+- kind: feature (a tester's request)
+- logged: 2026-12-26
+
+A group is bent as one picture and a part before it is drawn into the group. Both at once would work in the renderers; the tester asked for one level, because a mesh over a mesh cannot be judged by its handles. `bentNear` finds what is bent in the groups around a block and in everything inside it. Blocks beside each other are free.
+
+- The question comes before anything changes. Removing there and adding here is one run, so one undo brings the old mesh back.
+- The Warp and Distort cards close when a block without that lane is picked. They stayed open and would have added the lane there with the next drag, past the question.
+- Bones stay on whole blocks: a part of a group is bound to the bones of its group.
+
+## 1.7.0 · Names in Binding
+
+- refers-to: engine/character-ops.ts :: layerName; ui/bones-bind.ts :: rowsOf; ui/bones-card.ts; ui/frames-grid.ts; ui/layer-fx-panel.ts
+- kind: fix (a tester's report)
+- logged: 2026-12-26
+
+A member of a group has a track, which the Layers panel names, and a content, which has a name of its own ("Group", "Drawing", "Vector Drawing"). Binding, the rows of a part in Channels and Layer FX showed the content's. `layerName` takes the track's, and the content's when there is none. The rows of the list are indented with no-break spaces: a browser drops plain ones at the start of an option.
+
+## 1.7.0 · Even lines in a stretched Vector drawing
+
+- refers-to: engine/vector-render.ts :: drawLayers, drawVector, ownPen, layersBox; engine/render.ts :: flatSeen, layFlat, seenThrough; engine/vector-hooks.ts :: draw; ui/vec-studio/studio.ts :: underlay; formvector engine/pen.ts
+- kind: fix (a tester's video)
+- logged: 2026-12-26
+
+The size label in the video read 1263 by 850 for an oval taller than wide, so the block had unequal scales, and the line was stretched with it. How the pen works is in formvector's log. Here the renderer has to know how the drawing lies on the Stage.
+
+- Drawn in place, the canvas's own transform says it. Drawn flat for Warp, Distort or bones, it does not: `flatSeen` keeps the matrix the flat picture will have, with that of a group drawn flat round it. A Warp at rest gives the same picture as none, pixel for pixel.
+- A drawing bent on a mesh by its group's bones uses its own scales only. The mesh is cut to the box of the drawing (`vectorBox`), which knows no more than that, and a line wider than the box would be cut.
+- Old movies with such blocks look different, and there is no switch for it: the uneven line was a side effect of a resize, and the changelog says so.
+- Measured on 1500 objects, a third of them with a gradient line: 125 ms even, 325 ms stretched. Without a stretch nothing changed.
+
+## 1.7.0 · Wet ink after Undo, and the color of its rim
+
+- refers-to: paint/wetmap.ts :: wetForget, wetTake, wetIngest; paint/history.ts :: apply; paint/doc.ts :: commitPatch, commitPatches; paint/wet-dry.ts :: bleed, dryBlock, powAt; paint/wet.ts :: DEEP; paint/stroke.ts :: finish
+- kind: fix (a tester's video)
+- logged: 2026-12-26
+
+The video gets worse at the 19th second: that is where the strokes were undone. The wet map still held them, so the next stroke bled into paint that was gone.
+
+- `wetForget` was never called. Undo, redo, a fill, a clear, an erase, a transform and a paste call it now. The painting thread has a map of its own, so the layers that dried go ahead of the marks in the next message. An undo dries the whole layer: which strokes lie under the one undone is not known pixel by pixel.
+- `bleed` weighed a pixel by how wet it was, not by its alpha, so clear pixels (bytes 0, 0, 0) ran in as black. They weigh nothing now.
+- The straight lines were the sides of the rectangle a bleed is worked in; the blurs reach past it. The bleed fades out before those sides, and the stain on bare paper starts from nothing.
+- The rim of a pooled line on a clear layer was the color times 0.62: brown for yellow, grey for pink. It deepens as a thicker film does, color to the power 1.7, and is 10 percent darker at most. On paper the power went up to 5, which turned a yellow rim red; with the stroke's own color known (`ink`), the rim stops there too.
+- A film over one of its own color added its absorption without end: yellow, orange, red. A pigment has a mass tone, so one pigment stops at 1.25 times a full film (`DEEP`). Another pigment still adds its own bands, so blue over yellow is green, a little greener than before.
 
 ## 1.6.0 · Ways of binding to bones, and a group whose drawings bend one by one
 

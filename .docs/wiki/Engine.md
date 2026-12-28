@@ -17,7 +17,10 @@
 | `engine.ts` | the live object: movie, selection, mode, playhead, playback, jobs, events |
 | `render.ts` | draws a movie frame to a canvas, on the processor or through the GPU compositor |
 | `frontend/src/engine/gpu/` | the WebGL2 compositor: shaders, textures and a probe that decides whether it is used |
-| `warp-draw.ts` | draws Warp and Distort as textured triangles |
+| `warp-draw.ts` | draws Warp, Distort and Mesh as textured triangles |
+| `mesh-net.ts` | the net of a Mesh (`Content.mesh`): points, outlines and drawn edges, their edits, Generate, and the constrained Delaunay triangles over it (`netShape`) (v1.9.0) |
+| `mesh-draw.ts` | a Mesh at a frame: its points' values, how the picture bends between them, the triangles (`bentQuads`), and the bend that goes before the block's bones (`meshFirst`) (v1.9.0) |
+| `mesh-ops.ts`, `mesh-trace.ts` | keys of a Mesh's points, the net changed while its motion stays (`withNet`); the outline traced from a picture's alpha (v1.9.0) |
 | `warp-box.ts` | the box a new Warp or Distort lane bends (`warpBoxOf`) and the commit hook that keeps it on the lane (`stampWarpBoxes`, v0.90.0) |
 | `ink.ts` | what a Drawing, Flipbook or Vector block draws: `inkIndex` reads each picture's ink once at a reduced size, `drawnInk` gives the block's box at a frame. The Stage's hugged box, the bones skin and the Warp and Distort box read it (v0.90.0) |
 | `bones.ts` | the mesh a skeleton bends a picture with: weights (`weigher`), how points move in a pose (`bender`), the triangles (`boneQuads`) and their order (`boneSheets`) |
@@ -60,6 +63,10 @@
 ## Keys
 
 Distort is a projective map of the content's own rectangle. Warp is a Catmull-Rom surface through a 2x2 to 6x6 mesh of nodes. Both apply before move, scale and rotation. A lane made by this version or later covers the box of what its block draws over all its frames, kept on the lane (`bx`, `by`, `bw`, `bh`); the rest of the rectangle is drawn unbent. A lane without a box (an older movie's) covers the whole rectangle. The processor draws each triangle with its shared edges pushed out 0.75 px onto a scratch canvas in `copy` mode; since v0.96.0 each triangle samples the source over its grown outline mapped back (not only its own corners), so a squeezed triangle never writes a transparent strip over its neighbour. Bones uses the same drawing. Mesh lines (v0.97.0, lane options `lines`, a colour, and `lineCount`, 32 when absent) are stroked onto a copy of the flat picture with `source-atop` before it is bent, so they keep to the drawing and follow the bend; a lane with Mesh lines draws through the mesh even at rest.
+
+The flat picture covers the movie's frame and, since v1.9.0, as much more as the content or its bend needs (`flatRect`, at most three frames on each side), so a picture larger than the frame is bent whole.
+
+A Mesh (v1.9.0) keeps its net on the content (`Content.mesh`: points, rings, drawn edges) and its motion in a lane with up to four channels a point: `p3.x`, `p3.y`, `p3.r` (a turn in degrees) and `p3.s` (a size, 0 at rest). At a place in a triangle each corner says where the place would go if it were fixed to that corner, and the three answers are blended with the squares of their shares; a corner's own answer has the turn and stretch that best takes its neighbours to where they are, so a group of points turned together stays stiff. With `flat` it is a plain triangle mesh. A net that folds over itself is drawn in layers (`Quads.sheets` on the processor, blending on the graphics card). On a block whose bones share the picture the Mesh is a function applied to every point at rest before the bones take it (`meshFirst`), through skins, parts and the points of Vector shapes alike, not a second pass over the posed picture.
 
 ## The GPU compositor
 

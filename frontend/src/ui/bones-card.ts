@@ -1,24 +1,25 @@
-// The Bones card on the Stage, in three parts. Rig: draw bones or lay a ready skeleton, move joints, and set what the
-// selected bone does by itself. Pose: how a drag acts, kept poses, and smart poses. Binding: how the bones hold the
-// picture, or each drawing or shape in it, how far a bone reaches, and the brush. The skeleton itself is bones-view.ts,
-// what is bound how bones-bind.ts, the edits are engine/bone-rig.ts.
+// The Bones card on the Stage, in three parts, each for the bone that is picked at its top. Rig: draw bones or lay a ready
+// skeleton, move joints, name bones and hang them elsewhere. Pose: how the bone moves by itself, how a drag acts, kept
+// poses, and smart poses. Binding: what the bone holds, in which way, how far it reaches, and the brush; every bone keeps
+// its own. The skeleton itself is bones-view.ts, what is held how bones-bind.ts, the edits are engine/bone-rig.ts.
 import type { Engine } from '../engine/engine';
 import * as ops from '../engine/ops';
-import { bendsParts, bendsShapes, boneArea, boneRect, holders, MESH_DEFAULT, meshSize, POLYS_MAX, POLYS_MIN, setMesh } from '../engine/bones';
+import { bendsParts, bendsShapes, boneArea, boneRect, holders, MESH_DEFAULT, meshSize, setMesh } from '../engine/bones';
+import { POLYS_MAX, POLYS_MIN, polysOf } from '../engine/bone-ways';
 import { layered } from '../engine/drawing-parts';
 import { coverOf, drawnCover, onInk } from '../engine/bone-ground';
 import { inkBox, inkOf } from '../engine/bone-parts';
 import { keyedPose, SQUASH_MAX } from '../engine/bone-pose';
-import { bendParts, bendShapes, bindAll, bindAt, boneName, clearPaint, dropPose, dropSmart, flippedPose, hangBone, hangsFrom, hasHand, keepPose, layBones, makeSmart, patchBone, setBind, setStrength, wholePose, type BindAt } from '../engine/bone-rig';
+import { anySet, bendParts, bendShapes, bindAll, bindAt, boneName, clearPaint, dropPose, dropSmart, flippedPose, freeAll, freeBone, giveTo, handSet, hangBone, hangsFrom, hasHand, keepPose, layBones, makeSmart, patchBone, setBind, setStrength, setWay, wholePose, type BindAt } from '../engine/bone-rig';
 import type { InkOf } from '../engine/ink';
 import type { Bone, Content, KeyLane, Pose, Rig } from '../engine/types';
 import type { Rect } from '../engine/warp-draw';
 import { newKeyState } from './action-menu';
-import { bestBone, bestBones, boneOf, holdNow, howOf, layeredAt, pointsIn, polysFor, rowsOf, type How } from './bones-bind';
-import { bonesMode, removeSelectedBone, writePose, type BonesTool } from './bones-view';
+import { bestBone, bestBones, heldOf, heldRows, holdNow, howOf, layeredAt, movedBy, pointsIn, polysFor, sharedWith, wayIn, type HeldRow, type How, type Thing } from './bones-bind';
+import { bonesMode, EVERY, removeSelectedBone, writePose, type BonesTool } from './bones-view';
 import { colourSwatch, type ColourSwatch } from './colour/swatch';
 import { promptName } from './dialogs';
-import { el, q, setClass, setDisabled, setHidden, setText, setValue } from './dom';
+import { el, patchList, q, setClass, setDisabled, setHidden, setText, setValue } from './dom';
 import { enhanceSelect } from './dropdown';
 import { t } from './i18n';
 import { icon } from './icons';
@@ -31,18 +32,19 @@ const HINT: Record<BonesTool | 'joints', string> = {
   weights: 'Red moves with the bone, blue does not. Paint on the picture to give the bone more; hold Alt to take away.',
 };
 
-/** What each way of binding does. */
+/** What each way of holding does, for the selected bone. */
 const HOW: Record<How, string> = {
   weight: HINT.weights,
-  point: 'Every point goes with one bone and nothing is blended: corners stay sharp and it plays fast. Paint over points to give them to the bone; hold Alt to take them away.',
+  point: 'The points nearest to the bone go with it alone and nothing is blended: corners stay sharp. Paint over points to give them to the bone; hold Alt to take them away.',
   mesh: 'Every drawing, layer or shape gets a mesh of its own. More polygons bend smoother, fewer play faster.',
-  rigid: 'The whole drawing goes with one bone and never bends, which plays fastest. Click a bone on the Stage to choose it.',
+  rigid: 'What is ticked goes with the bone in one piece and never bends. Where other bones hold it too, each moves the part nearest to it. Click a drawing on the Stage to tick it.',
 };
-const EACH_RIGID = 'Every drawing goes with the bone that runs through it and never bends, which plays fastest. Click a drawing on the Stage to give it another bone.';
-const PIECE_RIGID = 'Every layer or shape goes with the bone that runs through it and never bends, which plays fastest. Click one on the Stage to give it another bone.';
-const DRAWINGS_BEND = 'Every drawing in the group bends by itself and can be bound in a way of its own. Off, the group bends as one picture.';
+const FOR_ALL = 'What is set here is for every bone that has nothing set of its own. Select a bone to give it drawings and a way of its own.';
+const NO_BONES = 'Draw bones or add a skeleton in Rig first.';
+const HOLDS = 'What the bone moves: at first what it runs through. A tick gives a thing to the bone, an empty box takes it away. Each bone keeps its own when you go on to the next.';
+const DRAWINGS_BEND = 'Every drawing in the group bends by itself and goes with bones of its own. Off, the group bends as one picture.';
 const SHAPES_BEND = 'A bone moves the shapes it runs through and leaves the others as they are. Off, the drawing bends as one picture.';
-const LAYERS_BEND ='Every layer bends by itself and can be bound in a way of its own. Off, the drawing bends as one picture.';
+const LAYERS_BEND = 'Every layer bends by itself and goes with bones of its own. Off, the drawing bends as one picture.';
 
 /** The polygon slider's steps, each a twelfth more than the one before. */
 const polysAt = (v: number): number => Math.round(POLYS_MIN * (POLYS_MAX / POLYS_MIN) ** (v / 100));
@@ -54,17 +56,17 @@ const DENSITY: { label: string; px: number }[] = [
   { label: 'Coarse', px: 48 },
 ];
 
-const button = (label: string, run: () => void, cls = ''): HTMLButtonElement => {
+export const button = (label: string, run: () => void, cls = ''): HTMLButtonElement => {
   const b = el<HTMLButtonElement>(`<button class="fm-bc-btn${cls ? ` ${cls}` : ''}" type="button"></button>`);
   setText(b, label);
   b.addEventListener('click', run);
   return b;
 };
 const label = (text: string): HTMLElement => { const n = el('<div class="fm-bc-label"></div>'); setText(n, text); return n; };
-const actions = (...of: HTMLElement[]): HTMLElement => { const n = el('<div class="fm-bc-actions"></div>'); n.append(...of); return n; };
+export const actions = (...of: HTMLElement[]): HTMLElement => { const n = el('<div class="fm-bc-actions"></div>'); n.append(...of); return n; };
 
 /** A row of choices, one of them on. */
-class Choice<T> {
+export class Choice<T> {
   readonly el: HTMLElement;
   private readonly of = new Map<T, HTMLButtonElement>();
   constructor(name: string, list: ReadonlyArray<readonly [T, string]>, pick: (v: T) => void) {
@@ -83,7 +85,7 @@ class Choice<T> {
 }
 
 /** A named slider with its number beside it. */
-class Slide {
+export class Slide {
   readonly el: HTMLElement;
   private readonly range: HTMLInputElement;
   private readonly out: HTMLElement;
@@ -124,7 +126,7 @@ class Pick {
 }
 
 /** A switch with a sentence of what it does. */
-class Toggle {
+export class Toggle {
   readonly el: HTMLElement;
   private readonly box: HTMLInputElement;
   constructor(name: string, set: (on: boolean) => void, about = '') {
@@ -138,6 +140,45 @@ class Toggle {
   say(name: string, about: string): void { setText(q(this.el, 'span'), name); if (this.el.title !== t(about)) this.el.title = about; }
 }
 
+/** What a bone can hold, with a tick for each thing it does, how many other bones hold it too, and a button to look at one and paint on it alone. */
+interface Tick { row: HeldRow; some: number; more: number; only: boolean }
+class Ticks {
+  readonly el = el('<div class="fm-bc-ticks" role="group"></div>');
+  private rows: Tick[] = [];
+  constructor(private readonly turn: (r: HeldRow, on: boolean | 'alone') => void, private readonly look: (at: BindAt) => void) {}
+
+  private static key(at: BindAt): string { return `${at.part ?? ''}|${at.shape ?? ''}`; }
+
+  private make(key: string): HTMLElement {
+    const n = el(`<div class="fm-bc-tick"><label><input type="checkbox"><span data-no-i18n></span></label><button class="fm-bc-more" type="button" title="Other bones hold this too. Press to give it to this bone alone."></button><button class="fm-bc-look" type="button" title="Show and paint this one alone">${icon('brush', 12)}</button></div>`), box = q<HTMLInputElement>(n, 'input');
+    const it = (): Tick | undefined => this.rows.find((r) => Ticks.key(r.row.row.at) === key);
+    box.addEventListener('change', () => { const r = it(); if (r) this.turn(r.row, box.checked); });
+    q(n, '.fm-bc-look').addEventListener('click', () => { const r = it(); if (r) this.look(r.only ? {} : r.row.row.at); });
+    q(n, '.fm-bc-more').addEventListener('click', () => { const r = it(); if (r) this.turn(r.row, 'alone'); });
+    return n;
+  }
+
+  private static say(n: HTMLElement, { row, some, more, only }: Tick): HTMLElement {
+    const box = q<HTMLInputElement>(n, 'input'), b = q<HTMLButtonElement>(n, '.fm-bc-look'), m = q<HTMLButtonElement>(n, '.fm-bc-more'), all = some > 0 && some === row.things.length, part = some > 0 && !all;
+    setText(q(n, 'span'), row.row.name);
+    setText(m, `+${more}`);
+    setHidden(m, !some || !more);
+    n.style.setProperty('--deep', String(row.row.deep));
+    if (box.checked !== all) box.checked = all;
+    if (box.indeterminate !== part) box.indeterminate = part;
+    setHidden(b, !row.row.at.part && !row.row.at.shape);
+    setClass(n, 'is-only', only);
+    b.setAttribute('aria-pressed', String(only));
+    return n;
+  }
+
+  /** `held`: how many of the things in a row the bone moves; `more`: how many other bones move some of them; `at`: the one that is looked at. */
+  show(rows: readonly HeldRow[], held: (r: HeldRow) => number, more: (r: HeldRow) => number, at: BindAt): void {
+    this.rows = rows.map((row) => ({ row, some: held(row), more: more(row), only: (!!at.part || !!at.shape) && Ticks.key(row.row.at) === Ticks.key(at) }));
+    patchList(this.el, this.rows, { key: (r) => Ticks.key(r.row.row.at), create: (r) => Ticks.say(this.make(Ticks.key(r.row.row.at)), r), update: (n, r) => { Ticks.say(n, r); } });
+  }
+}
+
 const NONE = '';
 
 export class BonesCard {
@@ -145,13 +186,15 @@ export class BonesCard {
   private readonly note = el('<p class="fm-bc-note"></p>');
   private readonly parts: Record<BonesTool, HTMLElement> = { rig: el('<div class="fm-bc"></div>'), pose: el('<div class="fm-bc"></div>'), weights: el('<div class="fm-bc"></div>') };
   private readonly tool = new Choice<BonesTool>('Bones mode', [['rig', 'Rig'], ['pose', 'Pose'], ['weights', 'Binding']], (v) => bonesMode.setTool(v));
-  private readonly bone = new Pick('Bone', (v) => bonesMode.select(v || null));
+  private readonly bone = new Pick('Bone', (v) => { if (v === EVERY) bonesMode.bindTo({}); bonesMode.select(v || null); });
   private tag = '';
   private last: { c: Content; lane: KeyLane | null } | null = null;
 
   private readonly draw = new Choice<boolean>('Rig', [[true, 'Draw'], [false, 'Move Joints']], (v) => bonesMode.set({ draw: v }));
   private readonly ready = el('<div class="fm-bc"></div>');
   private readonly own = el('<div class="fm-bc fm-bc-own"></div>');
+  /** What the bone does by itself when it is posed. */
+  private readonly moves = el('<div class="fm-bc fm-bc-own"></div>');
   private readonly name = el<HTMLInputElement>('<input class="cv-input" type="text" maxlength="40" spellcheck="false">');
   private readonly parent = new Pick('Parent', (v) => this.edit('Parent', (c, b) => hangBone(c, b.id, v || undefined)));
   private readonly free = new Toggle('Keeps Its Own Angle', (on) => this.patch({ free: on || undefined }), 'The bone goes along with its parent but does not turn with it.');
@@ -182,10 +225,12 @@ export class BonesCard {
   private readonly poses = el('<div class="fm-bc-list"></div>');
   private posesSig = '';
 
-  private readonly of = new Pick('Drawing', (v) => bonesMode.bindTo(v ? JSON.parse(v) as BindAt : {}));
+  private readonly what = label('Drawings');
+  private readonly ticks = new Ticks((r, on) => { this.hold(r.edit, on); }, (at) => bonesMode.bindTo(at));
+  private readonly holds = el('<div class="fm-bc"></div>');
   private readonly how = new Choice<How>('Binding', [['weight', 'Weights'], ['point', 'By Point'], ['mesh', 'Mesh'], ['rigid', 'Rigid']], (v) => this.bindHow(v));
-  private readonly sole = new Pick('Moves With', (v) => this.run('Binding', (c) => setBind(c, bonesMode.at, (b) => ({ ...b, how: 'rigid', bone: v }))));
-  private readonly polys = new Slide('Polygons', 0, 100, '', (v, done) => this.gesture((tag) => this.run('Polygons', (c) => setBind(c, bonesMode.at, (b) => ({ ...b, polys: polysAt(v) })), tag), done), (v) => String(polysAt(v)));
+  private readonly polys = new Slide('Polygons', 0, 100, '', (v, done) => this.gesture((tag) => this.run('Polygons', (c) => { const b = this.now()?.b; return b ? patchBone(c, b.id, { how: 'mesh', polys: polysAt(v) }) : setBind(c, {}, (x) => ({ ...x, polys: polysAt(v) })); }, tag), done), (v) => String(polysAt(v)));
+  private readonly plain = button('Reset Binding', () => this.unset());
   private readonly reach = new Slide('Strength Area', 0, 400, '%', (v, done) => this.gesture((tag) => this.edit('Strength Area', (c, b) => setStrength(c, b.id, v / 100), tag), done));
   private readonly stiff = new Toggle('Moves as One Piece', (on) => this.patch({ stiff: on || undefined }), 'What lies nearest to the bone moves with it without bending.');
   private readonly sign = new Choice<number>('Weights', [[1, 'Add'], [-1, 'Subtract']], (v) => bonesMode.set({ brush: { ...bonesMode.brush, sign: v } }));
@@ -198,7 +243,8 @@ export class BonesCard {
   constructor(private readonly engine: Engine, private readonly ink: InkOf | null, onDone: () => void) {
     this.smart.title = 'Turn the selected bone and shape the others to go with it, then press this: from then on they do so whenever that bone turns.';
     this.reach.el.title = 'How far around itself the bone moves the picture: the light area around it. Pull the edge of that area on the Stage, or set it here. At 0 the bone moves nothing and only leads other bones.';
-    this.of.el.title = 'What the binding and the brush below are for. With nothing picked the brush paints on the top drawing, layer or shape under it. Ctrl+click or Cmd+click on the Stage picks one too.';
+    this.what.title = HOLDS;
+    this.meshes.title = 'How fine the mesh is that pictures bend on, for all bones.';
     this.target.el.title ='The bones up to this one reach for the head of another bone, so a foot stays on the ground while the body moves.';
     const kind = new Pick('Skeleton', () => undefined), sel = q<HTMLSelectElement>(kind.el, 'select');
     kind.show([['person', t('Person')], ['chain', t('Chain')]], 'person');
@@ -214,7 +260,8 @@ export class BonesCard {
     const limit = (): void => { const a = Number(this.lo.value), b = Number(this.hi.value); if (Number.isFinite(a) && Number.isFinite(b)) this.patch({ min: Math.min(a, b), max: Math.max(a, b) }); };
     this.lo.addEventListener('change', limit); this.hi.addEventListener('change', limit);
     this.springs.append(this.give.el, this.swing.el, this.pull.el);
-    this.own.append(named, this.parent.el, this.free.el, this.limits.el, this.lims, this.stretch.el, this.squash.el, this.follow.el, this.share.el, this.target.el, this.spring.el, this.springs, actions(this.del));
+    this.own.append(named, this.parent.el, actions(this.del));
+    this.moves.append(this.free.el, this.limits.el, this.lims, this.stretch.el, this.squash.el, this.follow.el, this.share.el, this.target.el, this.spring.el, this.springs);
     this.stretch.el.title = 'How much longer and thinner the bone may get when it is pulled.';
     this.squash.el.title = 'How much shorter and thicker the bone may get when it is pushed together.';
     this.del.title = 'What hangs from the bone then hangs from its parent. Shift+Delete takes that out too.';
@@ -232,11 +279,12 @@ export class BonesCard {
     tone.append(this.tone.el, theme);
 
     this.meshes.append(label('Skin mesh'), this.mesh.el);
-    this.parts.rig.append(this.draw.el, this.ready, this.own, this.meshes, tone);
-    this.parts.pose.append(this.chain.el, actions(this.reset, this.flip), actions(this.keep, this.smart), this.poses);
-    this.parts.weights.append(this.sole.el, this.polys.el, this.reach.el, this.stiff.el, this.brush);
+    this.holds.append(this.what, this.ticks.el);
+    this.parts.rig.append(this.draw.el, this.ready, this.own, tone);
+    this.parts.pose.append(this.moves, this.chain.el, actions(this.reset, this.flip), actions(this.keep, this.smart), this.poses);
+    this.parts.weights.append(this.polys.el, this.reach.el, this.stiff.el, this.meshes, this.brush, actions(this.plain));
     this.brush.append(this.sign.el, this.size.el, this.by.el, actions(this.wipe));
-    this.root.append(this.tool.el, this.inner.el, this.of.el, this.how.el, this.note, this.bone.el, this.parts.rig, this.parts.pose, this.parts.weights, actions(button('Done', onDone)));
+    this.root.append(this.tool.el, this.bone.el, this.inner.el, this.holds, this.how.el, this.note, this.parts.rig, this.parts.pose, this.parts.weights, actions(button('Done', onDone)));
     bonesMode.onChange(() => this.paint());
     this.paint();
   }
@@ -279,15 +327,41 @@ export class BonesCard {
     if (done) { this.tag = ''; this.engine.endGesture(); }
   }
 
-  /** One way of binding for what is picked: a drawing, a shape, or the block with all in it. */
+  /** All that the bones of the block can hold at the Playhead, each once. */
+  private things(): Thing[] {
+    const at = this.target0(), m = this.engine.movie;
+    return at?.c.rig && m ? [...new Map(heldRows(at.c, m, at.local, this.ink, {}).flatMap((r) => r.edit).map((x) => [JSON.stringify([x.at.part, x.at.shape]), x])).values()] : [];
+  }
+
+  /** Gives things to the selected bone, to it alone, or takes them from it. */
+  private hold(list: readonly Thing[], on: boolean | 'alone'): void {
+    const at = this.target0(), m = this.engine.movie, b = this.now()?.b;
+    if (!at || !b || !m) return;
+    const { c, local } = at, way = wayIn(c, holdNow(c, m, local, this.ink, null), heldRows(c, m, local, this.ink, {}), b.id), those = on === 'alone' ? list : list.filter((x) => movedBy(c, x, b.id) !== on);
+    if (those.length) this.run('Binding', (x) => giveTo(x, b.id, those, on, way)); else this.paint();
+  }
+
+  /** What lies at a place of the block given to a bone, or taken from it when the bone holds it. */
+  turn(at: BindAt, bone: string): void {
+    const to = this.target0(), m = this.engine.movie, r = to?.c.rig && m ? heldRows(to.c, m, to.local, this.ink, at, [{ at, name: '', deep: 0 }])[0] : undefined;
+    if (to && r) this.hold(r.edit, !heldOf(to.c, r, bone));
+  }
+
+  /** The selected bone, or with none the whole block, back to what it was before anything was set here. */
+  private unset(): void {
+    const b = this.now()?.b, list = this.things();
+    this.run('Reset Binding', (c) => (b ? freeBone(c, b.id, list) : freeAll(c)));
+  }
+
+  /** The way the selected bone holds what it moves, or with none the way of all bones that have none of their own. */
   private bindHow(how: How): void {
-    const at = this.target0(), m = this.engine.movie, to = bonesMode.at;
+    const at = this.target0(), m = this.engine.movie, b = this.now()?.b;
     if (!at?.c.rig || !m) return;
-    const { c, local } = at, h = holdNow(c, m, local, this.ink, null), all = !to.part && !to.shape;
-    const bone = how === 'rigid' && !(all && h) ? bindAt(c, to)?.bone ?? bestBone(c, m, local, this.ink, h, to) : undefined;
-    const each = how === 'rigid' && all ? bestBones(c, m, local, this.ink, h) : [];
+    if (b) { const list = this.things(); this.run('Binding', (x) => setWay(x, b.id, how, list)); return; }
+    const { c, local } = at, h = holdNow(c, m, local, this.ink, null);
+    const bone = how === 'rigid' && !h ? bindAt(c, {})?.bone ?? bestBone(c, m, local, this.ink, h, {}) : undefined;
+    const each = how === 'rigid' ? bestBones(c, m, local, this.ink, h) : [];
     this.run('Binding', (x) => {
-      if (!all) return setBind(x, to, (b) => ({ ...b, how, bone }));
       const next = bindAll(x, how, each);
       if (bone) return setBind(next, {}, (b) => ({ ...b, how, bone }));
       // the points of a Vector drawing are its own, not those of a mesh over it
@@ -299,7 +373,8 @@ export class BonesCard {
   private oneByOne(on: boolean): void {
     const c = this.target0()?.c, { part, shape } = bonesMode.at;
     if (c?.kind === 'vector') this.run('Bones', (x) => bendShapes(x, on));
-    else if (c && layeredAt(c, bonesMode.at)) this.run('Bones', (x) => setBind(x, { part }, (b) => ({ ...b, whole: on ? undefined : true })));
+    // a Drawing bound to one bone as a whole gives that up with it
+    else if (c && layeredAt(c, bonesMode.at)) this.run('Bones', (x) => setBind(x, { part }, (b) => ({ ...b, whole: on ? undefined : true, ...(on && b.how === 'rigid' ? { how: undefined, bone: undefined } : {}) })));
     else this.run('Bones', (x) => bendParts(x, on));
     // what is no longer bound by itself cannot stay picked
     if (!on && shape) bonesMode.bindTo(part ? { part } : {});
@@ -353,31 +428,40 @@ export class BonesCard {
 
   private paint(): void {
     const c = this.last?.c, rig = c?.rig, tool = bonesMode.tool, b = rig?.bones.find((x) => x.id === bonesMode.selected);
-    setText(this.note, HINT[tool === 'rig' && !bonesMode.draw ? 'joints' : tool]);
+    // what Binding says goes by the way the bone holds (paintBinding)
+    if (tool !== 'weights') setText(this.note, HINT[tool === 'rig' && !bonesMode.draw ? 'joints' : tool]);
     this.tool.show(tool);
-    for (const k of Object.keys(this.parts) as BonesTool[]) setHidden(this.parts[k], k !== tool);
+    for (const k of Object.keys(this.parts) as BonesTool[]) setHidden(this.parts[k], k !== tool || (k === 'weights' && !rig));
     setHidden(this.bone.el, !rig);
     if (rig) {
       const deep = (x: Bone): number => { let n = 0, p = x.parent; while (p !== undefined && n < 12) { n++; const up = p; p = rig.bones.find((y) => y.id === up)?.parent; } return n; };
-      this.bone.show([[NONE, t('None')], ...rig.bones.map((x) => [x.id, `${'  '.repeat(deep(x))}${boneName(x)}`] as const)], b?.id ?? NONE);
+      const none = tool === 'weights' ? EVERY : NONE;
+      this.bone.show([[none, t(tool === 'weights' ? 'All Bones' : 'None')], ...rig.bones.map((x) => [x.id, `${'  '.repeat(deep(x))}${boneName(x)}`] as const)], b?.id ?? none);
     }
-    if (c) this.paintBinding(c, rig);
+    if (c) this.paintBinding(c, rig, b);
     if (tool === 'rig') this.paintRig(rig, b);
     else if (tool === 'pose') this.paintPose(rig, b);
     else this.paintWeights(rig, b);
   }
 
+  /** The bones that the selected one can be tied to, for a list. */
+  private static others(rig: Rig, b: Bone, not: (x: Bone) => boolean = () => false): [string, string][] {
+    return [[NONE, t('None')], ...rig.bones.filter((x) => x.id !== b.id && !not(x)).map((x) => [x.id, boneName(x)] as [string, string])];
+  }
+
   private paintRig(rig: Rig | undefined, b: Bone | undefined): void {
     this.draw.show(bonesMode.draw);
-    const c = this.last?.c, each = !!c && bendsShapes(c);
-    setHidden(this.meshes, each || (c?.kind === 'vector' && !rig));
-    this.mesh.show(rig ? meshSize(rig) : MESH_DEFAULT, !rig);
     setHidden(this.ready, !!rig);
     setHidden(this.own, !b);
     if (!rig || !b) return;
-    const others = (not: (x: Bone) => boolean): [string, string][] => [[NONE, t('None')], ...rig.bones.filter((x) => x.id !== b.id && !not(x)).map((x) => [x.id, boneName(x)] as [string, string])];
     if (document.activeElement !== this.name) setValue(this.name, boneName(b));
-    this.parent.show(others((x) => hangsFrom(rig, x.id, b.id)), b.parent ?? NONE);
+    this.parent.show(BonesCard.others(rig, b, (x) => hangsFrom(rig, x.id, b.id)), b.parent ?? NONE);
+  }
+
+  /** What the bone does by itself when it is posed: how far it turns and stretches, what it goes along with, and its springs. */
+  private paintMoves(rig: Rig | undefined, b: Bone | undefined): void {
+    setHidden(this.moves, !b);
+    if (!rig || !b) return;
     this.free.show(!!b.free);
     const held = b.min !== undefined || b.max !== undefined;
     this.limits.show(held);
@@ -386,16 +470,17 @@ export class BonesCard {
     if (document.activeElement !== this.hi) setValue(this.hi, String(b.max ?? 180));
     this.stretch.show((b.stretch ?? 0) * 100);
     this.squash.show((b.squash ?? 0) * 100);
-    this.follow.show(others(() => false), b.follow?.bone ?? NONE);
+    this.follow.show(BonesCard.others(rig, b), b.follow?.bone ?? NONE);
     setHidden(this.share.el, !b.follow);
     this.share.show((b.follow?.turn ?? 0) * 100);
-    this.target.show(others((x) => hangsFrom(rig, b.id, x.id)), b.target ?? NONE);
+    this.target.show(BonesCard.others(rig, b, (x) => hangsFrom(rig, b.id, x.id)), b.target ?? NONE);
     this.spring.show(!!b.spring);
     setHidden(this.springs, !b.spring);
     if (b.spring) { this.give.show(b.spring.give * 100); this.swing.show(b.spring.swing * 100); this.pull.show(b.spring.pull * 100); }
   }
 
-  private paintPose(rig: Rig | undefined, _b: Bone | undefined): void {
+  private paintPose(rig: Rig | undefined, b: Bone | undefined): void {
+    this.paintMoves(rig, b);
     this.chain.show(bonesMode.pull);
     for (const n of [this.reset, this.flip, this.keep, this.smart]) setDisabled(n, !rig);
     const sig = JSON.stringify([rig?.poses?.map((p) => [p.id, p.name]), rig?.smart?.map((s) => [s.id, s.at, rig.bones.find((x) => x.id === s.bone)?.name])]);
@@ -418,33 +503,39 @@ export class BonesCard {
     );
   }
 
-  /** What is picked in Binding and how it is bound: the rows above the rest of the card. */
-  private paintBinding(c: Content, rig: Rig | undefined): void {
-    const m = this.engine.movie, on = !!rig && !!m && bonesMode.tool === 'weights';
+  /** What the selected bone holds and in which way: the rows of Binding above the rest of the card. */
+  private paintBinding(c: Content, rig: Rig | undefined, b: Bone | undefined): void {
+    const m = this.engine.movie, binding = bonesMode.tool === 'weights', on = !!rig && !!m && binding;
     setHidden(this.how.el, !on);
+    setHidden(this.holds, !on || !b);
     // the switch is for the group, for the layers or shapes of the block, or for the layers of a Drawing picked in the group
     const picked = layeredAt(c, bonesMode.at), layers = layered(c) || !!picked, shapes = c.kind === 'vector';
     setHidden(this.inner.el, !on || (c.kind !== 'group' && !layers && !shapes));
     this.inner.say(shapes ? 'Shapes Bend One by One' : layers ? 'Layers Bend One by One' : 'Drawings Bend One by One', shapes ? SHAPES_BEND : layers ? LAYERS_BEND : DRAWINGS_BEND);
     this.inner.show(shapes ? !!rig?.shapes && rig.bend === 'arc' : picked ? bendsParts(c) && !picked.bind?.whole && picked.bind?.how !== 'rigid' : bendsParts(c));
-    if (!on || !rig || !m) { setHidden(this.of.el, true); return; }
-    const local = Math.max(0, Math.min(c.duration - 1, this.engine.frame - c.start)), at = bonesMode.at, h = holdNow(c, m, local, this.ink, null), rows = rowsOf(c, local, at), how = howOf(c, h, at);
-    const key = (x: BindAt): string => JSON.stringify(x), kind = c.kind === 'vector' ? 'Shape' : c.kind === 'group' ? 'Drawing' : 'Layer', all = !at.part && !at.shape;
-    setHidden(this.of.el, !rows.length);
-    if (rows.length) {
-      setText(q(this.of.el, 'span'), kind);
-      this.of.show([[NONE, t(`All ${kind}s`)], ...rows.map((r) => [key(r.at), `${'  '.repeat(r.deep)}${r.name}`] as const)], all ? NONE : key(at));
+    if (binding && !rig) setText(this.note, NO_BONES);
+    if (!on || !rig || !m) return;
+    const local = Math.max(0, Math.min(c.duration - 1, this.engine.frame - c.start)), at = bonesMode.at, h = holdNow(c, m, local, this.ink, null), rows = b ? heldRows(c, m, local, this.ink, at) : [], how = b ? wayIn(c, h, rows, b.id) : howOf(c, h, {});
+    if (b) {
+      setText(this.what, bendsParts(c) && c.kind !== 'group' ? 'Layers' : shapes && rig.shapes ? 'Shapes' : 'Drawings');
+      this.ticks.show(rows, (r) => heldOf(c, r, b.id), (r) => sharedWith(c, r, b.id), at);
     }
     this.how.show(how);
-    const rigid = how === 'rigid', each = rigid && all && (!!h || Object.values(rig.bind?.shapes ?? {}).some((s) => s.how === 'rigid'));
-    setText(this.note, each ? (c.kind === 'group' ? EACH_RIGID : PIECE_RIGID) : HOW[how]);
-    setHidden(this.bone.el, rigid);
-    setHidden(this.sole.el, !rigid || each);
-    if (rigid) this.sole.show(rig.bones.map((x) => [x.id, boneName(x)] as const), boneOf(c, h, at) ?? NONE);
+    setText(this.note, b ? HOW[how] : FOR_ALL);
     setHidden(this.polys.el, how !== 'mesh');
-    if (how === 'mesh') { const n = polysFor(c, at); this.polys.show(stepOf(n), String(n)); }
-    for (const n of [this.reach.el, this.stiff.el, this.brush]) setHidden(n, rigid);
+    if (how === 'mesh') {
+      const first = b && rows.flatMap((r) => r.things).find((x) => x.on.includes(b.id)), n = b?.polys !== undefined ? polysOf(b) : polysFor(c, first?.at ?? {});
+      this.polys.show(stepOf(n), String(n));
+    }
+    // a bone that keeps what it holds in one piece has no soft edge to set, and one that is not there has nothing at all
+    bonesMode.brushes = !!b && how !== 'rigid';
+    for (const n of [this.reach.el, this.brush]) setHidden(n, !bonesMode.brushes);
+    setHidden(this.stiff.el, !bonesMode.brushes || how === 'point');
     setHidden(this.by.el, how === 'point');
+    setHidden(this.meshes, bendsShapes(c));
+    this.mesh.show(meshSize(rig));
+    setDisabled(this.plain, b ? b.how === undefined && b.polys === undefined && !rows.some((r) => r.edit.some((x) => handSet(c, x, b.id))) : !anySet(c));
+    this.plain.title = b ? 'The bone holds what it runs through again, in the way of all bones. What was painted stays.' : 'All bones hold what they run through again, by their weights. What was painted stays.';
   }
 
   private paintWeights(rig: Rig | undefined, b: Bone | undefined): void {

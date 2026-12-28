@@ -6,7 +6,9 @@
 .fm-bones-hit { fill: transparent; pointer-events: none; cursor: crosshair; }
 .fm-bones-ov.is-rig .fm-bones-hit, .fm-bones-ov.is-weights .fm-bones-hit { pointer-events: all; }
 .fm-bones-ov.is-rig:not(.is-draw) .fm-bones-hit { cursor: default; }
-.fm-bones-ov.is-weights .fm-bones-hit { cursor: none; }
+.fm-bones-ov.is-weights .fm-bones-hit { cursor: pointer; }
+/* the brush shows as its ring */
+.fm-bones-ov.is-weights.is-brush .fm-bones-hit { cursor: none; }
 .fm-bones-fan { fill: color-mix(in srgb, var(--fm-bone-c) 14%, transparent); stroke: var(--fm-bone-c); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
 .fm-bones-ground { stroke: var(--fm-bone-c); stroke-opacity: .16; stroke-linecap: round; pointer-events: none; }
 .fm-bones-edge { fill: var(--bg-secondary); stroke: var(--fm-bone-c); stroke-width: 1.5; pointer-events: all; cursor: move; }
@@ -45,6 +47,17 @@
 .fm-bc-check { display: flex; align-items: center; gap: var(--space-2); min-height: 24px; padding: 0 var(--space-2); font-size: var(--fs-12); cursor: pointer; }
 .fm-bc-check input { margin: 0; accent-color: var(--accent-color); }
 .fm-bc-own { padding: var(--space-2) 0; border-block: 1px solid var(--line-2); }
+/* what a bone holds: a tick for each drawing, layer or shape, how many bones share it, and a brush to look at one alone */
+.fm-bc-ticks { max-height: 172px; overflow: hidden auto; scrollbar-width: thin; }
+.fm-bc-tick { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; padding-inline-start: calc(var(--deep, 0) * var(--space-3)); border-radius: var(--radius-sm); }
+.fm-bc-tick label { display: flex; align-items: center; gap: var(--space-2); min-width: 0; min-height: 24px; padding: 0 var(--space-2); font-size: var(--fs-12); cursor: pointer; }
+.fm-bc-tick input { flex: none; margin: 0; accent-color: var(--accent-color); }
+.fm-bc-tick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-bc-tick button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); cursor: pointer; }
+.fm-bc-tick .fm-bc-more { width: auto; min-width: 24px; padding: 0 var(--space-1); font: inherit; font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
+.fm-bc-tick button:hover { background: var(--accent-soft); }
+.fm-bc-tick.is-only { background: var(--accent-soft); }
+.fm-bc-tick.is-only .fm-bc-look { color: var(--accent-color); }
 .fm-bc-list { display: grid; gap: 2px; }
 .fm-bc-item { display: grid; grid-template-columns: minmax(0, 1fr) 26px; align-items: center; }
 .fm-bc-use, .fm-bc-x { height: 28px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-primary); font: inherit; font-size: var(--fs-12); cursor: pointer; }

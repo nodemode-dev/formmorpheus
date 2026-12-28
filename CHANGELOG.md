@@ -2,6 +2,39 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.9.0 · 2026-12-27
+
+- **Mesh, a new effect.** Lay a net of points over a drawing, a picture, a video, a text, a shape or a whole group, and bend it by pulling the points. The drawing itself is never changed. It is beside Warp and Distort: Action menu, Add Effect and Layer FX.
+- **Auto-Trace draws the outline for you** from what is not transparent, with Detail, Concavity, Uniform, Alpha and Padding to set. Or click the outline yourself with **New Contour**, and cut a part out of a picture that way.
+- **Points and edges inside.** Click to add points, draw edges that the triangles keep, and let **Generate** fill in the rest. The net can change later without losing the motion.
+- **Every point moves, turns and grows,** alone or several together, with keys of its own on the Timeline, in Channels and in the Graph. Perform mode records a drag.
+- **It works with bones.** On a rigged block the Mesh bends the picture first and its points ride on the bones.
+- **How the two handles of a point go together** is a choice in the Vector Studio: with points picked, **Handles** in the option bar has Straight, Mirrored, Detached and Asymmetric. A double-click on a point switches between Straight and Mirrored.
+- **Points and handles are larger** in the Vector Studio and easier to take, and larger still on a touch screen. A press takes the nearest one, a handle no longer jumps to the pointer, and bending a curve no longer breaks its smooth ends.
+- **Large pictures bend whole.** Warp, Distort and Bones cut a picture larger than the movie's frame at the size of the frame, even when you had made it smaller.
+- Fewer stray pixels at the edges of a bent picture where the graphics card is not used.
+
+## 1.8.0 · 2026-12-27
+
+- **Binding is set bone by bone.** The bone stands at the top. Under it are the drawings, layers or shapes it moves, each with a tick, and the way it holds them: Weights, By Point, Mesh or Rigid.
+- **Every bone keeps its own.** Its ticks, its way and its number of polygons are stored with it and come back when you pick it again. Setting one bone never changes another's.
+- **One drawing can go with several bones**, each in its own way: an arm that blends at the elbow under a hand that stays in one piece. The number beside a row, such as **+2**, says how many other bones hold it; press it to give the drawing to this bone alone.
+- **With Rigid, a click on a drawing on the Stage** gives it to the bone or takes it away.
+- **All Bones** sets the way of every bone that has none of its own, and **Reset Binding** gives a bone what it runs through again.
+- **The options are in the tabs they belong to.** Keeps Its Own Angle, Turn Limits, Stretch, Squash, Turns With, Reaches For and Springs are in **Pose** now, and Skin mesh is in **Binding**. Rig keeps the drawing of bones, Name, Parent, Delete bone and Bone color.
+- **Skeletons you have bend exactly as they did**, also those with a way of binding set for a drawing, until you change something in Binding.
+- In Chinese, Rig and Binding had the same name.
+
+## 1.7.0 · 2026-12-26
+
+- **Effects on a layer or group inside a group show on the Stage.** They got their keyframes on the Timeline and changed nothing in the picture. All of them show now, in exports too, and their cards and Stage handles work on the picked part.
+- **Warp and Distort go on a part as well.** Pick a group or a layer inside a group and bend that alone. A group and what is inside it cannot both have one: a question says where it is already, and **Remove and Add** takes it off there and adds it here, in one undo step.
+- **Lines keep an even width in a stretched Vector drawing.** The outline of an oval was thick at the top and thin at the sides, and changed as you turned it. A drawing whose block has unequal scales looks different now.
+- **No dark clouds round ink after Undo.** In the Raster Studio a wet brush, such as Pooled ink, Sumi or Ink wash line, ran into strokes you had undone: grey clouds, straight cut lines and lines turning green.
+- **Ink keeps its color.** The rim of a yellow line was brown, and yellow over yellow went orange and red. The rim is a deeper yellow now, and a second line of the same color deepens it only a little. This holds for watercolor too.
+- **Binding names what the Layers panel names.** Its list said Group and Drawing for everything in a group. Channels and Layer FX use the same names.
+- **Mirror is whole in exports.** On a block with a clear background the mirrored half was cut off.
+
 ## 1.6.0 · 2026-12-26
 
 Bones got ways of binding, for each drawing by itself. The manual has a table of them under Bones.

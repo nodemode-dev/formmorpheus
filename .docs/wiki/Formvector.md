@@ -31,6 +31,14 @@ The line, the erasing and the snap place shown while drawing, and Freehand selec
 - `extras/fill/shapes.ts` tells which line and fill make one shape, from where they lie. The Selection tool picks both; nothing is grouped.
 - `motion/keys` plays loops: a key's `loop` repeats the keys before it. `engine/key-loops.ts` sets, checks and writes them out, and code that reads keys of its own (the motion path, point keys) asks `loopAt`.
 
+## Even lines (0.6.2)
+
+A block may have unequal scales, a skew, or sit in a group that has. Its fills and pictures are stretched with it, its lines are not: `penFor(matrix)` in `engine/pen.ts` makes the pen from the way the drawing lies on the Stage, and the library's renderer and hit test take it. `engine/vector-render.ts` reads that matrix from the canvas, or gets it from `render.ts` (`flatSeen`) while a block is drawn flat for Warp, Distort or bones. The open Studio passes its block's matrix to `Engine.setShown`, and the library uses the same pen for its canvas and tools. `vectorBox` takes the block's own scale into account, so the selection box fits.
+
+## Handles of a point (0.7.0)
+
+A point's joint is Straight, Mirrored, Detached or Asymmetric (`jointOf` in `engine/joints.ts`). It is read from the point: `smooth` keeps its handles in one line, and `mirror` beside it keeps them equally long. The option bar's **Handles** row is the library's (`tools/joints.ts`), and `engine.setJoint` changes the picked points. `anchorUi` in `tools/util.ts` holds the sizes of points and handles; the Vector Studio sets its `scale` to 1.35 where the pointer is a finger.
+
 ## How it installs
 
 `npm run dev`, `npm run build`, `npm test` and `npm run typecheck` run `setup/formvector.py` first, so `./formmorpheus`, `setup/build_frontend`, `setup/build_android`, `setup/ios`, `./build_app` and a fresh clone need nothing extra. CI also runs it as a step in the frontend, window and tests jobs, before `npm ci`.

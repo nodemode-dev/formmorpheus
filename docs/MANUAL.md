@@ -229,6 +229,7 @@ The Vector Studio's tools are formvector's, the vector library FormMorpheus shar
 - **The panels** dock down the right of the Stage: **Color**, **Swatches**, **Swatch Libraries**, **Stroke**, **Brushes**, **Brush Libraries**, **Pattern Options**, **Gradient**, **Linked Palette**, **Style Palette**, **Brush Strokes** and **Objects**. See The drawing panels below.
 - **Keys.** While the Studio is open and the Stage has the focus, the tools' keys are FormPath's: V Selection, A Direct Selection, P Pen, N Pencil, B Paintbrush, Shift+F Vector Brush, Shift+E Eraser, Shift+K Magnet, Shift+W Width, I Eyedropper, G Gradient, K Fill Regions Bucket, H Hand, Z Zoom and the rest, as each tooltip shows. These letters keep their FormMorpheus meaning everywhere else (the Timeline, the Stage with no drawing open). Inside the Studio, Shift+Q is the flip (it was Q, now Lasso's) and Animate Points has its button only (Shift+K is the Magnet's). Space held pans the Stage, the arrows nudge a selection, and Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+A copy, cut, paste and select within the drawing. Delete takes the selected objects out; with nothing selected it does nothing. After a dialog, a list or a number field closes, these keys work again at once. While the Timeline has the focus its own keys come first (Delete there deletes the block), and a tool's key that it does not use still picks the tool.
 - **A turned, stretched or slanted block.** The Studio draws over the block exactly as the movie places it, with its Rotation, Scale X and Y and Skew X and Y and the Stage's own turn, so points, handles, the Magnet circle and the lit line sit on the drawing. Handles, anchor squares, the Magnet circle and the selection lines keep FormPath's size and shape however the block is stretched or slanted; the Free Transform and Perspective Grid widgets sit beside the drawing, upright.
+- **Lines keep an even width.** The outline of an oval in a stretched or slanted block is as wide at the top as at the sides, and stays so while you turn it, in the Studio, on the Stage and in exports. Pencil, Paintbrush, Vector Brush and Blob Brush lines too. The outline of live text still stretches with its block.
 - **Exact values.** As in FormPath, Enter, a double-click on the tool or an Alt-click opens Rotate, Reflect, Scale or Shear with typed values (Copy makes a transformed copy); a click without a drag with a shape tool asks for its size; a double-click on a corner widget opens Corners; and the Width tool's Width Point Edit, the graph tools' Graph Data and Graph Type, and the Perspective Grid's Define Grid, Attach, Release, Match Plane and Edit Text all work. Every dialog previews on the drawing and is one undo step.
 - **Text.** The Type tools (T and their group) set point text with a click and area text with a drag; double-click text with Selection to edit it. **Font** lists FormMorpheus's fonts, the bundled ones first, and a font loads the first time text uses it, so it may show in a plain face for a moment.
 - **Pattern swatches** show the pattern itself, small and repeated.
@@ -236,6 +237,8 @@ The Vector Studio's tools are formvector's, the vector library FormMorpheus shar
 The tool groups, top to bottom, as in FormPath:
 
 - **Selection** (V), **Direct Selection** (A) and **Group Selection**; **Magic Wand** (Y) and **Lasso** (Q). Direct Selection picks points and handles and also the lines between them: a line lights up under the pointer, a click picks its two points, a drag moves a straight line and bends a curved one.
+- **Handles** (1.9.0). With points picked, the option bar of Direct Selection, the Lasso and the Anchor Point tool says how the two handles of a point go together. **Straight** has none. **Mirrored** keeps them opposite and as long as each other. **Asymmetric** keeps them in one line, each with a length of its own. **Detached** lets each go where it likes. It works on several points at once and stays with the point. A double-click on a point switches between Straight and Mirrored, and Alt with a drag parts the handles.
+- Points and handles are larger than before 1.9.0 and are taken from farther away: the one nearest to the pointer. On a touch screen they are larger still.
 - **Freehand selection.** **Select by** in the option bar of Selection and Direct Selection is **Rectangle** or **Freehand**, the same choice for both, and it is kept. With Freehand, drag a loop from an empty spot: Selection picks the objects that lie wholly inside it, Direct Selection the points. Shift adds to the selection and Alt takes away. A brush stroke counts by its centre line, so its thick edge may cross the loop. **Include Intersection**, on Selection, also picks the objects the loop only touches. A selected brush stroke shows its centre line.
 - **Pen** (P), **Add Anchor Point** (=), **Delete Anchor Point** (-), **Anchor Point** (Shift+C) and **Curvature** (Shift+~); **Line Segment** (\), **Arc**, **Spiral** and the two grids; **Rectangle** (M), **Rounded Rectangle**, **Ellipse** (L), **Polygon**, **Star** and **Flare**. A shape stays a live shape, with its corners, sides or points in the option bar, until a path tool changes its points.
 - **Pencil** (N), **Shaper** (Shift+N), **Smooth**, **Path Eraser** and **Join**; **Paintbrush** (B), **Blob Brush** (Shift+B) and the **Vector Brush** (Shift+F); **Eraser** (Shift+E), **Stroke Eraser** (Shift+Z), **Scissors** (C) and **Knife**.
@@ -629,22 +632,57 @@ Both are effects now, with Bones: on the **Action** menu in Keyframe mode they a
 
 - **Distort** skews the picture by its four corners. Drag a corner.
 - **Warp** bends it through a mesh of nodes. Drag a node. **Mesh size** on the card picks 2x2 up to 6x6; the shape you made is kept when the size changes.
+- **On a group, or on what is inside it.** Pick a group to bend it as one picture, or pick a group or layer inside it to bend that part alone. One group and the parts inside it cannot both have Warp or Distort. When one is there already, a question says where it is, and **Remove and Add** takes it off there and puts the new one here, in one undo step. Two layers beside each other can each have one.
 - Each drag writes a key at the Playhead. **Reset** puts every node back at the Playhead, and **Done** closes the card.
 - The offsets are in the picture's own pixels and apply before move, scale and rotation.
 - The mesh and the corners sit on the block's box, the area its drawing covers, as the Warp and Distort of Draw & Paint and Flipbook Edit do. For a Flipbook or a Vector drawing that changes size from frame to frame, the box covers every frame, so a bend keeps its place. Anything drawn outside the box later is not bent. Warp and Distort keyed in earlier versions keep the whole canvas, so older movies look the same.
 - In Perform mode, dragging a node while the movie plays records its keys, and one undo removes the take.
 - The card opens from any Timeline view. In the Sequencer it hangs on the Playhead's pill; in Channels, Graph and Schematic, where that pill is not shown, it opens on the Timeline's tab strip.
 - A bend, a skew or a posed bone draws the picture in one piece. Before 0.96.0, a strong squeeze left thin white lines along the mesh.
+- A picture larger than the movie's frame, such as a photo you made smaller, bends whole. Before 1.9.0 Warp, Distort and Bones cut it at the size of the frame.
 - **Mesh lines** on the card draws a square grid on the picture, only where it is drawn, before the bend, so the lines follow the Warp or Distort like contour lines. The swatch beside it sets their colour, and 16, 32 or 64 sets how many cells fit across the box's longer side. The lines are part of the picture: the Stage, the preview and every export show them. Turn the button off to remove them; undo works too.
+
+### Mesh
+
+![A fish on the Stage in a mesh of points, its tail and its head turned, beside the Mesh card.](img/mesh-deform.webp)
+
+A Mesh is a net of points you lay over a drawing and pull. The picture bends with the points, and the drawing itself is never changed. It goes on a Drawing, a Flipbook, a Vector drawing, a picture, a video, a text, a shape or a whole group, and on what is picked inside a group. Open **Mesh** as you open Warp: Action menu (Filter, Deform group), Add Effect or Layer FX. The card has two parts, **Contour** and **Deform**.
+
+**1. Contour** is the net itself. The picture lies at rest here and nothing bends.
+
+![The Mesh card with the Auto-Trace settings, and the outline it traced round a fish.](img/mesh-contour.webp)
+
+- **Auto-Trace** draws the outline for you, from what is not transparent, and puts points inside. **Detail** is how closely it follows the edge, **Concavity** how far it goes into gaps, **Uniform** how even the points stand, **Alpha** how opaque something has to be to count, and **Padding** how much room it leaves. The outline changes as you drag. For a Flipbook, a group or a Vector drawing that changes, it is wide enough for the other frames too.
+- **New Contour** is for drawing the outline yourself. Click round the part you want; a click on the first point, a double-click or Enter closes it, Delete takes the last point back and Esc gives it up. What lies outside is hidden, so this cuts a part out of a picture. **Show What Is Outside** brings the rest back, and it goes along with the edge.
+- **Points inside.** Click on the picture to add one. The next click joins its point to it with an edge that the triangles keep: draw one along a mouth or an elbow, so that the picture bends there and not across it. Esc ends the line; Shift adds a point without an edge. A click on a line of the outline adds a point to the outline.
+- Drag a point to move it. Alt-click takes it out, and Ctrl-click (Cmd on a Mac) takes a drawn edge out. Delete removes the picked points.
+- **Generate** adds points where there is most room; press it again for more. **Clear Inside** takes away those without a drawn edge. **Reset Contour** goes back to the box you started with.
+- You can change the net later. Keys you set stay, and new points take over the motion of the place where you put them.
+
+**2. Deform** moves the points and writes keys.
+
+- Put the Playhead where you want it and drag a point. Shift-click or drag a box round several to pick them, then move them together, turn them by the round handle or size them by the box. Alt sizes from the middle, and the side handles stretch one way.
+- **One point can be turned and sized too.** It has a ring with two handles: the picture round the point turns or grows with it. Points turned together stay a stiff piece on the way from key to key.
+- **X**, **Y**, **Rotation** and **Scale** take typed values for what is picked.
+- Every drag writes keys at the Playhead for the picked points only. **Key Selected** and **Key All** hold a pose without a change, and **Reset Points** puts the picked points, or all, back. In Perform mode the drag plays the movie and records.
+- **Smooth Bends** rounds the bend off between the points. Without it every triangle stays flat, with creases between them.
+- **Show Triangles** and **Dim Picture** help you see the points.
+
+Good to know:
+
+- Each point has its own rows in Channels and the Graph (**Point 3 X**, **Rotation** and so on). They loop, copy and paste as other keys do; pasted on a block without a Mesh they bring the net along.
+- Where a net folds over itself, such as an arm swung over the body, the part that went farthest lies on top.
+- **With bones on the same block**, the Mesh bends the picture first and the bones move the result, so the points ride on the bones. That suits a face or cloth on a rigged figure. Nothing is hidden outside the outline then. With Warp or Distort on it too, those come last.
+- **Remove Mesh** takes the net and its keys off, in one undo step.
 
 ### Bones
 
 ![A figure on the Stage with its skeleton, one arm raised and one knee bent, beside the Bones card.](img/bones-pose.webp)
 
-Bones pose a drawing, a picture, a video or a text block with a skeleton. Pick the block in Keyframe mode and open **Bones** from the Action menu (Filter, Deform group), Add Effect or Layer FX. The card has three parts: **Rig**, **Pose** and **Binding**. Drag it by its title when it covers the picture.
+Bones pose a drawing, a picture, a video or a text block with a skeleton. Pick the block in Keyframe mode and open **Bones** from the Action menu (Filter, Deform group), Add Effect or Layer FX. The card has three parts: **Rig**, **Pose** and **Binding**. Each begins with **Bone**, and what stands below is for the bone you pick there or on the Stage. Drag the card by its title when it covers the picture.
 
 1. In **Rig**, choose **Person** or **Chain** and press **Add Skeleton**. It is laid into what the block shows, and its joints go to the middle of the arms, legs or tail they land on. Or draw bones yourself with **Draw**: each drag adds a bone to the end of the last one, and Alt starts a new chain.
-2. Still in Rig, press **Move Joints** and drag the joints that are off. The picture stays as it is while you rig.
+2. Still in Rig, press **Move Joints** and drag the joints that are off. The picture stays as it is while you rig. A picked bone has a **Name** and a **Parent**, the bone it hangs from. Names that end in L and R are what Flip Pose goes by. **Delete bone** hangs what was on it from its parent; Shift and Delete takes that out too.
 3. In **Pose**, put the Playhead where you want it and drag. A bone turns, and its tip pulls the bones before it along, so pulling a hand bends the elbow. Each drag writes keys at the Playhead. In Perform mode the drag plays the movie and records.
 
 **In Pose:**
@@ -655,39 +693,47 @@ Bones pose a drawing, a picture, a video or a text block with a skeleton. Pick t
 - **Save Pose** keeps the pose on the card, and a press on its name puts it at the Playhead. **Flip Pose** changes left and right over. **Reset pose** goes back to rest.
 - **Smart Pose** ties the other bones to one bone. Turn that bone, shape the others to go with it, then press Smart Pose: a knee that bends as the thigh rises, a shoulder that lifts with the arm. One smart pose can be made for each direction the bone turns in.
 
-**What a bone does by itself**, in Rig with a bone picked:
+**What a bone does by itself**, in Pose with a bone picked:
 
-- **Name** and **Parent**: what it is called and what it hangs from. Names that end in L and R are what Flip Pose goes by.
 - **Keeps Its Own Angle**: it goes along with its parent but does not turn with it, as a foot does on the ground.
-- **Turn Limits**: how far it may turn, shown as a fan on the Stage in Pose. Pulling a tip keeps to them.
+- **Turn Limits**: how far it may turn, shown as a fan on the Stage. Pulling a tip keeps to them.
 - **Stretch**: how much longer, and with it thinner, the bone may get to reach something.
 - **Squash**: how much shorter, and with it thicker, the bone may get when it is pushed together. Push a tip or a target toward the start of its chain: the bones that may squash get shorter first, and the limb bends once they are as short as they may be. A spine squashes before a jump, a leg gives as the foot lands.
 - **Turns With**: it follows another bone's turn by an **Amount**. Below zero it turns the other way, so a head can stay level as the chest leans.
 - **Reaches For**: the bones up to this one reach for the start of another bone. Draw a bone by itself at a foot, pick the shin and choose that bone: the foot stays there while the hips move.
 - **Springs**: the bone swings behind the motion, as hair, tails and ears do. **Looseness**, **Swing** and **Pull Down** set how. It needs no keys and is the same every time the movie plays. Split, trimming, Freeze Frame, Ungroup and a new frame rate with Keep timing leave the swing as it was.
-- **Delete bone** hangs what was on it from its parent. Shift and Delete takes that out too.
 
-![The Binding tab with Mesh chosen, on a drawing whose arm is on a layer of its own: the raised arm and the rest of the figure each have a mesh, and the forearm is red where it moves with the picked bone.](img/bones-binding.webp)
+![The Binding tab with the right forearm picked: the two layers of the arm are ticked, Mesh is chosen, and on the raised arm, which shows its mesh, the forearm is red where it moves with the bone.](img/bones-binding.webp)
 
-**Binding** says what goes with which bone, and how. Choose the way for the whole skeleton, or for one drawing of a group, one layer of a drawing or one shape of a Vector drawing: pick it under **Drawing**, **Layer** or **Shape**, or Ctrl-click it on the Stage (Cmd-click on a Mac). With one of them picked, only that one is shown in color.
+**Binding** says what each bone moves, and how. Work from bone to bone:
+
+1. Pick the bone under **Bone**, or click it on the Stage.
+2. Under **Drawings**, **Layers** or **Shapes**, tick what goes with it. At first the ticks show what the bone runs through, which is often right as it is. A tick on a group takes all that is in it along, and a dash says that the bone holds a part of it.
+3. Pick the way the bone holds it: **Weights**, **By Point**, **Mesh** or **Rigid**.
+4. Go on to the next bone. Every bone keeps its own ticks and its own way, and shows them again when you come back. What you set for one bone never changes another's.
+
+The list has the names of the Layers panel, in its order, and what is in a group stands under the group's name. **All Bones**, at the top of **Bone**, sets the way of every bone that has none of its own. **Reset Binding** gives the bone what it runs through again; with All Bones it does so for the whole skeleton. What you painted stays.
 
 | Way | What it does | Good for | Speed |
 |---|---|---|---|
 | **Weights** (the usual one) | Blends the bones at the joints | Arms, legs, a torso, long hair | Slowest |
-| **By Point** | Gives each point to one bone, with nothing blended | Sharp corners, head and body turns | Fast |
+| **By Point** | Gives the points nearest to the bone to it alone, with nothing blended | Sharp corners, head and body turns | Fast |
 | **Mesh** | Lays a mesh of its own over each drawing and layer, with as many **Polygons** as you set (2 to 8000). A Vector drawing shares them out among its shapes | Many polygons on a face, few on a boot | By the number of polygons |
-| **Rigid** | Hangs the whole drawing, or a whole inner group, on one bone; it never bends | Glasses, a hat, a sword, cutout limbs | Fastest |
+| **Rigid** | What is ticked goes with the bone in one piece and never bends | Glasses, a hat, a sword, cutout limbs | Fastest |
 
+- **Several bones can hold one drawing**, as the bones of an arm do. Where they blend, the joints are soft. A bone with **Rigid** or **By Point** keeps the part nearest to it to itself. The number beside a row, such as **+2**, says how many other bones hold that drawing too. Press it to give the drawing to the picked bone alone, for a hat or a whole head.
+- A drawing that you take from every bone, such as a shadow on the ground, stays where it is while the bones move.
 - With **Weights** or **Mesh**, paint on the picture to give the picked bone more, and hold Alt or pick **Subtract** to take away. Red moves with the bone, blue does not.
-- The brush paints on one thing at a time: on the drawing, layer or shape you picked, also where another lies over it, or with nothing picked on the top one under the brush. Lines and colors on layers of their own are painted together, unless you pick one of them.
+- The brush paints on one thing at a time: on the top drawing, layer or shape under it that the bone holds. Press the small brush beside a row, or Ctrl-click the drawing on the Stage (Cmd-click on a Mac), to show and paint that one alone, also where another lies over it. Press it again to see all. Lines and colors on layers of their own are painted together, unless you pick one of them.
 - A limb needs a few polygons to bend: where several bones move a drawing, **Mesh** uses at least 8 for each of them.
 - With **By Point**, paint over points to give them to the picked bone, and hold Alt to take them away.
-- With **Rigid**, choose the bone under **Moves With** or click it on the Stage. Picked for all at once, every drawing, layer or shape goes with the bone that runs through it, a whole arm with the bone at its shoulder.
+- With **Rigid**, a click on a drawing on the Stage ticks it for the bone or takes the tick away. Picked for **All Bones**, every drawing, layer or shape goes with the one bone that suits it best, a whole arm with the bone at its shoulder.
 - **Clear Painting** undoes the painting of the picked bone, on what is picked or, with nothing picked, everywhere.
 - **Strength Area** is the light area around the picked bone: how far around itself the bone moves the picture. Drag one of the two dots on the edge of that area, or set the slider. At 0 the bone moves nothing and only leads other bones. **Moves as One Piece** keeps what lies nearest to the bone from bending, for a head or a shoe.
+- **Skin mesh** sets how fine the mesh is that pictures bend on, for all bones: **Fine**, **Normal** or **Coarse**.
 - In a **group**, every drawing bends by itself, so a raised arm leaves the body behind it alone, and only the drawings a bone runs through are moved by it. Groups that got their skeleton before 1.6.0 still bend as one picture, exactly as they did; tick **Drawings Bend One by One** in Binding to change that, which also plays much faster.
 - In a **Vector drawing** every shape bends by itself. A bone moves the shapes it runs through, so an arm in front of a body leaves the body as it is, and small shapes such as eyes go with the bone nearest to them. Turn **Shapes Bend One by One** off in Binding to bend the drawing as one picture, also the text and pictures in it, which otherwise turn as one piece.
-- In a drawing made of pixels with several **layers**, every layer bends by itself, and so does every row of a Flipbook. Put an arm on a layer of its own and it leaves the body behind it alone. Layers that lie on the same bones, such as the lines of a figure and its colors, stay together. Drawings that got their skeleton before 1.6.0 still bend as one picture; tick **Layers Bend One by One** in Binding to change that. For a drawing in a group, pick the drawing first.
+- In a drawing made of pixels with several **layers**, every layer bends by itself, and so does every row of a Flipbook. Put an arm on a layer of its own and it leaves the body behind it alone. Layers that lie on the same bones, such as the lines of a figure and its colors, stay together. Drawings that got their skeleton before 1.6.0 still bend as one picture; tick **Layers Bend One by One** in Binding to change that. For a drawing in a group, press the small brush beside it first: its layers then stand under it in the list.
 - Within one layer, bones follow what is painted: an arm that hangs beside a body does not take the body along across the gap. An arm painted on the body's own layer is one piece with it, so give it a layer of its own for wide moves.
 
 **With other blocks:** right-click a block and open Transform, **Parent**. Under a block that has a skeleton its bones are listed. A hat hung on the head or a cup on the hand goes along with it.
@@ -864,7 +910,8 @@ To move, turn or key one part of a character, such as an arm, pick that part.
 - **What it changes.** While a part is picked, Move, rotate, scale, the pivot (Edit anchor, or dragging it), motion path nodes and the keys written in Keyframe mode apply to that part only, and the character's other parts do not move. A part on a locked track is not grabbed.
 - **Its lanes.** In Keyframe mode the Timeline shows the picked part's own lanes under the character's block, in place of the character's, and a key you drag there belongs to the part.
 - **It follows the group.** The part's box, handles, pivot and motion path sit on the part at every frame while the character or group moves, turns and scales, and a drag of the part follows the pointer under a turned or scaled group.
-- **Not yet.** Flip, Reset and Warp in the box menu, Bones and the effect tools on the Stage still act on the whole character.
+- **Effects on a part.** Layer FX, Add Effect and the Action menu put an effect on the picked part, also when the part is a group itself. Its card, Warp's nodes, Distort's corners, the Radial Blur center and the color picker of Chroma Key work on that part.
+- **Not yet.** Flip and Reset in the box menu, and Bones, still act on the whole character.
 
 ### The Characters panel
 
@@ -1033,9 +1080,10 @@ A scene effect is weather, particles or light drawn over the whole frame: choose
 **Layer FX** lists every effect Add Effect lists, in the same groups, each as a card with a picture of the effect on a small scene. It needs no right-click, so it suits a tablet. Choose Content · **Layer Effects...** to open it.
 
 - Pick a layer or block on the Timeline or the Stage. The top of the list names what the effects will go on; with nothing picked it says what to pick.
-- Tap a card, or its **Add** button, to add the effect at the Playhead. That is one undo step. Warp, Distort and Bones open their card and Stage handles; Bones adds its lane with the first pose.
+- Tap a card, or its **Add** button, to add the effect at the Playhead. That is one undo step. Warp, Distort, Mesh and Bones open their card and Stage handles; Bones adds its lane with the first pose.
 - A card the block already has reads **Added**. **Open** (or a tap on the card) opens its settings on the Action menu card, and **Remove** takes it off with its keys.
-- Warp, Distort and Bones go on one whole block, not on a part picked inside a group, and Warp and Distort need a picture, so an adjustment layer cannot take them; their cards are dimmed and say why. A sound takes no layer effects.
+- An effect goes on what is picked: a whole group, a group inside it, or one of its layers. The top of the list has its name as the Layers panel shows it.
+- Bones go on one whole block, not on a part picked inside a group, and Warp, Distort and Mesh need a picture, so an adjustment layer cannot take them; their cards are dimmed and say why. A sound takes no layer effects.
 
 ![A looping demonstration: snow falling over a park scene.](img/demo-snow.webp)
 

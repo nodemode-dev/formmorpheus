@@ -84,10 +84,12 @@ function mark(id: string, w: number, x0: number, y0: number, x1: number, y1: num
 // (or the other way round) must see the same wet paper, so each mark is also kept as a small record (the covered
 // pixels as bits) that the other side takes with its next message and replays.
 
-/** One wet mark in a form that crosses a thread boundary. */
-export interface WetRecord { id: string; w: number; x0: number; y0: number; x1: number; y1: number; bits: Uint8Array; tMs: number; seconds: number }
+/** One wet mark in a form that crosses a thread boundary; `dry` stands for a layer whose earlier marks no longer hold. */
+export interface WetRecord { id: string; w: number; x0: number; y0: number; x1: number; y1: number; bits: Uint8Array; tMs: number; seconds: number; dry?: boolean }
 
 let outbox: WetRecord[] = [];
+/** Layers that dried here since the other thread last heard; told before the marks made after it. */
+const dried = new Set<string>();
 const OUT_MAX = 8;
 
 function record(id: string, w: number, x0: number, y0: number, x1: number, y1: number, mask: Uint8Array, min: number, tMs: number, seconds: number, cols?: { top: Int32Array; bot: Int32Array }): void {
@@ -106,14 +108,16 @@ function record(id: string, w: number, x0: number, y0: number, x1: number, y1: n
 
 /** The marks made here that the other thread has not seen (empties the list). */
 export function wetTake(): WetRecord[] {
-  const o = outbox;
+  const o = [...[...dried].map((id): WetRecord => ({ id, w: 0, x0: 0, y0: 0, x1: 0, y1: 0, bits: new Uint8Array(0), tMs: 0, seconds: 0, dry: true })), ...outbox];
   outbox = [];
+  dried.clear();
   return o;
 }
 
 /** Replays marks made by the other thread. They are not sent back. */
 export function wetIngest(recs: WetRecord[]): void {
   for (const r of recs) {
+    if (r.dry) { layers.delete(r.id); continue; }
     const rw = r.x1 - r.x0, rh = r.y1 - r.y0, mask = new Uint8Array(rw * rh);
     for (let k = 0; k < rw * rh; k++) if (r.bits[k >> 3] & (1 << (k & 7))) mask[k] = 255;
     markLocal(r, mask);
@@ -137,5 +141,12 @@ function markLocal(r: WetRecord, mask: Uint8Array): void {
   }
 }
 
-/** Forget a layer's wet map (the layer was cleared or replaced). */
-export function wetForget(id: string): void { layers.delete(id); }
+/**
+ * Forget a layer's wet map: an undo, a redo, a fill, a transform or a clear changed the pixels under it. A stroke over
+ * paint that is no longer there would bleed into nothing (dark clouds and cut lines round it).
+ */
+export function wetForget(id: string): void {
+  layers.delete(id);
+  outbox = outbox.filter((r) => r.id !== id);
+  dried.add(id);
+}

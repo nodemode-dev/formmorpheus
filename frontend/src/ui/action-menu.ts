@@ -3,7 +3,9 @@ import type { Engine } from '../engine/engine';
 import { baseValues, easeAt, easeCurve, evalLane, kindSpec, KEY_KINDS, laneFrames, laneOf, shownOf, storedOf, type ChannelSpec } from '../engine/keys';
 import { updateAny } from '../engine/group-inner-ops';
 import { keyZero } from '../engine/key-select-ops';
+import { layerName } from '../engine/character-ops';
 import { updateFree } from '../engine/lock-ops';
+import { bentNear, unbend } from '../engine/warp-box';
 import { findContent } from '../engine/transform';
 import { fitBase, isScaleChannel } from '../engine/fit-base';
 import { setEasePreview, setLaneBase } from './key-lanes';
@@ -19,15 +21,18 @@ import { el, q, setClass, setHidden, setStyleVar, setText } from './dom';
 import { icon } from './icons';
 import { t as tt } from './i18n';
 import { tf } from './i18n-fill';
+import { confirmAction } from './dialogs';
 import { Popover, popRow, popSep, type PopRow } from './popover';
 import { WarpCard } from './warp-card';
 import { warpMode } from './warp-view';
 import { bonesMode } from './bones-view';
+import { meshMode, openMesh } from './mesh-view';
 import '../engine/fx';
 import { eyedropButton } from './fx-stage-tools';
 import { ActionGroups, FILTER_GROUPS, MOTION_GROUPS } from './action-groups';
 import { DEFORM } from './layer-fx-groups';
 import { FxStack } from './fx-stack';
+import { oneTarget } from './inner-pick';
 import { PERSON_SVG } from './character-glyph';
 import { keyClips } from './key-clipboard';
 import { keyChosen } from './key-state';
@@ -55,11 +60,10 @@ export function ensureLane(c: Content, kind: KeyKind, at: number, keyAtStart: bo
 
 interface Target { c: Content; local: number }
 
+/** What the menu and its cards work on: the part picked in a group, else the one selected block, with the Playhead on it. */
 function targetOf(engine: Engine): Target | null {
-  const sel = engine.selected;
-  const c = sel.length === 1 ? sel[0] : null;
-  if (!c || !engine.isOver(c)) return null;
-  return { c, local: engine.frame - c.start };
+  const c = oneTarget(engine);
+  return c ? { c, local: engine.frame - c.start } : null;
 }
 
 export function curveIcon(ease: Ease): string {
@@ -174,7 +178,7 @@ export class ActionMenu {
     filter.insertBefore(this.groups.search, this.passHint);
     q(this.passHint, '.fm-ka-hint-fix').addEventListener('click', () => {
       const t = targetOf(this.engine);
-      if (t) this.engine.run('Blend Mode', (m) => ops.patchContent(m, [t.c.id], { blend: 'normal' }));
+      if (t) this.engine.run('Blend Mode', (m) => updateFree(m, t.c.id, (cc) => ({ ...cc, blend: 'normal' })));
       this.paintKeyed();
     });
     this.views = { action, motion, filter };
@@ -183,7 +187,12 @@ export class ActionMenu {
     // the parameter card stays open while the Stage or the Timeline is worked: only Escape, a press elsewhere or a mode change closes it
     this.pop.keep = (t) => this.view === 'card' && !!t.closest('.fm-stage, .fm-timeline');
     engine.on('mode', () => this.pop.hide());
-    engine.on('selection', () => { if (this.pop.isOpen && !targetOf(this.engine)) this.pop.hide(); });
+    // the Warp and Distort cards belong to the block they were opened on: on one without that lane they would add it, also beside a bent group
+    engine.on('selection', () => {
+      if (!this.pop.isOpen) return;
+      const t = targetOf(this.engine), k = this.view === 'card' ? this.cardKind : null;
+      if (!t || ((k === 'warp' || k === 'distort') && !laneOf(t.c, k))) this.pop.hide();
+    });
     // typing on the first step goes straight to the search over every filter
     this.pop.el.addEventListener('keydown', (e) => {
       if (this.view !== 'action' || e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest('input')) return;
@@ -245,6 +254,7 @@ export class ActionMenu {
   editKey(anchor: HTMLElement, kind: KeyKind): void {
     const t = targetOf(this.engine);
     if (!t || kind === 'bones' || !laneOf(t.c, kind)) return;
+    if (kind === 'mesh') { this.toMesh(); return; }
     if (kind === 'shape') { document.dispatchEvent(new CustomEvent('fm:command', { detail: 'shape-options' })); return; }
     this.anchor = anchor;
     this.cardTag = null;
@@ -270,7 +280,7 @@ export class ActionMenu {
     clear.addEventListener('click', () => {
       const t = targetOf(this.engine);
       if (!t) return;
-      this.engine.run(`Clear ${spec.label}`, (m) => ops.updateContent(m, t.c.id, (cc) => keyOps.deleteLane(cc, kind)));
+      this.engine.run(`Clear ${spec.label}`, (m) => updateFree(m, t.c.id, (cc) => keyOps.deleteLane(cc, kind)));
       this.paintKeyed();
     });
     wrap.append(r.el, clear);
@@ -320,12 +330,12 @@ export class ActionMenu {
     setHidden(this.passHint, !(t && t.c.kind === 'group' && t.c.blend === 'passthrough'));
     this.stack.sync(t ? t.c : null);
     for (const [kind, r] of this.keyRows) {
-      const on = !!t && laneOf(t.c, kind) !== null;
+      const on = !!t && (laneOf(t.c, kind) !== null || (kind === 'mesh' && !!t.c.mesh));
       setClass(r.wrap, 'is-keyed', on);
       setHidden(r.clear, !on);
       if (kind === 'time') setHidden(r.wrap, !t || !(t.c.kind === 'video' || t.c.kind === 'flipbook' || t.c.kind === 'group'));
       if (kind === 'textanim') setHidden(r.wrap, !t || t.c.kind !== 'text');
-      if (kind === 'warp' || kind === 'distort') {
+      if (kind === 'warp' || kind === 'distort' || kind === 'mesh') {
         // an adjustment layer has no picture of its own to bend: the row stays, off, and says why
         const off = !!t && t.c.kind === 'adjust';
         r.row.setDisabled(off);
@@ -354,11 +364,33 @@ export class ActionMenu {
     const { c, local } = t;
     const ease = this.state.lastEase;
     // Bones keeps its card on the Stage (it must outlive this menu, which closes on any outside press); the lane appears with the first pose
-    if (kind === 'bones') { warpMode.set(null); bonesMode.open(c.id); this.pop.hide(); return; }
+    if (kind === 'bones') { warpMode.set(null); meshMode.open(null); bonesMode.open(c.id); this.pop.hide(); return; }
+    if (kind === 'mesh') { this.toMesh(); return; }
+    if ((kind === 'warp' || kind === 'distort') && !laneOf(c, kind)) {
+      const near = this.engine.movie ? bentNear(this.engine.movie, c.id) : [];
+      if (near.length) { void this.bendHere(t, kind, near); return; }
+    }
     // in Perform the lane and the take that follows are one undo step: they share a merge tag
     this.cardTag = this.engine.mode === 'perform' ? `kc-card-${Date.now()}` : null;
-    this.engine.run(`Add ${kindSpec(kind).label} keyframe`, (m) => ops.updateContent(m, c.id, (cc) => ensureLane(cc, kind, local, m.addKeyAtStart, ease)), this.cardTag);
+    this.engine.run(`Add ${kindSpec(kind).label} keyframe`, (m) => updateFree(m, c.id, (cc) => ensureLane(cc, kind, local, m.addKeyAtStart, ease)), this.cardTag);
     this.openCard(kind);
+  }
+
+  /** Mesh keeps its card on the Stage too. */
+  private toMesh(): void { warpMode.set(null); bonesMode.open(null); openMesh(this.engine); this.pop.hide(); }
+
+  /** Warp and Distort go on a group or on what is inside it: asks to take them off the other level first, in one undo step with adding `kind` here. */
+  private async bendHere(at: Target, kind: 'warp' | 'distort', near: Content[]): Promise<void> {
+    const m = this.engine.movie, anchor = this.anchor, name = tt(kindSpec(kind).label);
+    if (!m || !anchor) return;
+    this.pop.hide();
+    const list = near.map((x) => `${layerName(m, x.id)} (${x.keys.filter((l) => l.kind === 'warp' || l.kind === 'distort').map((l) => tt(kindSpec(l.kind).label)).join(', ')})`).join(', ');
+    const ok = await confirmAction('Warp and Distort go on one level',
+      tf('A group and what is inside it cannot both have Warp or Distort. Already there: {list}. Remove it there and add {kind} to {name}?', { list, kind: name, name: layerName(m, at.c.id) }), 'Remove and Add');
+    if (!ok || targetOf(this.engine)?.c.id !== at.c.id) return;
+    const ease = this.state.lastEase;
+    this.engine.run(`Add ${kindSpec(kind).label} keyframe`, (mv) => updateFree(unbend(mv, near.map((x) => x.id)), at.c.id, (cc) => ensureLane(cc, kind, at.local, mv.addKeyAtStart, ease)));
+    this.editKey(anchor, kind);
   }
 
   private openCard(kind: KeyKind): void {
@@ -370,6 +402,7 @@ export class ActionMenu {
     warpMode.set(kind === 'warp' || kind === 'distort' ? kind : null, target?.c.id ?? null);
     warpMode.tag = this.cardTag;
     bonesMode.open(null);
+    meshMode.open(null);
     this.view = 'card';
     for (const k of ['action', 'motion', 'filter'] as const) setHidden(this.views[k], true);
     setHidden(this.cardHost, false);
@@ -432,7 +465,7 @@ export class ActionMenu {
         key: (vals) => this.write(kind, vals),
         unkey: (prefix) => {
           const t = targetOf(this.engine);
-          if (t) this.engine.run('Stop Animating Curve', (m) => ops.updateContent(m, t.c.id, (cc) => dropChannels(cc, kind, (id) => id.startsWith(prefix))), this.tag);
+          if (t) this.engine.run('Stop Animating Curve', (m) => updateFree(m, t.c.id, (cc) => dropChannels(cc, kind, (id) => id.startsWith(prefix))), this.tag);
         },
       });
       root.appendChild(card.curves.root);
@@ -557,7 +590,7 @@ export class ActionMenu {
     if (!t) return;
     const { c, local } = t;
     const ease = this.state.lastEase;
-    this.engine.run(`${kindSpec(kind).label} keyframe`, (m) => ops.updateContent(m, c.id, (cc) => {
+    this.engine.run(`${kindSpec(kind).label} keyframe`, (m) => updateFree(m, c.id, (cc) => {
       const base = laneOf(cc, kind) ? cc : ensureLane(cc, kind, local, m.addKeyAtStart, ease);
       return keyOps.setKeys(base, kind, local, vals);
     }), this.tag);
@@ -568,7 +601,7 @@ export class ActionMenu {
     if (!t) return;
     const { c, local } = t;
     const ease = this.state.lastEase;
-    this.engine.run(`${kindSpec(kind).label} option`, (m) => ops.updateContent(m, c.id, (cc) => {
+    this.engine.run(`${kindSpec(kind).label} option`, (m) => updateFree(m, c.id, (cc) => {
       const base = laneOf(cc, kind) ? cc : ensureLane(cc, kind, local, m.addKeyAtStart, ease);
       return keyOps.setLaneOption(base, kind, id, value);
     }), this.tag);

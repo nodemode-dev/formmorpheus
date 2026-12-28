@@ -8,6 +8,7 @@ import { boilSeed } from '../paint/boil';
 import { pathAt, type Pt } from './path';
 import { DISTORT_IDS, WARP_DEFAULT, WARP_MAX, WARP_MIN, laneBox, meshLinesOf, warpId, type MeshLines } from './warp-draw';
 import { SHAPE_CHANNELS, relevantChannels, shapeBase } from './shape';
+import { meshId, meshPose, meshVals, type MeshPose } from './mesh-draw';
 
 export interface ChannelSpec {
   id: string;
@@ -55,6 +56,7 @@ const ICONS: Record<KeyKind, string> = {
   ),
   warp: svg('<path d="M3.5 7c3-2.6 5.5 2.6 8.5 0s5.5 2.6 8.5 0M3.5 12c3-2.6 5.5 2.6 8.5 0s5.5 2.6 8.5 0M3.5 17c3-2.6 5.5 2.6 8.5 0s5.5 2.6 8.5 0"/><path d="M7 4.5v15M12 4.5v15M17 4.5v15" opacity=".45"/>'),
   distort: svg('<path d="M5 6.5l14-2v15l-14-2z"/><circle cx="5" cy="6.5" r="1.4" fill="currentColor"/><circle cx="19" cy="4.5" r="1.4" fill="currentColor"/><circle cx="19" cy="19.5" r="1.4" fill="currentColor"/><circle cx="5" cy="17.5" r="1.4" fill="currentColor"/>'),
+  mesh: svg('<path d="M4 7.5l8-3.5 8 5-2.5 9.5-10 1.5z"/><path d="M12 4l-.5 8.5M4 7.5l7.5 5 8.5-3.5M17.5 18.5l-6-6-4 7.5" opacity=".6"/><circle cx="11.5" cy="12.5" r="1.5" fill="currentColor"/>'),
   bones: svg('<circle cx="6.5" cy="17.5" r="2.2"/><circle cx="12" cy="9.5" r="2.2"/><circle cx="18" cy="5.5" r="1.6" fill="currentColor"/><path d="M8 15.6l2.6-4.2M13.9 8.6l2.7-2"/>'),
   opacity: svg('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/>'),
   blur: svg('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.2" opacity=".7"/><circle cx="12" cy="12" r="9.2" opacity=".4"/>'),
@@ -157,6 +159,14 @@ export const KEY_KINDS: KindSpec[] = [
     group: 'motion',
     icon: ICONS.distort,
     channels: distortChannels(),
+  },
+  {
+    // up to four channels per point of the block's net (Content.mesh); see meshSpec
+    kind: 'mesh',
+    label: 'Mesh',
+    group: 'motion',
+    icon: ICONS.mesh,
+    channels: [],
   },
   {
     // one rotation channel per bone of the content's rig (channel id = bone id); see boneSpec
@@ -350,9 +360,17 @@ export function paletteSpec(id: string): ChannelSpec {
   return { ...ch(id, m ? `Style ${m[1]} ${part}` : id, m ? `S${m[1]} ${m[2]}` : id, 0, 1, 0.01, '', 255, 0), ...(m && m[2] === 'R' ? { swatch: `s${m[1]}` } : {}) };
 }
 
-/** Kinds whose channels are made on demand from their ids (a bone, a palette style). */
+/** Spec of a Mesh point's channel: its move (".x", ".y"), its turn (".r") and its size (".s", 100 % at rest). "p3" reads "Point 3". */
+export function meshSpec(id: string): ChannelSpec {
+  const m = /^p(\d+)\.([xyrs])$/.exec(id), long = m ? `Point ${m[1]} ${{ x: 'X', y: 'Y', r: 'Rotation', s: 'Scale' }[m[2]]}` : id, short = m ? `P${m[1]} ${m[2].toUpperCase()}` : id;
+  if (m?.[2] === 'r') return ch(id, long, short, -3600, 3600, 0.1, 'deg', 1, 0);
+  if (m?.[2] === 's') return { ...ch(id, long, short, -0.95, 19, 0.01, '%', 100, 0), shift: 100 };
+  return ch(id, long, short, -20000, 20000, 1, 'px', 1, 0);
+}
+
+/** Kinds whose channels are made on demand from their ids (a bone, a point of a Mesh, a palette style). */
 export function dynamicSpec(kind: KeyKind): ((id: string) => ChannelSpec) | null {
-  return kind === 'bones' ? boneSpec : kind === 'palette' ? paletteSpec : null;
+  return kind === 'bones' ? boneSpec : kind === 'mesh' ? meshSpec : kind === 'palette' ? paletteSpec : null;
 }
 
 /** The spec of one channel of a kind; bone and palette channels are made on demand. */
@@ -391,6 +409,10 @@ export function baseValues(c: Content, kind: KeyKind): Record<string, number> {
     // a new lane keys the parameters this shape type has; the others are keyed on demand
     const all = shapeBase(c.shape);
     for (const id of relevantChannels(c.shape)) out[id] = all[id];
+    return out;
+  }
+  if (kind === 'mesh') {
+    for (const p of c.mesh?.points ?? []) { out[meshId(p.id, 'x')] = 0; out[meshId(p.id, 'y')] = 0; }
     return out;
   }
   const spec = kindSpec(kind);
@@ -447,6 +469,11 @@ export function evalLane(c: Content, lane: KeyLane, frame: number): Record<strin
   if (lane.kind === 'move' && pathAt(lane, frame, pathProgress, PATH_PT)) {
     out.x = PATH_PT[0];
     out.y = PATH_PT[1];
+  }
+  // a Mesh point goes round between two turned keys (mesh-draw.ts), so a key made there has to stand on that way
+  if (lane.kind === 'mesh' && c.mesh) {
+    const v = meshVals(c.mesh, lane, frame);
+    c.mesh.points.forEach((p, i) => { out[meshId(p.id, 'x')] = v[i * 4]; out[meshId(p.id, 'y')] = v[i * 4 + 1]; });
   }
   return out;
 }
@@ -510,6 +537,8 @@ export interface Animated {
   wbox?: { x: number; y: number; w: number; h: number };
   /** The bones' turns, moves and stretches when the content has a rig and any is not at rest, with what the rig adds itself; else null. */
   bones: Pose | null;
+  /** The Mesh effect at this frame (engine/mesh-draw.ts), when it bends or cuts the picture. */
+  mesh?: MeshPose | null;
   /** Registry effects (engine/fx) in lane order; absent when the content has none. */
   fx?: FxInst[] | null;
   /** Shape lane: the keyed channels at this frame (engine/shape.ts resolveShape lays them over the saved values). */
@@ -574,6 +603,10 @@ function animateRaw(c: Content, local: number): Animated {
     // with no lane too: a rig can move by itself (springs, a bone that reaches for another)
     bones: c.rig ? bonePose(c, local) : null,
   };
+  // with no lane too: its outline may cut the picture
+  if (c.mesh) a.mesh = meshPose(c, laneOf(c, 'mesh'), local, a.bones);
+  // one that bones share is bent on its way through them, so they are at work even where none of them has moved
+  if (a.mesh?.shared && !a.bones) a.bones = {};
   const lanes = c.keys ?? [];
   const n = lanes.length;
   if (n === 0) return a;
@@ -712,8 +745,8 @@ export function hasKeyAt(lane: KeyLane, frame: number, channel?: string): boolea
 
 export function easeAt(lane: KeyLane, frame: number, channel?: string): Ease | null {
   if (channel) return (lane.channels[channel] ?? []).find((k) => k.frame === frame)?.ease ?? null;
-  // bones lanes have one channel per bone, not the kind's fixed list
-  if (lane.kind === 'bones') {
+  // bones and mesh lanes have channels for each bone or point, not the kind's fixed list
+  if (lane.kind === 'bones' || lane.kind === 'mesh') {
     for (const id in lane.channels) {
       const k = lane.channels[id].find((q) => q.frame === frame);
       if (k) return k.ease;

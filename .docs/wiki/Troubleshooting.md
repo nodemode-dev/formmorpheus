@@ -53,6 +53,7 @@ Real failure modes, taken from `CHANGELOG.md`, the HASHOUT logs and the manual's
 - Android is an experimental build that no check runs on a device. FFmpeg exports, the built-in voice, terminals, Pen Link and the Save to folder chooser are not on Android.
 - `docs/MANUAL.md`, and so the in-app Help, still describes the v0.87.0 Objects panel; [[Manual-Screen-and-Panels]] has v0.88.0.
 - The shape bar cannot combine shapes across several separate Vector drawings; they would need to be merged into one drawing first.
-- A character's picked part: Flip, Reset and Warp in the box menu, Bones and the effect tools still act on the whole character.
+- A character's picked part: Flip and Reset in the box menu, and Bones, still act on the whole character. Effects, Warp and Distort go on the part since v1.7.0.
+- The outline of live text in a Vector drawing stretches with a block of unequal scales; other lines keep an even width since v1.7.0. Turn the text into paths (Create Outlines) for an even one.
 
 Related: [[Development-Workflow]] · [[Getting-Started]] · [[Android]]

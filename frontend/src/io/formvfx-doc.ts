@@ -160,6 +160,7 @@ export function writeFormvfx(movie: Movie, pictures: Map<string, VfxPicture>, na
     const opLane = c.keys.find((l) => l.kind === 'opacity');
     for (const l of c.keys) if (l.kind !== 'move' && l.kind !== 'opacity') drop(`${l.kind} keys`);
     if (c.rig) drop('bones');
+    if (c.mesh) drop('mesh');
     const layer = buildLayer(c, hidden, pic, move, opLane, id(), item, fps, W, H, drop);
     layers.push(layer);
   }

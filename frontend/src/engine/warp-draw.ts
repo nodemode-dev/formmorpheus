@@ -283,23 +283,37 @@ export function warpQuads(a: Animated, w: number, h: number, outer: Rect = { x: 
   return out;
 }
 
-/** `srcScale`: pixels per content pixel of the flat source when it was drawn below the view's scale (capped surfaces); default `scale`. */
-export interface WarpView { scale: number; ox: number; oy: number; srcScale?: number; resample?: 'nearest' | 'high' }
+/** A triangle list; `sheets`, on one that folds over itself, says at which triangle each layer of it starts, the lowest first. */
+export type Quads = Float32Array & { sheets?: number[] };
+
+/** `srcScale`: pixels per content pixel of the flat source when it was drawn below the view's scale (capped surfaces); default `scale`. `fx`, `fy`: the place in content space at its corner, (0, 0) unless given. */
+export interface WarpView { scale: number; ox: number; oy: number; srcScale?: number; fx?: number; fy?: number; resample?: 'nearest' | 'high' }
+
+/** The part of a block's own space that is drawn flat before it is bent: the movie's frame, and farther where its picture or what bends it (`reach`) lies past that. */
+export function flatRect(c: Content, movie: Movie, a: Animated, reach: Rect | null = null): Rect {
+  const { width: w, height: h } = movie;
+  let x0 = 0, y0 = 0, x1 = w, y1 = h;
+  for (const r of [contentRect(c, movie), a.wbox, reach]) if (r) { x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); }
+  // no farther than three frames on any side: past that all of it would lose too much detail
+  x0 = Math.max(-3 * w, Math.floor(x0)); y0 = Math.max(-3 * h, Math.floor(y0)); x1 = Math.min(4 * w, Math.ceil(x1)); y1 = Math.min(4 * h, Math.ceil(y1));
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
 
 /**
- * Draws `src` (the content rendered flat at `view.scale`, content space (0,0) at the surface's origin) warped
+ * Draws `src` (the content rendered flat at `view.scale`, content space (fx, fy) at the surface's origin) warped
  * onto `ctx`. Each triangle is clipped a half pixel wider than itself so neighbours do not leave hairlines.
+ * `quads` gives the triangles (mesh-draw.ts bentQuads knows the Mesh effect too).
  */
-export function drawWarped(ctx: Ctx, src: CanvasImageSource, a: Animated, view: WarpView, w: number, h: number, rect?: Rect): void {
-  const lined = a.lines ? withMeshLines(src, a, view.srcScale ?? view.scale, rect ?? { x: 0, y: 0, w, h }) : src;
-  drawTriangles(ctx, lined, warpQuads(a, w, h, rect), a.resample && !view.resample ? { ...view, resample: a.resample } : view);
+export function drawWarped(ctx: Ctx, src: CanvasImageSource, a: Animated, view: WarpView, w: number, h: number, rect?: Rect, quads: (a: Animated, w: number, h: number, outer?: Rect) => Quads = warpQuads): void {
+  const lined = a.lines ? withMeshLines(src, a, view.srcScale ?? view.scale, rect ?? { x: 0, y: 0, w, h }, view.fx, view.fy) : src, t = quads(a, w, h, rect);
+  drawTriangles(ctx, lined, t, a.resample && !view.resample ? { ...view, resample: a.resample } : view, t.sheets ?? null);
 }
 
 let linesCv: OffscreenCanvas | null = null;
 
 /** The flat picture with the Mesh lines' square grid over the lane's box, kept to the picture's own pixels
  *  ('source-atop'), so the bend that follows carries the lines with it, on the Stage and in every export alike. */
-function withMeshLines(src: CanvasImageSource, a: Animated, ks: number, outer: Rect): CanvasImageSource {
+function withMeshLines(src: CanvasImageSource, a: Animated, ks: number, outer: Rect, fx = 0, fy = 0): CanvasImageSource {
   const ml = a.lines;
   const sw = (src as { width?: number }).width ?? 0, sh = (src as { height?: number }).height ?? 0;
   if (!ml || typeof OffscreenCanvas === 'undefined' || sw <= 0 || sh <= 0) return src;
@@ -316,6 +330,7 @@ function withMeshLines(src: CanvasImageSource, a: Animated, ks: number, outer: R
   lc.globalCompositeOperation = 'source-atop';
   lc.strokeStyle = ml.color;
   lc.lineWidth = Math.max(1, 1.5 * ks);
+  lc.setTransform(1, 0, 0, 1, -fx * ks, -fy * ks);
   lc.beginPath();
   const x0 = b.x * ks, y0 = b.y * ks, x1 = (b.x + b.w) * ks, y1 = (b.y + b.h) * ks;
   for (let x = b.x; x <= b.x + b.w + 1e-6; x += step) { lc.moveTo(x * ks, y0); lc.lineTo(x * ks, y1); }
@@ -400,8 +415,9 @@ function drawSheet(ctx: Ctx, src: CanvasImageSource, t: Float32Array, view: Warp
 
 /** The triangles one by one, each clipped to itself grown on its shared edges; `copy` writes them over each other instead of blending. */
 function drawTris(ctx: Ctx, src: CanvasImageSource, t: Float32Array, view: WarpView, k: number, ks: number, ox: number, oy: number, copy: boolean): void {
+  const { fx = 0, fy = 0 } = view;
   for (let p = 0; p + 11 < t.length; p += 12) {
-    const s0x = t[p] * ks, s0y = t[p + 1] * ks, s1x = t[p + 2] * ks, s1y = t[p + 3] * ks, s2x = t[p + 4] * ks, s2y = t[p + 5] * ks;
+    const s0x = (t[p] - fx) * ks, s0y = (t[p + 1] - fy) * ks, s1x = (t[p + 2] - fx) * ks, s1y = (t[p + 3] - fy) * ks, s2x = (t[p + 4] - fx) * ks, s2y = (t[p + 5] - fy) * ks;
     const d0x = view.ox + t[p + 6] * k, d0y = view.oy + t[p + 7] * k;
     const d1x = view.ox + t[p + 8] * k, d1y = view.oy + t[p + 9] * k;
     const d2x = view.ox + t[p + 10] * k, d2y = view.oy + t[p + 11] * k;
@@ -409,8 +425,10 @@ function drawTris(ctx: Ctx, src: CanvasImageSource, t: Float32Array, view: WarpV
     const det = (s1x - s0x) * (s2y - s0y) - (s2x - s0x) * (s1y - s0y);
     if (Math.abs(det) < 1e-9) continue;
     const A = ((d1x - d0x) * (s2y - s0y) - (d2x - d0x) * (s1y - s0y)) / det;
-    const C = ((d2x - d0x) * (s1x - s0x) - (d1x - d0x) * (s2x - s0x)) / det;
-    const B = ((d1y - d0y) * (s2y - s0y) - (d2y - d0y) * (s1y - s0y)) / det;
+    // a slant that is only rounding counts as none: the canvas loses pixels at the rim of a picture slanted by next to nothing
+    const flat = (v: number): number => (Math.abs(v) < 1e-7 ? 0 : v);
+    const C = flat(((d2x - d0x) * (s1x - s0x) - (d1x - d0x) * (s2x - s0x)) / det);
+    const B = flat(((d1y - d0y) * (s2y - s0y) - (d2y - d0y) * (s1y - s0y)) / det);
     const D = ((d2y - d0y) * (s1x - s0x) - (d1y - d0y) * (s2x - s0x)) / det;
     const E = d0x - A * s0x - C * s0y;
     const F = d0y - B * s0x - D * s0y;
@@ -447,8 +465,10 @@ function drawTris(ctx: Ctx, src: CanvasImageSource, t: Float32Array, view: WarpV
     const sx0 = Math.min(s0x, s1x, s2x), sy0 = Math.min(s0y, s1y, s2y), sx1 = Math.max(s0x, s1x, s2x), sy1 = Math.max(s0y, s1y, s2y);
     const gxs = Math.abs(inv) > 1e-12 ? [ux(g0x, g0y), ux(g1x, g1y), ux(g2x, g2y)] : [sx0, sx1];
     const gys = Math.abs(inv) > 1e-12 ? [uy(g0x, g0y), uy(g1x, g1y), uy(g2x, g2y)] : [sy0, sy1];
-    const minX = Math.max(0, Math.floor(lo(sx0, Math.min(...gxs)) - 1)), minY = Math.max(0, Math.floor(lo(sy0, Math.min(...gys)) - 1));
-    const maxX = Math.ceil(hi(sx1, Math.max(...gxs)) + 1), maxY = Math.ceil(hi(sy1, Math.max(...gys)) + 1);
+    // and a pixel or two of the target more, or the rectangle's own soft edge would clear the outermost pixels
+    const room = (a: number, b: number): number => 1 + Math.min(64, (1.5 * (Math.abs(a) + Math.abs(b))) / Math.max(1e-12, Math.abs(inv))), roomX = room(D, C), roomY = room(A, B);
+    const minX = Math.max(0, Math.floor(lo(sx0, Math.min(...gxs)) - roomX)), minY = Math.max(0, Math.floor(lo(sy0, Math.min(...gys)) - roomY));
+    const maxX = Math.ceil(hi(sx1, Math.max(...gxs)) + roomX), maxY = Math.ceil(hi(sy1, Math.max(...gys)) + roomY);
     ctx.save();
     if (copy) ctx.setTransform(1, 0, 0, 1, -ox, -oy);
     ctx.beginPath();

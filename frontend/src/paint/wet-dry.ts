@@ -24,6 +24,8 @@ export interface DryOptions {
   gran: number;
   /** Rim band width in pixels. */
   radius: number;
+  /** The stroke's own color (bytes): over other paint its rim goes no deeper than this color pooled. */
+  ink?: [number, number, number];
   /** 256 x 256 paper tooth, 0 (valley) to 1 (peak), canvas anchored. */
   tooth: Float32Array | null;
   lock: boolean;
@@ -151,6 +153,12 @@ function fastPow(t: Float32Array, ratio: number, mf: number, mi: number): number
   return v0 + (v1 - v0) * mf;
 }
 
+/** ratio ^ e, for one exponent (0.05 to 4). */
+function powAt(t: Float32Array, ratio: number, e: number): number {
+  const q = e <= 0.05 ? 0 : (e - 0.05) * 32, i = q | 0;
+  return fastPow(t, ratio, q - i, i);
+}
+
 /** One block (ax0..ax1, ay0..ay1): its maps are made over the block plus a margin wide enough for the blurs, and only the block is changed. */
 function dryBlock(o: DryOptions, ax0: number, ay0: number, ax1: number, ay1: number): void {
   const { data, w, cov, snap, tilesX, pool, gran, tooth, lock, sel } = o;
@@ -184,7 +192,7 @@ function dryBlock(o: DryOptions, ax0: number, ay0: number, ax1: number, ay1: num
       rim[i] = e * Math.sqrt(Math.sqrt(e));
     }
   }
-  const end = o.end, ends = o.ends && o.ends.length ? o.ends : null, wetw = o.wetw;
+  const end = o.end, ends = o.ends && o.ends.length ? o.ends : null, wetw = o.wetw, ink = o.ink;
   const paper = gran > 0 ? paperMap() : null, pt = powTable();
   for (let py = ay0; py < ay1; py++) {
     const y = py - y0, co = py * w, trow = (py >> 6) * tilesX, yo = (py & 63) << 6;
@@ -231,12 +239,19 @@ function dryBlock(o: DryOptions, ax0: number, ay0: number, ax1: number, ay1: num
       const so = (yo | (px & 63)) << 2, di = (py * w + px) << 2;
       const sa = t[so + 3] / 255, da = data[di + 3] / 255;
       const mq = (m - 0.05) * 32, mi = mq | 0, mf = mq - mi;
+      // how far pooled pigment deepens a colour of its own: as a thicker film does, and only a little darker (darkened alone, a yellow's rim was brown and a pink's grey)
+      const th = pool > 0 && m > 1 ? (m > 4 ? 1 : (m - 1) / 3) * pool : 0, dk = 1 - 0.1 * th;
       if (sa > 0.02) {
         for (let k = 0; k < 3; k++) {
           const s = t[so + k], d = data[di + k];
           if (s < 6) continue;
           const ratio = d >= s ? 1 : d / s;
-          const target = s * fastPow(pt, ratio, mf, mi);
+          let target = s * fastPow(pt, ratio, mf, mi);
+          if (th > 0 && ink && target < d) {
+            // a thin wash pools as deep as its pigment is, and no deeper than that pigment pooled: a yellow over paper stays a yellow
+            const own = 255 * dk * powAt(pt, ink[k] / 255, 1 + 0.7 * th), more = d * dk * powAt(pt, ratio, 0.7 * th), least = own < more ? own : more;
+            if (target < least) target = least;
+          }
           data[di + k] = d + (target - d) * (sa > 1 ? 1 : sa);
         }
       }
@@ -245,10 +260,7 @@ function dryBlock(o: DryOptions, ax0: number, ay0: number, ax1: number, ay1: num
         const f2 = 1 - fastPow(pt, 1 - (film > 1 ? 1 : film), mf, mi);
         data[di + 3] = (sa + (1 - sa) * f2) * 255 + 0.5;
         // pooled pigment is denser: on fresh paint the rim runs deeper than the pigment's own colour
-        if (pool > 0 && m > 1 && sa < 0.02) {
-          const dk = 1 - 0.38 * (m > 4 ? 1 : (m - 1) / 3) * pool;
-          data[di] *= dk; data[di + 1] *= dk; data[di + 2] *= dk;
-        }
+        if (th > 0 && sa < 0.02) for (let k = 0; k < 3; k++) data[di + k] = 255 * dk * powAt(pt, data[di + k] / 255, 1 + 0.7 * th);
       }
     }
   }
@@ -275,26 +287,32 @@ function bleed(o: DryOptions): void {
   // The colours that run are the two washes' own, weighted by where wash is (M): the paper round them is not averaged
   // in, so a join of two washes of one colour keeps its body and its grain instead of going pale and smooth, while
   // two different colours still run into each other. The stroke's alpha only ever grows (outward on a clear layer).
+  // A clear pixel has no colour to give (its bytes are black), so each also counts by its alpha: with M alone, clear paper
+  // that once was wet ran into the stroke as black.
   const M = new Float32Array(n);
   for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) { const i = y * rw + x, wv0 = wetw[(y0 + y - o.y0) * orw + (x0 + x - o.x0)] * 1.5; M[i] = Math.max(f0[i], wv0 > 1 ? 1 : wv0); }
-  const ch = [new Float32Array(n), new Float32Array(n), new Float32Array(n), new Float32Array(n), new Float32Array(n)];
+  const ch = [new Float32Array(n), new Float32Array(n), new Float32Array(n), new Float32Array(n), new Float32Array(n), new Float32Array(n)];
   for (let y = 0; y < rh; y++) {
     for (let x = 0; x < rw; x++) {
-      const di = ((y0 + y) * w + x0 + x) << 2, a = data[di + 3] / 255, i = y * rw + x, m = M[i];
-      ch[0][i] = data[di] * m; ch[1][i] = data[di + 1] * m; ch[2][i] = data[di + 2] * m; ch[3][i] = m; ch[4][i] = a;
+      const di = ((y0 + y) * w + x0 + x) << 2, a = data[di + 3] / 255, i = y * rw + x, m = M[i], c = m * a;
+      ch[0][i] = data[di] * c; ch[1][i] = data[di + 1] * c; ch[2][i] = data[di + 2] * c; ch[3][i] = m; ch[4][i] = a; ch[5][i] = c;
     }
   }
   const bl = ch.map((c) => boxBlur(c, rw, rh, R));
   const wf = new Float32Array(n);
   for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) wf[y * rw + x] = wetw[(y0 + y - o.y0) * orw + (x0 + x - o.x0)];
   const wd = roundBlur(wf, rw, rh, Rw);
+  // the blurs reach past this rectangle, so the bleed ends softly before its sides (not where the canvas itself ends): cut there it drew straight lines
+  const soft = Math.max(4, o.radius * 3), hh = data.length / (4 * w);
+  const side = (p: number, a: number, b: number, end: number): number => Math.min(a <= 0 ? 1 : (p - a + 0.5) / soft, b >= end ? 1 : (b - p - 0.5) / soft, 1);
   for (let y = 0; y < rh; y++) {
+    const fy = side(y0 + y, y0, y1, hh);
     for (let x = 0; x < rw; x++) {
-      const i = y * rw + x, wv = Math.min(1, wd[i] * 2.4) * near[i];
+      const i = y * rw + x, fs = Math.min(fy, side(x0 + x, x0, x1, w)), wv = Math.min(1, wd[i] * 2.4) * near[i] * fs * fs * (3 - 2 * fs);
       if (wv <= 0.01) continue;
       const bm = bl[3][i];
-      if (bm < 0.01) continue;
-      const di = ((y0 + y) * w + x0 + x) << 2, a0 = data[di + 3] / 255, m = M[i], inv = 1 / bm;
+      if (bm < 0.01 || bl[5][i] < 0.004) continue;
+      const di = ((y0 + y) * w + x0 + x) << 2, a0 = data[di + 3] / 255, m = M[i], inv = 1 / bl[5][i];
       // inside a wash the colour moves toward its neighbours' average; just outside it a faint stain runs out
       let k = m > 0.5 ? 0.8 * wv * sstep(0.4, 0.7, m) : (a0 > 0.98 ? wv * 0.4 * (bm > 1 ? 1 : bm) * (bm > 1 ? 1 : bm) : wv);
       // a clear pixel has no colour of its own (its bytes are black): it takes the running colour whole, else the faint stain it gains reads as a grey haze
@@ -307,7 +325,7 @@ function bleed(o: DryOptions): void {
       if (a0 < 0.98 && ba > a0) {
         // bare paper takes a stain only deep in a wet neighbour's reach (a faint one would only print as a pale disc)
         let g = wv * (m > 0.5 ? 1 : (a0 < 0.02 ? 0.5 : 0.25) * (bm > 1 ? 1 : bm));
-        if (m <= 0.5 && g < 0.12) g = 0;
+        if (m <= 0.5) g *= sstep(0.1, 0.35, g);
         if (g > 0) data[di + 3] = (a0 + (ba - a0) * g) * 255 + 0.5;
       }
     }

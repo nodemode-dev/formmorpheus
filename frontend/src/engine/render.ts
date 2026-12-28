@@ -2,7 +2,8 @@ import { memory } from '../platform/ipad-memory';
 import { end, flipIndexAt } from './model';
 import { drawMaskedRows, hasRowMask } from './flip-draw';
 import { animate, type Animated } from './keys';
-import { contentRect, drawTriangles, drawWarped, setStagePost } from './warp-draw';
+import { contentRect, drawTriangles, drawWarped, flatRect, setStagePost } from './warp-draw';
+import { bent, bentQuads, inLayers, meshFirst, netBox } from './mesh-draw';
 import { canvasOf, MAX_CANVAS_SIDE } from './canvas';
 import { memberMatrix, mul, ownMatrix, postMatrix, topMatrix, viewMat, type Mat } from './transform';
 import { boneArea, boneQuads, boneRect, bonesActive, boneSheets, soleMatrix } from './bones';
@@ -36,7 +37,7 @@ import { vectorHooks } from './vector-hooks';
 import { drawSceneFx } from './scene-fx';
 import { paintAdjustGlyph, paintShape } from './shape-draw';
 import { resolveShape } from './shape';
-import { adjustWeight, applyAdjustCpu, type AdjustHost } from './shape-adjust';
+import { adjustWeight, applyAdjustCpu, hasFilters, type AdjustHost } from './shape-adjust';
 import { motionCfg, poseMoves, subOffsets } from './fx/motion-blur';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -76,8 +77,8 @@ export interface View {
 const FLAT_SIDE = 8192;
 
 /** Pixels per movie pixel of the flat surface: the view's scale, lowered only when the surface would pass the caps (a deep zoom). */
-function flatScale(movie: Movie, view: View): number {
-  const w = Math.max(1, movie.width * view.scale), h = Math.max(1, movie.height * view.scale);
+function flatScale(r: { w: number; h: number }, view: View): number {
+  const w = Math.max(1, r.w * view.scale), h = Math.max(1, r.h * view.scale);
   const k = Math.min(1, FLAT_SIDE / Math.max(w, h), Math.sqrt(memory.get('flatArea') / (w * h)));
   return view.scale * k;
 }
@@ -607,6 +608,8 @@ export class Renderer {
   private readonly nest: number[] = [];
   /** The content being drawn flat for Warp, Distort or bones: no parent or camera applies to that flat picture. */
   private flat: Content | null = null;
+  /** How that content lies on the canvas once it is no longer flat, for lines that are as wide all round there. */
+  private flatSeen: Mat | null = null;
 
   private drawFrameInner(ctx: Ctx, movie: Movie, frame: number, view: View, opts: { backstage: boolean; background: string; transparentChecker: CanvasPattern | string | null; keepAlpha?: boolean; under?: StageUnder | null }): void {
     this.pw =Math.max(1, Math.round(view.width));
@@ -737,7 +740,7 @@ export class Renderer {
     // a Passthrough group has no surface of its own: its members blend with the tracks beneath
     const through = c.kind === 'group' && c.blend === 'passthrough';
     if (c.mask !== 'none' || (c.blend !== 'normal' && !through) || a.opacity < 1) return false;
-    if (a.blur || a.sharpen || a.noise || a.hsb || a.lens || a.boil || a.warp || a.distort || a.bones || a.fx) return false;
+    if (a.blur || a.sharpen || a.noise || a.hsb || a.lens || a.boil || bent(a) || a.bones || a.fx) return false;
     if (through) {
       for (let j = i - 1; j >= 0; j--) {
         if (tracks[j].hidden) continue;
@@ -785,10 +788,10 @@ export class Renderer {
     if (!this.mbBusy && this.motionDraw(ctx, c, local, view, movie, t)) return;
     if (c.rig && bonesActive(c, t)) {
       // bones first: drawn flat, skinned to the posed bones; Warp / Distort then bend that result (bones.ts)
-      const fs = flatScale(movie, view);
-      const fw = Math.max(1, Math.ceil(movie.width * fs)), fh = Math.max(1, Math.ceil(movie.height * fs));
-      const fview: View = { ...view, scale: fs, ox: 0, oy: 0 };
-      const dview = { scale: view.scale, ox: view.ox, oy: view.oy, srcScale: fs };
+      const fr = flatRect(c, movie, t), fs = flatScale(fr, view);
+      const fw = Math.max(1, Math.ceil(fr.w * fs)), fh = Math.max(1, Math.ceil(fr.h * fs));
+      const fview: View = { ...view, scale: fs, ox: -fr.x * fs, oy: -fr.y * fs };
+      const dview = { scale: view.scale, ox: view.ox, oy: view.oy, srcScale: fs, fx: fr.x, fy: fr.y };
       const rect = contentRect(c, movie);
       const take = (): OffscreenCanvasRenderingContext2D => {
         const s = this.warpPool.pop() ?? new OffscreenCanvas(fw, fh);
@@ -800,19 +803,21 @@ export class Renderer {
       };
       const fc = take();
       let sk: OffscreenCanvasRenderingContext2D | null = null;
-      const was = this.flat;
+      const was = this.flat, seen = this.flatSeen;
       try {
-        this.flat = c;
-        try { this.drawContent(fc, c, local, fview, movie, { ...t, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, px: 0, py: 0, warp: null, distort: null, bones: null }); } finally { this.flat = was; }
-        const brect = boneRect(c, movie), area = boneArea(c, movie, local, this.ink), cover = groundOf(c, movie, local, this.ink), sheets = boneSheets(c.rig, brect, area, cover);
-        if (t.warp || t.distort) {
+        this.layFlat(ctx, c, view, movie, t);
+        try { this.drawContent(fc, c, local, fview, movie, { ...t, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, px: 0, py: 0, warp: null, distort: null, mesh: null, bones: null }); } finally { this.flat = was; this.flatSeen = seen; }
+        const brect = boneRect(c, movie), area = boneArea(c, movie, local, this.ink), cover = groundOf(c, movie, local, this.ink), sheets = boneSheets(c.rig, brect, area, cover), first = meshFirst(t.mesh);
+        if (bent(t)) {
           sk = take();
-          drawTriangles(sk, fc.canvas, boneQuads(c.rig, t.bones, brect, movie.width, movie.height, null, area, cover), { scale: fs, ox: 0, oy: 0 }, sheets);
+          const q = inLayers(boneQuads(c.rig, t.bones, brect, movie.width, movie.height, null, area, cover, first), sheets, first);
+          drawTriangles(sk, fc.canvas, q.t, { scale: fs, ox: fview.ox, oy: fview.oy, fx: fr.x, fy: fr.y }, q.sheets);
           setStagePost(this.postFor(movie, c, local));
-          drawWarped(ctx, sk.canvas, t, dview, movie.width, movie.height, rect);
+          drawWarped(ctx, sk.canvas, t, dview, movie.width, movie.height, rect, bentQuads);
         } else {
           setStagePost(this.postFor(movie, c, local));
-          drawTriangles(ctx, fc.canvas, boneQuads(c.rig, t.bones, brect, movie.width, movie.height, t, area, cover), dview, sheets);
+          const q = inLayers(boneQuads(c.rig, t.bones, brect, movie.width, movie.height, t, area, cover, first), sheets, first);
+          drawTriangles(ctx, fc.canvas, q.t, dview, q.sheets);
         }
       } finally {
         setStagePost(null);
@@ -821,23 +826,23 @@ export class Renderer {
       }
       return;
     }
-    if (t.warp || t.distort) {
-      // drawn flat on a surface, then re-projected through the Warp / Distort (warp-draw.ts)
-      // sized to the whole movie at this scale, not to the view: a zoomed Stage or a group member's unit view
+    if (bent(t)) {
+      // drawn flat on a surface, then re-projected through the Warp / Distort (warp-draw.ts) or the Mesh (mesh-draw.ts)
+      // sized to the whole movie at this scale (or to the whole picture, flatRect), not to the view: a zoomed Stage or a group member's unit view
       // would otherwise crop the content before it is warped; capped (flatScale) and re-projected from that density
-      const fs = flatScale(movie, view);
-      const fw = Math.max(1, Math.ceil(movie.width * fs)), fh = Math.max(1, Math.ceil(movie.height * fs));
+      const fr = flatRect(c, movie, t, netBox(t.mesh)), fs = flatScale(fr, view);
+      const fw = Math.max(1, Math.ceil(fr.w * fs)), fh = Math.max(1, Math.ceil(fr.h * fs));
       const flat = this.warpPool.pop() ?? new OffscreenCanvas(fw, fh);
       if (flat.width !== fw || flat.height !== fh) { flat.width = fw; flat.height = fh; }
       const fc = flat.getContext('2d') as OffscreenCanvasRenderingContext2D;
       fc.setTransform(1, 0, 0, 1, 0, 0);
       fc.clearRect(0, 0, fw, fh);
-      const was = this.flat;
+      const was = this.flat, seen = this.flatSeen;
       try {
-        this.flat = c;
-        try { this.drawContent(fc, c, local, { ...view, scale: fs, ox: 0, oy: 0 }, movie, { ...t, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, warp: null, distort: null }); } finally { this.flat = was; }
+        this.layFlat(ctx, c, view, movie, t);
+        try { this.drawContent(fc, c, local, { ...view, scale: fs, ox: -fr.x * fs, oy: -fr.y * fs }, movie, { ...t, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, warp: null, distort: null, mesh: t.mesh?.shared ? t.mesh : null }); } finally { this.flat = was; this.flatSeen = seen; }
         setStagePost(this.postFor(movie, c, local));
-        drawWarped(ctx, flat, t, { scale: view.scale, ox: view.ox, oy: view.oy, srcScale: fs }, movie.width, movie.height, contentRect(c, movie));
+        drawWarped(ctx, flat, t, { scale: view.scale, ox: view.ox, oy: view.oy, srcScale: fs, fx: fr.x, fy: fr.y }, movie.width, movie.height, contentRect(c, movie), bentQuads);
       } finally {
         setStagePost(null);
         this.warpPool.push(flat);
@@ -860,11 +865,11 @@ export class Renderer {
       case 'video': this.drawVideoContent(ctx, c, local, movie); break;
       case 'drawing': if (!this.drawParts(ctx, c, local, movie, t)) this.drawLayers(ctx, c.layers, movie, canvasOf(c, movie)); break;
       case 'flipbook': if (!this.drawParts(ctx, c, local, movie, t)) this.drawFlipbook(ctx, c, srcFrame(c, local), movie); break;
-      case 'vector': vectorHooks.draw?.(ctx, c, local, movie, t.bones, this.held?.c === c ? this.held.by : null); break;
+      case 'vector': vectorHooks.draw?.(ctx, c, local, movie, t.bones, this.held?.c === c ? this.held.by : null, this.flat === c ? this.flatSeen : this.seenThrough(ctx)); break;
       case 'text': this.drawText(ctx, c, movie, textPhase(c, local, t, movie)); break;
       case 'group': {
         const f = srcFrame(c, local), was = this.hold;
-        this.hold = this.held?.c === c && this.held.hold ? this.held.hold : holdOf(movie, c, t.bones, f, this.ink);
+        this.hold = this.held?.c === c && this.held.hold ? this.held.hold : holdOf(movie, c, t.bones, f, this.ink, meshFirst(t.mesh));
         try { this.drawGroup(ctx, c, f, movie); } finally { this.hold = was; }
         break;
       }
@@ -877,6 +882,20 @@ export class Renderer {
       default: break;
     }
     ctx.restore();
+  }
+
+  /** From here `c` is drawn flat; one that is already flat (its Warp after its bones) keeps the place it was given. */
+  private layFlat(ctx: OffscreenCanvasRenderingContext2D, c: Content, view: View, movie: Movie, t: Animated): void {
+    if (this.flat === c) return;
+    const own = this.frameNow < 0 ? ownMatrix(t, movie) : this.nest.length ? memberMatrix(movie, c, this.nest[this.nest.length - 1], t) : topMatrix(movie, c, this.frameNow, t, view);
+    this.flatSeen = mul(this.seenThrough(ctx), own);
+    this.flat = c;
+  }
+
+  /** What the canvas's transform says of how a picture lies on the Stage, with that of a group drawn flat round it. */
+  private seenThrough(ctx: OffscreenCanvasRenderingContext2D): Mat {
+    const g = ctx.getTransform(), m: Mat = [g.a, g.b, g.c, g.d, 0, 0];
+    return this.flat && this.flatSeen ? mul(this.flatSeen, m) : m;
   }
 
   /** The parents-and-camera matrix Warp / Distort / bones add after a content's own transform; null when none or outside a frame draw. */
@@ -1075,7 +1094,7 @@ export class Renderer {
     const onlyBlur = a.blur > 0 && !a.boil && !a.sharpen && !(a.noise && a.noise.amount > 0) && !a.hsb && !(a.lens && a.lens.radius > 0) && !a.fx;
     if (onlyBlur && CANVAS_FILTER) {
       // the browser's own blur runs on the GPU: about 60 ms a frame cheaper than the CPU path at 1080p
-      const t = this.surface();
+      const t = this.surface(s.width, s.height);
       const tc = t.getContext('2d') as OffscreenCanvasRenderingContext2D;
       tc.filter = `blur(${(a.blur * Math.max(movie.width, movie.height) * 0.05 * view.scale) / 2}px)`;
       tc.drawImage(s, 0, 0);
@@ -1120,11 +1139,7 @@ export class Renderer {
     const m = ctx.getTransform();
     const side = (c: Content, local: number): { s: Surface; o: number } => {
       const a = animate(c, local);
-      const s = this.surface(ctx.canvas.width, ctx.canvas.height);
-      const sc = s.getContext('2d') as OffscreenCanvasRenderingContext2D;
-      sc.setTransform(m);
-      this.drawMember(sc, c, local, unit, movie, a);
-      return { s, o: Math.max(0, Math.min(1, a.opacity)) };
+      return { s: this.memberSurface(ctx, c, local, unit, movie, a), o: Math.max(0, Math.min(1, a.opacity)) };
     };
     const A = side(tx.a, tx.aLocal), B = side(tx.b, tx.bLocal);
     const out = this.surface(ctx.canvas.width, ctx.canvas.height);
@@ -1180,11 +1195,19 @@ export class Renderer {
         // opacity multiplies down the chain of groups (and keyed opacity counts), a normal member keeps the group's blend
         const alpha = ctx.globalAlpha * a.opacity;
         if (isPixelBlend(c.blend)) {
-          const s = this.surface(ctx.canvas.width, ctx.canvas.height);
-          const sc = s.getContext('2d') as OffscreenCanvasRenderingContext2D;
-          sc.setTransform(ctx.getTransform());
-          this.drawMember(sc, c, local - c.start, unit, movie, a);
+          const s = this.memberSurface(ctx, c, local - c.start, unit, movie, a);
           blendCanvasOnto(ctx, s, c.blend, alpha);
+          this.release(s);
+          continue;
+        }
+        if (hasFilters(a)) {
+          const s = this.memberSurface(ctx, c, local - c.start, unit, movie, a);
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalAlpha = alpha;
+          if (c.blend !== 'normal' && c.blend !== 'passthrough') ctx.globalCompositeOperation = BLEND_OP[c.blend];
+          ctx.drawImage(s, 0, 0);
+          ctx.restore();
           this.release(s);
           continue;
         }
@@ -1199,6 +1222,17 @@ export class Renderer {
     }
   }
 
+  /** One member of a group with its own live filters, on a surface the size of the group's: they run where the group is drawn, at the scale it is drawn at, after the group's bones have moved the member. */
+  private memberSurface(ctx: OffscreenCanvasRenderingContext2D, c: Content, local: number, unit: View, movie: Movie, a: Animated): Surface {
+    const m = ctx.getTransform(), s = this.surface(ctx.canvas.width, ctx.canvas.height);
+    const sc = s.getContext('2d') as OffscreenCanvasRenderingContext2D;
+    sc.setTransform(m);
+    this.drawMember(sc, c, local, unit, movie, a);
+    sc.setTransform(1, 0, 0, 1, 0, 0);
+    this.applyFilters(s, a, { scale: Math.hypot(m.a, m.b), ox: m.e, oy: m.f, width: s.width, height: s.height }, movie);
+    return s;
+  }
+
   /** The bones of the group being drawn, when they move its drawings one by one (bone-parts.ts). */
   private hold: Hold | null = null;
   /** What those bones do to the member being drawn: to a Vector drawing's points, or to what a folder holds. */
@@ -1207,7 +1241,7 @@ export class Renderer {
 
   /** A Drawing or Flipbook whose layers the bones move one by one, drawn as the group of them; false when they do not. */
   private drawParts(ctx: OffscreenCanvasRenderingContext2D, c: Content, local: number, movie: Movie, t: Animated): boolean {
-    const f = srcFrame(c, local), hold = this.held?.c === c && this.held.hold ? this.held.hold : t.bones ? holdOf(movie, c, t.bones, f, this.ink) : null;
+    const f = srcFrame(c, local), hold = this.held?.c === c && this.held.hold ? this.held.hold : t.bones ? holdOf(movie, c, t.bones, f, this.ink, meshFirst(t.mesh)) : null;
     if (!hold) return false;
     const was = this.hold;
     this.hold = hold;
@@ -1246,12 +1280,14 @@ export class Renderer {
     const fc = s.getContext('2d') as OffscreenCanvasRenderingContext2D;
     fc.setTransform(1, 0, 0, 1, 0, 0);
     fc.clearRect(0, 0, s.width, s.height);
-    const was = this.flat;
+    const was = this.flat, seen = this.flatSeen;
     this.flat = c;
-    try { this.drawContent(fc, c, local, { scale: fs, ox: -box.x * fs, oy: -box.y * fs, width: fw, height: fh }, movie, laidFlat(a)); } finally { this.flat = was; }
+    this.flatSeen = ownMatrix(a, movie);
+    try { this.drawContent(fc, c, local, { scale: fs, ox: -box.x * fs, oy: -box.y * fs, width: fw, height: fh }, movie, laidFlat(a)); } finally { this.flat = was; this.flatSeen = seen; }
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    drawTriangles(ctx, s, by.quads([g.a, g.b, g.c, g.d, g.e, g.f]), { scale: 1, ox: 0, oy: 0, srcScale: fs }, by.skin.sheets ?? null);
+    const q = inLayers(by.quads([g.a, g.b, g.c, g.d, g.e, g.f]), by.skin.sheets ?? null, this.hold?.first);
+    drawTriangles(ctx, s, q.t, { scale: 1, ox: 0, oy: 0, srcScale: fs }, q.sheets);
     ctx.restore();
   }
 

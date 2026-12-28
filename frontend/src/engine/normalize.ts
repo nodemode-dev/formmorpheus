@@ -40,6 +40,17 @@ function lane(l: unknown): Obj | null {
   return l;
 }
 
+/** A Mesh's net with whole points only, and outlines and edges between points there are; one with no outline left is dropped. */
+function meshNet(o: Obj): void {
+  if (o.mesh === undefined) return;
+  const m = isObj(o.mesh) ? o.mesh : {}, seen = new Set<string>(), real = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v);
+  const points = arr(m.points).filter(isObj).filter((p) => { if (typeof p.id !== 'string' || seen.has(p.id) || !real(p.x) || !real(p.y)) return false; seen.add(p.id); return true; });
+  const rings = arr(m.rings).map((r) => arr(r).filter((id) => typeof id === 'string' && seen.has(id))).filter((r) => r.length > 2);
+  if (!rings.length) { delete o.mesh; return; }
+  const edges = arr(m.edges).filter((e) => Array.isArray(e) && e.length === 2 && e.every((id) => typeof id === 'string' && seen.has(id)));
+  o.mesh = { points, rings, ...(edges.length ? { edges } : {}), ...(m.outside === true ? { outside: true } : {}), ...(m.flat === true ? { flat: true } : {}), ...(m.whole === true ? { whole: true } : {}) };
+}
+
 /** Splits lanes into the ones this build knows and the rest (from a newer file); the rest ride along under `unknownLanes`. */
 function laneSplit(o: Obj): void {
   const all = [...arr(o.keys), ...arr(o.unknownLanes)].map(lane).filter((l): l is Obj => l !== null);
@@ -118,6 +129,7 @@ function content(c: unknown): Obj | null {
   if (kind === 'flipbook' && !(c.flip as Obj[]).length) c.flip = [flipRow({ frames: [{ layers: [{}] }] }, 0) as Obj];
   c.onion = isObj(c.onion) ? onion(c.onion) : null;
   laneSplit(c);
+  meshNet(c);
   if (!isObj(c.text)) c.text = kind === 'text' ? { text: 'Text', font: 'Inter', size: 160, weight: 600, color: '#111111', align: 'center' } : null;
   c.tracks = trackList(c.tracks);
   c.volume = num(c.volume, 1);

@@ -11,7 +11,7 @@ import { animate, kindSpec, laneOf, type Animated } from '../engine/keys';
 import { applyTake, Recorder, roomFor } from '../engine/perform';
 import { addBone, boneTip, nextBoneId, posedBones, segDist } from '../engine/bones';
 import { chainOf, dragChannels, draggedPose, keyedPose, settled, wrap } from '../engine/bone-pose';
-import { moveJoint, removeBone, setBind, setStrength, type BindAt } from '../engine/bone-rig';
+import { moveJoint, removeBone, setStrength, type BindAt } from '../engine/bone-rig';
 import type { InkOf } from '../engine/ink';
 import { postMatrix } from '../engine/transform';
 import { contentRect, localToStage, setStagePost, stageToLocal, warpActive, warpPoint, type Rect } from '../engine/warp-draw';
@@ -19,7 +19,7 @@ import type { Bone, Content, Ease, Movie, Pose, Rig } from '../engine/types';
 import { cameraMode } from './camera-view';
 import { stageMovie } from './stage-world';
 import { el, setText } from './dom';
-import { dabbed, holdNow, howOf, mapsOf, reachNow, under } from './bones-bind';
+import { dabbed, mapsOf, reachNow, under, wayNow } from './bones-bind';
 import { drawMaps } from './bones-map';
 import { BonesCard } from './bones-card';
 import { newKeyState } from './action-menu';
@@ -29,6 +29,8 @@ import { stageLocal } from './stage-nav';
 
 export type BonesTool = 'rig' | 'pose' | 'weights';
 type Listener = () => void;
+/** In place of a bone in Binding: what is set then is for every bone that has no way of its own. */
+export const EVERY = '*';
 
 const BONE_COLOR = 'formmorpheus.bones.color';
 
@@ -47,7 +49,9 @@ class BonesMode {
   pull = true;
   /** The weight brush: more or less of the bone, its radius in screen pixels and how much one dab gives. */
   brush = { sign: 1, size: 28, by: 0.35 };
-  /** What is being bound in Binding: a drawing of the group, a shape of the Vector drawing, or all there is. */
+  /** Whether the selected bone's way of holding takes the brush: Rigid does not. The Bones card says. */
+  brushes = true;
+  /** What the map and the brush are for in Binding: a drawing of the group, a shape of the Vector drawing, or all there is. */
   at: BindAt = {};
   /** The skeleton's colour on the Stage ('#rrggbb'), or null for the theme's accent; kept for the next session. */
   color: string | null = readBoneColor();
@@ -72,8 +76,10 @@ class BonesMode {
 
   bindTo(at: BindAt): void { if (at.part !== this.at.part || at.shape !== this.at.shape) { this.at = at; this.fire(); } }
 
-  setTool(t: BonesTool): void { if (t !== this.tool) { this.tool = t; this.fire(); } }
+  setTool(t: BonesTool): void { if (t !== this.tool) { this.tool = t; if (this.selected === EVERY) this.selected = null; this.fire(); } }
   select(bone: string | null): void { if (bone !== this.selected) { this.selected = bone; this.fire(); } }
+  /** Binding is set bone by bone, so it always has one: the first of the skeleton when none is selected. */
+  settle(rig: Rig | undefined): void { if (this.tool === 'weights' && rig && this.selected !== EVERY && !rig.bones.some((b) => b.id === this.selected)) this.selected = rig.bones[0]?.id ?? null; }
   set(change: Partial<Pick<BonesMode, 'draw' | 'pull' | 'brush'>>): void { Object.assign(this, change); this.fire(); }
   /** The block shown at rest: the one being rigged, so its joints lie on the picture they were drawn on. */
   get restId(): string | null { return this.tool === 'rig' ? this.id : null; }
@@ -258,6 +264,7 @@ export class BonesOverlay {
       this.box = box;
     }
     const rig = c.rig;
+    bonesMode.settle(rig);
     this.card.sync(c, laneOf(c, 'bones'));
     const rigging = bonesMode.tool === 'rig', weighing = bonesMode.tool === 'weights';
     setCls(this.root, 'is-rig', rigging);
@@ -308,7 +315,7 @@ export class BonesOverlay {
       this.fan.setAttribute('points', pts.join(' '));
     }
     const local = this.engine.frame - c.start;
-    const wide = !!b && !!p && !!m && !!rig && bonesMode.tool === 'weights' && b.strength !== 0 && howOf(c, holdNow(c, m, local, this.ink, null), bonesMode.at) !== 'rigid';
+    const wide = !!b && !!p && !!m && !!rig && bonesMode.tool === 'weights' && b.strength !== 0 && wayNow(c, m, local, this.ink, b.id) !== 'rigid';
     setHide(this.ground, !wide);
     this.edges.forEach((e) => setHide(e, !wide));
     if (wide && b && p && rig && m) {
@@ -325,7 +332,7 @@ export class BonesOverlay {
   /** What the bones move, tinted by the selected bone's weights (blue none, red full), following the pose. */
   private paintWeights(c: Content, a: Animated, rot: Record<string, number> | null, rect: Rect, view: View): void {
     const m = this.engine.movie;
-    const on = bonesMode.tool === 'weights' && !!c.rig && !!m;
+    const bi = c.rig?.bones.findIndex((b) => b.id === bonesMode.selected) ?? -1, on = bonesMode.tool === 'weights' && bi >= 0 && !!m;
     setHide(this.wt, !on);
     if (!on || !c.rig || !m) return;
     const dpr = window.devicePixelRatio || 1;
@@ -334,7 +341,6 @@ export class BonesOverlay {
     const ctx = this.wt.getContext('2d') as CanvasRenderingContext2D;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, pw, ph);
-    const bi = Math.max(0, c.rig.bones.findIndex((b) => b.id === bonesMode.selected));
     const place = (x: number, y: number): [number, number] => { const [px, py] = this.place(a, m, rect, view, x, y); return [px * dpr, py * dpr]; };
     drawMaps(ctx, mapsOf(c, m, this.engine.frame - c.start, this.ink, bi, bonesMode.at, rot), bi, place, view.scale * dpr * Math.abs(a.scaleX), dpr);
   }
@@ -362,7 +368,8 @@ export class BonesOverlay {
 
   /** The brush's ring under the pointer, in Weights. */
   private hover(e: PointerEvent): void {
-    const on = bonesMode.tool === 'weights' && !!this.view && !!this.target()?.rig && !!bonesMode.selected;
+    const on = bonesMode.tool === 'weights' && !!this.view && bonesMode.brushes && !!this.target()?.rig?.bones.some((b) => b.id === bonesMode.selected);
+    setCls(this.root, 'is-brush', on);
     setHide(this.ring, !on);
     if (!on) return;
     const [x, y] = stageLocal(e);
@@ -419,14 +426,12 @@ export class BonesOverlay {
     if (bonesMode.tool === 'weights') {
       const m = this.engine.movie, local = this.engine.frame - c.start;
       if (!m || !c.rig) return;
-      const hold = holdNow(c, m, local, this.ink), rigid = howOf(c, hold, bonesMode.at) === 'rigid';
       const p = this.toLocal(e, c), b = c.rig.bones.find((x) => x.id === bonesMode.selected), v = this.view, other = e.ctrlKey || e.metaKey;
+      const rigid = !!b && wayNow(c, m, local, this.ink, b.id) === 'rigid';
       const px = v ? 1 / (v.scale * Math.max(1e-6, Math.abs(animate(c, local).scaleX))) : 1;
-      // with a drawing that goes with one bone, a click on a bone, or close beside one, says which
-      const give = rigid && (!!bonesMode.at.part || !!bonesMode.at.shape || !hold);
-      const at = bone ?? (give && p && !other ? this.boneNear(c, p, (e.pointerType === 'touch' ? 14 : 8) * px) : undefined);
+      // with no brush in the way, a click close beside a bone takes it too
+      const at = bone ?? ((rigid || !b) && p && !other ? this.boneNear(c, p, (e.pointerType === 'touch' ? 14 : 8) * px) : undefined);
       if (at) {
-        if (give) this.engine.run('Binding', (mv) => ops.updateContent(mv, c.id, (cc) => setBind(cc, bonesMode.at, (b) => ({ ...b, how: 'rigid', bone: at.id }))));
         bonesMode.select(at.id);
         e.preventDefault();
         return;
@@ -434,7 +439,8 @@ export class BonesOverlay {
       if (!p || !v) return;
       if (rigid || other) {
         const on = under(c, m, local, this.ink, p[0], p[1], 4 * px);
-        if (on || other) bonesMode.bindTo(on ?? {});
+        if (other) bonesMode.bindTo(on ?? {});
+        else if (on && b) this.card.turn(on, b.id);
         e.preventDefault();
         return;
       }
