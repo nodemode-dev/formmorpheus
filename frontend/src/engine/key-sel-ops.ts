@@ -40,7 +40,7 @@ export function copyRefs(c: Content, refs: readonly KeyRef[]): KeyClip[] {
       channels[id] = list;
       last = Math.max(last, list[list.length - 1].frame);
     }
-    if (Object.keys(channels).length) out.push({ kind, span: last, channels });
+    if (Object.keys(channels).length) out.push({ kind, span: last, channels, ...(kind === 'mesh' && c.mesh ? { mesh: c.mesh } : {}) });
   }
   return out;
 }

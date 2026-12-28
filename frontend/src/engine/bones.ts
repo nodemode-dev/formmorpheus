@@ -550,8 +550,29 @@ export interface Bender {
   longer: boolean;
   /** Where a point at rest goes that the bones at `from` move: written to `out` at `at`. */
   place(x: number, y: number, bi: Int16Array, bw: Float32Array, from: number, out: Float32Array | Float64Array | number[], at: number): void;
-  /** The turn and shift those bones make of it together, as a canvas matrix. */
-  matrix(bi: Int16Array, bw: Float32Array, from: number): [number, number, number, number, number, number];
+  /** The turn and shift those bones make of it together, as a canvas matrix; with a First, for what is round (x, y) at rest. */
+  matrix(bi: Int16Array, bw: Float32Array, from: number, x?: number, y?: number): [number, number, number, number, number, number];
+  /** What bends the picture before the bones do, if anything does: then even one bone does more than turn and move. */
+  first?: First | null;
+}
+
+/** What bends a block's picture before its bones do: its Mesh (mesh-draw.ts). `sig` tells one such bend from another, `piece` is how long a straight side may be left. */
+export interface First { bend: (x: number, y: number, out: number[]) => void; sig: string; piece: number }
+
+/** The bones at work on a picture that `first` has bent at rest. */
+export function bentFirst(by: Bender, first: First | null): Bender {
+  if (!first) return by;
+  const { bend } = first, o = [0, 0], u = [0, 0], v = [0, 0], D = 4;
+  return {
+    longer: by.longer,
+    first,
+    place: (x, y, bi, bw, from, out, at) => { bend(x, y, o); by.place(o[0], o[1], bi, bw, from, out, at); },
+    matrix: (bi, bw, from, x = 0, y = 0) => {
+      bend(x, y, o); bend(x + D, y, u); bend(x, y + D, v);
+      const a = (u[0] - o[0]) / D, b = (u[1] - o[1]) / D, c = (v[0] - o[0]) / D, d = (v[1] - o[1]) / D, e = o[0] - a * x - c * y, f = o[1] - b * x - d * y, m = by.matrix(bi, bw, from);
+      return [m[0] * a + m[2] * b, m[1] * a + m[3] * b, m[0] * c + m[2] * d, m[1] * c + m[3] * d, m[0] * e + m[2] * f + m[4], m[1] * e + m[3] * f + m[5]];
+    },
+  };
 }
 
 /**
@@ -615,8 +636,13 @@ export function carrier(rig: Rig, pose: Pose | null): (i: number, x: number, y: 
   };
 }
 
-/** The skin of a rig in a pose. `into` takes the skin's own points to where the rig's bones are (a drawing inside a group with bones). */
-export function posedSkin(rig: Rig, skin: Skin, pose: Pose | null, out?: Float32Array, into: Six | null = null): Float32Array {
+/** The skin of a rig in a pose. `into` takes the skin's own points to where the rig's bones are (a drawing inside a group with bones), `first` bends them there before the bones do. */
+export function posedSkin(rig: Rig, skin: Skin, pose: Pose | null, out?: Float32Array, into: Six | null = null, first: First | null = null): Float32Array {
+  if (first) {
+    const n = skin.rx.length, rx = new Float32Array(n), ry = new Float32Array(n), o = [0, 0], [a, b, c, d, e, f] = into ?? [1, 0, 0, 1, 0, 0];
+    for (let v = 0; v < n; v++) { const x = skin.rx[v], y = skin.ry[v]; first.bend(a * x + c * y + e, b * x + d * y + f, o); rx[v] = o[0]; ry[v] = o[1]; }
+    return posedSkin(rig, { ...skin, rx, ry }, pose, out);
+  }
   if (rig.bend !== 'arc') return skinPoints(skin, boneMatrices(rig, pose), out);
   const nv = skin.rx.length, pts = out && out.length >= nv * 2 ? out : new Float32Array(nv * 2), [a, b, c, d, e, f] = into ?? [1, 0, 0, 1, 0, 0];
   const alone = skin.per === 1 ? carrier(rig, pose) : null, by = alone ? null : bender(rig, pose);
@@ -652,10 +678,10 @@ export function restAt(skin: Skin, pts: Float32Array, x: number, y: number, besi
  * in Stage space (movie pixels, the content's move / scale / rotation applied) when `stage` is given, else in
  * content space (so Warp / Distort can take the result as its picture).
  */
-export function boneQuads(rig: Rig, pose: Pose | null, rect: Rect, w: number, h: number, stage: Animated | null, area: R4 | null = null, cover: Cover | null = null): Float32Array {
+export function boneQuads(rig: Rig, pose: Pose | null, rect: Rect, w: number, h: number, stage: Animated | null, area: R4 | null = null, cover: Cover | null = null, first: First | null = null): Float32Array {
   const skin = skinOf(rig, rect, area, cover);
   const nv = skin.rx.length;
-  const pts = posedSkin(rig, skin, pose, grab('bone-pts', nv * 2));
+  const pts = posedSkin(rig, skin, pose, grab('bone-pts', nv * 2), null, first);
   if (stage) {
     const s = [0, 0];
     for (let v = 0; v < nv; v++) {

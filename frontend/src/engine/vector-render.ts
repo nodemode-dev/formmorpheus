@@ -12,7 +12,8 @@ import { boilName, boilStylesAt, type BoilDraft } from './vector-boil';
 import type { Doc, LayerNode, Rect, VNode } from '@formai/vector/engine/types';
 import { bonePose } from './bone-pose';
 import { bendsShapes } from './bones';
-import { animate } from './keys';
+import { animate, laneOf } from './keys';
+import { meshFirst, meshPose } from './mesh-draw';
 import { srcFrame } from './retime';
 import { ownMatrix } from './transform';
 import type { PartFit } from './bone-parts';
@@ -20,7 +21,7 @@ import type { Content, Movie, Pose, Rig } from './types';
 import { recolorLayers, swatchesAt } from './vector-colors';
 import { libraryDoc, vecIndexAt, vecStarts, type VectorDoc } from './vector-doc';
 import { poseLayers } from './vector-keys';
-import { bendLayers, fitsOfLayers, reachAcross, shapeMaps, shapesHeld, shapesIn, shapeWith, weighedPoints, type ShapeHeld, type ShapeMap } from './vector-bones';
+import { bendLayers, fitsOfLayers, meshedBones, reachAcross, shapeMaps, shapesHeld, shapesIn, shapeWith, weighedPoints, type Moved, type ShapeHeld, type ShapeMap } from './vector-bones';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -108,19 +109,23 @@ export function holdBoil(c: Content | null, local: number, draft: BoilDraft | nu
 
 const boxIn = (vec: VectorDoc, layers: LayerNode[]) => (n: VNode): Rect => visualBounds(docFor(vec, layers), n);
 
+/** How a drawing's own bones move its shapes once its Mesh has bent them; null without a Mesh that does. */
+const ownMoved = (c: Content, local: number, pose: Pose | null): Moved | null => (c.mesh && c.rig && bendsShapes(c) ? meshedBones(c.rig, pose, meshFirst(meshPose(c, laneOf(c, 'mesh'), local, pose))) : null);
+
 /** The drawing a block shows with its bones at work, and those of its group (`by`): the same as drawingAt() for one without bones, or whose picture bends as a whole. */
 export function bentAt(c: Content, local: number, pose: Pose | null = bendsShapes(c) ? bonePose(c, local) : null, by: GroupBones | null = null): DrawingAt | null {
   let at = drawingAt(c, local);
   if (!at) return at;
   const stored = at.vec.frames[at.index].layers;
-  if (c.rig && pose && bendsShapes(c)) at = { ...at, layers: bendLayers(c.rig, stored, at.layers, pose, boxIn(at.vec, at.layers)) };
+  const moved = ownMoved(c, local, pose);
+  if (c.rig && (pose || moved) && bendsShapes(c)) at = { ...at, layers: bendLayers(c.rig, stored, at.layers, pose, boxIn(at.vec, at.layers), moved) };
   return by ? { ...at, layers: bendLayers(by.rig, stored, at.layers, null, boxIn(at.vec, at.layers), by.moved) } : at;
 }
 
 /** Every point of a drawing with its place at rest and how far bone index `bone` moves it (weighedPoints). */
 export function pointsOf(c: Content, local: number, bone: number, of: { held?: GroupBones | null; shape?: string | null; ids?: string[]; ends?: number[] } = {}): Float32Array | null {
   const at = drawingAt(c, local), rig = of.held?.rig ?? c.rig;
-  return at && rig ? weighedPoints(rig, at.vec.frames[at.index].layers, at.layers, of.held ? null : bonePose(c, local), bone, boxIn(at.vec, at.layers), of.held?.moved ?? null, of.shape ?? null, of.ids ?? null, of.ends ?? null) : null;
+  return at && rig ? weighedPoints(rig, at.vec.frames[at.index].layers, at.layers, of.held ? null : bonePose(c, local), bone, boxIn(at.vec, at.layers), of.held?.moved ?? ownMoved(c, local, bonePose(c, local)), of.shape ?? null, of.ids ?? null, of.ends ?? null) : null;
 }
 
 const keys = new WeakMap<LayerNode[], string>();
@@ -154,7 +159,7 @@ function reachAt(c: Content, local: number, bone: number, by: GroupBones | null 
 
 function mapsAt(c: Content, local: number, bone: number, of: { held?: GroupBones | null; shape?: string | null } = {}): ShapeMap[] {
   const at = drawingAt(c, local), rig = of.held?.rig ?? c.rig;
-  return at && rig ? shapeMaps(rig, at.vec.frames[at.index].layers, at.layers, of.held ? null : bonePose(c, local), bone, boxIn(at.vec, at.layers), of.held?.moved ?? null, of.shape ?? null) : [];
+  return at && rig ? shapeMaps(rig, at.vec.frames[at.index].layers, at.layers, of.held ? null : bonePose(c, local), bone, boxIn(at.vec, at.layers), of.held?.moved ?? ownMoved(c, local, bonePose(c, local)), of.shape ?? null) : [];
 }
 
 function holdsAt(c: Content, local: number, by: GroupBones | null = null): ShapeHeld[] {

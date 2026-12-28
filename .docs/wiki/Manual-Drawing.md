@@ -30,6 +30,8 @@ Add one with Content, **Vector Drawing**, or the Brush in the Frames tools colum
 
 **Snap (v1.2.0).** A small box shows where a line will start or end on another line. **Snap** (Off, Low, Medium, High) in the option bar is one setting for the Vector Brush, Pencil, Paintbrush, Eraser and Stroke Eraser. It starts at Low.
 
+**Handles of a point (v1.9.0).** With points picked, the option bar of Direct Selection, the Lasso and the Anchor Point tool has **Handles**: **Straight**, **Mirrored**, **Detached** and **Asymmetric** (in one line, lengths of their own). It works on several points at once. A double-click on a point switches between Straight and Mirrored. Points and handles are larger and are taken from farther away.
+
 **Freehand selection (v1.2.0).** **Select by** Rectangle or Freehand in the option bar of Selection and Direct Selection. A loop picks what lies wholly inside it; Shift adds, Alt takes away, and **Include Intersection** (Selection) also picks what the loop only touches. On the Stage, Edit, **Freehand Selection** picks whole objects with a loop drawn from an empty part of it; Shift adds, and hidden and locked layers are left out.
 
 **Keys.** With the Studio open and the Stage focused, the tool keys are FormPath's; the same letters keep their FormMorpheus meaning everywhere else. Inside the Studio: Shift+Q flips (Q is the Lasso), Animate Points has no key (Shift+K is the Magnet), Alt+, and Alt+. step drawings, F7 and F6 make a new or copied drawing, Shift+X swaps Fill and Stroke, D sets the default, , . / make the active one a color, a gradient or none, Shift+D cycles Draw Normal, Behind and Inside.

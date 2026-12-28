@@ -158,8 +158,9 @@ export class MeshDrawer {
    * `target` must be cleared by the caller (the triangles overwrite, they do not blend).
    * `over`: a mesh that folds over itself (bones with round joints) is laid on in its own order, each triangle blended
    * over those before it. Shared edges are not pushed out then: the driver fills every pixel along one exactly once.
+   * `fx`, `fy`: the place in content space at the corner of `src`.
    */
-  draw(target: MeshTarget, src: MeshSource, t: Float32Array, ks: number, m: Mat, resample: 'nearest' | 'high' | undefined, over = false): void {
+  draw(target: MeshTarget, src: MeshSource, t: Float32Array, ks: number, m: Mat, resample: 'nearest' | 'high' | undefined, over = false, fx = 0, fy = 0): void {
     const n = Math.floor(t.length / 12);
     if (n <= 0) return;
     const gl = this.gl;
@@ -192,7 +193,7 @@ export class MeshDrawer {
     for (let i = 0; i < n; i++) {
       const p = i * 12, q = i * 6;
       const d0x = mapped[q], d0y = mapped[q + 1], d1x = mapped[q + 2], d1y = mapped[q + 3], d2x = mapped[q + 4], d2y = mapped[q + 5];
-      const s0x = t[p] * ks, s0y = t[p + 1] * ks, s1x = t[p + 2] * ks, s1y = t[p + 3] * ks, s2x = t[p + 4] * ks, s2y = t[p + 5] * ks;
+      const s0x = (t[p] - fx) * ks, s0y = (t[p + 1] - fy) * ks, s1x = (t[p + 2] - fx) * ks, s1y = (t[p + 3] - fy) * ks, s2x = (t[p + 4] - fx) * ks, s2y = (t[p + 5] - fy) * ks;
       const det = (d1x - d0x) * (d2y - d0y) - (d2x - d0x) * (d1y - d0y);
       if (!(Math.abs(det) > 1e-9)) continue;
       const sdet = (s1x - s0x) * (s2y - s0y) - (s2x - s0x) * (s1y - s0y);

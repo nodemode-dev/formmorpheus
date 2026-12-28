@@ -237,6 +237,8 @@ The Vector Studio's tools are formvector's, the vector library FormMorpheus shar
 The tool groups, top to bottom, as in FormPath:
 
 - **Selection** (V), **Direct Selection** (A) and **Group Selection**; **Magic Wand** (Y) and **Lasso** (Q). Direct Selection picks points and handles and also the lines between them: a line lights up under the pointer, a click picks its two points, a drag moves a straight line and bends a curved one.
+- **Handles** (1.9.0). With points picked, the option bar of Direct Selection, the Lasso and the Anchor Point tool says how the two handles of a point go together. **Straight** has none. **Mirrored** keeps them opposite and as long as each other. **Asymmetric** keeps them in one line, each with a length of its own. **Detached** lets each go where it likes. It works on several points at once and stays with the point. A double-click on a point switches between Straight and Mirrored, and Alt with a drag parts the handles.
+- Points and handles are larger than before 1.9.0 and are taken from farther away: the one nearest to the pointer. On a touch screen they are larger still.
 - **Freehand selection.** **Select by** in the option bar of Selection and Direct Selection is **Rectangle** or **Freehand**, the same choice for both, and it is kept. With Freehand, drag a loop from an empty spot: Selection picks the objects that lie wholly inside it, Direct Selection the points. Shift adds to the selection and Alt takes away. A brush stroke counts by its centre line, so its thick edge may cross the loop. **Include Intersection**, on Selection, also picks the objects the loop only touches. A selected brush stroke shows its centre line.
 - **Pen** (P), **Add Anchor Point** (=), **Delete Anchor Point** (-), **Anchor Point** (Shift+C) and **Curvature** (Shift+~); **Line Segment** (\), **Arc**, **Spiral** and the two grids; **Rectangle** (M), **Rounded Rectangle**, **Ellipse** (L), **Polygon**, **Star** and **Flare**. A shape stays a live shape, with its corners, sides or points in the option bar, until a path tool changes its points.
 - **Pencil** (N), **Shaper** (Shift+N), **Smooth**, **Path Eraser** and **Join**; **Paintbrush** (B), **Blob Brush** (Shift+B) and the **Vector Brush** (Shift+F); **Eraser** (Shift+E), **Stroke Eraser** (Shift+Z), **Scissors** (C) and **Knife**.
@@ -637,7 +639,41 @@ Both are effects now, with Bones: on the **Action** menu in Keyframe mode they a
 - In Perform mode, dragging a node while the movie plays records its keys, and one undo removes the take.
 - The card opens from any Timeline view. In the Sequencer it hangs on the Playhead's pill; in Channels, Graph and Schematic, where that pill is not shown, it opens on the Timeline's tab strip.
 - A bend, a skew or a posed bone draws the picture in one piece. Before 0.96.0, a strong squeeze left thin white lines along the mesh.
+- A picture larger than the movie's frame, such as a photo you made smaller, bends whole. Before 1.9.0 Warp, Distort and Bones cut it at the size of the frame.
 - **Mesh lines** on the card draws a square grid on the picture, only where it is drawn, before the bend, so the lines follow the Warp or Distort like contour lines. The swatch beside it sets their colour, and 16, 32 or 64 sets how many cells fit across the box's longer side. The lines are part of the picture: the Stage, the preview and every export show them. Turn the button off to remove them; undo works too.
+
+### Mesh
+
+![A fish on the Stage in a mesh of points, its tail and its head turned, beside the Mesh card.](img/mesh-deform.webp)
+
+A Mesh is a net of points you lay over a drawing and pull. The picture bends with the points, and the drawing itself is never changed. It goes on a Drawing, a Flipbook, a Vector drawing, a picture, a video, a text, a shape or a whole group, and on what is picked inside a group. Open **Mesh** as you open Warp: Action menu (Filter, Deform group), Add Effect or Layer FX. The card has two parts, **Contour** and **Deform**.
+
+**1. Contour** is the net itself. The picture lies at rest here and nothing bends.
+
+![The Mesh card with the Auto-Trace settings, and the outline it traced round a fish.](img/mesh-contour.webp)
+
+- **Auto-Trace** draws the outline for you, from what is not transparent, and puts points inside. **Detail** is how closely it follows the edge, **Concavity** how far it goes into gaps, **Uniform** how even the points stand, **Alpha** how opaque something has to be to count, and **Padding** how much room it leaves. The outline changes as you drag. For a Flipbook, a group or a Vector drawing that changes, it is wide enough for the other frames too.
+- **New Contour** is for drawing the outline yourself. Click round the part you want; a click on the first point, a double-click or Enter closes it, Delete takes the last point back and Esc gives it up. What lies outside is hidden, so this cuts a part out of a picture. **Show What Is Outside** brings the rest back, and it goes along with the edge.
+- **Points inside.** Click on the picture to add one. The next click joins its point to it with an edge that the triangles keep: draw one along a mouth or an elbow, so that the picture bends there and not across it. Esc ends the line; Shift adds a point without an edge. A click on a line of the outline adds a point to the outline.
+- Drag a point to move it. Alt-click takes it out, and Ctrl-click (Cmd on a Mac) takes a drawn edge out. Delete removes the picked points.
+- **Generate** adds points where there is most room; press it again for more. **Clear Inside** takes away those without a drawn edge. **Reset Contour** goes back to the box you started with.
+- You can change the net later. Keys you set stay, and new points take over the motion of the place where you put them.
+
+**2. Deform** moves the points and writes keys.
+
+- Put the Playhead where you want it and drag a point. Shift-click or drag a box round several to pick them, then move them together, turn them by the round handle or size them by the box. Alt sizes from the middle, and the side handles stretch one way.
+- **One point can be turned and sized too.** It has a ring with two handles: the picture round the point turns or grows with it. Points turned together stay a stiff piece on the way from key to key.
+- **X**, **Y**, **Rotation** and **Scale** take typed values for what is picked.
+- Every drag writes keys at the Playhead for the picked points only. **Key Selected** and **Key All** hold a pose without a change, and **Reset Points** puts the picked points, or all, back. In Perform mode the drag plays the movie and records.
+- **Smooth Bends** rounds the bend off between the points. Without it every triangle stays flat, with creases between them.
+- **Show Triangles** and **Dim Picture** help you see the points.
+
+Good to know:
+
+- Each point has its own rows in Channels and the Graph (**Point 3 X**, **Rotation** and so on). They loop, copy and paste as other keys do; pasted on a block without a Mesh they bring the net along.
+- Where a net folds over itself, such as an arm swung over the body, the part that went farthest lies on top.
+- **With bones on the same block**, the Mesh bends the picture first and the bones move the result, so the points ride on the bones. That suits a face or cloth on a rigged figure. Nothing is hidden outside the outline then. With Warp or Distort on it too, those come last.
+- **Remove Mesh** takes the net and its keys off, in one undo step.
 
 ### Bones
 
@@ -1044,10 +1080,10 @@ A scene effect is weather, particles or light drawn over the whole frame: choose
 **Layer FX** lists every effect Add Effect lists, in the same groups, each as a card with a picture of the effect on a small scene. It needs no right-click, so it suits a tablet. Choose Content · **Layer Effects...** to open it.
 
 - Pick a layer or block on the Timeline or the Stage. The top of the list names what the effects will go on; with nothing picked it says what to pick.
-- Tap a card, or its **Add** button, to add the effect at the Playhead. That is one undo step. Warp, Distort and Bones open their card and Stage handles; Bones adds its lane with the first pose.
+- Tap a card, or its **Add** button, to add the effect at the Playhead. That is one undo step. Warp, Distort, Mesh and Bones open their card and Stage handles; Bones adds its lane with the first pose.
 - A card the block already has reads **Added**. **Open** (or a tap on the card) opens its settings on the Action menu card, and **Remove** takes it off with its keys.
 - An effect goes on what is picked: a whole group, a group inside it, or one of its layers. The top of the list has its name as the Layers panel shows it.
-- Bones go on one whole block, not on a part picked inside a group, and Warp and Distort need a picture, so an adjustment layer cannot take them; their cards are dimmed and say why. A sound takes no layer effects.
+- Bones go on one whole block, not on a part picked inside a group, and Warp, Distort and Mesh need a picture, so an adjustment layer cannot take them; their cards are dimmed and say why. A sound takes no layer effects.
 
 ![A looping demonstration: snow falling over a park scene.](img/demo-snow.webp)
 

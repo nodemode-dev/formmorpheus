@@ -33,7 +33,8 @@ import { hasRowMask } from '../flip-draw';
 import { isPixelBlend } from '../blend';
 import { ATOP, GpuTree } from './tree';
 import { MeshDrawer, flatScaleOf } from './mesh';
-import { contentRect, setStagePost, warpActive, warpQuads } from '../warp-draw';
+import { contentRect, flatRect, setStagePost, type Quads } from '../warp-draw';
+import { bent, bentQuads, meshFirst, netBox } from '../mesh-draw';
 import { boneArea, boneQuads, boneRect, bonesActive, soleMatrix } from '../bones';
 import { drawnAs, groundOf, heldAs, holdOf, type Hold } from '../bone-parts';
 import type { InkOf } from '../ink';
@@ -598,9 +599,9 @@ export class GpuCompositor {
 
   private content(host: GpuHost, target: Surf, c: Content, local: number, view: ViewLike, movie: Movie, a: Animated, parent: Mat, alpha: number, mode: number): void {
     if (parent === IDENT && host.cpu(c, a, local)) { this.raster(host, target, c, local, view, movie, a, alpha, mode); return; }
-    if (a.warp || a.distort || bonesActive(c, a)) { this.meshContent(host, target, c, local, view, movie, a, parent, alpha, mode); return; }
+    if (bent(a) || bonesActive(c, a)) { this.meshContent(host, target, c, local, view, movie, a, parent, alpha, mode); return; }
     // a Drawing or Flipbook whose layers the bones move one by one is drawn as the group of them
-    const inn = c.kind !== 'drawing' && c.kind !== 'flipbook' ? null : this.folder?.c === c ? this.folder.hold : a.bones ? holdOf(movie, c, a.bones, srcFrame(c, local), host.ink) : null;
+    const inn = c.kind !== 'drawing' && c.kind !== 'flipbook' ? null : this.folder?.c === c ? this.folder.hold : a.bones ? holdOf(movie, c, a.bones, srcFrame(c, local), host.ink, meshFirst(a.mesh)) : null;
     if (inn) {
       const was = this.folder, g = drawnAs(inn, c);
       this.folder = { c: g, hold: inn };
@@ -657,7 +658,7 @@ export class GpuCompositor {
         const dst = iso ? this.acquire(target.w, target.h, 'u8', true) : target;
         const gview: ViewLike = { scale: Math.hypot(m[0], m[1]), ox: m[4], oy: m[5], width: dst.w, height: dst.h };
         const was = this.hold;
-        this.hold = this.folder?.c === c ? this.folder.hold : holdOf(movie, c, a.bones, g, host.ink);
+        this.hold = this.folder?.c === c ? this.folder.hold : holdOf(movie, c, a.bones, g, host.ink, meshFirst(a.mesh));
         try {
           for (let i = c.tracks.length - 1; i >= 0; i--) {
             const t = c.tracks[i];
@@ -714,12 +715,12 @@ export class GpuCompositor {
     // whole steps of 64, so that a drawing that grows a little takes the surface it had
     const fw = Math.max(64, Math.ceil((box.w * fs) / 64) * 64), fh = Math.max(64, Math.ceil((box.h * fs) / 64) * 64), flatM: Mat = [fs, 0, 0, fs, -box.x * fs, -box.y * fs];
     const fa: Animated = { ...a, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, px: 0, py: 0 };
-    const md = this.meshDrawer ?? (this.meshDrawer = new MeshDrawer(this.gl)), was = this.loose, bent = !!a.warp || !!a.distort || bonesActive(c, a);
+    const md = this.meshDrawer ?? (this.meshDrawer = new MeshDrawer(this.gl)), was = this.loose, bends = bent(a) || bonesActive(c, a);
     let flat: Surf | null = null, layer: Surf | null = null;
     try {
       flat = this.acquire(fw, fh, 'u8', true);
       this.loose = c;
-      if (!bent) this.flatMat = flatM;
+      if (!bends) this.flatMat = flatM;
       try { this.content(host, flat, c, local, { scale: fs, ox: flatM[4], oy: flatM[5], width: fw, height: fh }, movie, fa, flatM, 1, 0); } finally { this.flatMat = null; this.loose = was; }
       layer = this.acquire(target.w, target.h, 'u8', true);
       md.draw(layer, flat, by.quads(parent), fs, IDENT, undefined, true);
@@ -757,31 +758,31 @@ export class GpuCompositor {
     const nested = parent !== IDENT;
     const P: Mat = nested ? parent : [view.scale, 0, 0, view.scale, view.ox, view.oy];
     const mw = movie.width, mh = movie.height;
-    const fs = flatScaleOf(mw, mh, view.scale, this.maxSide);
-    const fw = Math.max(1, Math.ceil(mw * fs)), fh = Math.max(1, Math.ceil(mh * fs));
+    const fr = flatRect(c, movie, a, netBox(a.mesh)), fs = flatScaleOf(fr.w, fr.h, view.scale, this.maxSide);
+    const fw = Math.max(1, Math.ceil(fr.w * fs)), fh = Math.max(1, Math.ceil(fr.h * fs));
     const rect = contentRect(c, movie);
     const md = this.meshDrawer ?? (this.meshDrawer = new MeshDrawer(this.gl));
-    const flatM: Mat = [fs, 0, 0, fs, 0, 0];
-    const fa: Animated = { ...a, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, px: 0, py: 0, warp: null, distort: null, bones: bonesActive(c, a) ? null : a.bones };
+    const flatM: Mat = [fs, 0, 0, fs, -fr.x * fs, -fr.y * fs];
+    const fa: Animated = { ...a, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, px: 0, py: 0, warp: null, distort: null, mesh: a.mesh?.shared && !bonesActive(c, a) ? a.mesh : null, bones: bonesActive(c, a) ? null : a.bones };
     let flat: Surf | null = null, sk: Surf | null = null, layer: Surf | null = null;
     try {
       flat = this.acquire(fw, fh, 'u8', true);
       this.flatMat = flatM;
-      try { this.content(host, flat, c, local, { scale: fs, ox: 0, oy: 0, width: fw, height: fh }, movie, fa, flatM, 1, 0); } finally { this.flatMat = null; }
+      try { this.content(host, flat, c, local, { scale: fs, ox: flatM[4], oy: flatM[5], width: fw, height: fh }, movie, fa, flatM, 1, 0); } finally { this.flatMat = null; }
       layer = this.acquire(target.w, target.h, 'u8', true);
-      const warped = warpActive(a);
+      const warped = bent(a);
       const skinned = bonesActive(c, a);
       const brect = boneRect(c, movie), area = skinned ? boneArea(c, movie, local, host.ink) : null, cover = skinned ? groundOf(c, movie, local, host.ink) : null;
       let src = flat;
-      const folds = skinned && c.rig?.bend === 'arc';
+      const folds = skinned && c.rig?.bend === 'arc', first = skinned ? meshFirst(a.mesh) : null;
       if (skinned && warped) {
         sk = this.acquire(fw, fh, 'u8', true);
-        md.draw(sk, flat, boneQuads(c.rig as NonNullable<Content['rig']>, a.bones, brect, mw, mh, null, area, cover), fs, flatM, undefined, folds);
+        md.draw(sk, flat, boneQuads(c.rig as NonNullable<Content['rig']>, a.bones, brect, mw, mh, null, area, cover, first), fs, flatM, undefined, folds, fr.x, fr.y);
         src = sk;
       }
       setStagePost(this.loose === c ? null : postMatrix(movie, c, local + c.start, nested, local + c.start));
-      const tris = warped ? warpQuads(a, mw, mh, rect) : boneQuads(c.rig as NonNullable<Content['rig']>, a.bones, brect, mw, mh, a, area, cover);
-      md.draw(layer, src, tris, fs, P, warped ? a.resample : undefined, folds && !warped);
+      const tris = warped ? bentQuads(a, mw, mh, rect) : boneQuads(c.rig as NonNullable<Content['rig']>, a.bones, brect, mw, mh, a, area, cover, first);
+      md.draw(layer, src, tris, fs, P, warped ? a.resample : undefined, warped ? !!(tris as Quads).sheets : folds, fr.x, fr.y);
       this.quad(target, layer.tex, IDENT, 0, 0, target.w, target.h, alpha, mode);
     } finally {
       setStagePost(null);

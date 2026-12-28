@@ -56,17 +56,17 @@ const DENSITY: { label: string; px: number }[] = [
   { label: 'Coarse', px: 48 },
 ];
 
-const button = (label: string, run: () => void, cls = ''): HTMLButtonElement => {
+export const button = (label: string, run: () => void, cls = ''): HTMLButtonElement => {
   const b = el<HTMLButtonElement>(`<button class="fm-bc-btn${cls ? ` ${cls}` : ''}" type="button"></button>`);
   setText(b, label);
   b.addEventListener('click', run);
   return b;
 };
 const label = (text: string): HTMLElement => { const n = el('<div class="fm-bc-label"></div>'); setText(n, text); return n; };
-const actions = (...of: HTMLElement[]): HTMLElement => { const n = el('<div class="fm-bc-actions"></div>'); n.append(...of); return n; };
+export const actions = (...of: HTMLElement[]): HTMLElement => { const n = el('<div class="fm-bc-actions"></div>'); n.append(...of); return n; };
 
 /** A row of choices, one of them on. */
-class Choice<T> {
+export class Choice<T> {
   readonly el: HTMLElement;
   private readonly of = new Map<T, HTMLButtonElement>();
   constructor(name: string, list: ReadonlyArray<readonly [T, string]>, pick: (v: T) => void) {
@@ -85,7 +85,7 @@ class Choice<T> {
 }
 
 /** A named slider with its number beside it. */
-class Slide {
+export class Slide {
   readonly el: HTMLElement;
   private readonly range: HTMLInputElement;
   private readonly out: HTMLElement;
@@ -126,7 +126,7 @@ class Pick {
 }
 
 /** A switch with a sentence of what it does. */
-class Toggle {
+export class Toggle {
   readonly el: HTMLElement;
   private readonly box: HTMLInputElement;
   constructor(name: string, set: (on: boolean) => void, about = '') {

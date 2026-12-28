@@ -130,6 +130,23 @@ function bones(g: C2, src: HTMLCanvasElement, w: number, h: number): void {
   }
 }
 
+/** Mesh: the picture pulled over to one side, row by row, with the net that does it over it. */
+function mesh(g: C2, src: HTMLCanvasElement, w: number, h: number): void {
+  const r = inset(w, h), lean = (y: number): number => Math.sin(Math.max(0, 1 - (y - r.y) / r.h) * 1.5) * r.w * 0.16;
+  for (let y = 0; y < h; y++) g.drawImage(src, 0, y, w, 1, y < r.y ? lean(r.y) : lean(y), y, w, 1);
+  const at = ([u, v]: readonly [number, number]): [number, number] => { const y = r.y + r.h * v; return [r.x + r.w * u + lean(y), y]; };
+  const pts = ([[0, 0], [0.55, 0], [1, 0], [1, 0.55], [1, 1], [0.45, 1], [0, 1], [0, 0.45], [0.5, 0.5]] as const).map(at);
+  g.lineJoin = 'round';
+  for (const [width, color] of [[4, 'rgba(20,22,30,.5)'], [1.75, '#ffffff']] as const) {
+    g.lineWidth = width;
+    g.strokeStyle = color;
+    g.beginPath();
+    pts.slice(0, 8).forEach((p, i) => { g.moveTo(p[0], p[1]); g.lineTo(...pts[(i + 1) % 8]); g.moveTo(p[0], p[1]); g.lineTo(...pts[8]); });
+    g.stroke();
+  }
+  for (const [x, y] of pts) { g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill(); g.lineWidth = 1.25; g.strokeStyle = 'rgba(20,22,30,.7)'; g.stroke(); }
+}
+
 /** Paints one card's picture for a registry effect id or a deform kind. */
 export function paintLayerFx(canvas: HTMLCanvasElement, id: string): void {
   const g = canvas.getContext('2d') as C2 | null;
@@ -140,6 +157,7 @@ export function paintLayerFx(canvas: HTMLCanvasElement, id: string): void {
   const src = layer().canvas;
   if (id === 'warp') warp(g, src, w, h);
   else if (id === 'distort') distort(g, src, w, h);
+  else if (id === 'mesh') mesh(g, src, w, h);
   else bones(g, src, w, h);
 }
 
