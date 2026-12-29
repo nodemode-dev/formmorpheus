@@ -1,25 +1,22 @@
 name: formvector update
 
-# Once a day (and on demand) this looks for a formvector release newer than the one frontend/formvector.json pins.
-# When there is one, it verifies the archive against the release's record and SHA256SUMS, typechecks, builds and tests
-# FormMorpheus with it, and pushes a branch that moves the pin. It opens a pull request when the organization lets
-# Actions do that; otherwise (nodemode-dev does not) it opens an issue with the results and a link that opens the pull
-# request in one click, so the pull request is the owner's and CI runs on it as usual. Nothing reaches users until that
-# pull request is merged and FormMorpheus is released: the window never downloads the library, so installed copies
-# keep the one they were built with, and a release that breaks FormMorpheus's checks never becomes its pin. FormPath
-# follows formvector on its own pin the same way, so the two apps move independently. The commit is made through the
-# GitHub API, so GitHub signs it. GitHub starts no workflow for a branch or pull request this token makes, so the
-# checks run here.
+# Runs only when someone starts it from the Actions tab: no schedule, and it never opens an issue. It looks for a
+# formvector release newer than the one frontend/formvector.json pins. When there is one, it verifies the archive
+# against the release's record and SHA256SUMS, typechecks, builds and tests FormMorpheus with it, and pushes a branch
+# that moves the pin. It opens a pull request when the organization lets Actions do that; otherwise (nodemode-dev does
+# not) the run's summary has the results and a link that opens the pull request, so the pull request is the owner's and
+# CI runs on it as usual. Nothing reaches users until that pull request is merged and FormMorpheus is released: the
+# window never downloads the library, so installed copies keep the one they were built with, and a release that breaks
+# FormMorpheus's checks never becomes its pin. FormPath follows formvector on its own pin the same way, so the two apps
+# move independently. The commit is made through the GitHub API, so GitHub signs it. GitHub starts no workflow for a
+# branch or pull request this token makes, so the checks run here.
 
 on:
-  schedule:
-    - cron: "41 9 * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
   pull-requests: write
-  issues: write
 
 concurrency:
   group: formvector-update
@@ -47,7 +44,7 @@ jobs:
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
           if gh api "repos/$GITHUB_REPOSITORY/branches/$branch" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Already proposed::$branch exists; its pull request (or the issue that links it) carries formvector ${{ steps.find.outputs.version }}"
+            echo "::notice title=Already proposed::$branch exists; it carries formvector ${{ steps.find.outputs.version }}"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
@@ -109,11 +106,10 @@ jobs:
           {
             echo "**Open the pull request:** $compare"
             echo
-            echo "The organization does not let GitHub Actions open pull requests, so this issue carries it instead. The branch \`$branch\` is pushed and its commit is signed by GitHub. The link opens the pull request with its title filled in; paste the text below as its body. CI runs on it as on any pull request you open. Close this issue once the pull request is merged or closed."
+            echo "The organization does not let GitHub Actions open pull requests. The branch \`$branch\` is pushed and its commit is signed by GitHub. The link opens the pull request with its title filled in; paste the text below as its body. CI runs on it as on any pull request you open."
             echo
             echo "---"
             echo
             cat "$RUNNER_TEMP/body.md"
-          } > "$RUNNER_TEMP/issue.md"
-          issue=$(gh issue create --title "formvector $version is published: open its pull request" --body-file "$RUNNER_TEMP/issue.md")
-          echo "::notice title=Issue::$issue"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Branch pushed::$branch; the link that opens its pull request is in this run's summary"

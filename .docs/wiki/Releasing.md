@@ -4,7 +4,7 @@ FormMorpheus builds nothing for release in its own repository. formcompiler (nod
 
 ## The release flow
 
-1. **The work.** Work branches land on `main` through pull requests, each merged with a merge commit, never squashed (`.docs/BRANCHING.md`).
+1. **The work.** Work branches land on `main` through pull requests, each merged with a merge commit, never squashed (`.docs/BRANCHING.md`). The build bundles the formvector that `frontend/formvector.json` pins; `python3 setup/formvector_update.py` prints whether formai-binaries has a newer one, and [[Formvector]] says how to move the pin.
 2. **The release commit.** The last commit of a series is `chore(release): X.Y.Z`. It changes every version site at once, adds the CHANGELOG section and moves the HASHOUT log's version line. The code and its HASHOUT entries come in the commits before it.
 3. **The pull request.** The owner's `fpush` (or `formpr`) signs the commits, pushes, opens the pull request and merges it with a merge commit when CI passes. The body is kept outside the tree until then.
 4. **The build.** The owner runs `formai-build`. It offers FormMorpheus when the version on `main` is new and, once confirmed, creates or moves `compile_vX.Y.Z` to main's head and starts formcompiler. Nobody pushes a `compile_v*` branch by hand.
