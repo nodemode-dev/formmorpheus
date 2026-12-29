@@ -1,11 +1,13 @@
 // The Mesh card on the Stage, in two parts. Contour: the outline that shows (drawn by hand, or traced from the picture),
-// and the points inside it. Deform: the picked points' numbers and keys, and how the picture bends between them. The net
-// itself is mesh-view.ts, the edits are engine/mesh-net.ts and engine/mesh-ops.ts, the tracing engine/mesh-trace.ts.
+// the straight lines across it, and the points inside it. Deform: the picked points' numbers and keys, and how the picture
+// bends between them. The net itself is mesh-view.ts, the edits are engine/mesh-net.ts, engine/mesh-lines.ts and
+// engine/mesh-ops.ts, the tracing engine/mesh-trace.ts.
 import type { Engine } from '../engine/engine';
 import type { Renderer } from '../engine/render';
 import { animate, laneOf } from '../engine/keys';
 import { updateFree } from '../engine/lock-ops';
 import { meshShared } from '../engine/mesh-draw';
+import { addLine, byShape, evenly, LINES, linesOf, moveLines, outlineBox, setLines, squarely } from '../engine/mesh-lines';
 import { boxNet, dropPoints, fillNet, freePoints, ringsNet } from '../engine/mesh-net';
 import { dropMesh, holdPoints, restPoints } from '../engine/mesh-ops';
 import { traceAlpha, type Alpha, type TraceSet } from '../engine/mesh-trace';
@@ -16,10 +18,15 @@ import { newKeyState } from './action-menu';
 import { actions, button, Choice, Slide, Toggle } from './bones-card';
 import { el, q, setDisabled, setHidden, setText, setValue } from './dom';
 import { tf } from './i18n-fill';
-import { meshMode, type MeshOverlay, type MeshTab } from './mesh-view';
+import { goesOn, meshMode, type MeshOverlay, type MeshTab } from './mesh-view';
 import { toast } from './toast';
 
-const HINT: Record<MeshTab | 'draft', string> = {
+/** How Generate Lines spaces them. */
+type Spacing = 'even' | 'square' | 'shape';
+
+const HINT: Record<MeshTab | 'draft' | 'lines' | 'boxes', string> = {
+  lines: 'Drag a line to move it, or a crossing to move both. Shift-click picks more, Alt-click or Delete takes one out. A click beside the lines adds a point. Nothing bends here.',
+  boxes: 'Drag points to bend the picture. Click a box or a line to pick all its points, Shift-click for more, then move, turn or size them together. Each drag writes a keyframe at the Playhead.',
   contour: 'Click on the picture to add a point; the next click joins its point to it with an edge, and Esc ends that. Drag a point to move it, Alt-click takes it out. Nothing bends here.',
   draft: 'Click round the part you want. A click on the first point, or Enter, closes the outline, and Esc gives it up. What lies outside it is hidden.',
   deform: 'Drag points to bend the picture. Shift-click or drag a box for several, then move, turn or size them together. Each drag writes a keyframe at the Playhead.',
@@ -61,7 +68,23 @@ export class MeshCard {
   /** The picture that is traced, kept while the settings are open. */
   private seen: { id: string; alpha: Alpha; /** The block before it was traced: every new outline takes its motion from there. */ base: Content } | null = null;
   private tag = '';
-  private readonly more = button('Generate', () => this.on.edit((net) => fillNet(net)));
+  private readonly linesName = el('<div class="fm-bc-label"></div>');
+  private readonly level = button('Add Horizontal', () => this.add(false));
+  private readonly upright = button('Add Vertical', () => this.add(true));
+  private readonly many = button('Generate Lines', () => this.openLines());
+  private readonly none = button('Clear Lines', () => { const net = this.last?.mesh; if (net) this.on.removeLines(new Set((net.lines ?? []).map((l) => l.id))); });
+  private readonly grid = el('<div class="fm-bc fm-bc-own"></div>');
+  private spacing: Spacing = 'even';
+  private readonly spaced = new Choice<Spacing>('Spacing', [['even', 'Even'], ['square', 'Square'], ['shape', 'By Shape']], (v) => { this.spacing = v; this.lay({}, true); });
+  private readonly levels = new Slide('Horizontal', 0, LINES, '', (v, done) => this.lay({ level: v }, done));
+  private readonly ups = new Slide('Vertical', 0, LINES, '', (v, done) => this.lay({ up: v }, done));
+  /** The block when the lines began to change under a slider: every new set takes its motion from there. */
+  private from: Content | null = null;
+  /** The one picked line: where it lies from the side of the outline, and a button that takes it out. */
+  private readonly one = el('<div class="fm-mesh-one"><label><span>Position</span><input class="fm-wc-num" type="number" step="1"></label></div>');
+  private readonly where = q<HTMLInputElement>(this.one, 'input');
+  private readonly drop = button('Remove Line', () => this.on.removeLines(meshMode.lines));
+  private readonly more = button('Generate Points', () => this.on.edit((net) => fillNet(net)));
   private readonly clear = button('Clear Inside', () => this.on.edit((net) => dropPoints(net, new Set(freePoints(net)))));
   private readonly outside = new Toggle('Show What Is Outside', (on) => this.flag('outside', on), OUTSIDE);
   private readonly reset = button('Reset Contour', () => { this.on.edit((net, c) => this.whole(net, c)); meshMode.pick([]); });
@@ -85,10 +108,14 @@ export class MeshCard {
     this.nums = { x: q(this.fields, '[data-k="x"]'), y: q(this.fields, '[data-k="y"]'), r: q(this.fields, '[data-k="r"]'), s: q(this.fields, '[data-k="s"]') };
     for (const [key, n] of Object.entries(this.nums)) { n.type = 'number'; n.step = '1'; n.className = 'fm-wc-num'; n.addEventListener('change', () => this.enter(key as 'x')); }
     for (const [, s] of this.slides) this.trace.appendChild(s.el);
-    this.parts.contour.append(actions(this.draw, this.auto), this.trace, actions(this.more, this.clear), this.outside.el, this.reset);
+    setText(this.linesName, 'Lines');
+    this.where.addEventListener('change', () => this.shift());
+    this.one.appendChild(this.drop);
+    this.grid.append(this.spaced.el, this.levels.el, this.ups.el);
+    this.parts.contour.append(actions(this.draw, this.auto), this.trace, this.linesName, actions(this.level, this.upright), actions(this.many, this.none), this.grid, this.one, actions(this.more, this.clear), this.outside.el, this.reset);
     this.parts.deform.append(this.count, this.fields, actions(this.all, this.rest), actions(this.keyAll, this.keyPicked), this.smooth.el);
     this.root.append(this.tab.el, this.note, this.parts.contour, this.parts.deform, this.tris.el, this.dim.el, actions(this.off, button('Done', () => meshMode.open(null))));
-    meshMode.onChange(() => { if (!meshMode.tracing) this.seen = null; });
+    meshMode.onChange(() => { if (!meshMode.tracing && !meshMode.lining) this.seen = null; });
   }
 
   /** `picked`: the picked points as they are at the Playhead, each with its move, turn and size. */
@@ -97,9 +124,20 @@ export class MeshCard {
     this.last = c;
     this.tab.show(meshMode.tab);
     for (const t of ['contour', 'deform'] as const) setHidden(this.parts[t], meshMode.tab !== t);
-    setText(this.note, HINT[meshMode.draft ? 'draft' : meshMode.tab]);
-    // the settings of the tracing need the room, and say what they are
-    setHidden(this.note, meshMode.tracing && meshMode.tab === 'contour');
+    const lines = net.lines ?? [], picked1 = meshMode.lines.size === 1 ? lines.find((l) => meshMode.lines.has(l.id)) : undefined;
+    setText(this.note, HINT[meshMode.draft ? 'draft' : !lines.length ? meshMode.tab : meshMode.tab === 'contour' ? 'lines' : 'boxes']);
+    // the settings of the tracing and of the lines need the room, and say what they are
+    setHidden(this.note, (meshMode.tracing || meshMode.lining) && meshMode.tab === 'contour');
+    this.many.classList.toggle('is-active', meshMode.lining);
+    setHidden(this.grid, !meshMode.lining);
+    this.spaced.show(this.spacing);
+    this.levels.show(linesOf(net, false).length);
+    this.ups.show(linesOf(net, true).length);
+    setDisabled(this.none, !lines.length);
+    setHidden(this.one, !meshMode.lines.size);
+    this.where.disabled = !picked1;
+    if (picked1) { const b = outlineBox(net); this.at = Math.round((picked1.at - (picked1.up ? b.x : b.y)) * 10) / 10; }
+    setValue(this.where, picked1 ? String(this.at) : '');
     this.draw.classList.toggle('is-active', !!meshMode.draft);
     this.auto.classList.toggle('is-active', meshMode.tracing);
     setHidden(this.trace, !meshMode.tracing);
@@ -138,6 +176,54 @@ export class MeshCard {
     if (c && at >= 0 && at < c.duration) this.engine.run(name, (m) => updateFree(m, c.id, (cc) => fn(cc, at, newKeyState().lastEase)));
   }
 
+  /** What the Position field said when it was last filled. */
+  private at = 0;
+
+  /** A number typed: the picked line goes there. */
+  private shift(): void {
+    const text = this.where.value.trim(), d = Number(text) - this.at;
+    if (!text || !Number.isFinite(d)) { setValue(this.where, String(this.at)); return; }
+    this.on.edit((net) => moveLines(net, meshMode.lines, d, d));
+  }
+
+  private add(up: boolean): void {
+    const net = this.on.target()?.mesh, made = net && addLine(net, up);
+    if (!made) { if (net) toast('There is no room for one more line.', 'info'); return; }
+    if (this.on.edit(() => made.net)) meshMode.pickLines([made.id]);
+  }
+
+  /** Generate Lines: its settings open, and a net that has no lines gets some at once. */
+  private openLines(): void {
+    if (meshMode.lining) { meshMode.set({ lining: false }); return; }
+    meshMode.set({ lining: true, draft: null, from: null });
+    if (!this.on.target()?.mesh?.lines?.length) this.lay({ level: 3, up: 3 }, true);
+  }
+
+  /** The lines laid anew by the settings, over the outline as it is. */
+  private lay(change: { level?: number; up?: number }, done: boolean): void {
+    const c = this.on.target(), m = this.engine.movie, net = c?.mesh;
+    if (!c || !m || !net) return;
+    if (!this.from) { this.from = c; this.tag = `lines-${Date.now()}`; }
+    const b = outlineBox(net), n = { level: linesOf(net, false).length, up: linesOf(net, true).length, ...change };
+    let level = evenly(b.y, b.h, n.level), up = evenly(b.x, b.w, n.up);
+    if (this.spacing === 'square') {
+      // the slider that is moved sets the size of the boxes, and the other lines go by it
+      const step = change.up === undefined ? b.h / (n.level + 1) : b.w / (n.up + 1);
+      if (change.up === undefined) up = squarely(b.x, b.w, step); else level = squarely(b.y, b.h, step);
+    } else if (this.spacing === 'shape') {
+      const seen = this.see(c, m);
+      if (seen) { level = byShape(seen.alpha, b, n.level, false); up = byShape(seen.alpha, b, n.up, true); }
+    }
+    this.on.edit((was) => setLines(was, level, up), this.tag, this.from);
+    if (done) { this.engine.endGesture(); this.from = null; this.tag = ''; }
+  }
+
+  /** The picture of the block, looked at once while the settings that need it are open. */
+  private see(c: Content, m: Movie): NonNullable<MeshCard['seen']> | null {
+    if (this.seen?.id !== c.id) { const alpha = alphaOf(this.renderer, m, c, this.engine.frame - c.start); this.seen = alpha ? { id: c.id, alpha, base: c } : null; }
+    return this.seen;
+  }
+
   private openTrace(): void {
     if (meshMode.tracing) { meshMode.set({ tracing: false }); return; }
     this.seen = null;
@@ -155,10 +241,10 @@ export class MeshCard {
   private run(): boolean {
     const c = this.on.target(), m = this.engine.movie;
     if (!c || !m) return false;
-    if (this.seen?.id !== c.id) { const alpha = alphaOf(this.renderer, m, c, this.engine.frame - c.start); this.seen = alpha ? { id: c.id, alpha, base: c } : null; }
-    const rings = this.seen ? traceAlpha(this.seen.alpha, meshMode.trace) : [];
+    const seen = this.see(c, m), rings = seen ? traceAlpha(seen.alpha, meshMode.trace) : [];
     if (!rings.length) { toast('There is nothing to trace at this frame.', 'info'); return false; }
-    this.on.edit((net) => fillNet({ ...ringsNet(rings), ...(net.outside ? { outside: true } : {}), ...(net.flat ? { flat: true } : {}) }), this.tag, this.seen?.base);
+    // lines go on across the new outline, and put the points inside it
+    this.on.edit((net) => { const made = { ...ringsNet(rings), ...goesOn(net) }; return net.lines ? made : fillNet(made); }, this.tag, seen?.base);
     return true;
   }
 }

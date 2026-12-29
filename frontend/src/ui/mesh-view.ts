@@ -1,13 +1,15 @@
 // The Mesh effect on the Stage: which block's net is being worked on, and the overlay that shows it. Contour changes the
-// net itself over the picture at rest (the Mesh Pen: points, outlines, drawn edges), so nothing bends. Deform moves,
-// turns and sizes the picked points and writes keys at the Playhead, one undo step a drag; in Perform the drag plays the
-// movie and records them. The card beside it is mesh-card.ts, the edits are engine/mesh-ops.ts and engine/mesh-net.ts.
+// net itself over the picture at rest (the Mesh Pen: points, outlines, straight lines, drawn edges), so nothing bends.
+// Deform moves, turns and sizes the picked points and writes keys at the Playhead, one undo step a drag; in Perform the
+// drag plays the movie and records them. The card beside it is mesh-card.ts, the edits are engine/mesh-ops.ts,
+// engine/mesh-net.ts and engine/mesh-lines.ts.
 import type { Engine } from '../engine/engine';
 import type { Renderer, View } from '../engine/render';
 import { animate, kindSpec, laneOf, type Animated } from '../engine/keys';
 import { addLane } from '../engine/key-ops';
 import { updateFree } from '../engine/lock-ops';
-import { addEdge, addPoint, dropEdge, dropPoints, edgeNear, fixedEdges, movePoints, ringsNet } from '../engine/mesh-net';
+import { dropLines, layLines, moveLines, outlineBox } from '../engine/mesh-lines';
+import { addEdge, addPoint, boxesOf, dropEdge, dropPoints, edgeNear, fixedEdges, insideRing, LINE, movePoints, NET_MAX, ON_LINE, onLine, ringsNet } from '../engine/mesh-net';
 import { meshId, netPose, netView, type NetView } from '../engine/mesh-draw';
 import type { InkOf } from '../engine/ink';
 import { posePoints, startMesh, withNet, type PointTo } from '../engine/mesh-ops';
@@ -23,11 +25,13 @@ import { carryPanel } from './carry-panel';
 import { anyDialogOpen } from './dialogs';
 import { el, setText } from './dom';
 import { hiddenLanes, setLaneHidden } from './frames-grid';
+import { tf } from './i18n-fill';
 import { oneTarget, pickedPart } from './inner-pick';
 import { MeshCard } from './mesh-card';
 import { perform } from './perform-ui';
 import { stageLocal } from './stage-nav';
 import { stageMovie } from './stage-world';
+import { toast } from './toast';
 import '../styles/mesh.css';
 
 export type MeshTab = 'contour' | 'deform';
@@ -42,6 +46,10 @@ class MeshMode {
   draft: Array<[number, number]> | null = null;
   /** The point the next click draws an edge from. */
   from: string | null = null;
+  /** The picked straight lines; points and lines are never picked together. */
+  lines: ReadonlySet<string> = new Set();
+  /** The settings of Generate Lines are open: a change lays the lines anew. */
+  lining = false;
   triangles = true;
   dim = false;
   /** Auto-Trace's settings are open: a change traces again. */
@@ -52,12 +60,15 @@ class MeshMode {
   private fire(): void { for (const fn of this.subs) fn(); }
   open(id: string | null, tab: MeshTab = 'deform'): void {
     if (id === this.id) return;
-    Object.assign(this, { id, tab, picked: new Set(), draft: null, from: null, tracing: false });
+    Object.assign(this, { id, tab, picked: new Set(), lines: new Set(), draft: null, from: null, tracing: false, lining: false });
     this.fire();
   }
-  pick(ids: Iterable<string>): void { this.picked = new Set(ids); this.fire(); }
-  set(change: Partial<Pick<MeshMode, 'tab' | 'draft' | 'from' | 'triangles' | 'dim' | 'tracing' | 'trace'>>): void {
-    if (change.tab && change.tab !== this.tab) Object.assign(this, { draft: null, from: null, tracing: false });
+  pick(ids: Iterable<string>): void { this.picked = new Set(ids); this.lines = new Set(); this.fire(); }
+  pickLines(ids: Iterable<string>): void { this.lines = new Set(ids); this.picked = new Set(); this.from = null; this.fire(); }
+  set(change: Partial<Pick<MeshMode, 'tab' | 'draft' | 'from' | 'triangles' | 'dim' | 'tracing' | 'trace' | 'lining'>>): void {
+    if (change.tab && change.tab !== this.tab) Object.assign(this, { draft: null, from: null, tracing: false, lining: false, lines: new Set() });
+    // one row of settings at a time
+    if (change.tracing) this.lining = false; else if (change.lining) this.tracing = false;
     Object.assign(this, change);
     this.fire();
   }
@@ -98,11 +109,14 @@ const hide = (n: Element, off: boolean): void => { if (n.hasAttribute('hidden') 
 const cls = (n: Element, name: string, on: boolean): void => { if (n.classList.contains(name) !== on) n.classList.toggle(name, on); };
 const put = (n: Element, x: number, y: number): void => { n.setAttribute('cx', x.toFixed(1)); n.setAttribute('cy', y.toFixed(1)); };
 
+/** What a net keeps when its outline is made anew. */
+export const goesOn = (net: MeshNet): Partial<MeshNet> => ({ ...(net.lines ? { lines: net.lines } : {}), ...(net.outside ? { outside: true } : {}), ...(net.flat ? { flat: true } : {}) });
+
 /** A picked point when a drag began: where it was, its keys' values, and how the bones turn the picture there. */
 interface Held { x: number; y: number; ox: number; oy: number; r: number; s: number; cs: number; sn: number }
 type Turn = 'move' | 'turn' | 'size';
 interface Drag {
-  kind: Turn | 'marquee' | 'rest' | 'tap';
+  kind: Turn | 'marquee' | 'rest' | 'line' | 'tap';
   id: string;
   pointer: number;
   tag: string;
@@ -114,7 +128,7 @@ interface Drag {
   /** What a turn or a new size goes about, and the box handle that is held. */
   about: [number, number];
   handle: number;
-  /** The block when the press began: a point at rest moves from there. */
+  /** The block when the press began: a point at rest, or a line, moves from there. */
   base: Content;
   /** The point under the press. */
   point: string | null;
@@ -130,6 +144,11 @@ export class MeshOverlay {
   private readonly tris = svgEl('path', 'fm-mesh-tris');
   private readonly edges = svgEl('path', 'fm-mesh-edges');
   private readonly rings = svgEl('path', 'fm-mesh-rings');
+  private readonly lines = svgEl('path', 'fm-mesh-lines');
+  /** The whole length of the lines, across what lies outside the outline too; the picked ones apart. */
+  private readonly rules = [svgEl('path', 'fm-mesh-rules'), svgEl('path', 'fm-mesh-rules is-picked')];
+  /** What a press here would take: a box, or a line. */
+  private readonly over = svgEl('path', 'fm-mesh-over');
   private readonly ghost = svgEl('path', 'fm-mesh-ghost');
   private readonly dots = svgEl('g', 'fm-mesh-dots');
   private readonly band = svgEl('rect', 'fm-mesh-band');
@@ -159,7 +178,7 @@ export class MeshOverlay {
     this.svg = svgEl('svg', 'fm-mesh-svg');
     this.svg.setAttribute('aria-label', 'Mesh');
     this.frame.append(this.line, this.arm, ...this.knobs);
-    this.svg.append(this.hit, this.veil, this.tris, this.edges, this.rings, this.ghost, this.ring, this.frame, this.dots, this.turnKnob, this.sizeKnob, this.band);
+    this.svg.append(this.hit, this.veil, this.over, this.tris, ...this.rules, this.lines, this.edges, this.rings, this.ghost, this.ring, this.frame, this.dots, this.turnKnob, this.sizeKnob, this.band);
     this.turnKnob.setAttribute('r', '6');
     this.sizeKnob.setAttribute('r', '5');
     this.root.appendChild(this.svg);
@@ -176,7 +195,7 @@ export class MeshOverlay {
     this.svg.addEventListener('pointerup', (e) => this.up(e));
     this.svg.addEventListener('pointercancel', (e) => this.up(e));
     this.svg.addEventListener('lostpointercapture', (e) => this.up(e));
-    this.svg.addEventListener('pointerleave', () => { this.pointer = null; this.drawGhost(); });
+    this.svg.addEventListener('pointerleave', () => { this.pointer = null; this.drawGhost(); this.drawOver(); });
     this.svg.addEventListener('dblclick', () => { if (meshMode.draft && meshMode.draft.length > 2) this.closeRing(); });
     window.addEventListener('keydown', (e) => this.key(e), true);
     engine.on('selection', () => {
@@ -242,10 +261,12 @@ export class MeshOverlay {
     const at = (x: number, y: number): [number, number] => this.place(a, m, rect, view, x, y);
     this.shown = net.points.map((p, i) => { const [sx, sy] = at(look.at[i * 4], look.at[i * 4 + 1]); return { id: p.id, sx, sy, x: look.at[i * 4], y: look.at[i * 4 + 1], cs: look.at[i * 4 + 2], sn: look.at[i * 4 + 3], v: [v.v[i * 4], v.v[i * 4 + 1], v.v[i * 4 + 2], v.v[i * 4 + 3]] }; });
     this.drawNet(net, look, at, !v.moved && !v.rig && !warpActive(a));
+    this.drawRules(contour && !meshMode.draft && !this.engine.playing ? net : null, at, warpActive(a));
     this.drawDots(net);
     this.drawFrame(at);
     setStagePost(null);
     this.drawGhost();
+    this.drawOver();
     this.card.sync(c, this.shown.filter((p) => meshMode.picked.has(p.id)));
     return true;
   }
@@ -253,23 +274,36 @@ export class MeshOverlay {
   private drawNet(net: MeshNet, look: NetView, at: (x: number, y: number) => [number, number], straight: boolean): void {
     const id = new Map(net.points.map((p, i) => [p.id, i])), kept = new Map<string, number>();
     for (const e of fixedEdges(net)) { const i = id.get(e.a.id) as number, j = id.get(e.b.id) as number; kept.set(i < j ? `${i},${j}` : `${j},${i}`, e.ring); }
-    const d = ['', '', ''], off = !!meshMode.draft;
+    const d = ['', '', '', ''], off = !!meshMode.draft, boxed = !!net.lines && !!net.whole;
     for (const s of look.sides) {
-      const ring = kept.get(`${s.a},${s.b}`), to = ring === undefined ? 0 : ring < 0 ? 1 : 2, l = s.line, n = l.length / 2;
+      const ring = kept.get(`${s.a},${s.b}`), to = ring === undefined ? 0 : ring === LINE ? 3 : ring < 0 ? 1 : 2, l = s.line, n = l.length / 2;
       if (off || (to === 0 && !meshMode.triangles)) continue;
-      for (let i = 0; i < n; i += straight ? n - 1 : 1) { const [x, y] = at(l[i * 2], l[i * 2 + 1]); d[to] += `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; }
+      // a line goes straight from point to point however the picture bends, and so does the box it ends at
+      for (let i = 0; i < n; i += straight || to === 3 || (to === 2 && boxed) ? n - 1 : 1) { const [x, y] = at(l[i * 2], l[i * 2 + 1]); d[to] += `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; }
     }
-    [this.tris, this.edges, this.rings].forEach((n, i) => { if (n.getAttribute('d') !== d[i]) n.setAttribute('d', d[i]); });
+    [this.tris, this.edges, this.rings, this.lines].forEach((n, i) => { if (n.getAttribute('d') !== d[i]) n.setAttribute('d', d[i]); });
+  }
+
+  /** The lines from one end to the other, where Contour moves them. */
+  private drawRules(net: MeshNet | null, at: (x: number, y: number) => [number, number], bent: boolean): void {
+    const d = ['', ''], b = net?.lines ? outlineBox(net) : null;
+    if (b) for (const l of net?.lines ?? []) {
+      const n = bent ? 12 : 1;
+      for (let i = 0; i <= n; i++) { const [x, y] = l.up ? at(l.at, b.y + (b.h * i) / n) : at(b.x + (b.w * i) / n, l.at); d[meshMode.lines.has(l.id) ? 1 : 0] += `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; }
+    }
+    this.rules.forEach((n, i) => { if (n.getAttribute('d') !== d[i]) n.setAttribute('d', d[i]); });
   }
 
   private drawDots(net: MeshNet): void {
-    const onRing = new Set(net.rings.flat()), off = !!meshMode.draft;
+    const onRing = new Set(net.rings.flat()), off = !!meshMode.draft, xs = this.shown.map((p) => p.sx), ys = this.shown.map((p) => p.sy);
+    // a close net has smaller marks, so that it does not hide the picture
+    const most = Math.max(2, Math.min(5, 0.14 * Math.sqrt(((Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))) / Math.max(1, xs.length)))), r = [most, Math.min(4, most)].map((v) => v.toFixed(1));
     for (let i = 0; i < Math.max(this.shown.length, this.pool.length); i++) {
       if (i >= this.shown.length || off) { if (this.pool[i]) hide(this.pool[i], true); continue; }
       const n = this.pool[i] ?? (this.pool[i] = this.dots.appendChild(svgEl('circle', 'fm-mesh-dot'))), p = this.shown[i];
       hide(n, false);
       put(n, p.sx, p.sy);
-      n.setAttribute('r', onRing.has(p.id) ? '5' : '4');
+      n.setAttribute('r', onRing.has(p.id) ? r[0] : r[1]);
       cls(n, 'is-picked', meshMode.picked.has(p.id));
       cls(n, 'is-inner', !onRing.has(p.id));
     }
@@ -325,24 +359,78 @@ export class MeshOverlay {
     return at;
   }
 
-  private near(x: number, y: number, touch: boolean): string | null {
+  /** The lines under a place of the overlay, in Contour: one, or the two that cross there. */
+  private linesAt(c: Content, x: number, y: number, touch: boolean): string[] {
+    const net = c.mesh, p = net?.lines ? this.toLocal(x, y, c) : null;
+    if (!net?.lines || !p) return [];
+    const reach = (touch ? 14 : 6) * this.unit(c, x, y), b = outlineBox(net), out: string[] = [];
+    if (p[0] < b.x - reach || p[0] > b.x + b.w + reach || p[1] < b.y - reach || p[1] > b.y + b.h + reach) return [];
+    for (const up of [false, true]) {
+      let best: string | null = null, bd = reach;
+      for (const l of net.lines) { const d = !!l.up === up ? Math.abs(p[up ? 0 : 1] - l.at) : Infinity; if (d < bd) { bd = d; best = l.id; } }
+      if (best) out.push(best);
+    }
+    return out;
+  }
+
+  /** What a click beside the points picks in Deform: every point of the line under it, or the four of the box round it. `d` draws it. */
+  private boxAt(net: MeshNet, x: number, y: number): { ids: string[]; d: string } | null {
+    const at = new Map(this.shown.map((p) => [p.id, p])), way = (ids: readonly string[]): string => ids.map((id, i) => { const p = at.get(id); return p ? `${i ? 'L' : 'M'}${p.sx.toFixed(1)} ${p.sy.toFixed(1)}` : ''; }).join('');
+    if (!net.lines?.length) return null;
+    let line: string[] = [], bd = 6;
+    for (const e of fixedEdges(net)) {
+      const a = at.get(e.a.id), b = at.get(e.b.id), level = Math.abs(e.a.y - e.b.y) < ON_LINE;
+      // the sides of the box round it all are taken as lines are
+      if (!a || !b || (e.ring !== LINE && !(net.whole && e.ring >= 0 && (level || Math.abs(e.a.x - e.b.x) < ON_LINE)))) continue;
+      const dx = b.sx - a.sx, dy = b.sy - a.sy, l2 = dx * dx + dy * dy, t = l2 ? Math.min(1, Math.max(0, ((x - a.sx) * dx + (y - a.sy) * dy) / l2)) : 0, d = Math.hypot(x - a.sx - t * dx, y - a.sy - t * dy);
+      if (d < bd) { bd = d; line = onLine(net, e.ring === LINE ? net.lines[e.at] : { id: '', at: level ? e.a.y : e.a.x, ...(level ? {} : { up: true as const }) }).map((p) => p.id); }
+    }
+    if (line.length) return { ids: line, d: way(line) };
+    const box = boxesOf(net).find((ids) => insideRing(ids.map((id) => { const p = at.get(id); return { x: p?.sx ?? 0, y: p?.sy ?? 0 }; }), x, y));
+    return box ? { ids: box, d: `${way(box)}Z` } : null;
+  }
+
+  /** Marks what a press at the pointer would take, and has the pointer say which way a line goes. */
+  private drawOver(): void {
+    const c = this.pointer && !this.drag && !this.engine.playing && !meshMode.draft ? this.target() : null, net = c?.mesh, [x, y] = this.pointer ?? [0, 0];
+    let d = '', way = '';
+    if (c && net?.lines) {
+      const contour = meshMode.tab === 'contour', point = this.near(x, y, false, contour ? net : null);
+      if (contour) {
+        const on = point ? [] : this.linesAt(c, x, y, false), ups = on.map((id) => !!net.lines?.find((l) => l.id === id)?.up);
+        way = ups.length > 1 ? 'is-cross' : ups.length ? (ups[0] ? 'is-upright' : 'is-level') : '';
+      } else if (!point) d = this.boxAt(net, x, y)?.d ?? '';
+    }
+    for (const w of ['is-cross', 'is-upright', 'is-level']) cls(this.root, w, w === way);
+    if (this.over.getAttribute('d') !== d) this.over.setAttribute('d', d);
+  }
+
+  /** The point nearest to a place of the overlay. In Contour (`own`) those of the lines are left out: there the lines are taken instead. */
+  private near(x: number, y: number, touch: boolean, own: MeshNet | null = null): string | null {
+    const no = new Set(own?.points.filter((p) => p.on).map((p) => p.id));
     let best: string | null = null, bd = touch ? REACH_TOUCH : REACH;
-    for (const p of this.shown) { const d = Math.hypot(p.sx - x, p.sy - y); if (d < bd) { bd = d; best = p.id; } }
+    for (const p of this.shown) { const d = no.has(p.id) ? Infinity : Math.hypot(p.sx - x, p.sy - y); if (d < bd) { bd = d; best = p.id; } }
     return best;
   }
 
-  /** A new net for the open block; the motion stays as it is, or as `base` has it: the block before a gesture that changes the net many times. */
-  edit(fn: (net: MeshNet, c: Content) => MeshNet | null, tag?: string, base?: Content): void {
-    const c = this.target(), net = c?.mesh && fn(c.mesh, c);
-    if (!c || !net || net === c.mesh) return;
+  /**
+   * A new net for the open block, with the points of its lines laid over it; the motion stays as it is, or as `base` has it:
+   * the block before a gesture that changes the net many times. False when nothing came of it.
+   */
+  edit(fn: (net: MeshNet, c: Content) => MeshNet | null, tag?: string, base?: Content): boolean {
+    const c = this.target(), made = c?.mesh && fn(c.mesh, c);
+    if (!c || !made || made === c.mesh) return false;
+    const net = layLines(made);
+    if (!net) { toast(tf('A Mesh has room for {n} points.', { n: NET_MAX }), 'info'); return false; }
     this.engine.run('Edit Mesh', (mv) => updateFree(mv, c.id, (cc) => { const next = withNet(base ?? cc, net); return { ...cc, mesh: next.mesh, keys: next.keys }; }), tag);
+    return true;
   }
 
   private closeRing(): void {
     const ring = meshMode.draft;
     meshMode.set({ draft: null });
     if (!ring || ring.length < 3) return;
-    this.edit((net) => ({ ...ringsNet([ring]), ...(net.outside ? { outside: true } : {}), ...(net.flat ? { flat: true } : {}) }));
+    this.edit((net) => ({ ...ringsNet([ring]), ...goesOn(net) }));
     meshMode.pick([]);
   }
 
@@ -352,7 +440,7 @@ export class MeshOverlay {
     const [x, y] = stageLocal(e), p = this.toLocal(x, y, c), touch = e.pointerType === 'touch', node = e.target as SVGElement;
     if (!p) return;
     e.preventDefault();
-    const point = this.near(x, y, touch), take = (kind: Drag['kind'], more: Partial<Drag> = {}): void => {
+    const point = this.near(x, y, touch, meshMode.tab === 'contour' ? c.mesh : null), take = (kind: Drag['kind'], more: Partial<Drag> = {}): void => {
       this.drag = { kind, id: c.id, pointer: e.pointerId, tag: `mesh-${Date.now()}`, at: [x, y], p, moved: false, held: new Map(), about: p, handle: -1, base: c, point, had: e.shiftKey ? meshMode.picked : new Set(), ...more };
       this.svg.setPointerCapture(e.pointerId);
     };
@@ -363,9 +451,20 @@ export class MeshOverlay {
         else meshMode.set({ draft: [...meshMode.draft, p] });
         return;
       }
+      const on = point ? [] : this.linesAt(c, x, y, touch);
+      if (e.altKey && on.length === 1) { this.removeLines(new Set(on)); return; }
       if (point && e.altKey) { this.remove(new Set([point])); return; }
       const reach = 6 * this.unit(c, x, y), edge = !point && (e.ctrlKey || e.metaKey) ? edgeNear(c.mesh, p[0], p[1], reach * 1.5) : null;
       if (edge) { if (edge.ring < 0) this.edit((net) => dropEdge(net, edge.a.id, edge.b.id)); return; }
+      if (on.length) {
+        const had = meshMode.lines, all = on.every((id) => had.has(id)), from = meshMode.from;
+        if (e.shiftKey) { meshMode.pickLines(all ? [...had].filter((id) => !on.includes(id)) : [...had, ...on]); return; }
+        if (!all) meshMode.pickLines(on);
+        // with an edge begun, a click on a crossing still draws it there
+        if (from) meshMode.set({ from });
+        take('line');
+        return;
+      }
       if (point) {
         // a click on a second point draws an edge to it; a drag moves the points at rest
         if (e.shiftKey) { this.toggle(point); return; }
@@ -373,6 +472,7 @@ export class MeshOverlay {
         take('rest');
         return;
       }
+      if (meshMode.lines.size) { meshMode.pickLines([]); return; }
       const made = addPoint(c.mesh, p[0], p[1], reach), from = meshMode.from;
       if (!made) return;
       const drawn = from && !e.shiftKey ? addEdge(made.net, from, made.id) : null, tag = `mesh-${Date.now()}`;
@@ -473,7 +573,7 @@ export class MeshOverlay {
   private move(e: PointerEvent): void {
     const [x, y] = stageLocal(e), d = this.drag;
     this.pointer = [x, y];
-    if (!d) { this.drawGhost(); return; }
+    if (!d) { this.drawGhost(); this.drawOver(); return; }
     if (e.pointerId !== d.pointer) return;
     const c = this.target();
     if (!c) return;
@@ -483,7 +583,8 @@ export class MeshOverlay {
     const p = this.toLocal(x, y, c);
     if (!p) return;
     let dx = p[0] - d.p[0], dy = p[1] - d.p[1];
-    if (e.shiftKey && (d.kind === 'move' || d.kind === 'rest')) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+    if (e.shiftKey && (d.kind === 'move' || d.kind === 'rest' || d.kind === 'line')) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+    if (d.kind === 'line') { this.edit(() => (d.base.mesh ? moveLines(d.base.mesh, meshMode.lines, dx, dy) : null), d.tag, d.base); return; }
     if (d.kind === 'rest') {
       const net = d.base.mesh, ids = meshMode.picked;
       if (net) this.edit(() => movePoints(net, new Map(net.points.filter((q) => ids.has(q.id)).map((q) => [q.id, [q.x + dx, q.y + dy] as const]))), d.tag, d.base);
@@ -534,21 +635,33 @@ export class MeshOverlay {
     }
     this.engine.endGesture();
     if (e.type === 'pointerup' && !d.moved) {
-      if (d.kind === 'marquee' && !d.had.size) meshMode.pick([]);
-      if (d.kind === 'rest' && d.point) {
+      const net = this.target()?.mesh, box = net && (d.kind === 'marquee' || (d.kind === 'move' && !d.point)) ? this.boxAt(net, d.at[0], d.at[1]) : null;
+      // a click on a box or a line picks its points, with Shift beside those picked before
+      if (box) meshMode.pick(d.had.size && box.ids.every((id) => d.had.has(id)) ? [...d.had].filter((id) => !box.ids.includes(id)) : [...d.had, ...box.ids]);
+      else if (d.kind === 'marquee' && !d.had.size) meshMode.pick([]);
+      if (d.kind === 'line') {
+        const from = meshMode.from, to = this.near(d.at[0], d.at[1], e.pointerType === 'touch');
+        if (from && to) this.edit((n) => addEdge(n, from, to));
+        if (from) meshMode.set({ from: null });
+      } else if (d.kind === 'rest' && d.point) {
         const from = meshMode.from, to = d.point;
         if (from && from !== to) this.edit((net) => addEdge(net, from, to));
         meshMode.pick([to]);
         meshMode.set({ from: to });
       } else if (d.kind === 'move' && d.point && meshMode.picked.size > 1) meshMode.pick([d.point]);
-    } else if (d.kind === 'rest' && d.moved && d.point !== meshMode.from) meshMode.set({ from: null });
+    } else if ((d.kind === 'rest' || d.kind === 'line') && d.moved && d.point !== meshMode.from) meshMode.set({ from: null });
     try { this.svg.releasePointerCapture(e.pointerId); } catch { /* released */ }
   }
 
   remove(ids: ReadonlySet<string>): void {
-    this.edit((net) => dropPoints(net, ids));
+    if (!this.edit((net) => dropPoints(net, ids)) && this.target()?.mesh?.points.some((p) => p.on && ids.has(p.id))) { toast('A point of a line goes with the line: take the line out in Contour.', 'info'); return; }
     if (meshMode.from && ids.has(meshMode.from)) meshMode.set({ from: null });
     meshMode.pick([...meshMode.picked].filter((id) => !ids.has(id)));
+  }
+
+  removeLines(ids: ReadonlySet<string>): void {
+    this.edit((net) => dropLines(net, ids));
+    meshMode.pickLines([...meshMode.lines].filter((id) => !ids.has(id)));
   }
 
   private key(e: KeyboardEvent): void {
@@ -556,10 +669,10 @@ export class MeshOverlay {
     if (!c?.mesh || anyDialogOpen() || (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable))) return;
     const done = (): void => { e.preventDefault(); e.stopPropagation(); };
     if (e.key === 'Escape') {
-      if (meshMode.draft) meshMode.set({ draft: null }); else if (meshMode.from) meshMode.set({ from: null }); else if (meshMode.picked.size) meshMode.pick([]); else return;
+      if (meshMode.draft) meshMode.set({ draft: null }); else if (meshMode.from) meshMode.set({ from: null }); else if (meshMode.picked.size || meshMode.lines.size) meshMode.pick([]); else return;
       done();
-    } else if (e.key === 'Enter' && meshMode.draft) { this.closeRing(); done(); } else if ((e.key === 'Delete' || e.key === 'Backspace') && (meshMode.picked.size || meshMode.draft)) {
-      if (meshMode.draft) meshMode.set({ draft: meshMode.draft.slice(0, -1) }); else this.remove(meshMode.picked);
+    } else if (e.key === 'Enter' && meshMode.draft) { this.closeRing(); done(); } else if ((e.key === 'Delete' || e.key === 'Backspace') && (meshMode.picked.size || meshMode.lines.size || meshMode.draft)) {
+      if (meshMode.draft) meshMode.set({ draft: meshMode.draft.slice(0, -1) }); else if (meshMode.lines.size) this.removeLines(meshMode.lines); else this.remove(meshMode.picked);
       done();
     } else if (e.key.toLowerCase() === 'a' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) { meshMode.pick(c.mesh.points.map((p) => p.id)); done(); }
   }

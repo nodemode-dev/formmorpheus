@@ -1,7 +1,8 @@
 // The net of the Mesh effect: points on a picture, the outlines that say which part of it shows, and edges drawn by hand.
-// The triangles between them are worked out here (a Delaunay triangulation that keeps the outlines and the drawn edges)
-// and never saved. Everything is in the block's own picture space, at rest. Pure: every edit returns a new net.
-import type { MeshNet, MeshPoint } from './types';
+// The triangles between them are worked out here (a Delaunay triangulation that keeps the outlines, the straight lines of
+// mesh-lines.ts and the drawn edges) and never saved. Everything is in the block's own picture space, at rest. Pure: every
+// edit returns a new net.
+import type { MeshLine, MeshNet, MeshPoint } from './types';
 
 export const NET_MAX = 400;
 
@@ -48,20 +49,44 @@ const near = (x: number, y: number, a: MeshPoint, b: MeshPoint): number => {
   return Math.hypot(x - a.x - t * dx, y - a.y - t * dy);
 };
 const cross = (a: MeshPoint, b: MeshPoint, x: number, y: number): number => (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
-const crosses = (a: MeshPoint, b: MeshPoint, c: MeshPoint, d: MeshPoint): boolean => cross(a, b, c.x, c.y) * cross(a, b, d.x, d.y) < 0 && cross(c, d, a.x, a.y) * cross(c, d, b.x, b.y) < 0;
+export const crosses = (a: MeshPoint, b: MeshPoint, c: MeshPoint, d: MeshPoint): boolean => cross(a, b, c.x, c.y) * cross(a, b, d.x, d.y) < 0 && cross(c, d, a.x, a.y) * cross(c, d, b.x, b.y) < 0;
 
-/** The edges the triangles keep: every side of the outlines, then those drawn by hand. */
-export function fixedEdges(net: MeshNet): Array<{ a: MeshPoint; b: MeshPoint; ring: number; at: number }> {
-  const at = byId(net), out: Array<{ a: MeshPoint; b: MeshPoint; ring: number; at: number }> = [];
-  net.rings.forEach((r, ring) => r.forEach((id, i) => { const a = at.get(id), b = at.get(r[(i + 1) % r.length]); if (a && b && a !== b) out.push({ a, b, ring, at: i }); }));
-  (net.edges ?? []).forEach(([p, q], i) => { const a = at.get(p), b = at.get(q); if (a && b && a !== b) out.push({ a, b, ring: -1, at: i }); });
+/** How far a point may stand beside a line and still count as on it. */
+export const ON_LINE = 0.51;
+
+/** The points a line runs over, along it. */
+export function onLine(net: MeshNet, line: MeshLine): MeshPoint[] {
+  return net.points.filter((p) => Math.abs((line.up ? p.x : p.y) - line.at) < ON_LINE).sort((p, q) => (line.up ? p.y - q.y : p.x - q.x));
+}
+
+/** An edge the triangles keep. `ring`: the outline it is a side of, HAND for one drawn by hand, LINE for a piece of a straight line; `at`: which one there. */
+export interface FixedEdge { a: MeshPoint; b: MeshPoint; ring: number; at: number }
+export const HAND = -1, LINE = -2;
+
+const fixed = new WeakMap<MeshNet, FixedEdge[]>();
+
+/** The edges the triangles keep: every side of the outlines, then the pieces of the lines that lie inside, then those drawn by hand. */
+export function fixedEdges(net: MeshNet): FixedEdge[] {
+  const have = fixed.get(net);
+  if (have) return have;
+  const at = byId(net), out: FixedEdge[] = [], sides = new Set<string>(), key = (a: MeshPoint, b: MeshPoint): string => (a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`);
+  net.rings.forEach((r, ring) => r.forEach((id, i) => { const a = at.get(id), b = at.get(r[(i + 1) % r.length]); if (a && b && a !== b) { out.push({ a, b, ring, at: i }); sides.add(key(a, b)); } }));
+  if (net.lines?.length) {
+    const rings = ringsOf(net);
+    net.lines.forEach((l, i) => onLine(net, l).forEach((b, k, row) => {
+      const a = row[k - 1];
+      if (a && !sides.has(key(a, b)) && rings.some((r) => insideRing(r, (a.x + b.x) / 2, (a.y + b.y) / 2))) out.push({ a, b, ring: LINE, at: i });
+    }));
+  }
+  (net.edges ?? []).forEach(([p, q], i) => { const a = at.get(p), b = at.get(q); if (a && b && a !== b) out.push({ a, b, ring: HAND, at: i }); });
+  fixed.set(net, out);
   return out;
 }
 
-/** The kept edge nearest to a place within `reach`. */
-export function edgeNear(net: MeshNet, x: number, y: number, reach: number): ReturnType<typeof fixedEdges>[number] | null {
-  let best: ReturnType<typeof fixedEdges>[number] | null = null, bd = reach;
-  for (const e of fixedEdges(net)) { const d = near(x, y, e.a, e.b); if (d < bd) { bd = d; best = e; } }
+/** The side of an outline, or the edge drawn by hand, nearest to a place within `reach`. */
+export function edgeNear(net: MeshNet, x: number, y: number, reach: number): FixedEdge | null {
+  let best: FixedEdge | null = null, bd = reach;
+  for (const e of fixedEdges(net)) { const d = e.ring === LINE ? Infinity : near(x, y, e.a, e.b); if (d < bd) { bd = d; best = e; } }
   return best;
 }
 
@@ -77,16 +102,19 @@ export function addPoint(net: MeshNet, x: number, y: number, reach: number): { n
   return { net: { ...reshaped(net), points, rings: net.rings.map((r, i) => (i === e.ring ? [...r.slice(0, e.at + 1), id, ...r.slice(e.at + 1)] : r)) }, id };
 }
 
+/** The points that stand on no line, which are moved and taken out one by one. */
+const free = (net: MeshNet): Set<string> => new Set(net.points.filter((p) => !p.on).map((p) => p.id));
+
 export function movePoints(net: MeshNet, to: ReadonlyMap<string, readonly [number, number]>): MeshNet {
-  const ring = net.rings.some((r) => r.some((id) => to.has(id)));
-  return { ...(ring ? reshaped(net) : net), points: net.points.map((p) => { const q = to.get(p.id); return q ? { ...p, x: round2(q[0]), y: round2(q[1]) } : p; }) };
+  const own = free(net), ring = net.rings.some((r) => r.some((id) => own.has(id) && to.has(id)));
+  return { ...(ring ? reshaped(net) : net), points: net.points.map((p) => { const q = own.has(p.id) ? to.get(p.id) : undefined; return q ? { ...p, x: round2(q[0]), y: round2(q[1]) } : p; }) };
 }
 
-/** Points less; an outline keeps three of its own, so taking more leaves those. Null when nothing can go. */
+/** Points less; an outline keeps three of its own, so taking more leaves those, and a point of a line goes only with its line. Null when nothing can go. */
 export function dropPoints(net: MeshNet, ids: ReadonlySet<string>): MeshNet | null {
-  const kept = new Set<string>();
-  const rings = net.rings.map((r) => { const left = r.filter((id) => !ids.has(id)); if (left.length >= 3) return left; r.forEach((id) => kept.add(id)); return r; });
-  const gone = new Set([...ids].filter((id) => !kept.has(id) && net.points.some((p) => p.id === id)));
+  const kept = new Set<string>(), own = free(net), goes = (id: string): boolean => own.has(id) && ids.has(id);
+  const rings = net.rings.map((r) => { const left = r.filter((id) => !goes(id)); if (left.filter((id) => own.has(id)).length >= 3) return left; r.forEach((id) => kept.add(id)); return r; });
+  const gone = new Set([...own].filter((id) => ids.has(id) && !kept.has(id)));
   if (!gone.size) return null;
   const edges = net.edges?.filter(([a, b]) => !gone.has(a) && !gone.has(b));
   return { ...(rings.some((r, i) => r.length !== net.rings[i].length) ? reshaped(net) : net), rings, points: net.points.filter((p) => !gone.has(p.id)), ...(edges ? { edges } : {}) };
@@ -138,16 +166,42 @@ export function fillNet(net: MeshNet): MeshNet {
   return points.length > net.points.length ? { ...net, points } : net;
 }
 
-/** The points that stand free inside, with no edge drawn to them. */
-export const freePoints = (net: MeshNet): string[] => { const held = new Set([...net.rings.flat(), ...(net.edges ?? []).flat()]); return net.points.filter((p) => !held.has(p.id)).map((p) => p.id); };
+/** The points that stand free inside, on no line and with no edge drawn to them. */
+export const freePoints = (net: MeshNet): string[] => { const held = new Set([...net.rings.flat(), ...(net.edges ?? []).flat()]); return net.points.filter((p) => !p.on && !held.has(p.id)).map((p) => p.id); };
+
+const boxes = new WeakMap<MeshNet, string[][]>();
+
+/** The boxes between the lines and the sides of the outline: the four corners of each with nothing in it, clockwise from the top left. */
+export function boxesOf(net: MeshNet): string[][] {
+  if (!net.lines?.length) return [];
+  const have = boxes.get(net);
+  if (have) return have;
+  const right = new Map<string, MeshPoint>(), down = new Map<string, MeshPoint>(), rings = ringsOf(net), drawn = new Set((net.edges ?? []).flatMap(([a, b]) => [`${a}|${b}`, `${b}|${a}`]));
+  for (const { a, b, ring } of fixedEdges(net)) {
+    if (ring === HAND) continue;
+    if (Math.abs(a.y - b.y) < ON_LINE) { if (a.x < b.x) right.set(a.id, b); else right.set(b.id, a); }
+    if (Math.abs(a.x - b.x) < ON_LINE) { if (a.y < b.y) down.set(a.id, b); else down.set(b.id, a); }
+  }
+  const out: string[][] = [];
+  for (const p of net.points) {
+    const q = right.get(p.id), s = down.get(p.id), r = q && down.get(q.id);
+    if (!q || !s || !r || right.get(s.id) !== r || drawn.has(`${p.id}|${r.id}`) || drawn.has(`${q.id}|${s.id}`)) continue;
+    if (!rings.some((o) => insideRing(o, (p.x + r.x) / 2, (p.y + r.y) / 2)) || net.points.some((o) => o.x > p.x + ON_LINE && o.x < r.x - ON_LINE && o.y > p.y + ON_LINE && o.y < r.y - ON_LINE)) continue;
+    out.push([p.id, q.id, r.id, s.id]);
+  }
+  boxes.set(net, out);
+  return out;
+}
 
 // ---- Triangles -------------------------------------------------------------------
 
 export interface NetShape {
-  /** Every corner's place at rest: the net's points in their order, then, with what lies outside shown, the corners round it all. */
+  /** Every corner's place at rest: the net's points in their order, the middles of its boxes, then, with what lies outside shown, the corners round it all. */
   x: Float64Array; y: Float64Array;
   /** How many of them are the net's own points. */
   own: number;
+  /** The four points round each middle, which goes along with them: a box then bends alike from every corner, whichever way it would have been cut in two. */
+  mid: number[][];
   /** Three corners each: what lies outside first, so that what is inside is laid over it. */
   tris: Uint32Array;
   /** How many triangles lie outside. */
@@ -291,7 +345,8 @@ export function netShape(net: MeshNet, outer: { x: number; y: number; w: number;
   let kept = shapes.get(net);
   const have = kept?.get(key);
   if (have) return have;
-  const own = net.points.length, px = net.points.map((p) => p.x), py = net.points.map((p) => p.y);
+  const own = net.points.length, px = net.points.map((p) => p.x), py = net.points.map((p) => p.y), at = new Map(net.points.map((p, i) => [p.id, i])), mid = boxesOf(net).map((b) => b.map((id) => at.get(id) as number));
+  for (const b of mid) { px.push(b.reduce((s, i) => s + px[i], 0) / 4); py.push(b.reduce((s, i) => s + py[i], 0) / 4); }
   if (around && own) {
     const x0 = Math.min(around.x, ...px), y0 = Math.min(around.y, ...py), x1 = Math.max(around.x + around.w, ...px), y1 = Math.max(around.y + around.h, ...py);
     for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) if (!px.some((q, i) => Math.hypot(q - x, py[i] - y) < 0.5)) { px.push(x); py.push(y); }
@@ -303,7 +358,7 @@ export function netShape(net: MeshNet, outer: { x: number; y: number; w: number;
     const X = new Float64Array(n + 3), Y = new Float64Array(n + 3);
     for (let i = 0; i < n; i++) { X[i] = (x[i] - lx) / span; Y[i] = (y[i] - ly) / span; }
     X.set([-60, 60, 0.5], n); Y.set([-40, -40, 80], n);
-    const w = new Weave(X, Y, n), at = new Map(net.points.map((p, i) => [p.id, i]));
+    const w = new Weave(X, Y, n);
     for (const e of fixedEdges(net)) w.keep(at.get(e.a.id) as number, at.get(e.b.id) as number);
     const inn: number[] = [], out: number[] = [];
     for (let t = 0; t < w.T.length; t += 3) {
@@ -316,7 +371,7 @@ export function netShape(net: MeshNet, outer: { x: number; y: number; w: number;
     tris = [...out, ...inn];
     for (let t = 0; t < tris.length; t += 3) for (let i = 0; i < 3; i++) for (const j of [tris[t + ((i + 1) % 3)], tris[t + ((i + 2) % 3)]]) if (!kin[tris[t + i]].includes(j)) kin[tris[t + i]].push(j);
   }
-  const shape: NetShape = { x, y, own, tris: Uint32Array.from(tris), rim, kin };
+  const shape: NetShape = { x, y, own, mid, tris: Uint32Array.from(tris), rim, kin };
   if (!kept) { kept = new Map(); shapes.set(net, kept); }
   kept.set(key, shape);
   return shape;

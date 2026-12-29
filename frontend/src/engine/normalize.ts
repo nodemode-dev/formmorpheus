@@ -48,7 +48,10 @@ function meshNet(o: Obj): void {
   const rings = arr(m.rings).map((r) => arr(r).filter((id) => typeof id === 'string' && seen.has(id))).filter((r) => r.length > 2);
   if (!rings.length) { delete o.mesh; return; }
   const edges = arr(m.edges).filter((e) => Array.isArray(e) && e.length === 2 && e.every((id) => typeof id === 'string' && seen.has(id)));
-  o.mesh = { points, rings, ...(edges.length ? { edges } : {}), ...(m.outside === true ? { outside: true } : {}), ...(m.flat === true ? { flat: true } : {}), ...(m.whole === true ? { whole: true } : {}) };
+  // a line lies at a place, and a point is of lines there are; one whose line is gone stands on its own
+  const known = new Set<string>(), lines = arr(m.lines).filter(isObj).filter((l) => { if (typeof l.id !== 'string' || known.has(l.id) || !real(l.at)) return false; known.add(l.id); return true; }).map((l) => ({ id: l.id, at: l.at, ...(l.up === true ? { up: true } : {}) }));
+  for (const p of points) if (p.on !== undefined && !(Array.isArray(p.on) && p.on.length && p.on.every((id) => typeof id === 'string' && known.has(id)))) delete p.on;
+  o.mesh = { points, rings, ...(edges.length ? { edges } : {}), ...(lines.length ? { lines } : {}), ...(m.outside === true ? { outside: true } : {}), ...(m.flat === true ? { flat: true } : {}), ...(m.whole === true ? { whole: true } : {}) };
 }
 
 /** Splits lanes into the ones this build knows and the rest (from a newer file); the rest ride along under `unknownLanes`. */
