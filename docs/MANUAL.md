@@ -676,9 +676,18 @@ A Mesh is a net of points you lay over a drawing and pull. The picture bends wit
 - **The lines stay straight** from point to point while you pull. The picture between them bends smoothly, and alike from all four corners of a box. With **Smooth Bends** off it goes straight along the lines too.
 - **One point can be turned and sized too.** It has a ring with two handles: the picture round the point turns or grows with it. Points turned together stay a stiff piece on the way from key to key.
 - **X**, **Y**, **Rotation** and **Scale** take typed values for what is picked.
-- Every drag writes keys at the Playhead for the picked points only. **Key Selected** and **Key All** hold a pose without a change, and **Reset Points** puts the picked points, or all, back. In Perform mode the drag plays the movie and records.
+- Every drag writes keys at the Playhead for the points it moves. **Key Selected** and **Key All** hold a pose without a change, and **Reset Points** puts the picked points, or all, back. In Perform mode the drag plays the movie and records.
 - **Smooth Bends** rounds the bend off between the points. Without it every triangle stays flat, with creases between them.
 - **Show Triangles** and **Dim Picture** help you see the points.
+
+**Influence Neighbors** takes the points round the picked ones along, less the farther away they are, so that a pull fades out by itself.
+
+![A fish whose tail is turned with Influence Neighbors on: the ground it covers is tinted, the points are filled by their share, and the card shows Radius and a Custom falloff curve.](img/mesh-influence.webp)
+
+- **Radius** is how far it goes, in percent of the longer side of the net. The ground it covers is tinted on the Stage, and every point is filled as far as it will go along.
+- **Linear** lets go evenly, **Smooth** softly at both ends. **Custom** shows a curve with two handles to drag: the left side is at the picked points, the right side at the end of the radius, and the height is how much of the pull is left.
+- It works for moving, turning and sizing, for typed values and in Perform mode, with straight lines and with any other net. The distance counts from the nearest picked point.
+- The points taken along get keys of their own. Turning Influence Neighbors off later changes nothing that is keyed. The settings stay for the next time.
 
 Good to know:
 

@@ -2,6 +2,14 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.11.0 · 2026-12-28
+
+- **Influence Neighbors in a Mesh.** Pull a few points or boxes and those round them go along, less the farther away they are. It works when you move, turn or size, with typed values and in Perform mode.
+- **Radius** sets how far it goes. The Stage shows the ground it covers and how much of the pull each point gets, before you drag.
+- **Linear, Smooth or Custom** sets how it lets go. Custom is a curve with two handles.
+- A net of many boxes bends more smoothly.
+- After you tick a box or move a slider on the Mesh or the Bones card, Undo, Delete and the other shortcuts work at once. A number you typed there counts as soon as you press on the Stage.
+
 ## 1.10.0 · 2026-12-28
 
 - **Straight lines in a Mesh.** The Contour part of the Mesh card lays horizontal and vertical lines over the picture, with a point at every crossing, so a net can go by the head, the hands and the legs of a drawing.
