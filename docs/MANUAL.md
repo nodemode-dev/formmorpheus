@@ -152,6 +152,16 @@ The tabs at the start of the Timeline's bar change what it shows; each bar has i
 - **Graph** (Alt+3) opens the curves of the picked block over the Sequencer, also of a part inside a group. With nothing keyed picked, it says so. It moves like the Sequencer: the wheel or a two-finger swipe pans (sideways along time, up and down along the values), Shift turns a mouse wheel sideways, Ctrl+wheel (Cmd on a Mac) or a pinch zooms time at the pointer, and Alt+wheel zooms the values at the pointer. Hold Space and drag, drag with the middle button, or Alt-drag an empty spot to pan; a plain drag on an empty spot picks keys in a box. The zoom buttons at its foot work on the Graph while it is open: the sideways ones zoom or fit time, the up-and-down ones zoom or fit the values (their tooltips say so), and Ctrl+=, Ctrl+- and Ctrl+0 do the same. Double-click the plot, or press **Fit**, to fit both. A picked key is filled; the key that only shows its handles has a ring. With keys picked, Delete, Ctrl+C and Ctrl+X act on those keys, and with none picked on the block. Right-click a key for Easing, Cut Keys, Copy Keys, Paste Keys and Delete Key.
 - **Schematic** (Alt+4) shows who follows whom as nodes: the **Table** at the start, a node for every block on the movie's own layers, and the **Camera**. A block that follows nothing hangs from the Table by a dashed link; a block that follows another is linked from it; the Camera is linked from the block it follows. Drag from a node's right dot onto another node to make that block follow it (onto the Camera to have the camera follow it); drag from a node's left dot onto another node to follow that one, or onto the Table to follow nothing. The block stays where it shows at the Playhead. Click a link and press Delete (or right-click it, Delete Link) to take it off. Each node carries its layer's eye, lock and color, and a folder's layers sit in a box with its name. Click a node to pick its block, double-click to rename it, right-click for Follow Nothing, Camera Follows This, Cut, Copy, Paste, Duplicate, Rename, Focus on Current, Fit to Window and Delete Content (several picked blocks stay picked). Right-click an empty part for Paste, Fit to Window and Reset Layout. Drag nodes to arrange them (their places are saved with the movie; **Reset Layout** in the bar puts them back), drag the background to pan, and use the wheel to zoom.
 - **FX** in the Schematic's bar switches to the FX Schematic. Each block is a row: the block, then its effects in the order they apply, ending at the **Output**, which is what the movie shows. Right-click a block for **Add Effect**, **Remove All Effects** and the same Cut, Copy, Paste, Duplicate and Delete Content. An effect's switch turns it off and keeps its settings and keys. Drag an effect along its row to apply it earlier or later, or right-click it for **Effect On**, **Apply Earlier**, **Apply Later** and **Remove Effect**. Click an effect and press Delete to remove it. **Stage** goes back to who follows whom.
+- **Parent** in the Schematic's bar shows only who moves with whom, as Transform, **Parent** sets it, with no Table and no Camera. Every node carries the name its layer has in the Layers panel; the smaller line under it says what the block is, and which frames it plays where a layer has several blocks. What a layer moves with is to its left, what moves with it to its right.
+  - **Drag a layer onto another** to make it follow that one. The layers it can follow stay bright while you drag, the others go dim. Dragging from a dot to a node does the same: from the right dot the other one follows, from the left dot this one does. The block stays where it shows at the Playhead.
+  - **Drag its left dot to an empty place** to make it follow nothing, or click a link and press Delete, or choose **Follow Nothing** from the right-click menu.
+  - Ctrl-click (Cmd on a Mac) or Shift-click nodes to pick several; drag one of them and all of them follow.
+  - The arrow on a group opens its parts in a box of their own, as it does in the Layers panel. A part can follow another part of its group; a layer of the movie can follow a part of any group.
+  - The arrow on a block with a skeleton shows its bones. Drop a hat on the head bone and it goes with the head. With the bones or the parts closed, the smaller line says which one a layer follows.
+  - Double-click a node to rename its layer. The right-click menu has **Rename Layer...**, Cut, Copy, Paste, Duplicate, Focus on Current, Fit to Window and Delete Content.
+  - The nodes place themselves and fit the view until you pan or zoom.
+
+![The Parent view of the Schematic: a character opened, with its head, arms and legs linked to the body, the mouth to the head and each hand to its arm.](img/schematic-parents.webp)
 
 ### Frame by frame
 
@@ -656,17 +666,38 @@ A Mesh is a net of points you lay over a drawing and pull. The picture bends wit
 - **New Contour** is for drawing the outline yourself. Click round the part you want; a click on the first point, a double-click or Enter closes it, Delete takes the last point back and Esc gives it up. What lies outside is hidden, so this cuts a part out of a picture. **Show What Is Outside** brings the rest back, and it goes along with the edge.
 - **Points inside.** Click on the picture to add one. The next click joins its point to it with an edge that the triangles keep: draw one along a mouth or an elbow, so that the picture bends there and not across it. Esc ends the line; Shift adds a point without an edge. A click on a line of the outline adds a point to the outline.
 - Drag a point to move it. Alt-click takes it out, and Ctrl-click (Cmd on a Mac) takes a drawn edge out. Delete removes the picked points.
-- **Generate** adds points where there is most room; press it again for more. **Clear Inside** takes away those without a drawn edge. **Reset Contour** goes back to the box you started with.
+- **Generate Points** adds points where there is most room; press it again for more. **Clear Inside** takes away those without a drawn edge. **Reset Contour** goes back to the box you started with, without lines.
 - You can change the net later. Keys you set stay, and new points take over the motion of the place where you put them.
+
+**Straight lines** cut the picture into boxes, for a net that goes by the parts of a drawing: a line at the chin, one at the shoulders, one at the hands. They lie across the outline, whether that is the box, traced or drawn by you.
+
+![The Mesh card with the Generate Lines settings: horizontal and vertical lines over a fish, placed by its shape, with the line at the root of its tail picked.](img/mesh-lines.webp)
+
+- **Add Horizontal** and **Add Vertical** put one more line in the widest gap. **Generate Lines** lays up to 16 of each at once: **Even** at equal steps, **Square** in square boxes (the slider you move sets their size), or **By Shape** where the drawing gets wider or narrower most.
+- **Every line moves by itself.** Drag it, or type its **Position**, counted from the left or the top of the outline. Drag a crossing to move both of its lines. A line stops short of the next one. So boxes can be as large, small, wide or narrow as each part of the drawing needs.
+- Shift-click picks several lines. Alt-click, Delete or **Remove Line** takes a line out, and **Clear Lines** all of them.
+- **A point stands wherever two lines cross** and wherever a line meets the outline. These points go with their lines, so in Contour you move the line and not the point. Points and edges of your own can stand in the boxes too.
+- Lines stay when you trace or draw the outline anew: they are cut off at the new one.
 
 **2. Deform** moves the points and writes keys.
 
 - Put the Playhead where you want it and drag a point. Shift-click or drag a box round several to pick them, then move them together, turn them by the round handle or size them by the box. Alt sizes from the middle, and the side handles stretch one way.
+- **With straight lines, click a box** to pick its four points, or click a line to pick every point on it; Shift-click for more. Then drag, turn or size them as one: the top line of a box round a figure for a stretch, one box for a cheek.
+- **The lines stay straight** from point to point while you pull. The picture between them bends smoothly, and alike from all four corners of a box. With **Smooth Bends** off it goes straight along the lines too.
 - **One point can be turned and sized too.** It has a ring with two handles: the picture round the point turns or grows with it. Points turned together stay a stiff piece on the way from key to key.
 - **X**, **Y**, **Rotation** and **Scale** take typed values for what is picked.
-- Every drag writes keys at the Playhead for the picked points only. **Key Selected** and **Key All** hold a pose without a change, and **Reset Points** puts the picked points, or all, back. In Perform mode the drag plays the movie and records.
+- Every drag writes keys at the Playhead for the points it moves. **Key Selected** and **Key All** hold a pose without a change, and **Reset Points** puts the picked points, or all, back. In Perform mode the drag plays the movie and records.
 - **Smooth Bends** rounds the bend off between the points. Without it every triangle stays flat, with creases between them.
 - **Show Triangles** and **Dim Picture** help you see the points.
+
+**Influence Neighbors** takes the points round the picked ones along, less the farther away they are, so that a pull fades out by itself.
+
+![A fish whose tail is turned with Influence Neighbors on: the ground it covers is tinted, the points are filled by their share, and the card shows Radius and a Custom falloff curve.](img/mesh-influence.webp)
+
+- **Radius** is how far it goes, in percent of the longer side of the net. The ground it covers is tinted on the Stage, and every point is filled as far as it will go along.
+- **Linear** lets go evenly, **Smooth** softly at both ends. **Custom** shows a curve with two handles to drag: the left side is at the picked points, the right side at the end of the radius, and the height is how much of the pull is left.
+- It works for moving, turning and sizing, for typed values and in Perform mode, with straight lines and with any other net. The distance counts from the nearest picked point.
+- The points taken along get keys of their own. Turning Influence Neighbors off later changes nothing that is keyed. The settings stay for the next time.
 
 Good to know:
 
@@ -736,7 +767,7 @@ The list has the names of the Layers panel, in its order, and what is in a group
 - In a drawing made of pixels with several **layers**, every layer bends by itself, and so does every row of a Flipbook. Put an arm on a layer of its own and it leaves the body behind it alone. Layers that lie on the same bones, such as the lines of a figure and its colors, stay together. Drawings that got their skeleton before 1.6.0 still bend as one picture; tick **Layers Bend One by One** in Binding to change that. For a drawing in a group, press the small brush beside it first: its layers then stand under it in the list.
 - Within one layer, bones follow what is painted: an arm that hangs beside a body does not take the body along across the gap. An arm painted on the body's own layer is one piece with it, so give it a layer of its own for wide moves.
 
-**With other blocks:** right-click a block and open Transform, **Parent**. Under a block that has a skeleton its bones are listed. A hat hung on the head or a cup on the hand goes along with it.
+**With other blocks:** right-click a block and open Transform, **Parent**. The blocks are listed by the names of their layers, and under a block that has a skeleton its bones. A hat hung on the head or a cup on the hand goes along with it. The **Parent** view of the Schematic shows all these links and sets them by dragging.
 
 Bones have keys like everything else: they are in the Timeline and the Graph by their names, and they loop. Skeletons made before 1.4.0 bend exactly as they did. **Bone color** changes the skeleton's colour on the Stage, for a drawing in the same colour as the accent, and **Accent** goes back to the theme's. That choice is kept for the next session and is never part of the movie.
 

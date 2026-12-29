@@ -2,6 +2,31 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.12.0 · 2026-12-28
+
+- **Parent, a third view in the Schematic** beside Stage and FX. It shows which layer moves with which, as Transform, Parent sets it, and every node has the name its layer has in the Layers panel.
+- **Drag a layer onto another to make it follow that one,** several picked ones together. Drag its left dot to an empty place and it follows nothing.
+- **Groups open in the Schematic** to show how their parts hang together, and a block with a skeleton opens to its bones, so a hat can be dropped on the head.
+- **Transform, Parent lists layers by their names** instead of a row of the same words.
+- Double-click a node in the Schematic to rename it. It did nothing before, in Stage and FX too.
+
+## 1.11.0 · 2026-12-28
+
+- **Influence Neighbors in a Mesh.** Pull a few points or boxes and those round them go along, less the farther away they are. It works when you move, turn or size, with typed values and in Perform mode.
+- **Radius** sets how far it goes. The Stage shows the ground it covers and how much of the pull each point gets, before you drag.
+- **Linear, Smooth or Custom** sets how it lets go. Custom is a curve with two handles.
+- A net of many boxes bends more smoothly.
+- After you tick a box or move a slider on the Mesh or the Bones card, Undo, Delete and the other shortcuts work at once. A number you typed there counts as soon as you press on the Stage.
+
+## 1.10.0 · 2026-12-28
+
+- **Straight lines in a Mesh.** The Contour part of the Mesh card lays horizontal and vertical lines over the picture, with a point at every crossing, so a net can go by the head, the hands and the legs of a drawing.
+- **Add one line at a time, or Generate Lines** for up to 16 of each: evenly, in square boxes, or by the shape of the drawing.
+- **Each line is picked, dragged, placed by a number or taken out by itself.** A crossing moves both of its lines. Boxes can be as large or as narrow as you like, and keys you set stay when a line moves.
+- **Lines go with any outline:** the box, a traced one or one you drew.
+- **In Deform, click a box or a line** to pick all its points. The lines stay straight from point to point while the picture bends between them.
+- **Generate** in the Mesh card is called **Generate Points** now.
+
 ## 1.9.0 · 2026-12-27
 
 - **Mesh, a new effect.** Lay a net of points over a drawing, a picture, a video, a text, a shape or a whole group, and bend it by pulling the points. The drawing itself is never changed. It is beside Warp and Distort: Action menu, Add Effect and Layer FX.

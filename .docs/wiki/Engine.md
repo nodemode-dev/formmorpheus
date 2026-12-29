@@ -13,12 +13,15 @@
 | `key-clip-ops.ts` | keys copied from several blocks and where they go: back home, onto the block of the layer that plays there, or onto the parts of another group by name (v1.5.0) |
 | `key-loops.ts` | loops on keys (repeat, additive, back and forth): set, read, checked on load and written out as plain keys |
 | `perform.ts` | capture of a drag as keys, smoothing and reduction |
+| `schematic-ops.ts`, `schematic-parents.ts` | the Schematic's nodes, links and places: Stage and FX, and the trees of Parent (`parentGraph`), which name every node by its layer and open groups and skeletons (v1.12.0) |
 | `history.ts` | undo steps, merging of drags, recovery points |
 | `engine.ts` | the live object: movie, selection, mode, playhead, playback, jobs, events |
 | `render.ts` | draws a movie frame to a canvas, on the processor or through the GPU compositor |
 | `frontend/src/engine/gpu/` | the WebGL2 compositor: shaders, textures and a probe that decides whether it is used |
 | `warp-draw.ts` | draws Warp, Distort and Mesh as textured triangles |
 | `mesh-net.ts` | the net of a Mesh (`Content.mesh`): points, outlines and drawn edges, their edits, Generate, and the constrained Delaunay triangles over it (`netShape`) (v1.9.0) |
+| `mesh-lines.ts` | the straight lines of a net (`MeshNet.lines`): the points where they cross and end, laid anew after every edit with their ids kept (`layLines`), lines added, moved and spaced evenly, in squares or by the picture's shape (v1.10.0) |
+| `mesh-reach.ts` | how far a pull on picked points of a Mesh reaches: the share of every point round them by distance and falloff (`takenAlong`, `pullAt`) (v1.11.0) |
 | `mesh-draw.ts` | a Mesh at a frame: its points' values, how the picture bends between them, the triangles (`bentQuads`), and the bend that goes before the block's bones (`meshFirst`) (v1.9.0) |
 | `mesh-ops.ts`, `mesh-trace.ts` | keys of a Mesh's points, the net changed while its motion stays (`withNet`); the outline traced from a picture's alpha (v1.9.0) |
 | `warp-box.ts` | the box a new Warp or Distort lane bends (`warpBoxOf`) and the commit hook that keeps it on the lane (`stampWarpBoxes`, v0.90.0) |

@@ -11,14 +11,14 @@ export const TABLE = 'table';
 export const CAMERA = 'camera';
 export const NODE_W = 168;
 export const NODE_H = 46;
-const COL = 228;
-const ROW = 62;
+export const COL = 228;
+export const ROW = 62;
 
 export const OUTPUT = 'output';
 
 export interface SchNode {
   id: string;
-  kind: 'table' | 'camera' | 'block' | 'fx' | 'output';
+  kind: 'table' | 'camera' | 'block' | 'fx' | 'output' | 'bone';
   /** Effect nodes (the FX Schematic): the block's effect lane, where it sits in the block's stack and whether it is off. */
   fx?: { lane: KeyKind; index: number; off: boolean };
   name: string;
@@ -27,7 +27,14 @@ export interface SchNode {
   block?: Content;
   /** Blocks: the node it hangs from (a block id, or the table). */
   parent?: string;
-  folder?: LayerFolder;
+  /** The box it is drawn in: its layer's folder, or in the Parent Schematic the group it is in. */
+  folder?: Pick<LayerFolder, 'id' | 'name'>;
+  /** Bone nodes (the Parent Schematic): the bone of `block`. */
+  bone?: string;
+  /** The Parent Schematic: whether its parts or bones show; absent where it has none. */
+  open?: boolean;
+  /** The Parent Schematic: what it follows, where that has no node of its own now, a bone or a part of what is closed. */
+  follows?: string;
   x: number;
   y: number;
   /** Placed by hand (a saved position) rather than by the layout. */

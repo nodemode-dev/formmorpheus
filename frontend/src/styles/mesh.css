@@ -9,12 +9,28 @@
 .fm-mesh-tris { stroke-width: 1; stroke-opacity: .5; }
 .fm-mesh-edges { stroke-width: 2.5; stroke-opacity: .85; }
 .fm-mesh-rings { stroke-width: 2; }
+/* the straight lines: their pieces inside the outline, and in Contour their whole length, faint, with the picked ones strong */
+.fm-mesh-lines, .fm-mesh-rules, .fm-mesh-over { fill: none; stroke: var(--accent-color); stroke-linejoin: round; pointer-events: none; }
+.fm-mesh-lines { stroke-width: 1.5; }
+.fm-mesh-rules { stroke-width: 1; stroke-opacity: .55; stroke-dasharray: 3 4; }
+.fm-mesh-rules.is-picked { stroke-width: 3.5; stroke-opacity: 1; stroke-dasharray: none; }
+.fm-mesh-over { stroke-width: 5; stroke-opacity: .3; fill: var(--accent-color); fill-opacity: .12; }
+.fm-mesh-ov.is-contour.is-level .fm-mesh-hit { cursor: ns-resize; }
+.fm-mesh-ov.is-contour.is-upright .fm-mesh-hit { cursor: ew-resize; }
+.fm-mesh-ov.is-contour.is-cross .fm-mesh-hit { cursor: move; }
 .fm-mesh-ghost { stroke-width: 1.5; stroke-dasharray: 5 4; }
 .fm-mesh-ov.is-drawing .fm-mesh-ghost { stroke-dasharray: none; stroke-width: 2; }
 /* points are taken by how near the press is, so the marks themselves need no press */
 .fm-mesh-dot { fill: var(--bg-secondary); stroke: var(--accent-color); stroke-width: 1.75; pointer-events: none; }
 .fm-mesh-dot.is-inner { stroke-width: 1.5; }
 .fm-mesh-dot.is-picked { fill: var(--accent-color); stroke: var(--bg-secondary); }
+/* Influence: the ground it covers, and the points taken along, filled by their share */
+.fm-mesh-reach { fill: var(--accent-color); fill-opacity: .1; stroke: none; pointer-events: none; }
+.fm-mesh-dot.is-along { fill: color-mix(in srgb, var(--accent-color) var(--share), var(--bg-secondary)); }
+.fm-fo-plot { padding: 0 var(--space-2); }
+.fm-fo-plot .fm-bc-svg { height: auto; cursor: default; }
+.fm-fo-plot .fm-bc-svg.is-own { cursor: crosshair; }
+.fm-fo-arm { stroke: var(--accent-color); stroke-width: 1; stroke-opacity: .6; }
 .fm-mesh-band { fill: color-mix(in srgb, var(--accent-color) 12%, transparent); stroke: var(--accent-color); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
 .fm-mesh-line { fill: none; stroke: var(--accent-color); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
 .fm-mesh-arm { stroke: var(--accent-color); stroke-width: 1; pointer-events: none; }
@@ -22,4 +38,6 @@
 .fm-mesh-knob, .fm-mesh-turn, .fm-mesh-size { fill: var(--bg-secondary); stroke: var(--accent-color); stroke-width: 1.5; pointer-events: all; cursor: grab; }
 .fm-mesh-knob { cursor: pointer; }
 .fm-mesh-knob:hover, .fm-mesh-turn:hover, .fm-mesh-size:hover { fill: var(--accent-color); }
-.fm-mesh-nums input:disabled { opacity: .4; }
+.fm-mesh-nums input:disabled, .fm-mesh-one input:disabled { opacity: .4; }
+.fm-mesh-one { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); padding-inline-start: var(--space-2); }
+.fm-mesh-one label { display: flex; align-items: center; gap: var(--space-2); color: var(--text-secondary); font-size: var(--fs-12); }

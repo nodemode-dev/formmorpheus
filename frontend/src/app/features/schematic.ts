@@ -1,8 +1,11 @@
 // The Stage Schematic (#69): a Timeline tab with the table, the blocks of the movie's own layers and the camera as
-// nodes, linked by who follows whom. The view is ui/schematic.ts, the graph engine/schematic-ops.ts; this file adds
-// its commands and the right-click menus of a node and of a link.
+// nodes, linked by who follows whom. The view is ui/schematic.ts, the graphs engine/schematic-ops.ts and, for Parent,
+// engine/schematic-parents.ts; this file adds its commands and the right-click menus of a node and of a link.
 import type { FeatureKit } from '../feature-kit';
 import { setCameraFollow } from '../../engine/camera';
+import { findDeep } from '../../engine/character-ops';
+import { groupCtx } from '../../engine/group-ctx';
+import { renameLayer } from '../../engine/layer-ops';
 import { unparent } from '../../engine/parenting';
 import { CAMERA, OUTPUT, TABLE, resetLayout } from '../../engine/schematic-ops';
 import { findContent } from '../../engine/transform';
@@ -12,6 +15,8 @@ import * as keyOps from '../../engine/key-ops';
 import { updateContent } from '../../engine/ops';
 import type { Content, KeyKind } from '../../engine/types';
 import { ensureLane } from '../../ui/action-menu';
+import { promptName } from '../../ui/dialogs';
+import { t } from '../../ui/i18n';
 import { SchematicView } from '../../ui/schematic';
 import { PopupMenu, type MenuItem } from '../../ui/menu';
 import { isDeform } from '../../ui/layer-fx-groups';
@@ -29,6 +34,8 @@ export function installSchematic(kit: FeatureKit): SchematicView {
     const id = nodeId(), m = engine.movie;
     return id && id !== TABLE && id !== CAMERA && m && m.tracks.some((tr) => tr.content.some((c) => c.id === id)) ? id : null;
   };
+  /** The same, with the parts inside groups that Parent shows. */
+  const held = (): ReturnType<typeof findDeep> => { const m = engine.movie, id = menuNode ?? (view.mode === 'parent' ? groupCtx.picked : null) ?? engine.selection.content[0]; return m && id ? findDeep(m, id) : null; };
 
   commands.add(
     { id: 'sch-fit', label: 'Fit to Window', enabled: () => !!engine.movie, group: 'View', description: 'Fits every node of the Schematic in its view.', run: () => view.fit() },
@@ -45,9 +52,14 @@ export function installSchematic(kit: FeatureKit): SchematicView {
     },
     {
       id: 'sch-follow-nothing', label: 'Follow Nothing', mutates: true, group: 'Animate',
-      enabled: () => { const id = block(), m = engine.movie; return !!id && !!m && !!findContent(m, id)?.parent; },
+      enabled: () => !!held()?.content.parent,
       description: 'Links the block to the table: it stops following its parent and stays where it shows at the Playhead.',
-      run: () => { const id = block(); const f = engine.frame; if (id) engine.run('Follow Nothing', (m) => unparent(m, id, f)); },
+      run: () => { const id = held()?.content.id, f = engine.frame; if (id) engine.run('Follow Nothing', (m) => unparent(m, id, f)); },
+    },
+    {
+      id: 'sch-rename-layer', label: 'Rename Layer...', enabled: () => !!held(), mutates: true, group: 'Edit',
+      description: 'Renames the layer of the picked block, which is the name it has in the Parent Schematic and in the Layers panel.',
+      run: () => { const tr = held()?.track; if (tr) void promptName(t('Rename Layer'), tr.name).then((name) => { if (name) engine.run('Rename Layer', (m) => renameLayer(m, tr.id, name)); }); },
     },
     {
       id: 'sch-camera-follow', label: 'Camera Follows This', mutates: true, group: 'Animate',
@@ -137,7 +149,8 @@ export function installSchematic(kit: FeatureKit): SchematicView {
     nodeMenu: (id, x, y) => {
       menuNode = id;
       // no id: a right-click on the empty Schematic
-      if (!id) nodeMenu.setItems(['paste', '-', 'sch-fit', 'sch-reset-layout']);
+      if (!id) nodeMenu.setItems(view.mode === 'parent' ? ['paste', '-', 'sch-fit'] : ['paste', '-', 'sch-fit', 'sch-reset-layout']);
+      else if (view.mode === 'parent') nodeMenu.setItems(held() ? ['sch-follow-nothing', '-', 'sch-rename-layer', '-', ...CLIP_ITEMS, '-', 'sch-focus', 'sch-fit', '-', 'delete'] : ['sch-fit']);
       else if (view.mode === 'fx') {
         nodeMenu.setItems(id === OUTPUT ? ['sch-fit'] : id.includes('|') ? ['sch-fx-toggle', 'sch-fx-earlier', 'sch-fx-later', '-', 'sch-fx-remove'] : [ADD_MENU, 'sch-fx-clear', '-', ...CLIP_ITEMS, 'rename-content', '-', 'sch-focus', 'sch-fit', '-', 'delete']);
       } else nodeMenu.setItems(id === CAMERA ? ['sch-camera-off', '-', 'sch-fit'] : id === TABLE ? ['sch-fit', 'sch-reset-layout'] : ['sch-follow-nothing', 'sch-camera-follow', '-', ...CLIP_ITEMS, 'rename-content', '-', 'sch-focus', 'sch-fit', '-', 'delete']);

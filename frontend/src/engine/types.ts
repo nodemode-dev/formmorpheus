@@ -301,8 +301,11 @@ export interface Bind {
   whole?: boolean;
 }
 
-/** A point of a Mesh at rest, in the block's own picture space. */
-export interface MeshPoint { id: string; x: number; y: number }
+/** A point of a Mesh at rest, in the block's own picture space. `on`: the lines whose crossing it is, or the one that ends there; it goes where they go. */
+export interface MeshPoint { id: string; x: number; y: number; on?: string[] }
+
+/** A straight line across a Mesh (mesh-lines.ts), from side to side of its outline at the height `at`, or with `up` from top to bottom at the place `at`. */
+export interface MeshLine { id: string; at: number; up?: true }
 
 /** The net of the Mesh effect (mesh-net.ts). A 'mesh' lane keys its points: `<id>.x` and `<id>.y` in pixels from rest, `<id>.r` a turn in degrees, `<id>.s` how much larger or smaller. */
 export interface MeshNet {
@@ -311,6 +314,8 @@ export interface MeshNet {
   rings: string[][];
   /** Edges drawn by hand, which the triangles keep. */
   edges?: [string, string][];
+  /** Level and upright lines; where two cross, and where one meets the outline, stands a point. */
+  lines?: MeshLine[];
   /** What lies outside the outlines shows too, and is drawn along by their edge. */
   outside?: boolean;
   /** The picture bends in flat triangles; absent, it bends smoothly from point to point. */

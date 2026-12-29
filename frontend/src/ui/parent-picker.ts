@@ -3,7 +3,9 @@
 import type { Engine } from '../engine/engine';
 import { unparent, setParent } from '../engine/parenting';
 import { boneName } from '../engine/bone-rig';
+import { layerName } from '../engine/character-ops';
 import { allContents } from '../engine/transform';
+import type { Content, Movie } from '../engine/types';
 import { setClass, setHidden } from './dom';
 import { Popover, popRow, popSep, type PopRow } from './popover';
 
@@ -29,7 +31,14 @@ export class ParentPicker {
     const m = this.engine.movie, c = this.childId && m ? this.engine.selected[0] : null;
     const p = c?.parent && m ? allContents(m).find((x) => x.c.id === c.parent)?.c : null;
     const b = p && c?.parentBone ? p.rig?.bones.find((x) => x.id === c.parentBone) : undefined;
-    this.row.setValue(p ? (b ? `${p.name}, ${boneName(b)}` : p.name) : '');
+    const name = p && m ? layerName(m, p.id) : '';
+    this.row.setValue(b ? `${name}, ${boneName(b)}` : name);
+  }
+
+  /** A block as the Layers panel names it, with its own name beside that where it has another. */
+  private static named(m: Movie, c: Content): string {
+    const layer = layerName(m, c.id);
+    return layer === c.name || !c.name ? layer : `${layer} · ${c.name}`;
   }
 
   private fill(): void {
@@ -38,7 +47,7 @@ export class ParentPicker {
     const child = this.engine.selected[0];
     // a block with a skeleton is followed as a whole or by one of its bones, listed under it
     const list = allContents(m).filter((x) => x.c.id !== id).flatMap((x) => [
-      { id: x.c.id, bone: '', label: `${'  '.repeat(x.depth)}${x.c.name}` },
+      { id: x.c.id, bone: '', label: `${'  '.repeat(x.depth)}${ParentPicker.named(m, x.c)}` },
       ...(x.c.rig?.bones ?? []).map((b) => ({ id: x.c.id, bone: b.id, label: `${'  '.repeat(x.depth + 1)}${boneName(b)}` })),
     ]);
     while (this.pool.length < list.length) {

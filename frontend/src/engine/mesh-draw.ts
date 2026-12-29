@@ -87,13 +87,21 @@ function plainRig(rig: Rig): Rig {
 /** What each corner of the net does to the picture round it: a place p goes to (px, py) + J (p - corner), J in four numbers. */
 interface Field { px: Float64Array; py: Float64Array; j: Float64Array }
 
-function fieldOf(net: MeshNet, shape: NetShape, v: MeshVals): Field {
-  const n = shape.x.length, px = new Float64Array(n), py = new Float64Array(n), j = new Float64Array(n * 4), size = (i: number): number => (i < shape.own ? 1 + v[i * 4 + 3] : 1), turn = (i: number): number => (i < shape.own ? v[i * 4 + 2] : 0);
-  for (let i = 0; i < n; i++) { px[i] = shape.x[i] + (i < shape.own ? v[i * 4] : 0); py[i] = shape.y[i] + (i < shape.own ? v[i * 4 + 1] : 0); }
+/** The four numbers of every corner of a shape: those of the net's points, for the middle of a box the mean of its four, and rest for the corners outside. */
+function valsOf(shape: NetShape, v: MeshVals): MeshVals {
+  const all = new Float64Array(shape.x.length * 4);
+  all.set(v.subarray(0, shape.own * 4));
+  shape.mid.forEach((b, i) => { for (let k = 0; k < 4; k++) all[(shape.own + i) * 4 + k] = (v[b[0] * 4 + k] + v[b[1] * 4 + k] + v[b[2] * 4 + k] + v[b[3] * 4 + k]) / 4; });
+  return all;
+}
+
+function fieldOf(net: MeshNet, shape: NetShape, own: MeshVals): Field {
+  const n = shape.x.length, px = new Float64Array(n), py = new Float64Array(n), j = new Float64Array(n * 4), v = valsOf(shape, own), size = (i: number): number => 1 + v[i * 4 + 3], turn = (i: number): number => v[i * 4 + 2], held = shape.own + shape.mid.length;
+  for (let i = 0; i < n; i++) { px[i] = shape.x[i] + v[i * 4]; py[i] = shape.y[i] + v[i * 4 + 1]; }
   for (let i = 0; i < n; i++) {
     let r = turn(i), s = size(i), a = 1, b = 0, c = 0, d = 1;
     const kin = shape.kin[i];
-    if (!net.flat && kin.length > 1 && i < shape.own) {
+    if (!net.flat && kin.length > 1 && i < held) {
       // the turn and stretch that best takes the corner's neighbours to where they are now; what a corner is turned and sized
       // by itself counts only as far as its neighbours are not turned and sized with it
       let xx = 0, xy = 0, yy = 0, ax = 0, ay = 0, bx = 0, by = 0, mr = 0, ms = 0;
@@ -188,7 +196,7 @@ export function meshFirst(m: MeshPose | null | undefined): First | null {
 
 /** The bend of a net at rest places: where one goes, and how far the picture there is turned and sized. Outside every triangle the nearest point has it. */
 export function bendOf(net: MeshNet, v: MeshVals): (x: number, y: number) => { x: number; y: number; r: number; s: number } {
-  const shape = netShape(net), F = fieldOf(net, shape, v), T = shape.tris, find = finderOf(shape), w = [0, 0, 0], out = [0, 0], val = (i: number, k: number): number => (i < shape.own ? v[i * 4 + k] : 0);
+  const shape = netShape(net), F = fieldOf(net, shape, v), T = shape.tris, find = finderOf(shape), w = [0, 0, 0], out = [0, 0], all4 = valsOf(shape, v), val = (i: number, k: number): number => all4[i * 4 + k];
   return (x, y) => {
     const t = find(x, y, w);
     if (t >= 0) {
@@ -237,8 +245,8 @@ function fineOf(shape: NetShape, k: number): Fine {
   return fine;
 }
 
-/** How finely the triangles are cut: enough to look smooth, and about as many in all as a Warp draws. */
-const cuts = (tris: number): number => Math.min(14, Math.max(1, Math.round(Math.sqrt(900 / Math.max(1, tris)))));
+/** How finely the triangles are cut: enough to look smooth, and about as many in all as a Warp draws; a net of many boxes takes more, since its edges would show corners. */
+const cuts = (tris: number): number => Math.min(14, Math.max(tris <= 400 ? 3 : tris <= 900 ? 2 : 1, Math.round(Math.sqrt(900 / Math.max(1, tris)))));
 
 const grips = new WeakMap<Rig, WeakMap<object, Skin>>();
 /** Where the bones take places of the picture: x and y, then the turn and size there as a cosine and a sine. */
@@ -284,7 +292,8 @@ function planOf(shape: NetShape): Plan {
   let p = plans.get(shape);
   if (p) return p;
   const sides: Array<[number, number]> = [], xs = Array.from(shape.x), ys = Array.from(shape.y);
-  shape.kin.forEach((kin, a) => { for (const b of kin) if (a < b && (a < shape.own || b < shape.own)) sides.push([a, b]); });
+  const mid = (i: number): boolean => i >= shape.own && i < shape.own + shape.mid.length;
+  shape.kin.forEach((kin, a) => { for (const b of kin) if (a < b && (a < shape.own || b < shape.own) && !mid(a) && !mid(b)) sides.push([a, b]); });
   for (const [a, b] of sides) for (let i = 1; i < SIDE; i++) { xs.push(shape.x[a] + ((shape.x[b] - shape.x[a]) * i) / SIDE); ys.push(shape.y[a] + ((shape.y[b] - shape.y[a]) * i) / SIDE); }
   const n = shape.x.length, inn = new Set<number>();
   for (let t = shape.rim * 3; t < shape.tris.length; t += 3) for (let i = 0; i < 3; i++) { const a = shape.tris[t + i], b = shape.tris[t + ((i + 1) % 3)]; inn.add(Math.min(a, b) * n + Math.max(a, b)); }

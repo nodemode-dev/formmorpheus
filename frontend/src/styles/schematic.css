@@ -89,6 +89,12 @@
 .fm-sch-node[data-kind="table"], .fm-sch-node[data-kind="camera"] { background: var(--bg-tertiary); }
 .fm-sch-node.is-picked { box-shadow: inset 0 0 0 2px var(--accent-color), 0 2px 8px var(--shadow-color, rgba(0, 0, 0, 0.35)); }
 .fm-sch-node.is-target { box-shadow: inset 0 0 0 2px var(--accent-color); background: var(--accent-soft); }
+/* Parent: a layer that is held over the others, those that cannot take it, and the bones of an open skeleton */
+.fm-sch.is-parents .fm-sch-node[data-kind="block"] { cursor: grab; }
+.fm-sch-node.is-held { z-index: var(--z-raised); opacity: 0.85; pointer-events: none; }
+.fm-sch-node.is-no { opacity: 0.35; }
+.fm-sch-node[data-kind="bone"] { background: var(--bg-tertiary); }
+.fm-sch-btn[hidden], .fm-sch-tg[hidden] { display: none; }
 .fm-sch-node.is-follow .fm-sch-ic { color: var(--accent-color); }
 .fm-sch-node.is-hidden .fm-sch-txt, .fm-sch-node.is-hidden .fm-sch-ic { opacity: 0.45; }
 .fm-sch-ic { display: grid; place-items: center; flex: none; width: 18px; color: var(--text-muted); }
