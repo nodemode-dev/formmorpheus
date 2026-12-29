@@ -108,7 +108,7 @@ export class MeshCard {
     this.nums = { x: q(this.fields, '[data-k="x"]'), y: q(this.fields, '[data-k="y"]'), r: q(this.fields, '[data-k="r"]'), s: q(this.fields, '[data-k="s"]') };
     for (const [key, n] of Object.entries(this.nums)) { n.type = 'number'; n.step = '1'; n.className = 'fm-wc-num'; n.addEventListener('change', () => this.enter(key as 'x')); }
     for (const [, s] of this.slides) this.trace.appendChild(s.el);
-    setText(this.linesName, 'Lines');
+    setText(this.linesName, 'Straight Lines');
     this.where.addEventListener('change', () => this.shift());
     this.one.appendChild(this.drop);
     this.grid.append(this.spaced.el, this.levels.el, this.ups.el);
