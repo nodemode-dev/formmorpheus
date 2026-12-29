@@ -28,7 +28,7 @@ export interface LayersTreeHooks {
 /** The drag types the panel takes from the Library. */
 export const LT_DROP_TYPES = ['application/x-formmorpheus-lib', 'application/x-formmorpheus-symbol'];
 
-const KIND_ICON: Record<LayerKind, string> = {
+export const KIND_ICON: Record<LayerKind, string> = {
   empty: 'layers', vector: 'penTool', fbf: 'penTool', flipbook: 'flipbook', drawing: 'brush', image: 'image', video: 'film', sound: 'play',
   text: 'typeTool', shape: 'shape', group: 'folder', character: 'folderOpen', symbol: 'smartObject', mixed: 'layers',
 };
