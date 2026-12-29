@@ -64,7 +64,7 @@ Pick a block, press Ctrl+2 (the banner says Ready), press on the block and drag:
 | Channels | Alt+1 | The frame grid: the blocks and key channels of the active, ticked and picked layers. The arrow before a channel such as Move and Scale opens a row for each of its values, with keys of their own (v1.6.0) |
 | Sequencer | Alt+2 | Every layer's blocks on a time ruler, with sound, markers, scenes, transitions and the Camera lane. In Perform and Keyframe every block shows its key lanes, those inside opened groups too; the arrow beside a group's name folds and opens it, at any depth (v1.5.0) |
 | Graph | Alt+3 | The curves of the picked block, or of the part picked inside a group (v1.5.0). Delete, Copy and Cut act on the keys picked there, and a right-click on a key has Easing, Cut Keys, Copy Keys, Paste Keys and Delete Key |
-| Schematic | Alt+4 | Who follows whom, as nodes; **FX** switches to the effect order of each block |
+| Schematic | Alt+4 | Who follows whom, as nodes; **FX** switches to the effect order of each block, and **Parent** to which layer moves with which, by the names of the Layers panel: drag a layer onto another to make it follow (v1.12.0) |
 
 Moving around: the wheel scrolls tracks, Shift+wheel moves in time, Ctrl+wheel zooms time, Alt+wheel changes the track height. Ctrl+=, Ctrl+- and Ctrl+0 zoom and fit, in Channels too since v1.0.5, which zooms out to the whole movie and loops playback in the frames you see; Z zooms to the selection, Shift+Z to the loop range. Since v0.88.0 the Timeline also has drag bars across and down, a pen slide on the ruler scales time, and a strip at the right edge sets the track height.
 

@@ -13,6 +13,7 @@
 | `key-clip-ops.ts` | keys copied from several blocks and where they go: back home, onto the block of the layer that plays there, or onto the parts of another group by name (v1.5.0) |
 | `key-loops.ts` | loops on keys (repeat, additive, back and forth): set, read, checked on load and written out as plain keys |
 | `perform.ts` | capture of a drag as keys, smoothing and reduction |
+| `schematic-ops.ts`, `schematic-parents.ts` | the Schematic's nodes, links and places: Stage and FX, and the trees of Parent (`parentGraph`), which name every node by its layer and open groups and skeletons (v1.12.0) |
 | `history.ts` | undo steps, merging of drags, recovery points |
 | `engine.ts` | the live object: movie, selection, mode, playhead, playback, jobs, events |
 | `render.ts` | draws a movie frame to a canvas, on the processor or through the GPU compositor |

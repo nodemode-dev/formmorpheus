@@ -2,6 +2,14 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.12.0 · 2026-12-28
+
+- **Parent, a third view in the Schematic** beside Stage and FX. It shows which layer moves with which, as Transform, Parent sets it, and every node has the name its layer has in the Layers panel.
+- **Drag a layer onto another to make it follow that one,** several picked ones together. Drag its left dot to an empty place and it follows nothing.
+- **Groups open in the Schematic** to show how their parts hang together, and a block with a skeleton opens to its bones, so a hat can be dropped on the head.
+- **Transform, Parent lists layers by their names** instead of a row of the same words.
+- Double-click a node in the Schematic to rename it. It did nothing before, in Stage and FX too.
+
 ## 1.11.0 · 2026-12-28
 
 - **Influence Neighbors in a Mesh.** Pull a few points or boxes and those round them go along, less the farther away they are. It works when you move, turn or size, with typed values and in Perform mode.
