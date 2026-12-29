@@ -24,6 +24,13 @@
 .fm-mesh-dot { fill: var(--bg-secondary); stroke: var(--accent-color); stroke-width: 1.75; pointer-events: none; }
 .fm-mesh-dot.is-inner { stroke-width: 1.5; }
 .fm-mesh-dot.is-picked { fill: var(--accent-color); stroke: var(--bg-secondary); }
+/* Influence: the ground it covers, and the points taken along, filled by their share */
+.fm-mesh-reach { fill: var(--accent-color); fill-opacity: .1; stroke: none; pointer-events: none; }
+.fm-mesh-dot.is-along { fill: color-mix(in srgb, var(--accent-color) var(--share), var(--bg-secondary)); }
+.fm-fo-plot { padding: 0 var(--space-2); }
+.fm-fo-plot .fm-bc-svg { height: auto; cursor: default; }
+.fm-fo-plot .fm-bc-svg.is-own { cursor: crosshair; }
+.fm-fo-arm { stroke: var(--accent-color); stroke-width: 1; stroke-opacity: .6; }
 .fm-mesh-band { fill: color-mix(in srgb, var(--accent-color) 12%, transparent); stroke: var(--accent-color); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
 .fm-mesh-line { fill: none; stroke: var(--accent-color); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
 .fm-mesh-arm { stroke: var(--accent-color); stroke-width: 1; pointer-events: none; }

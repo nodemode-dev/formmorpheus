@@ -10,6 +10,7 @@ import { meshShared } from '../engine/mesh-draw';
 import { addLine, byShape, evenly, LINES, linesOf, moveLines, outlineBox, setLines, squarely } from '../engine/mesh-lines';
 import { boxNet, dropPoints, fillNet, freePoints, ringsNet } from '../engine/mesh-net';
 import { dropMesh, holdPoints, restPoints } from '../engine/mesh-ops';
+import type { Falloff } from '../engine/mesh-reach';
 import { traceAlpha, type Alpha, type TraceSet } from '../engine/mesh-trace';
 import type { Content, MeshNet, Movie } from '../engine/types';
 import { warpBoxOf } from '../engine/warp-box';
@@ -17,6 +18,7 @@ import { contentRect } from '../engine/warp-draw';
 import { newKeyState } from './action-menu';
 import { actions, button, Choice, Slide, Toggle } from './bones-card';
 import { el, q, setDisabled, setHidden, setText, setValue } from './dom';
+import { FalloffCurve } from './falloff-curve';
 import { tf } from './i18n-fill';
 import { goesOn, meshMode, type MeshOverlay, type MeshTab } from './mesh-view';
 import { toast } from './toast';
@@ -32,7 +34,8 @@ const HINT: Record<MeshTab | 'draft' | 'lines' | 'boxes', string> = {
   deform: 'Drag points to bend the picture. Shift-click or drag a box for several, then move, turn or size them together. Each drag writes a keyframe at the Playhead.',
 };
 const OUTSIDE = 'What lies outside the outline shows too, and goes along with its edge. Off, it is hidden.';
-const SMOOTH = 'The picture bends smoothly from point to point. Off, every triangle stays flat, with creases between them.';
+const ALONG = 'The points round the picked ones go along when you drag, turn or size them, less the farther away they are. They get keyframes too.';
+const SMOOTH ='The picture bends smoothly from point to point. Off, every triangle stays flat, with creases between them.';
 
 /** The longest side a picture is traced at, and how many of a block's frames are looked at. */
 const TRACE_SIDE = 480, TRACE_FRAMES = 40;
@@ -99,6 +102,11 @@ export class MeshCard {
   private readonly keyAll = button('Key All', () => this.keys('Mesh Keyframe', (c, at, ease) => holdPoints(c, at, null, ease)));
   private readonly keyPicked = button('Key Selected', () => this.keys('Mesh Keyframe', (c, at, ease) => holdPoints(c, at, meshMode.picked, ease)));
   private readonly smooth = new Toggle('Smooth Bends', (on) => this.flag('flat', !on), SMOOTH);
+  private readonly along = new Toggle('Influence Neighbors', (on) => meshMode.setReach({ on }), ALONG);
+  private readonly reach = el('<div class="fm-bc fm-bc-own"></div>');
+  private readonly radius = new Slide('Radius', 5, 100, '%', (v, done) => meshMode.setReach({ radius: v / 100 }, done));
+  private readonly falloff = new Choice<Falloff>('Falloff', [['linear', 'Linear'], ['smooth', 'Smooth'], ['custom', 'Custom']], (v) => meshMode.setReach({ falloff: v }));
+  private readonly curve = new FalloffCurve((curve, done) => meshMode.setReach({ curve }, done));
 
   private readonly tris = new Toggle('Show Triangles', (on) => meshMode.set({ triangles: on }));
   private readonly dim = new Toggle('Dim Picture', (on) => meshMode.set({ dim: on }));
@@ -113,7 +121,8 @@ export class MeshCard {
     this.one.appendChild(this.drop);
     this.grid.append(this.spaced.el, this.levels.el, this.ups.el);
     this.parts.contour.append(actions(this.draw, this.auto), this.trace, this.linesName, actions(this.level, this.upright), actions(this.many, this.none), this.grid, this.one, actions(this.more, this.clear), this.outside.el, this.reset);
-    this.parts.deform.append(this.count, this.fields, actions(this.all, this.rest), actions(this.keyAll, this.keyPicked), this.smooth.el);
+    this.reach.append(this.radius.el, this.falloff.el, this.curve.el);
+    this.parts.deform.append(this.count, this.fields, this.along.el, this.reach, actions(this.all, this.rest), actions(this.keyAll, this.keyPicked), this.smooth.el);
     this.root.append(this.tab.el, this.note, this.parts.contour, this.parts.deform, this.tris.el, this.dim.el, actions(this.off, button('Done', () => meshMode.open(null))));
     meshMode.onChange(() => { if (!meshMode.tracing && !meshMode.lining) this.seen = null; });
   }
@@ -150,6 +159,11 @@ export class MeshCard {
     for (const [key, v] of [['x', mean(0)], ['y', mean(1)], ['r', mean(2)], ['s', (1 + mean(3)) * 100]] as const) { this.had[key] = Math.round(v * 10) / 10; setValue(this.nums[key], n ? String(this.had[key]) : ''); this.nums[key].disabled = !n; }
     setDisabled(this.keyPicked, !n);
     this.smooth.show(!net.flat);
+    this.along.show(meshMode.reach.on);
+    setHidden(this.reach, !meshMode.reach.on);
+    this.radius.show(meshMode.reach.radius * 100);
+    this.falloff.show(meshMode.reach.falloff);
+    this.curve.show(meshMode.reach);
     this.tris.show(meshMode.triangles);
     this.dim.show(meshMode.dim);
   }

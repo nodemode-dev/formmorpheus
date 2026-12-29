@@ -23,6 +23,7 @@ import { dabbed, mapsOf, reachNow, under, wayNow } from './bones-bind';
 import { drawMaps } from './bones-map';
 import { BonesCard } from './bones-card';
 import { newKeyState } from './action-menu';
+import { freeKeys } from './free-keys';
 import { perform } from './perform-ui';
 import '../styles/bones.css';
 import { stageLocal } from './stage-nav';
@@ -164,6 +165,7 @@ export class BonesOverlay {
     (host.parentElement ?? host).appendChild(panel);
     this.panel = panel;
     this.carry(panel.querySelector('.fm-ka-title') as HTMLElement);
+    freeKeys(panel);
     host.appendChild(this.root);
     this.svg.addEventListener('pointerdown', (e) => this.down(e));
     this.svg.addEventListener('pointermove', (e) => this.move(e));

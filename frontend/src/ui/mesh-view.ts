@@ -11,6 +11,7 @@ import { updateFree } from '../engine/lock-ops';
 import { dropLines, layLines, moveLines, outlineBox } from '../engine/mesh-lines';
 import { addEdge, addPoint, boxesOf, dropEdge, dropPoints, edgeNear, fixedEdges, insideRing, LINE, movePoints, NET_MAX, ON_LINE, onLine, ringsNet } from '../engine/mesh-net';
 import { meshId, netPose, netView, type NetView } from '../engine/mesh-draw';
+import { REACH_SET, takenAlong, type Reach } from '../engine/mesh-reach';
 import type { InkOf } from '../engine/ink';
 import { posePoints, startMesh, withNet, type PointTo } from '../engine/mesh-ops';
 import { TRACE_SET, type TraceSet } from '../engine/mesh-trace';
@@ -25,6 +26,7 @@ import { carryPanel } from './carry-panel';
 import { anyDialogOpen } from './dialogs';
 import { el, setText } from './dom';
 import { hiddenLanes, setLaneHidden } from './frames-grid';
+import { freeKeys } from './free-keys';
 import { tf } from './i18n-fill';
 import { oneTarget, pickedPart } from './inner-pick';
 import { MeshCard } from './mesh-card';
@@ -35,6 +37,16 @@ import { toast } from './toast';
 import '../styles/mesh.css';
 
 export type MeshTab = 'contour' | 'deform';
+
+const REACH_KEY = 'formmorpheus.mesh.reach';
+
+function savedReach(): Reach {
+  try {
+    const r = JSON.parse(localStorage.getItem(REACH_KEY) ?? 'null') as Partial<Reach> | null, part = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 1;
+    if (r && part(r.radius) && ['linear', 'smooth', 'custom'].includes(r.falloff ?? '') && Array.isArray(r.curve) && r.curve.length === 4 && r.curve.every(part)) return { on: r.on === true, radius: r.radius, falloff: r.falloff as Reach['falloff'], curve: r.curve };
+  } catch { /* as it comes */ }
+  return { ...REACH_SET };
+}
 
 /** What the Stage shows of a Mesh: null `id` when none is open. */
 class MeshMode {
@@ -55,6 +67,8 @@ class MeshMode {
   /** Auto-Trace's settings are open: a change traces again. */
   tracing = false;
   trace: TraceSet = { ...TRACE_SET };
+  /** How a pull on the picked points takes those round them along; kept for next time. */
+  reach: Reach = savedReach();
   private readonly subs = new Set<() => void>();
 
   private fire(): void { for (const fn of this.subs) fn(); }
@@ -70,6 +84,11 @@ class MeshMode {
     // one row of settings at a time
     if (change.tracing) this.lining = false; else if (change.lining) this.tracing = false;
     Object.assign(this, change);
+    this.fire();
+  }
+  setReach(change: Partial<Reach>, keep = true): void {
+    this.reach = { ...this.reach, ...change };
+    if (keep) try { localStorage.setItem(REACH_KEY, JSON.stringify(this.reach)); } catch { /* not kept */ }
     this.fire();
   }
   /** The block shown at rest: while its net is changed, the points lie on the picture as it was drawn. */
@@ -112,8 +131,8 @@ const put = (n: Element, x: number, y: number): void => { n.setAttribute('cx', x
 /** What a net keeps when its outline is made anew. */
 export const goesOn = (net: MeshNet): Partial<MeshNet> => ({ ...(net.lines ? { lines: net.lines } : {}), ...(net.outside ? { outside: true } : {}), ...(net.flat ? { flat: true } : {}) });
 
-/** A picked point when a drag began: where it was, its keys' values, and how the bones turn the picture there. */
-interface Held { x: number; y: number; ox: number; oy: number; r: number; s: number; cs: number; sn: number }
+/** A point when a drag began: where it was, its keys' values, how the bones turn the picture there, and its share of the drag: 1 for a picked one, less for one that is taken along. */
+interface Held { x: number; y: number; ox: number; oy: number; r: number; s: number; cs: number; sn: number; f: number }
 type Turn = 'move' | 'turn' | 'size';
 interface Drag {
   kind: Turn | 'marquee' | 'rest' | 'line' | 'tap';
@@ -149,6 +168,7 @@ export class MeshOverlay {
   private readonly rules = [svgEl('path', 'fm-mesh-rules'), svgEl('path', 'fm-mesh-rules is-picked')];
   /** What a press here would take: a box, or a line. */
   private readonly over = svgEl('path', 'fm-mesh-over');
+  private readonly reach = svgEl('path', 'fm-mesh-reach');
   private readonly ghost = svgEl('path', 'fm-mesh-ghost');
   private readonly dots = svgEl('g', 'fm-mesh-dots');
   private readonly band = svgEl('rect', 'fm-mesh-band');
@@ -178,7 +198,7 @@ export class MeshOverlay {
     this.svg = svgEl('svg', 'fm-mesh-svg');
     this.svg.setAttribute('aria-label', 'Mesh');
     this.frame.append(this.line, this.arm, ...this.knobs);
-    this.svg.append(this.hit, this.veil, this.over, this.tris, ...this.rules, this.lines, this.edges, this.rings, this.ghost, this.ring, this.frame, this.dots, this.turnKnob, this.sizeKnob, this.band);
+    this.svg.append(this.hit, this.veil, this.reach, this.over, this.tris, ...this.rules, this.lines, this.edges, this.rings, this.ghost, this.ring, this.frame, this.dots, this.turnKnob, this.sizeKnob, this.band);
     this.turnKnob.setAttribute('r', '6');
     this.sizeKnob.setAttribute('r', '5');
     this.root.appendChild(this.svg);
@@ -190,6 +210,7 @@ export class MeshOverlay {
     this.panel.appendChild(this.card.root);
     (host.parentElement ?? host).appendChild(this.panel);
     carryPanel(this.panel, this.panel.querySelector('.fm-ka-title') as HTMLElement);
+    freeKeys(this.panel);
     this.svg.addEventListener('pointerdown', (e) => this.down(e));
     this.svg.addEventListener('pointermove', (e) => this.move(e));
     this.svg.addEventListener('pointerup', (e) => this.up(e));
@@ -262,6 +283,7 @@ export class MeshOverlay {
     this.shown = net.points.map((p, i) => { const [sx, sy] = at(look.at[i * 4], look.at[i * 4 + 1]); return { id: p.id, sx, sy, x: look.at[i * 4], y: look.at[i * 4 + 1], cs: look.at[i * 4 + 2], sn: look.at[i * 4 + 3], v: [v.v[i * 4], v.v[i * 4 + 1], v.v[i * 4 + 2], v.v[i * 4 + 3]] }; });
     this.drawNet(net, look, at, !v.moved && !v.rig && !warpActive(a));
     this.drawRules(contour && !meshMode.draft && !this.engine.playing ? net : null, at, warpActive(a));
+    this.drawReach(net, at);
     this.drawDots(net);
     this.drawFrame(at);
     setStagePost(null);
@@ -298,6 +320,8 @@ export class MeshOverlay {
     const onRing = new Set(net.rings.flat()), off = !!meshMode.draft, xs = this.shown.map((p) => p.sx), ys = this.shown.map((p) => p.sy);
     // a close net has smaller marks, so that it does not hide the picture
     const most = Math.max(2, Math.min(5, 0.14 * Math.sqrt(((Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))) / Math.max(1, xs.length)))), r = [most, Math.min(4, most)].map((v) => v.toFixed(1));
+    // the points a drag would take along, by their share; while one goes on, by the share they have in it
+    const along = meshMode.tab !== 'deform' || this.engine.playing || !meshMode.picked.size ? null : this.drag?.held.size ? new Map([...this.drag.held].map(([id, q]) => [id, q.f])) : takenAlong(this.shown, meshMode.picked, meshMode.reach, this.reachOf(net));
     for (let i = 0; i < Math.max(this.shown.length, this.pool.length); i++) {
       if (i >= this.shown.length || off) { if (this.pool[i]) hide(this.pool[i], true); continue; }
       const n = this.pool[i] ?? (this.pool[i] = this.dots.appendChild(svgEl('circle', 'fm-mesh-dot'))), p = this.shown[i];
@@ -306,7 +330,23 @@ export class MeshOverlay {
       n.setAttribute('r', onRing.has(p.id) ? r[0] : r[1]);
       cls(n, 'is-picked', meshMode.picked.has(p.id));
       cls(n, 'is-inner', !onRing.has(p.id));
+      const f = along?.get(p.id) ?? 0, share = f > 0 && f < 1 ? `${Math.round(f * 100)}%` : '';
+      if (n.style.getPropertyValue('--share') !== share) n.style.setProperty('--share', share);
+      cls(n, 'is-along', !!share);
     }
+  }
+
+  /** The ground the influence of the picked points covers. */
+  private drawReach(net: MeshNet, at: (x: number, y: number) => [number, number]): void {
+    let d = '';
+    if (meshMode.reach.on && meshMode.tab === 'deform' && !this.engine.playing) {
+      const r = this.reachOf(net);
+      for (const p of this.shown) if (meshMode.picked.has(p.id)) {
+        for (let i = 0; i < 32; i++) { const a = (i * Math.PI) / 16, [x, y] = at(p.x + r * Math.cos(a), p.y + r * Math.sin(a)); d += `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; }
+        d += 'Z';
+      }
+    }
+    if (this.reach.getAttribute('d') !== d) this.reach.setAttribute('d', d);
   }
 
   /** Round one picked point a ring to turn and size it, round several a box. */
@@ -513,26 +553,38 @@ export class MeshOverlay {
 
   private toggle(id: string): void { const s = new Set(meshMode.picked); if (!s.delete(id)) s.add(id); meshMode.pick(s); }
 
+  /** How far the influence of the picked points goes, in the picture's space. */
+  private reachOf(net: MeshNet): number { const b = outlineBox(net); return meshMode.reach.radius * Math.max(b.w, b.h); }
+
+  /** The points a drag takes: the picked ones, and with Influence on those round them. */
   private hold(): Map<string, Held> {
-    return new Map(this.shown.filter((q) => meshMode.picked.has(q.id)).map((q) => [q.id, { x: q.x, y: q.y, ox: q.v[0], oy: q.v[1], r: q.v[2], s: q.v[3], cs: q.cs, sn: q.sn }]));
+    const net = this.target()?.mesh, along = net ? takenAlong(this.shown, meshMode.picked, meshMode.reach, this.reachOf(net)) : new Map<string, number>();
+    return new Map(this.shown.flatMap((q): Array<[string, Held]> => { const f = meshMode.picked.has(q.id) ? 1 : along.get(q.id); return f ? [[q.id, { x: q.x, y: q.y, ox: q.v[0], oy: q.v[1], r: q.v[2], s: q.v[3], cs: q.cs, sn: q.sn, f }]] : []; }));
   }
 
-  /** Where the held points go when each is taken by `to`, turned by `turn` degrees and sized `size` times. */
-  private static carried(held: ReadonlyMap<string, Held>, to: (x: number, y: number) => [number, number], turn = 0, size = 1): Map<string, PointTo> {
+  /** Where the held points go when each is taken by `to`, turned by `turn` degrees and sized `size` times, all as far as its share `f` says. */
+  private static carried(held: ReadonlyMap<string, Held>, to: (x: number, y: number, f: number) => [number, number], turn = 0, size = 1): Map<string, PointTo> {
     const out = new Map<string, PointTo>();
     for (const [id, q] of held) {
-      const [x, y] = to(q.x, q.y), dx = x - q.x, dy = y - q.y, k = q.cs * q.cs + q.sn * q.sn || 1;
-      out.set(id, { x: q.ox + (q.cs * dx + q.sn * dy) / k, y: q.oy + (q.cs * dy - q.sn * dx) / k, r: q.r + turn, s: Math.max(-0.95, (1 + q.s) * size - 1) });
+      const [x, y] = to(q.x, q.y, q.f), dx = x - q.x, dy = y - q.y, k = q.cs * q.cs + q.sn * q.sn || 1;
+      out.set(id, { x: q.ox + (q.cs * dx + q.sn * dy) / k, y: q.oy + (q.cs * dy - q.sn * dx) / k, r: q.r + turn * q.f, s: Math.max(-0.95, (1 + q.s) * (1 + (size - 1) * q.f) - 1) });
     }
     return out;
+  }
+
+  /** A turn of `deg` degrees and a size `size` about a place, by shares. */
+  private static about(ax: number, ay: number, deg: number, size = 1): (x: number, y: number, f: number) => [number, number] {
+    return (x, y, f) => { const a = (deg * f * Math.PI) / 180, k = 1 + (size - 1) * f, cs = Math.cos(a) * k, sn = Math.sin(a) * k; return [ax + cs * (x - ax) - sn * (y - ay), ay + sn * (x - ax) + cs * (y - ay)]; };
   }
 
   /** The picked points moved, turned or sized together from the card's numbers. */
   nudge(dx: number, dy: number, turn: number, size: number): void {
     const c = this.target(), held = this.hold(), b = this.bounds;
     if (!c || !held.size) return;
-    const [q] = held.values(), mx = b ? (b.x0 + b.x1) / 2 : q.x, my = b ? (b.y0 + b.y1) / 2 : q.y, cs = Math.cos((turn * Math.PI) / 180) * size, sn = Math.sin((turn * Math.PI) / 180) * size;
-    this.write(c, MeshOverlay.carried(held, (x, y) => [mx + cs * (x - mx) - sn * (y - my) + dx, my + sn * (x - mx) + cs * (y - my) + dy], turn, size));
+    const q = [...held.values()].find((p) => p.f === 1);
+    if (!q) return;
+    const go = MeshOverlay.about(b ? (b.x0 + b.x1) / 2 : q.x, b ? (b.y0 + b.y1) / 2 : q.y, turn, size);
+    this.write(c, MeshOverlay.carried(held, (x, y, f) => { const [u, w] = go(x, y, f); return [u + dx * f, w + dy * f]; }, turn, size));
   }
 
   private write(c: Content, to: ReadonlyMap<string, PointTo>, tag?: string): void {
@@ -596,15 +648,15 @@ export class MeshOverlay {
       let turn = ((Math.atan2(p[1] - ay, p[0] - ax) - Math.atan2(d.p[1] - ay, d.p[0] - ax)) * 180) / Math.PI;
       turn = ((turn + 540) % 360) - 180;
       if (e.shiftKey) turn = Math.round(turn / 15) * 15;
-      const cs = Math.cos((turn * Math.PI) / 180), sn = Math.sin((turn * Math.PI) / 180);
-      to = MeshOverlay.carried(d.held, (u, w) => [ax + cs * (u - ax) - sn * (w - ay), ay + sn * (u - ax) + cs * (w - ay)], turn);
+      to = MeshOverlay.carried(d.held, MeshOverlay.about(ax, ay, turn), turn);
     } else if (d.kind === 'size') {
       const [hx, hy] = d.handle < 0 ? [2, 2] : AT[d.handle], side = d.handle >= 0 && d.handle % 2 === 1;
       const kx = (p[0] - ax) / (d.p[0] - ax || 1e-6), ky = (p[1] - ay) / (d.p[1] - ay || 1e-6);
-      if (side) { const fx = hx === 0.5 ? 1 : kx, fy = hy === 0.5 ? 1 : ky; to = MeshOverlay.carried(d.held, (u, w) => [ax + (u - ax) * fx, ay + (w - ay) * fy]); }
-      else if (e.shiftKey && d.handle >= 0) to = MeshOverlay.carried(d.held, (u, w) => [ax + (u - ax) * kx, ay + (w - ay) * ky]);
-      else { const k = Math.max(0.02, Math.hypot(p[0] - ax, p[1] - ay) / (Math.hypot(d.p[0] - ax, d.p[1] - ay) || 1)); to = MeshOverlay.carried(d.held, (u, w) => [ax + (u - ax) * k, ay + (w - ay) * k], 0, k); }
-    } else to = MeshOverlay.carried(d.held, (u, w) => [u + dx, w + dy]);
+      const wide = (fx: number, fy: number) => (u: number, w: number, f: number): [number, number] => [ax + (u - ax) * (1 + (fx - 1) * f), ay + (w - ay) * (1 + (fy - 1) * f)];
+      if (side) to = MeshOverlay.carried(d.held, wide(hx === 0.5 ? 1 : kx, hy === 0.5 ? 1 : ky));
+      else if (e.shiftKey && d.handle >= 0) to = MeshOverlay.carried(d.held, wide(kx, ky));
+      else { const k = Math.max(0.02, Math.hypot(p[0] - ax, p[1] - ay) / (Math.hypot(d.p[0] - ax, d.p[1] - ay) || 1)); to = MeshOverlay.carried(d.held, wide(k, k), 0, k); }
+    } else to = MeshOverlay.carried(d.held, (u, w, f) => [u + dx * f, w + dy * f]);
     if (d.rec) {
       d.rec.last = Object.fromEntries([...to].flatMap(([id, q]) => [[meshId(id, 'x'), q.x], [meshId(id, 'y'), q.y], ...(d.kind === 'turn' ? [[meshId(id, 'r'), q.r ?? 0]] : []), ...(d.kind === 'size' ? [[meshId(id, 's'), q.s ?? 0]] : [])]));
       this.sample(d);
