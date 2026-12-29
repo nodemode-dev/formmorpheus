@@ -245,8 +245,8 @@ function fineOf(shape: NetShape, k: number): Fine {
   return fine;
 }
 
-/** How finely the triangles are cut: enough to look smooth, and about as many in all as a Warp draws. */
-const cuts = (tris: number): number => Math.min(14, Math.max(1, Math.round(Math.sqrt(900 / Math.max(1, tris)))));
+/** How finely the triangles are cut: enough to look smooth, and about as many in all as a Warp draws; a net of many boxes takes more, since its edges would show corners. */
+const cuts = (tris: number): number => Math.min(14, Math.max(tris <= 400 ? 3 : tris <= 900 ? 2 : 1, Math.round(Math.sqrt(900 / Math.max(1, tris)))));
 
 const grips = new WeakMap<Rig, WeakMap<object, Skin>>();
 /** Where the bones take places of the picture: x and y, then the turn and size there as a cosine and a sine. */
