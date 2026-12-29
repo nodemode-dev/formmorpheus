@@ -30,6 +30,8 @@ Add one with Content, **Vector Drawing**, or the Brush in the Frames tools colum
 
 **Snap (v1.2.0).** A small box shows where a line will start or end on another line. **Snap** (Off, Low, Medium, High) in the option bar is one setting for the Vector Brush, Pencil, Paintbrush, Eraser and Stroke Eraser. It starts at Low.
 
+**Fills, the Blob Brush and Width (v1.13.0).** A fill goes up to the middle of its lines, so no gap shows when the shape is stretched or squashed; a shape filled before keeps its old edge until you delete that fill and fill it again. The Blob Brush has the Vector Brush's options, **Auto Close** and **Auto Fill** among them, with settings and a Snap of its own (off at first). A stroke keeps its **Cap** and **Corner** when the Width tool changes it.
+
 **Handles of a point (v1.9.0).** With points picked, the option bar of Direct Selection, the Lasso and the Anchor Point tool has **Handles**: **Straight**, **Mirrored**, **Detached** and **Asymmetric** (in one line, lengths of their own). It works on several points at once. A double-click on a point switches between Straight and Mirrored. Points and handles are larger and are taken from farther away.
 
 **Freehand selection (v1.2.0).** **Select by** Rectangle or Freehand in the option bar of Selection and Direct Selection. A loop picks what lies wholly inside it; Shift adds, Alt takes away, and **Include Intersection** (Selection) also picks what the loop only touches. On the Stage, Edit, **Freehand Selection** picks whole objects with a loop drawn from an empty part of it; Shift adds, and hidden and locked layers are left out.

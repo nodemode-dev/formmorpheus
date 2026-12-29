@@ -2,6 +2,25 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.13.0 · 2026-12-29
+
+- **No gap between a line and its fill.** The Fill tool and Auto Fill fill a shape up to the middle of its lines, so nothing shows between the two when you stretch, squash or recolor it. A shape you filled before keeps its old edge: delete that fill and fill the shape again.
+- The Fill tool also fills shapes that run over the edge of the page and shapes drawn with the Blob Brush.
+- **The Blob Brush has the options of the Vector Brush:** Preset, Brush Style, New Style, Steadying, Taper, Auto Close, Auto Fill and Snap. It starts as plain as before. Selection picks its line and its fill together.
+- Auto Fill ticks Auto Close as well, since only a closed line can be filled.
+- **Round caps stay round** when the Width tool changes a stroke, and so do Square caps and the Corner setting. Before, the first width point made every end flat for good.
+
+The vector tools have more fixes that came with their last two versions:
+
+- Undo after typing in two texts takes back only the last one.
+- A gradient mesh is smooth at any zoom, with round shapes round and corners sharp.
+- Simplify keeps arcs curved and corners sharp. Outline Stroke and Offset Path keep circles in place.
+- Clean Up removes stray points, unpainted objects and empty type. It did nothing before.
+- Drawing in the Inside mode goes inside the selected shape.
+- Copies keep their weave, their colors and their threaded text, and art pasted into another drawing brings all it needs along.
+- 3D effects and Create Outlines keep every color of a text.
+- Gallery effects such as Fresco and Plastic Wrap look the same at every zoom and in exports.
+
 ## 1.12.0 · 2026-12-28
 
 - **Parent, a third view in the Schematic** beside Stage and FX. It shows which layer moves with which, as Transform, Parent sets it, and every node has the name its layer has in the Layers panel.
