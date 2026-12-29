@@ -19,6 +19,7 @@
 | `frontend/src/engine/gpu/` | the WebGL2 compositor: shaders, textures and a probe that decides whether it is used |
 | `warp-draw.ts` | draws Warp, Distort and Mesh as textured triangles |
 | `mesh-net.ts` | the net of a Mesh (`Content.mesh`): points, outlines and drawn edges, their edits, Generate, and the constrained Delaunay triangles over it (`netShape`) (v1.9.0) |
+| `mesh-lines.ts` | the straight lines of a net (`MeshNet.lines`): the points where they cross and end, laid anew after every edit with their ids kept (`layLines`), lines added, moved and spaced evenly, in squares or by the picture's shape (v1.10.0) |
 | `mesh-draw.ts` | a Mesh at a frame: its points' values, how the picture bends between them, the triangles (`bentQuads`), and the bend that goes before the block's bones (`meshFirst`) (v1.9.0) |
 | `mesh-ops.ts`, `mesh-trace.ts` | keys of a Mesh's points, the net changed while its motion stays (`withNet`); the outline traced from a picture's alpha (v1.9.0) |
 | `warp-box.ts` | the box a new Warp or Distort lane bends (`warpBoxOf`) and the commit hook that keeps it on the lane (`stampWarpBoxes`, v0.90.0) |

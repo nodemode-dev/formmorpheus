@@ -2,6 +2,15 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.10.0 · 2026-12-28
+
+- **Straight lines in a Mesh.** The Contour part of the Mesh card lays horizontal and vertical lines over the picture, with a point at every crossing, so a net can go by the head, the hands and the legs of a drawing.
+- **Add one line at a time, or Generate Lines** for up to 16 of each: evenly, in square boxes, or by the shape of the drawing.
+- **Each line is picked, dragged, placed by a number or taken out by itself.** A crossing moves both of its lines. Boxes can be as large or as narrow as you like, and keys you set stay when a line moves.
+- **Lines go with any outline:** the box, a traced one or one you drew.
+- **In Deform, click a box or a line** to pick all its points. The lines stay straight from point to point while the picture bends between them.
+- **Generate** in the Mesh card is called **Generate Points** now.
+
 ## 1.9.0 · 2026-12-27
 
 - **Mesh, a new effect.** Lay a net of points over a drawing, a picture, a video, a text, a shape or a whole group, and bend it by pulling the points. The drawing itself is never changed. It is beside Warp and Distort: Action menu, Add Effect and Layer FX.

@@ -656,12 +656,24 @@ A Mesh is a net of points you lay over a drawing and pull. The picture bends wit
 - **New Contour** is for drawing the outline yourself. Click round the part you want; a click on the first point, a double-click or Enter closes it, Delete takes the last point back and Esc gives it up. What lies outside is hidden, so this cuts a part out of a picture. **Show What Is Outside** brings the rest back, and it goes along with the edge.
 - **Points inside.** Click on the picture to add one. The next click joins its point to it with an edge that the triangles keep: draw one along a mouth or an elbow, so that the picture bends there and not across it. Esc ends the line; Shift adds a point without an edge. A click on a line of the outline adds a point to the outline.
 - Drag a point to move it. Alt-click takes it out, and Ctrl-click (Cmd on a Mac) takes a drawn edge out. Delete removes the picked points.
-- **Generate** adds points where there is most room; press it again for more. **Clear Inside** takes away those without a drawn edge. **Reset Contour** goes back to the box you started with.
+- **Generate Points** adds points where there is most room; press it again for more. **Clear Inside** takes away those without a drawn edge. **Reset Contour** goes back to the box you started with, without lines.
 - You can change the net later. Keys you set stay, and new points take over the motion of the place where you put them.
+
+**Straight lines** cut the picture into boxes, for a net that goes by the parts of a drawing: a line at the chin, one at the shoulders, one at the hands. They lie across the outline, whether that is the box, traced or drawn by you.
+
+![The Mesh card with the Generate Lines settings: horizontal and vertical lines over a fish, placed by its shape, with the line at the root of its tail picked.](img/mesh-lines.webp)
+
+- **Add Horizontal** and **Add Vertical** put one more line in the widest gap. **Generate Lines** lays up to 16 of each at once: **Even** at equal steps, **Square** in square boxes (the slider you move sets their size), or **By Shape** where the drawing gets wider or narrower most.
+- **Every line moves by itself.** Drag it, or type its **Position**, counted from the left or the top of the outline. Drag a crossing to move both of its lines. A line stops short of the next one. So boxes can be as large, small, wide or narrow as each part of the drawing needs.
+- Shift-click picks several lines. Alt-click, Delete or **Remove Line** takes a line out, and **Clear Lines** all of them.
+- **A point stands wherever two lines cross** and wherever a line meets the outline. These points go with their lines, so in Contour you move the line and not the point. Points and edges of your own can stand in the boxes too.
+- Lines stay when you trace or draw the outline anew: they are cut off at the new one.
 
 **2. Deform** moves the points and writes keys.
 
 - Put the Playhead where you want it and drag a point. Shift-click or drag a box round several to pick them, then move them together, turn them by the round handle or size them by the box. Alt sizes from the middle, and the side handles stretch one way.
+- **With straight lines, click a box** to pick its four points, or click a line to pick every point on it; Shift-click for more. Then drag, turn or size them as one: the top line of a box round a figure for a stretch, one box for a cheek.
+- **The lines stay straight** from point to point while you pull. The picture between them bends smoothly, and alike from all four corners of a box. With **Smooth Bends** off it goes straight along the lines too.
 - **One point can be turned and sized too.** It has a ring with two handles: the picture round the point turns or grows with it. Points turned together stay a stiff piece on the way from key to key.
 - **X**, **Y**, **Rotation** and **Scale** take typed values for what is picked.
 - Every drag writes keys at the Playhead for the picked points only. **Key Selected** and **Key All** hold a pose without a change, and **Reset Points** puts the picked points, or all, back. In Perform mode the drag plays the movie and records.
