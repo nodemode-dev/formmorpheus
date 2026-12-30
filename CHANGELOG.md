@@ -2,6 +2,16 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.15.0 · 2026-12-30
+
+- **Outlines stay clean when you animate a Mesh.** In a Vector drawing or a shape the paths themselves bend now, and the lines are drawn along them. An outline keeps its width however far you pull a point, a line or a box, and it stays sharp at any size. Before, the Mesh bent a picture of the drawing, and its outline came out lumpy, thick in one place and thin in the next.
+- **Smooth Bends is smooth all the way.** The picture runs on from box to box without creases, for painted drawings, photos, text and groups too. It still goes through every point where you put it, so poses you keyed stay as they are; only the bend between the points looks rounder.
+- A pull on one of two points that stand close together no longer throws the picture far past it.
+- Points that are turned and sized together carry the picture between them exactly.
+- A Vector drawing or a shape with a Mesh plays faster, since no picture of it has to be made for every frame.
+
+There is no version 1.14.0.
+
 ## 1.13.1 · 2026-12-29
 
 - **Several selected blocks scale, stretch, skew and turn together in every mode.** The box around them has the handles the box of one block has: corners scale freely and keep the proportions with Shift, sides stretch, a side with Ctrl skews, and the round handle turns. In Keyframe each block gets a key at the Playhead, and in Perform each records its own keys. Before, only a move could be keyed, and Compose had no free scale.

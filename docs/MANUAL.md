@@ -690,12 +690,15 @@ A Mesh is a net of points you lay over a drawing and pull. The picture bends wit
 
 - Put the Playhead where you want it and drag a point. Shift-click or drag a box round several to pick them, then move them together, turn them by the round handle or size them by the box. Alt sizes from the middle, and the side handles stretch one way.
 - **With straight lines, click a box** to pick its four points, or click a line to pick every point on it; Shift-click for more. Then drag, turn or size them as one: the top line of a box round a figure for a stretch, one box for a cheek.
-- **The lines stay straight** from point to point while you pull. The picture between them bends smoothly, and alike from all four corners of a box. With **Smooth Bends** off it goes straight along the lines too.
+- **The lines stay straight** from point to point while you pull. The picture goes through every point and runs on smoothly from box to box, so an outline stays one clean curve. With **Smooth Bends** off it goes straight along the lines too.
 - **One point can be turned and sized too.** It has a ring with two handles: the picture round the point turns or grows with it. Points turned together stay a stiff piece on the way from key to key.
 - **X**, **Y**, **Rotation** and **Scale** take typed values for what is picked.
 - Every drag writes keys at the Playhead for the points it moves. **Key Selected** and **Key All** hold a pose without a change, and **Reset Points** puts the picked points, or all, back. In Perform mode the drag plays the movie and records.
 - **Smooth Bends** rounds the bend off between the points. Without it every triangle stays flat, with creases between them.
+- **Vector drawings and shapes bend as paths.** The Mesh moves their curves and the lines are drawn along them afterwards, so an outline keeps its width however far you pull, and stays sharp at any size. This is so with Smooth Bends on and no bones on the block. A drawing that also holds text, a placed picture or a live group bends as a picture, and so do painted drawings, photos, videos, text and whole groups: a line in those gets wider where you stretch it.
 - **Show Triangles** and **Dim Picture** help you see the points.
+
+![A figure in a net of straight lines, its two lower corners pulled out and its middle up. The thick outline is one smooth curve and as wide as before all the way round.](img/mesh-outline.webp)
 
 **Influence Neighbors** takes the points round the picked ones along, less the farther away they are, so that a pull fades out by itself.
 
