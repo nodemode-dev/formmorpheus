@@ -2,6 +2,7 @@
 // engine/vector-render.ts fills these when it loads (the app loads it at boot), so the engine's core modules stay
 // free of the library's curve kernel, whose paper.js needs a real canvas the moment it is imported. Pure; no DOM.
 import type { PartFit } from './bone-parts';
+import type { Carry } from './mesh-draw';
 import type { Content, KeyKind, Movie, Pose, Rig } from './types';
 import type { Moved, ShapeHeld, ShapeMap } from './vector-bones';
 
@@ -15,8 +16,9 @@ export interface GroupBones { rig: Rig; moved: Moved }
 
 export const vectorHooks: {
   /** `pose`: how the block's bones stand, when they bend its shapes. `held`: the bones of its group, when those do.
-   *  `seen`: how the drawing lies on the Stage, for even lines, when the canvas's own transform does not say it. */
-  draw: ((ctx: Ctx, c: Content, local: number, movie?: Movie, pose?: Pose | null, held?: GroupBones | null, seen?: readonly number[] | null) => void) | null;
+   *  `seen`: how the drawing lies on the Stage, for even lines, when the canvas's own transform does not say it.
+   *  `after`: what bends its paths after its bones and Mesh, instead of its own Warp or Distort alone. */
+  draw: ((ctx: Ctx, c: Content, local: number, movie?: Movie, pose?: Pose | null, held?: GroupBones | null, seen?: readonly number[] | null, after?: Carry[]) => void) | null;
   box: ((c: Content, local: number) => Box4 | null) | null;
   paints: ((c: Content, local: number, x: number, y: number, slop: number) => boolean) | null;
   /** The name of the object a Line boil lane is for, or '' (engine/vector-boil.ts boilName). */
@@ -37,6 +39,6 @@ export const vectorHooks: {
   shapeAt: ((c: Content, local: number, x: number, y: number, slop: number, held?: GroupBones | null) => string | null) | null;
   /** Every shape of the drawing with the bones that hold it (engine/vector-bones.ts). */
   holds: ((c: Content, local: number, held?: GroupBones | null) => ShapeHeld[]) | null;
-  /** Whether a Mesh can bend the paths of the drawing themselves (engine/vector-mesh.ts). */
+  /** Whether a Mesh, a Warp or a Distort can bend the paths of the drawing themselves (engine/vector-mesh.ts). */
   bends: ((c: Content) => boolean) | null;
 } = { draw: null, box: null, paints: null, whose: null, points: null, key: null, fit: null, maps: null, reach: null, shapes: null, shapeAt: null, holds: null, bends: null };
