@@ -135,6 +135,21 @@
 - **Your look:** the Form family's 26 themes, FORM-DARK first, then 13 more looks, with 13 light ones in all and a true-black AMOLED Black and an accent color whose text turns black or white to stay readable; the interface size goes from 50% to 200%.
 - **iPad:** the iPad app in `ios/` wraps the same interface in a Swift shell with Apple Pencil, Files and AVFoundation export. It is built and runs on an iPad Pro 13-inch (M5) with Apple Pencil Pro on iPadOS 26.3, where drawing, squeeze, barrel roll and hover were checked. Version 0.38.0 added AI Voice, listening for subtitles and My scenes to the iPad app. The iPad app has no built-in voice, no Save to a chosen folder in Export, no outside agents or terminal panel and no Pen Link. You build it yourself on a Mac with Xcode: see [`docs/ios/BUILD.md`](docs/ios/BUILD.md). An App Store version is planned only if the iPad app gets real adoption.
 
+<!-- formbench:start -->
+## FormBench
+
+<p>
+  <a href="https://formai.tools/benchmarks/formmorpheus/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://formai.tools/benchmarks/formmorpheus/score-dark.svg">
+      <img src="https://formai.tools/benchmarks/formmorpheus/score.svg" alt="FormMorpheus's current FormBench scores: Parity and Beyond" width="720">
+    </picture>
+  </a>
+</p>
+
+How FormMorpheus compares with what it replaces and with its open rivals, check by check: [formai.tools/benchmarks/formmorpheus](https://formai.tools/benchmarks/formmorpheus/). The picture always shows the newest scores.
+<!-- formbench:end -->
+
 ## Download
 
 | Platform | Download | Release |
