@@ -291,6 +291,17 @@ export function parentContent(movie: Movie, c: Content): Content | null {
   return p ? p.c : null;
 }
 
+/** Whether one of `ids` already carries `c`: a content it follows, at any distance, or a group that one sits in. */
+export function carriedBy(movie: Movie, c: Content, ids: ReadonlySet<string>): boolean {
+  const idx = indexOf(movie);
+  let e = idx.byId.get(c.id) ?? null;
+  for (let n = 0; e && n < MAX_DEPTH; n++) {
+    e = parentOf(idx, e) ?? e.container;
+    if (e && ids.has(e.c.id)) return true;
+  }
+  return false;
+}
+
 /** Content to target pixels for content drawn at the top of a view: view, camera, parents, own. Plain content skips the lookups. */
 export function topMatrix(movie: Movie, c: Content, frame: number, a: Animated, view: { scale: number; ox: number; oy: number }): Mat {
   const v = viewMat(view);

@@ -23,6 +23,7 @@ Switching to Frames from Compose starts you in Keyframe.
 - Right-click a block for cut, copy, paste, duplicate, opacity, volume, rename, highlight color, blend mode, mask, invert, reverse keyframes, convert to Flipbook, group, track options, delete and **Arrange** (Bring to Front, Bring Forward, Send Backward, Send to Back). The track at the top is in front. A right-click on an empty part of a track starts with **Paste at Playhead**.
 - Content options: opacity, 26 blend modes, clipping, alpha and luminance masks, highlight colors.
 - Shift-drag a corner keeps proportions; Shift-drag a side node scales the whole from one side; Ctrl-drag a side node skews (Shift steps 15 degrees).
+- With several blocks selected the box around them has the same handles, in Compose, Keyframe and Perform (v1.13.1). In Keyframe each block gets its own Move key, in Perform its own take.
 
 ## Keyframe
 

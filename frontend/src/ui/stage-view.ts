@@ -15,7 +15,7 @@ import type { Content, Movie } from '../engine/types';
 import { ensureLane, newKeyState } from './action-menu';
 import { el, q, setClass, setText } from './dom';
 import { PerformBanner, perform } from './perform-ui';
-import { followLead, makeFollowers, sampleFollowers, type Follower } from './perform-multi';
+import { followLead, makeFollowers, onTop, sampleFollowers, type Follower } from './perform-multi';
 import { applyTake, Recorder, roomFor } from '../engine/perform';
 import { WarpOverlay, warpMode } from './warp-view';
 import { BonesOverlay, bonesMode } from './bones-view';
@@ -25,7 +25,7 @@ import { hugBox, inkIndex, mapPt, screenMat, stageMovie, unmapPt } from './stage
 import { CameraOverlay, cameraMode } from './camera-view';
 import { FxStageTools } from './fx-stage-tools';
 import { fingerAt, stageFinger } from './stage-finger';
-import { findContent, type Mat } from '../engine/transform';
+import { carriedBy, findContent, IDENT, type Mat } from '../engine/transform';
 import { splitAround } from '../engine/split-around';
 import * as tops from '../engine/transform-ops';
 import { icon } from './icons';
@@ -50,6 +50,7 @@ import { toast } from './toast';
 import '../styles/stage-box.css';
 import '../styles/stage-box2.css';
 import { MultiBox } from './stage-multi';
+import { carry, dragMatrix, turnOf, type MultiDrag, type Shape } from './multi-pose';
 import { CameraPanel } from './camera-panel';
 import { Surround } from './stage-surround';
 import { groupCtx } from '../engine/group-ctx';
@@ -111,7 +112,11 @@ interface Rec {
   box?: { ext: { w: number; h: number }; dc: { x: number; y: number } };
 }
 
+/** One of several blocks the box around them changes: its pose and its parent's place on the Stage when the drag began. One that another of them carries (`still`) keeps its own pose. */
+interface Many { id: string; base: Pose; S: Mat | null; still: boolean; /** The values a Perform take has of it; one that joined stays in it. */ on: Set<string> }
+
 type Grab =
+  | { kind: 'many'; /** The first block, whose numbers show by the pointer. */ id: string; items: Many[]; drag: MultiDrag; /** What the drag has done to the Stage, in the pixels of `view`. */ to: Mat; view: View; tag: string; rec?: Rec }
   | { kind: 'move'; x0: number; y0: number; ids: string[]; base: Map<string, Pose>; anchors: Map<string, { s: [number, number]; w: [number, number] }>; tag: string; rec?: Rec; snap?: { box: Box; xs: number[]; ys: number[] } }
   | { kind: 'scale'; id: string; base: Pose; d0: number; /** The pressed corner from the scale centre along the content's own turned axes (screen pixels). */ u0: number; w0: number; tag: string; rec?: Rec; click?: { x: number; y: number; i: number }; /** The point scaled about, parent space (screen pixels). */ at: [number, number] }
   | { kind: 'stretch'; id: string; base: Pose; axis: 'x' | 'y'; sign: 1 | -1; tag: string; rec?: Rec }
@@ -149,7 +154,7 @@ export class StageView {
   private readonly paths: PathView;
   /** Grid and glow around the frame. */
   private readonly surround: Surround;
-  /** The union box of a multi-selection (Compose). */
+  /** The box around several selected blocks. */
   private readonly multi: MultiBox;
   private readonly loop = new StageLoop(this.space);
   private readonly camera: CameraOverlay;
@@ -233,13 +238,14 @@ export class StageView {
     window.addEventListener('keyup', (e) => this.recKey(e, false), true);
     window.addEventListener('blur', () => { this.modsHeld.r = false; this.modsHeld.s = false; });
     // Ctrl or Cmd held: the side nodes skew, and their cursor says which way
-    const skewMod = (e: KeyboardEvent): void => setClass(this.box as unknown as HTMLElement, 'is-skew', e.ctrlKey || e.metaKey);
+    const slants = (on: boolean): void => { for (const s of [this.box, this.multi.svg]) setClass(s as unknown as HTMLElement, 'is-skew', on); };
+    const skewMod = (e: KeyboardEvent): void => slants(e.ctrlKey || e.metaKey);
     window.addEventListener('keydown', skewMod, true);
     window.addEventListener('keyup', skewMod, true);
-    window.addEventListener('blur', () => setClass(this.box as unknown as HTMLElement, 'is-skew', false));
+    window.addEventListener('blur', () => slants(false));
     this.warp = new WarpOverlay(this.space, engine);
     this.paths = new PathView(this.space, engine);
-    this.multi = new MultiBox(this.space, engine, { corners: (c) => this.corners(this.engine.movie as Movie, c), local: (e) => this.nav.local(e) });
+    this.multi = new MultiBox(this.space, (c) => this.corners(this.engine.movie as Movie, c));
     this.paths.sectors = (c) => {
       const m = this.engine.movie;
       if (!m) return null;
@@ -269,7 +275,7 @@ export class StageView {
     window.addEventListener('fm:fonts', () => { this.frames.clear(); this.hard = true; this.schedule(); });
     const dbl = (e: MouseEvent): void => {
       const m = this.engine.movie;
-      if (!m || !this.view || this.nav.preview || (e.target as Element).closest('.fm-ted, .fm-box-h, .fm-box-s, .fm-box-rot, .fm-box-more, button, input')) return;
+      if (!m || !this.view || this.nav.preview || (e.target as Element).closest('.fm-ted, .fm-box-h, .fm-box-s, .fm-box-rot, .fm-box-more, .fm-multi-h, .fm-multi-s, .fm-multi-rot, button, input')) return;
       const [lx, ly] = this.nav.local(e);
       const id = this.pick(m, lx, ly);
       const c = id ? locate(m, id)?.content : null;
@@ -298,7 +304,8 @@ export class StageView {
     document.addEventListener('nm:ui-settings-changed', () => { this.readColours(); this.schedule(); });
     this.canvas.addEventListener('pointerdown', (e) => this.down(e));
     this.box.addEventListener('pointerdown', (e) => this.down(e));
-    for (const t of [this.canvas, this.box] as Element[]) {
+    this.multi.svg.addEventListener('pointerdown', (e) => this.down(e));
+    for (const t of [this.canvas, this.box, this.multi.svg] as Element[]) {
       t.addEventListener('pointermove', (e) => this.move(e as PointerEvent));
       t.addEventListener('pointerup', (e) => this.up(e as PointerEvent));
       t.addEventListener('pointercancel', (e) => this.up(e as PointerEvent));
@@ -499,7 +506,7 @@ export class StageView {
     const { lo, last } = this.engine.playSpan();
     this.frames.retarget({ movie: m, view, opts, lo, last, sig: `${this.canvas.width}x${this.canvas.height}:${view.scale.toFixed(5)}:${view.ox.toFixed(2)}:${view.oy.toFixed(2)}:${this.bg}:${preview}:${cameraMode.on}:${this.renderer.gpuActive}:${this.checkerGen}:${fontEpoch()}:${ref?.key ?? ''}:${this.renderer.skipContent ?? ''}` });
     const g = this.grab;
-    const moved = g && !g.rec && !this.nav.preview ? (g.kind === 'move' ? g.ids : [g.id]) : null;
+    const moved = g && !g.rec && !this.nav.preview ? (g.kind === 'move' ? g.ids : g.kind === 'many' ? g.items.map((it) => it.id) : [g.id]) : null;
     if (!moved && this.drag.live) this.drag.drop();
     if (!(moved && this.drag.paint(ctx, m, frame, view, moved, opts, cameraMode.on))) {
       const hit = this.frames.blit(ctx, frame);
@@ -602,8 +609,8 @@ export class StageView {
     toast('Compose edits the base transform. This content has keyframes, which still drive it; change them in Keyframe mode.', 'info', { ms: 6000 });
   }
 
-  /** Write Move keys at the Playhead for each content (creating the lane the first time). */
-  private writeKeys(label: string, ids: string[], vals: (id: string) => Record<string, number>, tag: string): void {
+  /** Write Move keys at the Playhead for each content (creating the lane the first time). `base`: what Compose does to one that has no Move lane, which stays without keys. */
+  private writeKeys(label: string, ids: string[], vals: (id: string) => Record<string, number>, tag: string, base?: (id: string, c: Content) => Content): void {
     // a Perform take of this drag records the values instead (recordMove)
     const rec = this.grab?.rec;
     if (rec) { rec.want = vals(ids[0]); return; }
@@ -616,9 +623,12 @@ export class StageView {
         if (!at) continue;
         const local = f - at.content.start;
         if (local < 0 || local >= at.content.duration) continue;
+        if (base && this.engine.mode === 'compose' && !laneOf(at.content, 'move')) { out = updateAny(out, id, (c) => base(id, c)); continue; }
         if (this.engine.mode === 'compose' && laneOf(at.content, 'move')) {
           // Compose: the whole motion follows the edit as if the content sat in a group of its own (path, curves and keys alike)
-          out = updateAny(out, id, (c) => keyOps.composeMotion(c, local, vals(id)));
+          // counted from the block as the drag found it: step on step, a stretch would be taken for a new one each time
+          const from = this.grab && this.heldFrom ? findContent(this.heldFrom, id) : null;
+          out = updateAny(out, id, (c) => keyOps.composeMotion(from ?? c, local, vals(id)));
           continue;
         }
         out = updateAny(out, id, (c) => keyOps.setKeys(laneOf(c, 'move') ? c : ensureLane(c, 'move', local, mv.addKeyAtStart, ease), 'move', local, vals(id)));
@@ -711,7 +721,7 @@ export class StageView {
     this.fxTools.sync(handles ? null : this.view, sel);
     const show = sel.length === 1 && !!this.view && !handles;
     hideSvg(this.box, !show);
-    this.multi.sync(this.view, sel, !handles, [this.width, this.height], !this.keyed());
+    this.multi.sync(this.view, sel, !handles, [this.width, this.height], this.keyed(), this.grab?.kind === 'many' ? { rect: this.grab.drag.rect, to: this.grab.to } : null);
     setClass(this.box as unknown as HTMLElement, 'is-keyed', this.keyed());
     if (!show) return;
     const pts = this.corners(m, sel[0]);
@@ -774,7 +784,11 @@ export class StageView {
       e.preventDefault();
       return;
     }
-    if (sel.length === 1 && target.classList.contains('fm-box-s') && (e.ctrlKey || e.metaKey)) {
+    const several = this.multi.press(target, [x, y], e.ctrlKey || e.metaKey);
+    if (several) {
+      if (!sel.length) return;
+      this.grab = this.manyGrab(m, v, sel, several, tag);
+    } else if (sel.length === 1 && target.classList.contains('fm-box-s') && (e.ctrlKey || e.metaKey)) {
       // Ctrl (Cmd on a Mac) on a side node: drag along the side to skew; top and bottom slant it sideways (Skew X), left and right up and down (Skew Y)
       const side = SIDES[Number((target as SVGElement).dataset.s)] ?? SIDES[0];
       const c = sel[0], p = this.pose(c), ext = this.extent(m, c);
@@ -841,6 +855,7 @@ export class StageView {
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     this.grabPointer = e.pointerId;
     this.slop = e.pointerType === 'touch' ? [e.clientX, e.clientY] : null;
+    this.heldFrom = m;
     e.preventDefault();
     this.beginRec(e);
   }
@@ -856,6 +871,8 @@ export class StageView {
   /** A press on the selected content where another lies on top: released without a drag, that one is selected. */
   private clickTo: { id: string; x: number; y: number } | null = null;
   private modsHeld = { r: false, s: false };
+  /** The movie as the drag in hand found it. */
+  private heldFrom: Movie | null = null;
 
   private moveGrab(m: Movie, v: View, ids: string[], x: number, y: number, tag: string): Grab {
     const base = new Map(ids.map((id) => [id, this.pose((this.find(m, id) as NonNullable<ReturnType<StageView['find']>>).content)]));
@@ -867,6 +884,14 @@ export class StageView {
     return { kind: 'move', x0: x, y0: y, ids, base, anchors, tag, snap: this.snapTargets(m, v, ids) };
   }
 
+  private manyGrab(m: Movie, v: View, sel: Content[], drag: MultiDrag, tag: string): Grab {
+    const ids = new Set(sel.map((c) => c.id));
+    const items = sel.map((c): Many => ({ id: c.id, base: this.pose(c), S: this.sm(m, c), still: carriedBy(m, c, ids), on: new Set() }));
+    // the block whose numbers show and whose room a take ends with is one that changes itself
+    items.sort((a, b) => Number(a.still) - Number(b.still));
+    return { kind: 'many', id: items[0].id, items, drag, to: IDENT, view: v, tag };
+  }
+
   /** The hold outside the box was long enough: the drag that follows moves the selected content. */
   private beginOutside(id: string, tag: string): void {
     const p = this.pend, m = this.engine.movie, v = this.view;
@@ -875,6 +900,7 @@ export class StageView {
     if (!p || !m || !v || this.grab || !this.find(m, id)) return;
     this.grabPointer = p.pointer;
     this.slop = null;
+    this.heldFrom = m;
     this.grab = this.moveGrab(m, v, [id], ...this.nav.local({ clientX: p.x, clientY: p.y }), tag);
     this.root.style.cursor = 'move';
   }
@@ -900,6 +926,7 @@ export class StageView {
       g.rec.followers = makeFollowers(others, MOVE_CHANNELS);
       g.rec.leadBase = this.pose(at.content);
     }
+    if (g.kind === 'many') g.rec.followers = makeFollowers(g.items.filter((it) => !it.still && it.id !== id).flatMap((it) => { const c = locate(m, it.id)?.content; return c ? [{ c, pose: it.base }] : []; }), MOVE_CHANNELS, true);
     perform.setRecording(true);
     // a take ends where playback ends (or at the punch-out): playback stops there instead of looping under the pen
     this.offWrap?.();
@@ -940,7 +967,8 @@ export class StageView {
     const roll = r.twisted && perform.roll > 0 ? r.twistSum * perform.roll : 0;
     // mouse modifiers: R or Ctrl turns with the horizontal axis, S scales with the vertical one; the move is held back meanwhile
     // (a slant is itself a Ctrl drag of a side, so there only R turns)
-    const turning = r.held.r || (e.ctrlKey && g.kind !== 'skew'), zooming = r.held.s;
+    const slanting = g.kind === 'skew' || (g.kind === 'many' && g.drag.how === 'skew');
+    const turning = r.held.r || (e.ctrlKey && !slanting), zooming = r.held.s;
     perform.setMod(turning ? 'rotating' : zooming ? 'scaling' : '');
     const [qx, qy] = r.prev ?? [x, y];
     if (turning) r.turn += (x - qx) * perform.rotDegPerPx;
@@ -966,6 +994,20 @@ export class StageView {
       vals.scaleY = Math.round(Math.sign(b.sy || 1) * Math.max(0.01, Math.abs(b.sy) * ry) * k * 1000) / 1000;
       if (spin) vals.rotation = Math.round((b.rot + spin) * 10) / 10;
       hud = { x: b.x, y: b.y, sx: vals.scaleX, sy: vals.scaleY, rot: vals.rotation ?? b.rot };
+    } else if (g.kind === 'many') {
+      // the box around several blocks: each gets its place and the values that changed, on its own take
+      const all = this.manyValues(g, m, x, y, e, spin, k);
+      for (const it of g.items) {
+        const want = all.get(it.id), b = it.base;
+        if (!want || it.still) continue;
+        const was: Record<string, number> = { scaleX: b.sx, scaleY: b.sy, rotation: b.rot, skewX: b.skx, skewY: b.sky }, own: Record<string, number> = { x: want.x, y: want.y };
+        for (const id in was) if (want[id] !== was[id]) it.on.add(id);
+        for (const id of it.on) own[id] = want[id];
+        const f = r.followers?.find((o) => o.id === it.id);
+        if (f) f.last = own; else if (it.id === r.id) Object.assign(vals, own);
+      }
+      const b = g.items[0].base;
+      hud = { x: vals.x ?? b.x, y: vals.y ?? b.y, sx: vals.scaleX ?? b.sx, sy: vals.scaleY ?? b.sy, rot: vals.rotation ?? b.rot };
     } else if (g.kind === 'stretch' || g.kind === 'skew') {
       // a side: what Keyframe would key for this drag, of which the take gets the values that changed
       const b = g.base;
@@ -995,9 +1037,8 @@ export class StageView {
    *  place its own keys give it at each frame, so a move recorded before goes on. */
   private placed(g: Grab, r: Rec): Record<string, number> {
     const last = r.last ?? {};
-    if (g.kind !== 'stretch') return last;
-    const now = animate(r.under, this.engine.frame - r.start);
-    return { ...last, x: Math.round(now.x + (last.x ?? g.base.x) - g.base.x), y: Math.round(now.y + (last.y ?? g.base.y) - g.base.y) };
+    if (g.kind !== 'stretch' && g.kind !== 'many') return last;
+    return onTop(r.under, this.engine.frame - r.start, g.kind === 'many' ? g.items[0].base : g.base, last);
   }
 
   /** Add the latest values at the Playhead and show the take so far (unfiltered) under the pen. */
@@ -1122,7 +1163,7 @@ export class StageView {
     this.hud.base = hudAt ? fitBase(m, hudAt.content) : 1;
     let [x, y] = this.local(e);
     // scale and rotate read the pointer in the content's parent space, so they hold under a moving parent
-    if (g.kind !== 'move') [x, y] = this.parentPt(m, g.id, x, y);
+    if (g.kind !== 'move' && g.kind !== 'many') [x, y] = this.parentPt(m, g.id, x, y);
     if (g.rec) { this.recordMove(g, g.rec, m, v, x, y, e); return; }
     if (g.kind === 'move') {
       let [dx, dy] = this.moveDelta(g, m, g.ids[0], x, y, v);
@@ -1167,6 +1208,8 @@ export class StageView {
         }
         return out;
       }, g.tag);
+    } else if (g.kind === 'many') {
+      this.manyTo(g, m, x, y, e);
     } else if (g.kind === 'stretch') {
       this.stretchTo(g, m, v, x, y, e.shiftKey);
     } else if (g.kind === 'skew') {
@@ -1276,9 +1319,10 @@ export class StageView {
     const dcAll = g.rec?.box?.dc ?? this.boxCentre(m, c), dc =g.axis === 'x' ? dcAll.x : dcAll.y;
     const pv = ((g.axis === 'x' ? b.px : b.py) ?? 0) - dc;
     const base = g.axis === 'x' ? b.sx : b.sy, k = g.axis === 'x' ? b.kx : b.ky, f = g.axis === 'x' ? b.fx : b.fy;
-    const grabbed = g.sign * half, opposite = -g.sign * half;
     // the handles are drawn from the signed key scale, so keyed stretching reads it without the base flip
     const keyedNow = this.keyedFor(c);
+    // on a mirrored block the side under the pointer is the picture's other one
+    const grabbed = g.sign * (keyedNow ? 1 : f) * half, opposite = -grabbed;
     const aOpp = base * k * (keyedNow ? 1 : f) * (opposite - pv);
     let s = (u - aOpp) / (grabbed - opposite);
     const floor = 0.02 * Math.abs(base);
@@ -1336,6 +1380,58 @@ export class StageView {
     this.hud.show(this.lastClient[0], this.lastClient[1], { x: nx, y: ny, sx: b.sx * b.kx, sy: b.sy * b.ky, rot: b.rot, skx, sky });
     this.composeNote([g.id]);
     this.engine.run('Skew', (mv) => this.patchT(mv, g.id, { ...this.store(b, nx, ny, b.rot, b.sx * b.kx * b.fx, b.sy * b.ky * b.fy, skx, sky), skewX: skx, skewY: sky }), g.tag);
+  }
+
+  /** Where the box around several blocks puts each of them with the pointer at (x, y), in its parent's space (the pixels of the drag's view). */
+  private manyShapes(g: Extract<Grab, { kind: 'many' }>, m: Movie, x: number, y: number, e: PointerEvent, spin = 0, zoom = 1): Map<string, Shape> {
+    const v = g.view, turns = g.drag.how === 'rotate', step = this.keyed() ? 30 : 15;
+    // Shift alone keeps proportions, as on the box of one block; a turn and a skew step with a second finger too
+    const whole = turns || g.drag.how === 'skew' ? snapMod(e) : e.shiftKey;
+    g.to = dragMatrix(g.drag, [x, y], whole, step, spin, zoom);
+    this.hud.snapping(whole && (turns || g.drag.how === 'skew'));
+    const turn = (turns ? turnOf(g.drag, whole, step) : 0) + spin;
+    return new Map(g.items.map((it) => {
+      const b = it.base;
+      const s: Shape = { x: v.ox + (m.width / 2 + (b.px ?? 0) + b.x) * v.scale, y: v.oy + (m.height / 2 + (b.py ?? 0) + b.y) * v.scale, mx: b.sx * b.kx * b.fx, my: b.sy * b.ky * b.fy, rot: b.rot, skx: b.skx, sky: b.sky };
+      const to = it.still ? s : carry(s, it.S, g.to, turn);
+      return [it.id, { ...to, x: (to.x - v.ox) / v.scale - m.width / 2 - (b.px ?? 0), y: (to.y - v.oy) / v.scale - m.height / 2 - (b.py ?? 0) }];
+    }));
+  }
+
+  /** The same as Move values, each as it was where the drag left it alone. */
+  private manyValues(g: Extract<Grab, { kind: 'many' }>, m: Movie, x: number, y: number, e: PointerEvent, spin = 0, zoom = 1): Map<string, Record<string, number>> {
+    const near = (n: number, was: number, per: number): number => (Math.abs(n - was) < 0.5 / per ? was : Math.round(n * per) / per);
+    const shapes = this.manyShapes(g, m, x, y, e, spin, zoom);
+    // Compose moves a whole motion by the ratio, so there the scales stay unrounded: an even one stays even
+    const per = this.keyed() ? 1000 : 1e12;
+    return new Map(g.items.map((it) => {
+      const b = it.base, s = shapes.get(it.id) as Shape;
+      return [it.id, { x: near(s.x, b.x, 1), y: near(s.y, b.y, 1), scaleX: near(s.mx / (b.kx * b.fx), b.sx, per), scaleY: near(s.my / (b.ky * b.fy), b.sy, per), rotation: near(s.rot, b.rot, 10), skewX: near(s.skx, b.skx, 10), skewY: near(s.sky, b.sky, 10) }];
+    }));
+  }
+
+  /** A drag on the box around several blocks. Keyframe keys each of them; Compose changes the base transform, or the whole motion of one that has keys. */
+  private manyTo(g: Extract<Grab, { kind: 'many' }>, m: Movie, x: number, y: number, e: PointerEvent): void {
+    const vals = this.manyValues(g, m, x, y, e), keyed = this.keyed(), how = g.drag.how;
+    const first = g.items[0].base, w = vals.get(g.id) as Record<string, number>;
+    this.hud.show(e.clientX, e.clientY, { x: w.x, y: w.y, sx: w.scaleX * (keyed ? 1 : first.kx), sy: w.scaleY * (keyed ? 1 : first.ky), rot: w.rotation, skx: w.skewX, sky: w.skewY });
+    const label = { scale: keyed ? 'Scale Keyframe' : 'Scale Selection', rotate: keyed ? 'Rotate Keyframe' : 'Rotate Selection', stretch: keyed ? 'Stretch Keyframe' : 'Stretch', skew: keyed ? 'Skew Keyframe' : 'Skew' }[how];
+    const ids = g.items.filter((it) => keyed || !it.still).map((it) => it.id), base = new Map(g.items.map((it) => [it.id, it.base]));
+    this.writeKeys(label, ids, (id) => vals.get(id) as Record<string, number>, g.tag, (id, c) => ({ ...c, transform: this.manyBase(c, base.get(id) as Pose, vals.get(id) as Record<string, number>) }));
+  }
+
+  /** Compose, no keys: the base transform for the Move values `w`, with an even scale in the scale and an uneven one in the stretch. */
+  private manyBase(c: Content, b: Pose, w: Record<string, number>): Content['transform'] {
+    const rx = w.scaleX / b.sx, ry = w.scaleY / b.sy, even = rx > 0 && Math.abs(rx - ry) < 1e-6;
+    const scale = even ? Math.round(b.sx * rx * 10000) / 10000 : b.sx;
+    const rot = Math.round((((w.rotation % 360) + 540) % 360 - 180) * 10) / 10;
+    const at = this.store(b, w.x, w.y, rot, w.scaleX * b.kx * b.fx, w.scaleY * b.ky * b.fy, w.skewX, w.skewY);
+    const next = tops.withStretch({ ...c.transform, x: at.x, y: at.y, scale, rotation: rot }, even ? b.kx : b.kx * Math.abs(rx), even ? b.ky : b.ky * Math.abs(ry));
+    next.flipH = rx < 0 !== b.fx < 0;
+    next.flipV = ry < 0 !== b.fy < 0;
+    if (w.skewX !== b.skx || next.skewX !== undefined) next.skewX = w.skewX;
+    if (w.skewY !== b.sky || next.skewY !== undefined) next.skewY = w.skewY;
+    return next;
   }
 
   /** A side node with Shift: the whole content scales by `r` about the middle of the opposite side, keeping its proportions. */
@@ -1441,7 +1537,7 @@ export class StageView {
     }
     this.hud.release();
     this.endRec(this.grab);
-    this.grab = null;
+    this.grab = this.heldFrom = null;
     this.engine.endGesture();
     // the gesture's caches go; one full render follows
     this.drag.drop();
