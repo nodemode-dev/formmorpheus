@@ -34,7 +34,7 @@ import { isPixelBlend } from '../blend';
 import { ATOP, GpuTree } from './tree';
 import { MeshDrawer, flatScaleOf } from './mesh';
 import { contentRect, flatRect, setStagePost, type Quads } from '../warp-draw';
-import { bent, bentQuads, meshFirst, netBox } from '../mesh-draw';
+import { bent, bentQuads, inside, meshFirst, netBox } from '../mesh-draw';
 import { boneArea, boneQuads, boneRect, bonesActive, soleMatrix } from '../bones';
 import { drawnAs, groundOf, heldAs, holdOf, type Hold } from '../bone-parts';
 import type { InkOf } from '../ink';
@@ -763,7 +763,7 @@ export class GpuCompositor {
     const rect = contentRect(c, movie);
     const md = this.meshDrawer ?? (this.meshDrawer = new MeshDrawer(this.gl));
     const flatM: Mat = [fs, 0, 0, fs, -fr.x * fs, -fr.y * fs];
-    const fa: Animated = { ...a, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, px: 0, py: 0, warp: null, distort: null, mesh: a.mesh?.shared && !bonesActive(c, a) ? a.mesh : null, bones: bonesActive(c, a) ? null : a.bones };
+    const fa: Animated = { ...a, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, px: 0, py: 0, warp: null, distort: null, mesh: bonesActive(c, a) ? null : inside(a.mesh), bones: bonesActive(c, a) ? null : a.bones };
     let flat: Surf | null = null, sk: Surf | null = null, layer: Surf | null = null;
     try {
       flat = this.acquire(fw, fh, 'u8', true);

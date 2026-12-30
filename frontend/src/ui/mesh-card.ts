@@ -182,7 +182,7 @@ export class MeshCard {
   /** The net back to the box round all that the block draws. */
   private whole(net: MeshNet, c: Content): MeshNet {
     const m = this.engine.movie as Movie;
-    return { ...boxNet(warpBoxOf(m, c, this.renderer.ink) ?? contentRect(c, m)), ...(net.flat ? { flat: true } : {}) };
+    return { ...boxNet(warpBoxOf(m, { ...c, mesh: undefined }, this.renderer.ink) ?? contentRect(c, m)), ...(net.flat ? { flat: true } : {}) };
   }
 
   private keys(name: string, fn: (c: Content, at: number, ease: ReturnType<typeof newKeyState>['lastEase']) => Content): void {

@@ -88,7 +88,8 @@ export function boneRect(c: Content, movie: Movie): Rect {
 /** The part of the grid that is skinned at the block's own frame `local`: what the Drawing, Flipbook or Vector block draws; null for the whole grid. */
 export function boneArea(c: Content, movie: Movie, local: number, ink: InkOf | null): R4 | null {
   if (!ink && c.kind !== 'vector') return null;
-  const r = drawnInk(movie, c, local, ink ?? (() => undefined));
+  // bones lie on the drawing as its Mesh finds it
+  const r = drawnInk(movie, c.mesh && !c.rig?.bones.length ? { ...c, mesh: undefined } : c, local, ink ?? (() => undefined));
   return r ?? null;
 }
 

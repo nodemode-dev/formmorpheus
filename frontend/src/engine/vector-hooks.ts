@@ -37,4 +37,6 @@ export const vectorHooks: {
   shapeAt: ((c: Content, local: number, x: number, y: number, slop: number, held?: GroupBones | null) => string | null) | null;
   /** Every shape of the drawing with the bones that hold it (engine/vector-bones.ts). */
   holds: ((c: Content, local: number, held?: GroupBones | null) => ShapeHeld[]) | null;
-} = { draw: null, box: null, paints: null, whose: null, points: null, key: null, fit: null, maps: null, reach: null, shapes: null, shapeAt: null, holds: null };
+  /** Whether a Mesh can bend the paths of the drawing themselves (engine/vector-mesh.ts). */
+  bends: ((c: Content) => boolean) | null;
+} = { draw: null, box: null, paints: null, whose: null, points: null, key: null, fit: null, maps: null, reach: null, shapes: null, shapeAt: null, holds: null, bends: null };

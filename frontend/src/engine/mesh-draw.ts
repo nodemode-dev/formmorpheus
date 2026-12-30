@@ -1,12 +1,15 @@
 // The Mesh effect at a frame: where its points are, how the picture bends between them, and the triangles that draw it
 // (in warpQuads's layout, so the same drawers take them, on the CPU and the GPU). A point has a move, a turn and a size:
-// the picture round it follows all three. In between, each corner of a triangle says where a place would go if it were
-// fixed to that corner, and the three answers are blended. With the net's `flat` that is a plain triangle mesh.
+// the picture round it follows all three. In between it goes along a smooth surface through the points (mesh-bend.ts).
+// With the net's `flat` each corner of a triangle says where a place would go if it were fixed to that corner, and the
+// three answers are blended: a plain triangle mesh.
 import { evalChannel, loopAt, spanAt } from '@formai/vector/motion/keys';
 import type { Animated } from './keys';
 import { PER, posedSkin, rigidMatrix, soleOf, weigher, type First, type Skin } from './bones';
+import { Bend, type Field } from './mesh-bend';
 import { netShape, type NetShape } from './mesh-net';
 import type { Content, Key, KeyLane, MeshNet, Pose, Rig } from './types';
+import { vectorHooks } from './vector-hooks';
 import { bentRect, grab, localToStage, warpActive, warpPoint, warpQuads, type Quads, type Rect } from './warp-draw';
 
 /** Four numbers a point, in the net's order: its move x and y, its turn in degrees, and how much larger (above 0) or smaller it is. */
@@ -14,9 +17,10 @@ export type MeshVals = Float64Array;
 /**
  * The Mesh at one frame; `rig` and `pose` when the block's bones carry the picture, so the net rides on them. `shared`: more
  * than one bone does, or its parts go one by one. The Mesh then bends the picture before the bones do, in one go with them
- * (meshFirst), and what lies outside the outline goes along: nothing is cut off a picture that bones hold.
+ * (meshFirst), and what lies outside the outline goes along: nothing is cut off a picture that bones hold. `paths`: the
+ * block is drawn with paths, and those are bent themselves (meshCarry), so that a line keeps its width.
  */
-export interface MeshPose { net: MeshNet; v: MeshVals; moved: boolean; rig?: Rig; pose?: Pose | null; shared?: boolean }
+export interface MeshPose { net: MeshNet; v: MeshVals; moved: boolean; rig?: Rig; pose?: Pose | null; shared?: boolean; paths?: boolean }
 
 export const meshId = (point: string, part: 'x' | 'y' | 'r' | 's'): string => `${point}.${part}`;
 /** The point a channel of the lane is of. */
@@ -58,10 +62,13 @@ export function meshVals(net: MeshNet, lane: KeyLane | null, f: number): MeshVal
   return v;
 }
 
+/** Whether a net bends the paths of a block and not a picture of them: a Shape's, or those of a Vector drawing that holds nothing but shapes. Flat triangles and bones take the picture. */
+const onPaths = (c: Content, net: MeshNet): boolean => !net.flat && !c.rig?.bones.length && (c.kind === 'shape' || (c.kind === 'vector' && vectorHooks.bends?.(c) === true));
+
 /** A block's net at its own frame, with the bones that carry it; without a lane, at rest. */
 export function netPose(c: Content, net: MeshNet, lane: KeyLane | null, f: number, pose: Pose | null): MeshPose {
   const v = meshVals(net, lane, f), rig = c.rig?.bones.length && pose ? c.rig : undefined;
-  return { net, v, moved: v.some((q) => q !== 0), ...(c.rig && meshShared(c) ? { shared: true } : {}), ...(rig ? { rig: soleOf(c) === -1 && (rig.parts || rig.shapes) ? plainRig(rig) : rig, pose } : {}) };
+  return { net, v, moved: v.some((q) => q !== 0), ...(onPaths(c, net) ? { paths: true } : {}), ...(c.rig && meshShared(c) ? { shared: true } : {}), ...(rig ? { rig: soleOf(c) === -1 && (rig.parts || rig.shapes) ? plainRig(rig) : rig, pose } : {}) };
 }
 
 /** The Mesh of a block at its own frame, or null where it changes nothing. */
@@ -84,9 +91,6 @@ function plainRig(rig: Rig): Rig {
 
 // ---- How the picture bends --------------------------------------------------------
 
-/** What each corner of the net does to the picture round it: a place p goes to (px, py) + J (p - corner), J in four numbers. */
-interface Field { px: Float64Array; py: Float64Array; j: Float64Array }
-
 /** The four numbers of every corner of a shape: those of the net's points, for the middle of a box the mean of its four, and rest for the corners outside. */
 function valsOf(shape: NetShape, v: MeshVals): MeshVals {
   const all = new Float64Array(shape.x.length * 4);
@@ -95,38 +99,55 @@ function valsOf(shape: NetShape, v: MeshVals): MeshVals {
   return all;
 }
 
+/** How much of its slope a point gives up toward a neighbour that stands still. */
+const EASE = 0.3;
+
 function fieldOf(net: MeshNet, shape: NetShape, own: MeshVals): Field {
   const n = shape.x.length, px = new Float64Array(n), py = new Float64Array(n), j = new Float64Array(n * 4), v = valsOf(shape, own), size = (i: number): number => 1 + v[i * 4 + 3], turn = (i: number): number => v[i * 4 + 2], held = shape.own + shape.mid.length;
   for (let i = 0; i < n; i++) { px[i] = shape.x[i] + v[i * 4]; py[i] = shape.y[i] + v[i * 4 + 1]; }
+  const middle = (i: number): boolean => i >= shape.own && i < held;
+  let pull: Float64Array | null = null;
   for (let i = 0; i < n; i++) {
+    if (!net.flat && middle(i)) continue;
     let r = turn(i), s = size(i), a = 1, b = 0, c = 0, d = 1;
-    const kin = shape.kin[i];
+    const kin = net.flat ? shape.kin[i] : shape.kin[i].filter((k) => !middle(k));
     if (!net.flat && kin.length > 1 && i < held) {
       // the turn and stretch that best takes the corner's neighbours to where they are now; what a corner is turned and sized
-      // by itself counts only as far as its neighbours are not turned and sized with it
+      // by itself counts only as far as its neighbours are not turned and sized with it. A neighbour counts by the third
+      // power of how near it is: between a near and a far one the slope then is that of the smooth curve through all three
       let xx = 0, xy = 0, yy = 0, ax = 0, ay = 0, bx = 0, by = 0, mr = 0, ms = 0;
       for (const k of kin) {
-        const ex = shape.x[k] - shape.x[i], ey = shape.y[k] - shape.y[i], w = 1 / Math.max(1e-9, ex * ex + ey * ey), fx = px[k] - px[i], fy = py[k] - py[i];
+        const ex = shape.x[k] - shape.x[i], ey = shape.y[k] - shape.y[i], w = 1 / Math.max(1e-9, Math.hypot(ex, ey) ** 3), fx = px[k] - px[i], fy = py[k] - py[i];
         xx += w * ex * ex; xy += w * ex * ey; yy += w * ey * ey;
         ax += w * fx * ex; ay += w * fx * ey; bx += w * fy * ex; by += w * fy * ey;
         mr += turn(k); ms += Math.log(size(k));
       }
-      // neighbours nearly in one line say little about the way across it
-      const tr = xx + yy, thin = 0.02 * tr * Math.max(0, 1 - (4 * (xx * yy - xy * xy)) / (tr * tr));
-      xx += thin; yy += thin; ax += thin; by += thin;
+      // neighbours nearly in one line say little about the way across it: that only turns with them
+      const tr = xx + yy, thin = 0.02 * tr * Math.max(0, 1 - (10 * (xx * yy - xy * xy)) / (tr * tr));
+      if (thin) { const u = ax + by, q = bx - ay, l = Math.hypot(u, q) || 1; xx += thin; yy += thin; ax += (thin * u) / l; by += (thin * u) / l; bx += (thin * q) / l; ay -= (thin * q) / l; }
       const det = xx * yy - xy * xy;
-      if (det > 1e-9) { a = (ax * yy - ay * xy) / det; c = (ay * xx - ax * xy) / det; b = (bx * yy - by * xy) / det; d = (by * xx - bx * xy) / det; }
+      if (det > 1e-6 * tr * tr) { a = (ax * yy - ay * xy) / det; c = (ay * xx - ax * xy) / det; b = (bx * yy - by * xy) / det; d = (by * xx - bx * xy) / det; }
+      // Where a neighbour stands still beside one that moves, the slope between the two swings the picture out past it, so
+      // it is eased there (`over`). And two points close together that went far apart are steep between them: no side sets
+      // out much farther than the neighbours went, or the long ones would throw the picture past the points
+      let went = 0, sent = 0, over = 0;
+      for (const k of kin) {
+        const ex = shape.x[k] - shape.x[i], ey = shape.y[k] - shape.y[i], did = Math.hypot(px[k] - px[i] - ex, py[k] - py[i] - ey), does = Math.hypot((a - 1) * ex + c * ey, b * ex + (d - 1) * ey);
+        went = Math.max(went, did); sent = Math.max(sent, does); over = Math.max(over, does - did);
+      }
+      if (over > 0) { const g = Math.min(1, (1.5 * went) / sent) * (1 - (EASE * over) / sent); a = 1 + (a - 1) * g; b *= g; c *= g; d = 1 + (d - 1) * g; }
       r -= mr / kin.length; s /= Math.exp(ms / kin.length);
     }
-    const cs = Math.cos((r * Math.PI) / 180) * s, sn = Math.sin((r * Math.PI) / 180) * s;
-    j[i * 4] = cs * a - sn * b; j[i * 4 + 1] = sn * a + cs * b; j[i * 4 + 2] = cs * c - sn * d; j[i * 4 + 3] = sn * c + cs * d;
+    const cs = Math.cos((r * Math.PI) / 180) * s, sn = Math.sin((r * Math.PI) / 180) * s, full = [cs * a - sn * b, sn * a + cs * b, cs * c - sn * d, sn * c + cs * d];
+    if (net.flat) { j.set(full, i * 4); continue; }
+    j.set([a, b, c, d], i * 4);
+    if (Math.abs(r) > 1e-6 || Math.abs(s - 1) > 1e-6) { pull ??= new Float64Array(n * 4); pull.set([full[0] - a, full[1] - b, full[2] - c, full[3] - d], i * 4); }
   }
-  return { px, py, j };
+  return { px, py, j, ...(pull ? { own: pull } : {}) };
 }
 
-/** Where a place in the triangle a, b, c goes, by its shares of the three corners. */
-function blend(F: Field, shape: NetShape, flat: boolean, a: number, b: number, c: number, wa: number, wb: number, wc: number, x: number, y: number, out: Float64Array | number[], o: number): void {
-  if (!flat) { const A = wa * wa, B = wb * wb, C = wc * wc, s = A + B + C || 1; wa = A / s; wb = B / s; wc = C / s; }
+/** Where a place goes on a net of flat triangles: in the triangle a, b, c by its shares of the three corners. */
+function blend(F: Field, shape: NetShape, a: number, b: number, c: number, wa: number, wb: number, wc: number, x: number, y: number, out: Float64Array | number[], o: number): void {
   let ox = 0, oy = 0;
   for (const [i, w] of [[a, wa], [b, wb], [c, wc]] as const) {
     if (w === 0) continue;
@@ -135,6 +156,13 @@ function blend(F: Field, shape: NetShape, flat: boolean, a: number, b: number, c
     oy += w * (F.py[i] + F.j[k + 1] * dx + F.j[k + 3] * dy);
   }
   out[o] = ox; out[o + 1] = oy;
+}
+
+/** The bend of a net at the given places of its points. `at`: where the place (x, y) goes, which lies in the triangle that begins at `t` with these shares of its corners. */
+interface Way { F: Field; /** The surface of a net that bends smoothly. */ bend: Bend | null; at: (t: number, wa: number, wb: number, wc: number, x: number, y: number, out: Float64Array | number[], o: number) => void }
+function wayOf(net: MeshNet, shape: NetShape, v: MeshVals): Way {
+  const F = fieldOf(net, shape, v), T = shape.tris, bend = net.flat ? null : new Bend(F, shape);
+  return { F, bend, at: bend ? (t, wa, wb, wc, x, y, out, o) => bend.at(t, wa, wb, wc, x, y, out, o) : (t, wa, wb, wc, x, y, out, o) => blend(F, shape, T[t], T[t + 1], T[t + 2], wa, wb, wc, x, y, out, o) };
 }
 
 type Finder = (x: number, y: number, w: number[]) => number;
@@ -169,52 +197,118 @@ let lastNet = 0;
 const spread = (net: MeshNet): Rect => { const xs = net.points.map((p) => p.x), ys = net.points.map((p) => p.y), x = Math.min(...xs), y = Math.min(...ys); return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }; };
 
 /** The box round a net that bends the picture as a whole, for how much of it has to be drawn; null for any other. */
-export const netBox = (m: MeshPose | null | undefined): Rect | null => (m && !m.shared ? spread(m.net) : null);
+export const netBox = (m: MeshPose | null | undefined): Rect | null => (m && !inside(m) ? spread(m.net) : null);
 
-/** The triangles of a net for the picture it bends. Round one that bones share it ends in a wide margin, where its pull fades out. */
+/** A Mesh that goes with what a block draws, and does not bend the picture of it afterwards; null for any other. */
+export const inside = (m: MeshPose | null | undefined): MeshPose | null => (m && (m.shared || m.paths) ? m : null);
+
+/** The triangles of a net for the picture it bends. Round one that bones share, or that takes along what lies outside it, it ends in a wide margin, where its pull fades out. */
 function shapeOf(m: MeshPose, outer: Rect | null): NetShape {
-  if (!m.shared) return netShape(m.net, outer);
+  if (!m.shared && !(m.paths && m.net.outside)) return netShape(m.net, outer);
   const b = spread(m.net), d = Math.max(b.w, b.h) / 2;
   return netShape(m.net, { x: b.x - d, y: b.y - d, w: b.w + 2 * d, h: b.h + 2 * d }, true);
+}
+
+/** What tells one pose of a net from another. */
+function signOf(m: MeshPose): string {
+  let id = nets.get(m.net);
+  if (id === undefined) { id = ++lastNet; nets.set(m.net, id); }
+  return `${id}:${m.v.join()}`;
 }
 
 /** What the Mesh of a block does to its picture before the bones that share it do their part; null where they do not, or where it changes nothing. */
 export function meshFirst(m: MeshPose | null | undefined): First | null {
   if (!m?.shared || !m.moved) return null;
-  const shape = shapeOf(m, null), F = fieldOf(m.net, shape, m.v), T = shape.tris, find = finderOf(shape), flat = !!m.net.flat, w = [0, 0, 0], b = spread(m.net);
-  let id = nets.get(m.net);
-  if (id === undefined) { id = ++lastNet; nets.set(m.net, id); }
+  const shape = shapeOf(m, null), way = wayOf(m.net, shape, m.v), find = finderOf(shape), w = [0, 0, 0], b = spread(m.net);
   return {
-    sig: `${id}:${m.v.join()}`,
+    sig: signOf(m),
     piece: Math.max(4, Math.max(b.w, b.h) / 24),
     bend: (x, y, out) => {
       const t = find(x, y, w);
-      if (t < 0) { out[0] = x; out[1] = y; } else blend(F, shape, flat, T[t], T[t + 1], T[t + 2], w[0], w[1], w[2], x, y, out, 0);
+      if (t < 0) { out[0] = x; out[1] = y; } else way.at(t, w[0], w[1], w[2], x, y, out, 0);
     },
   };
 }
 
+/**
+ * What a Mesh does to the paths of a block. `to`: where a place goes (x, y), then how the picture is turned and stretched
+ * there: how far it goes for a step along x, and for one along y. `piece`: how long a part of a path may be that bends as
+ * one curve. `rim`: the outlines as they are now, in x, y pairs and all the same way round; what lies in none of them does
+ * not show. Null for a Mesh that cuts nothing off.
+ */
+export interface Carry { sig: string; piece: number; to: (x: number, y: number, out: Float64Array | number[]) => void; rim: number[][] | null }
+
+const borders = new WeakMap<NetShape, number[]>();
+/** The sides of triangles that no other triangle shares: where in the list each begins. */
+function borderOf(shape: NetShape): number[] {
+  let out = borders.get(shape);
+  if (out) return out;
+  const T = shape.tris, n = shape.x.length, seen = new Map<number, number>(), end = (i: number): number => i - (i % 3) + ((i + 1) % 3);
+  for (let i = 0; i < T.length; i++) { const a = T[i], b = T[end(i)], k = Math.min(a, b) * n + Math.max(a, b); if (seen.has(k)) seen.set(k, -1); else seen.set(k, i); }
+  out = [...seen.values()].filter((i) => i >= 0);
+  borders.set(shape, out);
+  return out;
+}
+
+/** How the Mesh of a block bends its paths; null for one that bends a picture, or changes nothing. */
+export function meshCarry(m: MeshPose | null | undefined): Carry | null {
+  if (!m?.paths) return null;
+  const shape = shapeOf(m, null), { bend } = wayOf(m.net, shape, m.v), find = finderOf(shape), border = borderOf(shape), T = shape.tris, w = [0, 0, 0], b = spread(m.net);
+  if (!bend) return null;
+  const to: Carry['to'] = (x, y, out) => {
+    const t = m.moved ? find(x, y, w) : -1;
+    if (t >= 0) { bend.along(t, w[0], w[1], w[2], x, y, out); return; }
+    out[0] = x; out[1] = y; out[2] = 1; out[3] = 0; out[4] = 0; out[5] = 1;
+    if (!m.moved || !border.length) return;
+    // beside the net the bend goes on as it is at the nearest place of its edge
+    let side = 0, u = 0, least = Infinity;
+    for (const i of border) {
+      const p = T[i], q = T[i - (i % 3) + ((i + 1) % 3)], ex = shape.x[q] - shape.x[p], ey = shape.y[q] - shape.y[p], at = Math.min(1, Math.max(0, ((x - shape.x[p]) * ex + (y - shape.y[p]) * ey) / (ex * ex + ey * ey || 1)));
+      const d = Math.hypot(shape.x[p] + ex * at - x, shape.y[p] + ey * at - y);
+      if (d < least) { least = d; side = i; u = at; }
+    }
+    const k = side % 3, l = (k + 1) % 3, p = T[side], q = T[side - k + l], px = shape.x[p] + (shape.x[q] - shape.x[p]) * u, py = shape.y[p] + (shape.y[q] - shape.y[p]) * u;
+    w.fill(0); w[k] = 1 - u; w[l] = u;
+    bend.along(side - k, w[0], w[1], w[2], px, py, out);
+    out[0] += out[2] * (x - px) + out[4] * (y - py); out[1] += out[3] * (x - px) + out[5] * (y - py);
+  };
+  const place = new Map(m.net.points.map((p, i) => [p.id, i])), o = [0, 0];
+  const rim = m.net.whole || m.net.outside ? null : m.net.rings.map((ring) => {
+    const at = ring.flatMap((id) => { const i = place.get(id); return i === undefined ? [] : [i]; }), row: [number, number][] = [];
+    at.forEach((i, k) => { for (let s = 0; s < SIDE; s++) { bend.side(i, at[(k + 1) % at.length], s / SIDE, o); row.push([o[0], o[1]]); } });
+    return (row.reduce((sum, [x, y], i) => { const [u, v] = row[(i + 1) % row.length]; return sum + x * v - u * y; }, 0) < 0 ? row.reverse() : row).flat();
+  });
+  return { sig: signOf(m), piece: Math.max(8, Math.max(b.w, b.h) / 24), to, rim };
+}
+
+/** The outlines of a Carry as one path, to clip by. */
+export function rimPath(rim: number[][]): Path2D {
+  const p = new Path2D();
+  for (const row of rim) { for (let i = 0; i < row.length; i += 2) { if (i) p.lineTo(row[i], row[i + 1]); else p.moveTo(row[i], row[i + 1]); } p.closePath(); }
+  return p;
+}
+
 /** The bend of a net at rest places: where one goes, and how far the picture there is turned and sized. Outside every triangle the nearest point has it. */
 export function bendOf(net: MeshNet, v: MeshVals): (x: number, y: number) => { x: number; y: number; r: number; s: number } {
-  const shape = netShape(net), F = fieldOf(net, shape, v), T = shape.tris, find = finderOf(shape), w = [0, 0, 0], out = [0, 0], all4 = valsOf(shape, v), val = (i: number, k: number): number => all4[i * 4 + k];
+  const shape = netShape(net), way = wayOf(net, shape, v), F = way.F, T = shape.tris, find = finderOf(shape), w = [0, 0, 0], out = [0, 0], all4 = valsOf(shape, v), val = (i: number, k: number): number => all4[i * 4 + k];
   return (x, y) => {
     const t = find(x, y, w);
     if (t >= 0) {
       const a = T[t], b = T[t + 1], c = T[t + 2], all = (k: number): number => w[0] * val(a, k) + w[1] * val(b, k) + w[2] * val(c, k);
-      blend(F, shape, !!net.flat, a, b, c, w[0], w[1], w[2], x, y, out, 0);
+      way.at(t, w[0], w[1], w[2], x, y, out, 0);
       return { x: out[0], y: out[1], r: all(2), s: all(3) };
     }
     let best = 0, bd = Infinity;
     for (let i = 0; i < shape.own; i++) { const d = Math.hypot(shape.x[i] - x, shape.y[i] - y); if (d < bd) { bd = d; best = i; } }
     if (bd === Infinity) return { x, y, r: 0, s: 0 };
-    blend(F, shape, true, best, best, best, 1, 0, 0, x, y, out, 0);
-    return { x: out[0], y: out[1], r: val(best, 2), s: val(best, 3) };
+    const J = (k: number): number => F.j[best * 4 + k] + (F.own?.[best * 4 + k] ?? 0), dx = x - shape.x[best], dy = y - shape.y[best];
+    return { x: F.px[best] + J(0) * dx + J(2) * dy, y: F.py[best] + J(1) * dx + J(3) * dy, r: val(best, 2), s: val(best, 3) };
   };
 }
 
 // ---- The small triangles that are drawn ---------------------------------------------
 
-interface Fine { x: Float64Array; y: Float64Array; /** Three corners and three shares a place. */ of: Uint32Array; w: Float64Array; tris: Uint32Array }
+interface Fine { x: Float64Array; y: Float64Array; /** For every place a triangle of the net it lies in, where that begins in the list, and its shares of the three corners. */ of: Uint32Array; w: Float64Array; tris: Uint32Array }
 const fines = new WeakMap<NetShape, Map<number, Fine>>();
 
 /** Every triangle cut into `k` a side. A place on an edge is one place for both its triangles, so no seam opens there. */
@@ -229,8 +323,8 @@ function fineOf(shape: NetShape, k: number): Fine {
     if (had !== undefined) return had;
     const id = x.length;
     let px = 0, py = 0;
-    for (let q = 0; q < 3; q++) { const m = on[q], corner = m === undefined ? c[on[0]] : c[m], share = m === undefined ? 0 : s[m] / k; of.push(corner); w.push(share); px += share * shape.x[corner]; py += share * shape.y[corner]; }
-    x.push(px); y.push(py);
+    for (let q = 0; q < 3; q++) { const share = s[q] / k; w.push(share); px += share * shape.x[c[q]]; py += share * shape.y[c[q]]; }
+    of.push(t); x.push(px); y.push(py);
     seen.set(key, id);
     return id;
   };
@@ -240,13 +334,16 @@ function fineOf(shape: NetShape, k: number): Fine {
   }
   const fine: Fine = { x: Float64Array.from(x), y: Float64Array.from(y), of: Uint32Array.from(of), w: Float64Array.from(w), tris: Uint32Array.from(tris) };
   if (!kept) { kept = new Map(); fines.set(shape, kept); }
-  if (kept.size > 3) kept.delete(kept.keys().next().value as number);
+  if (kept.size > 6) kept.delete(kept.keys().next().value as number);
   kept.set(k, fine);
   return fine;
 }
 
 /** How finely the triangles are cut: enough to look smooth, and about as many in all as a Warp draws; a net of many boxes takes more, since its edges would show corners. */
 const cuts = (tris: number): number => Math.min(14, Math.max(tris <= 400 ? 3 : tris <= 900 ? 2 : 1, Math.round(Math.sqrt(900 / Math.max(1, tris)))));
+
+/** How far a flat piece may lie off a smooth bend, in pixels of the movie, and how many pieces a net takes for it at the most. */
+const OFF = 0.3, MOST = 5200;
 
 const grips = new WeakMap<Rig, WeakMap<object, Skin>>();
 /** Where the bones take places of the picture: x and y, then the turn and size there as a cosine and a sine. */
@@ -303,7 +400,7 @@ function planOf(shape: NetShape): Plan {
 }
 
 export function netView(m: MeshPose, outer: Rect): NetView {
-  const shape = shapeOf(m, outer), plan = planOf(shape), F = fieldOf(m.net, shape, m.v), n = shape.x.length, ride = m.rig ? carried(m.rig, m.pose ?? null, plan, plan.x, plan.y, soleIn(m.rig)) : null, o = [0, 0];
+  const shape = shapeOf(m, outer), plan = planOf(shape), { F, bend } = wayOf(m.net, shape, m.v), n = shape.x.length, ride = m.rig ? carried(m.rig, m.pose ?? null, plan, plan.x, plan.y, soleIn(m.rig)) : null, o = [0, 0];
   const put = (i: number, x: number, y: number, out: Float64Array, k: number): void => {
     if (!ride) { out[k] = x; out[k + 1] = y; return; }
     const dx = x - plan.x[i], dy = y - plan.y[i], r = i * 4;
@@ -314,7 +411,7 @@ export function netView(m: MeshPose, outer: Rect): NetView {
   const sides = plan.sides.map(([a, b], s) => {
     const line = new Float64Array((SIDE + 1) * 2);
     line.set([pts[a * 4], pts[a * 4 + 1]], 0); line.set([pts[b * 4], pts[b * 4 + 1]], SIDE * 2);
-    for (let i = 1; i < SIDE; i++) { const k = n + s * (SIDE - 1) + i - 1; blend(F, shape, !!m.net.flat, a, b, b, 1 - i / SIDE, i / SIDE, 0, plan.x[k], plan.y[k], o, 0); put(k, o[0], o[1], line, i * 2); }
+    for (let i = 1; i < SIDE; i++) { const k = n + s * (SIDE - 1) + i - 1; if (bend) bend.side(a, b, i / SIDE, o); else blend(F, shape, a, b, b, 1 - i / SIDE, i / SIDE, 0, plan.x[k], plan.y[k], o, 0); put(k, o[0], o[1], line, i * 2); }
     return { a, b, line };
   }).filter((_, i) => m.net.outside || !plan.beside.has(i));
   return { at: pts.slice(0, shape.own * 4), sides };
@@ -369,13 +466,16 @@ export function inLayers(t: Float32Array, sheets: number[] | null, first: First 
 /** The triangles of a block bent by its Mesh, then by its Warp or Distort. */
 function meshQuads(a: Animated, m: MeshPose, w: number, h: number, outer: Rect): Quads {
   const shape = netShape(m.net, outer), n = shape.tris.length / 3, warped = warpActive(a), turned = m.v.some((q, i) => i % 4 > 1 && q !== 0);
-  const k = warped || (m.moved && (!m.net.flat || turned)) ? cuts(n) : 1, fine = fineOf(shape, k), F = fieldOf(m.net, shape, m.v), nv = fine.x.length;
+  const way = m.moved ? wayOf(m.net, shape, m.v) : null, few = warped || (way && !way.bend && turned) ? cuts(n) : 1;
+  // a smooth bend takes as many pieces as it is sharp, and none where the points only went along with each other
+  const need = way?.bend ? Math.min(way.bend.parts(OFF, Math.max(Math.abs(a.scaleX), Math.abs(a.scaleY))), 24, Math.max(2, Math.floor(Math.sqrt(MOST / n)))) : 1;
+  const fine = fineOf(shape, Math.max(few, need)), nv = fine.x.length;
   // a picture that goes with one of its bones was turned and moved by it already
   const sole = m.rig ? soleIn(m.rig) : -1, M = sole >= 0 && m.rig ? rigidMatrix(m.rig, m.pose ?? null, sole) : null;
   const dst = grab('mesh-pts', nv * 2), went = grab('mesh-went', nv * 2), o = new Float64Array(2), s = [0, 0], box = warped ? bentRect(a, outer) : outer;
   for (let i = 0; i < nv; i++) {
     const q = i * 3, x = fine.x[i], y = fine.y[i];
-    if (m.moved) blend(F, shape, !!m.net.flat, fine.of[q], fine.of[q + 1], fine.of[q + 2], fine.w[q], fine.w[q + 1], fine.w[q + 2], x, y, o, 0); else { o[0] = x; o[1] = y; }
+    if (way) way.at(fine.of[i], fine.w[q], fine.w[q + 1], fine.w[q + 2], x, y, o, 0); else { o[0] = x; o[1] = y; }
     went[i * 2] = o[0] - x; went[i * 2 + 1] = o[1] - y;
     if (M) { s[0] = M[0] * o[0] + M[2] * o[1] + M[4]; s[1] = M[1] * o[0] + M[3] * o[1] + M[5]; } else { s[0] = o[0]; s[1] = o[1]; }
     if (warped) warpPoint(a, box, (s[0] - box.x) / box.w, (s[1] - box.y) / box.h, s);
@@ -384,15 +484,15 @@ function meshQuads(a: Animated, m: MeshPose, w: number, h: number, outer: Rect):
   }
   const T = fine.tris, out: Quads = grab('quads', T.length * 4), lies = grab('mesh-lies', T.length / 3);
   // how each triangle lies: near 0 where it is squeezed flat, below 0 where the picture is turned over there
-  let way = 0;
+  let sum = 0;
   for (let t = 0; t < T.length; t += 3) {
     const a = T[t], b = T[t + 1], c = T[t + 2], ux = fine.x[b] - fine.x[a], uy = fine.y[b] - fine.y[a], vx = fine.x[c] - fine.x[a], vy = fine.y[c] - fine.y[a], det = ux * vy - uy * vx || 1e-9;
     const px = dst[b * 2] - dst[a * 2], py = dst[b * 2 + 1] - dst[a * 2 + 1], qx = dst[c * 2] - dst[a * 2], qy = dst[c * 2 + 1] - dst[a * 2 + 1], turn = px * qy - py * qx;
     const m0 = (px * vy - qx * uy) / det, m1 = (qx * ux - px * vx) / det, m2 = (py * vy - qy * uy) / det, m3 = (qy * ux - py * vx) / det;
     lies[t / 3] = (turn / det) / (m0 * m0 + m1 * m1 + m2 * m2 + m3 * m3 || 1);
-    way += turn * Math.sign(det);
+    sum += turn * Math.sign(det);
   }
-  const over = way < 0 ? -1 : 1;
+  const over = sum < 0 ? -1 : 1;
   // Triangles are drawn a little larger than they are, over the ones before them. What one that is squeezed flat or turned over
   // draws past its edges is off, so those go first.
   const order = Array.from(lies, (_, t) => t), low = (t: number): number => (lies[t] * over > 0.12 ? 1 : 0);
@@ -416,8 +516,8 @@ function meshQuads(a: Animated, m: MeshPose, w: number, h: number, outer: Rect):
   return out;
 }
 
-/** Whether a Mesh bends the picture as a whole. One on a block whose bones share it is part of what the bones do (meshFirst). */
-const alone = (a: Animated): boolean => !!a.mesh && !a.mesh.shared;
+/** Whether a Mesh bends the picture as a whole. One on a block whose bones share it is part of what the bones do (meshFirst), and one on paths of how they are drawn (meshCarry). */
+const alone = (a: Animated): boolean => !!a.mesh && !inside(a.mesh);
 
 /** Whether a Warp, a Distort or a Mesh bends the picture as a whole. */
 export const bent = (a: Animated): boolean => warpActive(a) || alone(a);
