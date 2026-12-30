@@ -32,14 +32,19 @@
 .fm-stage-wrap.cv-stage { padding-top: 0; }
 .fm-stage-wrap.cv-stage .fm-stage { border-radius: 0 0 var(--radius-2xl) var(--radius-2xl); }
 
-/* several contents selected (Compose): one union box, scale and turn all */
+/* several contents selected: one box round all of them, with the nodes and the color of the box of one */
 .fm-multi { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: var(--z-raised); }
 .fm-multi[hidden] { display: none; }
-.fm-multi.is-outline .fm-multi-h, .fm-multi.is-outline .fm-multi-rot, .fm-multi.is-outline .fm-multi-stem { display: none; }
 .fm-multi-line { fill: none; stroke: var(--cv-action-blue); stroke-width: 1; stroke-dasharray: 5 4; pointer-events: none; }
 .fm-multi-stem { stroke: var(--cv-action-blue); stroke-width: 1; }
-.fm-multi-h { fill: var(--cv-action-blue); stroke: var(--bg-primary); stroke-width: 1.5; pointer-events: all; }
+.fm-multi-h, .fm-multi-s { fill: var(--cv-action-blue); stroke: var(--bg-primary); stroke-width: 1.5; pointer-events: all; }
+.fm-multi-s { cursor: ew-resize; }
+.fm-multi-s[data-s="0"], .fm-multi-s[data-s="2"] { cursor: ns-resize; }
+.fm-multi.is-skew .fm-multi-s { cursor: ns-resize; }
+.fm-multi.is-skew .fm-multi-s[data-s="0"], .fm-multi.is-skew .fm-multi-s[data-s="2"] { cursor: ew-resize; }
 .fm-multi-h[data-h="0"], .fm-multi-h[data-h="2"] { cursor: nwse-resize; }
 .fm-multi-h[data-h="1"], .fm-multi-h[data-h="3"] { cursor: nesw-resize; }
 .fm-multi-rot { fill: transparent; stroke: var(--cv-action-blue); stroke-width: 1.5; pointer-events: all; cursor: grab; }
 .fm-multi-rot:active { cursor: grabbing; }
+.fm-multi.is-keyed .fm-multi-line, .fm-multi.is-keyed .fm-multi-stem, .fm-multi.is-keyed .fm-multi-rot { stroke: var(--accent-color); }
+.fm-multi.is-keyed .fm-multi-h, .fm-multi.is-keyed .fm-multi-s { fill: var(--accent-color); }

@@ -23,8 +23,9 @@
   .fm-lp-row { min-height: var(--touch-target); }
   .fm-split { min-height: 16px; }
   /* Stage box handles: bigger grips (r, x, y, width and height are CSS properties on SVG shapes) */
-  .fm-stage-box .fm-box-h { r: 13px; }
-  .fm-stage-box .fm-box-rot { r: 14px; }
+  .fm-stage-box .fm-box-h, .fm-multi .fm-multi-h { r: 13px; }
+  .fm-stage-box .fm-box-rot, .fm-multi .fm-multi-rot { r: 14px; }
+  .fm-multi .fm-multi-s { r: 11px; }
   .fm-stage-box .fm-box-s { x: -11px; y: -11px; width: 22px; height: 22px; }
   .fm-stage-box .fm-box-more circle:first-child { r: 16px; }
   .fm-pv-scrub { min-height: var(--touch-target); }
