@@ -2,6 +2,14 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.15.1 · 2026-12-30
+
+- **Warp and Distort keep outlines clean too.** In a Vector drawing or a shape they bend the paths themselves, as a Mesh does since 1.15.0, and the lines are drawn along them. No more lumpy corners, and no outline that is thick on one side and thin on the other.
+- **Warp, Distort and Mesh on a group** do the same for every Vector drawing and shape in it, also in groups inside the group. A group that holds a photo, a painted drawing or text as well still bends as one picture.
+- **No more white area cut out of what lies beside.** The empty part of a Warp's or Distort's box wiped out other shapes of the same drawing or group where a node was pulled over them. Now they stay whole, for pictures as well.
+- The Warp's lines on the Stage are drawn as smooth curves.
+- A Vector drawing with a Warp or Distort plays about seven times faster.
+
 ## 1.15.0 · 2026-12-30
 
 - **Outlines stay clean when you animate a Mesh.** In a Vector drawing or a shape the paths themselves bend now, and the lines are drawn along them. An outline keeps its width however far you pull a point, a line or a box, and it stays sharp at any size. Before, the Mesh bent a picture of the drawing, and its outline came out lumpy, thick in one place and thin in the next.
