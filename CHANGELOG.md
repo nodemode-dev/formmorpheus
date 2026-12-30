@@ -2,6 +2,13 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.13.1 · 2026-12-29
+
+- **Several selected blocks scale, stretch, skew and turn together in every mode.** The box around them has the handles the box of one block has: corners scale freely and keep the proportions with Shift, sides stretch, a side with Ctrl skews, and the round handle turns. In Keyframe each block gets a key at the Playhead, and in Perform each records its own keys. Before, only a move could be keyed, and Compose had no free scale.
+- Blocks that follow another layer, or sit under a turned or stretched one, stay in step with the box. Before, they went off to the side.
+- Scaling freely or stretching a block that has Move keys no longer makes it huge in Compose.
+- Pulling a side of a flipped block in Compose stretches it. Before, the block collapsed and turned back over.
+
 ## 1.13.0 · 2026-12-29
 
 - **No gap between a line and its fill.** The Fill tool and Auto Fill fill a shape up to the middle of its lines, so nothing shows between the two when you stretch, squash or recolor it. A shape you filled before keeps its old edge: delete that fill and fill the shape again.
