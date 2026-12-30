@@ -79,8 +79,8 @@ function heldIn(rig: Rig, n: VNode, way: Way, ties: Map<string, Uint8Array>, box
 
 /** Groups that work out their own picture from what they hold: they turn as one piece. */
 const LIVE = ['trace', 'livePaint', 'dim', 'intertwine', 'shaper', 'graph', 'graphKey'] as const;
-const opens = (n: VNode): n is GroupNode | LayerNode => n.kind === 'layer' || (n.kind === 'group' && !LIVE.some((k) => n[k] !== undefined));
-const bends = (n: VNode): boolean => n.kind === 'path' || n.kind === 'stroke' || n.kind === 'compound';
+export const opens = (n: VNode): n is GroupNode | LayerNode => n.kind === 'layer' || (n.kind === 'group' && !LIVE.some((k) => n[k] !== undefined));
+export const bends = (n: VNode): boolean => n.kind === 'path' || n.kind === 'stroke' || n.kind === 'compound';
 
 // ---- Which bones move a shape ---------------------------------------------------------
 
@@ -439,12 +439,15 @@ function placed(b: Bound, by: Bender): Float64Array {
 /** What a pose does to the middle of a bound shape. */
 const middle = (b: Bound, by: Bender): ReturnType<Bender['matrix']> => by.matrix(b.bi, b.bw, b.centre * PER, b.at[b.centre * 2], b.at[b.centre * 2 + 1]);
 
-/** Gradients and patterns turned with the middle of their shape. One that follows the shape's box is pinned to the box at rest first. */
-function painted(ap: Appearance, b: Bound, by: Bender): Appearance {
+/** Gradients and patterns carried by a matrix with their shape. One that follows the shape's box is pinned to the box at rest first. */
+export function paintsBy(ap: Appearance, box: () => Rect, m: () => ReturnType<Bender['matrix']>): Appearance {
   if (!ap.items.some((i) => i.paint.type === 'gradient' || i.paint.type === 'pattern')) return ap;
-  const items = ap.items.map((i) => (i.paint.type === 'gradient' && !i.paint.gradient.geom && i.paint.gradient.kind !== 'freeform' ? { ...i, paint: { ...i.paint, gradient: { ...i.paint.gradient, geom: gradientGeom(i.paint.gradient, i.kind === 'stroke' ? inflate(b.box, i.width / 2) : b.box) } } } : i));
-  return xfAppearance({ ...ap, items }, middle(b, by), { strokes: false, patterns: true, gradients: true });
+  const b = box(), items = ap.items.map((i) => (i.paint.type === 'gradient' && !i.paint.gradient.geom && i.paint.gradient.kind !== 'freeform' ? { ...i, paint: { ...i.paint, gradient: { ...i.paint.gradient, geom: gradientGeom(i.paint.gradient, i.kind === 'stroke' ? inflate(b, i.width / 2) : b) } } } : i));
+  return xfAppearance({ ...ap, items }, m(), { strokes: false, patterns: true, gradients: true });
 }
+
+/** Those of a bound shape turned with its middle. */
+const painted = (ap: Appearance, b: Bound, by: Bender): Appearance => paintsBy(ap, () => b.box, () => middle(b, by));
 
 function pathAt(n: PathNode, b: Bound, by: Bender): PathNode {
   const q = placed(b, by), d: PathData = [];

@@ -13,7 +13,8 @@ import type { Doc, LayerNode, Rect, VNode } from '@formai/vector/engine/types';
 import { bonePose } from './bone-pose';
 import { bendsShapes } from './bones';
 import { animate, laneOf } from './keys';
-import { meshFirst, meshPose } from './mesh-draw';
+import { meshCarry, meshFirst, meshPose, rimPath } from './mesh-draw';
+import { bendsPaths, meshLayers } from './vector-mesh';
 import { srcFrame } from './retime';
 import { ownMatrix } from './transform';
 import type { PartFit } from './bone-parts';
@@ -29,8 +30,8 @@ import { vectorHooks, type Box4, type GroupBones } from './vector-hooks';
 
 export type { Box4 };
 
-/** The drawing a block shows at its own local frame: its index, the frame of that drawing, and its layers as posed. */
-export interface DrawingAt { vec: VectorDoc; index: number; t: number; layers: LayerNode[] }
+/** The drawing a block shows at its own local frame: its index, the frame of that drawing, and its layers as posed. `rim`: the outlines its Mesh cuts it out by. */
+export interface DrawingAt { vec: VectorDoc; index: number; t: number; layers: LayerNode[]; rim?: number[][] | null }
 
 export function drawingAt(c: Content, local: number): DrawingAt | null {
   if (c.kind !== 'vector' || !c.vec) return null;
@@ -119,6 +120,8 @@ export function bentAt(c: Content, local: number, pose: Pose | null = bendsShape
   const stored = at.vec.frames[at.index].layers;
   const moved = ownMoved(c, local, pose);
   if (c.rig && (pose || moved) && bendsShapes(c)) at = { ...at, layers: bendLayers(c.rig, stored, at.layers, pose, boxIn(at.vec, at.layers), moved) };
+  const net = c.mesh ? meshPose(c, laneOf(c, 'mesh'), local, null) : null, on = meshCarry(net);
+  if (on) at = { ...at, layers: net?.moved ? meshLayers(at.layers, on, boxIn(at.vec, at.layers)) : at.layers, rim: on.rim };
   return by ? { ...at, layers: bendLayers(by.rig, stored, at.layers, null, boxIn(at.vec, at.layers), by.moved) } : at;
 }
 
@@ -180,7 +183,8 @@ export function drawVector(ctx: Ctx, c: Content, local: number, movie?: Movie, p
   if (!at) return;
   setBoilFrame(local);
   setDrawStyles(boilStylesAt(c, local, at.vec.frames[at.index].layers));
-  try { drawLayers(ctx, at.vec, at.layers, { movie, seen }); } finally { setBoilFrame(held.frame); setDrawStyles(held.styles); }
+  if (at.rim) { ctx.save(); ctx.clip(rimPath(at.rim)); }
+  try { drawLayers(ctx, at.vec, at.layers, { movie, seen }); } finally { if (at.rim) ctx.restore(); setBoilFrame(held.frame); setDrawStyles(held.styles); }
 }
 
 /** The pen of a block's lines at a frame, from its own scale and skew; null when they are even. */
@@ -233,6 +237,7 @@ vectorHooks.reach = reachAt;
 vectorHooks.shapes = shapesAt;
 vectorHooks.shapeAt = shapeAt;
 vectorHooks.holds = holdsAt;
+vectorHooks.bends = bendsPaths;
 vectorHooks.draw = drawVector;
 vectorHooks.box = vectorBox;
 vectorHooks.paints = vectorPaints;

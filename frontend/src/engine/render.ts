@@ -3,7 +3,7 @@ import { end, flipIndexAt } from './model';
 import { drawMaskedRows, hasRowMask } from './flip-draw';
 import { animate, type Animated } from './keys';
 import { contentRect, drawTriangles, drawWarped, flatRect, setStagePost } from './warp-draw';
-import { bent, bentQuads, inLayers, meshFirst, netBox } from './mesh-draw';
+import { bent, bentQuads, inLayers, inside, meshCarry, meshFirst, netBox } from './mesh-draw';
 import { canvasOf, MAX_CANVAS_SIDE } from './canvas';
 import { memberMatrix, mul, ownMatrix, postMatrix, topMatrix, viewMat, type Mat } from './transform';
 import { boneArea, boneQuads, boneRect, bonesActive, boneSheets, soleMatrix } from './bones';
@@ -840,7 +840,7 @@ export class Renderer {
       const was = this.flat, seen = this.flatSeen;
       try {
         this.layFlat(ctx, c, view, movie, t);
-        try { this.drawContent(fc, c, local, { ...view, scale: fs, ox: -fr.x * fs, oy: -fr.y * fs }, movie, { ...t, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, warp: null, distort: null, mesh: t.mesh?.shared ? t.mesh : null }); } finally { this.flat = was; this.flatSeen = seen; }
+        try { this.drawContent(fc, c, local, { ...view, scale: fs, ox: -fr.x * fs, oy: -fr.y * fs }, movie, { ...t, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, warp: null, distort: null, mesh: inside(t.mesh) }); } finally { this.flat = was; this.flatSeen = seen; }
         setStagePost(this.postFor(movie, c, local));
         drawWarped(ctx, flat, t, { scale: view.scale, ox: view.ox, oy: view.oy, srcScale: fs, fx: fr.x, fy: fr.y }, movie.width, movie.height, contentRect(c, movie), bentQuads);
       } finally {
@@ -873,7 +873,7 @@ export class Renderer {
         try { this.drawGroup(ctx, c, f, movie); } finally { this.hold = was; }
         break;
       }
-      case 'shape': case 'solid': if (c.shape) paintShape(ctx, c.shape, resolveShape(c.shape, t.shape), movie, false, c.kind === 'solid'); break;
+      case 'shape': case 'solid': if (c.shape) paintShape(ctx, c.shape, resolveShape(c.shape, t.shape), movie, false, c.kind === 'solid', meshCarry(t.mesh)); break;
       case 'adjust':
         // the mask outline (when set) in white; a thumbnail shows a light and dark tile instead
         if (this.frameNow < 0) paintAdjustGlyph(ctx, movie.width, movie.height);
