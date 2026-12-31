@@ -2,7 +2,7 @@
 
 The animation studio of the form family: a Stage over a Timeline, where you arrange drawings, flipbooks, pictures, text, video and sound on tracks, draw frame by frame, set keyframes, or perform a move live and let the app record it. It runs offline with no account. A vanilla TypeScript window holds and draws the movie, a local FastAPI engine keeps the library, exports and recovery copies and serves MCP to agents, and a Tauri 2 shell makes it a desktop app; the same window and engine run on Android in a Kotlin shell and on the iPad in a Swift shell.
 
-**Current version:** v1.15.1 · **Stack:** vanilla TypeScript and Vite, Python 3.12 and FastAPI, Tauri 2 (Rust), Kotlin and Chaquopy on Android, Swift on the iPad · **Platforms:** macOS, Windows, Linux, Android (experimental), iPad (build it yourself), web (development)
+**Current version:** v1.16.0 · **Stack:** vanilla TypeScript and Vite, Python 3.12 and FastAPI, Tauri 2 (Rust), Kotlin and Chaquopy on Android, Swift on the iPad · **Platforms:** macOS, Windows, Linux, Android (experimental), iPad (build it yourself), web (development)
 
 ## Status at a glance
 
@@ -13,6 +13,7 @@ The animation studio of the form family: a Stage over a Timeline, where you arra
 | Objects panel grouping, drag and drop, folds, base layer Eye and Lock (v0.88.0) | Released; not driven by hand on a pen or touch device |
 | Panel folds, edge sizers, drag bars, ruler pen slide, Dream tools column (v0.88.0) | Released; not tried on a pen or touch device |
 | Bones bound one by one (v1.8.0), Mesh (v1.9.0 to v1.15.0), Warp, Distort and Mesh on the paths of drawings, shapes and groups (v1.15.1), the Parent view of the Schematic (v1.12.0) | Working |
+| Reference fills, the Flipbook strip's Playhead and splits, floating Brushes and Drawing Layers (v1.16.0) | Working; not tried with a pen |
 | Agents over MCP, terminal panel, Assistant | Working on the desktop |
 | Android APK | **Experimental**: built by formcompiler's extra, not run on a device by any check here · see [[Android]] |
 | iPad app | Built and run by the owner on one iPad Pro; no App Store version |
