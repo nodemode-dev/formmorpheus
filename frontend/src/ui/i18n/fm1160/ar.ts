@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "تقسيم المحتوى مع الرسم",
+  "Split Content without Drawing": "تقسيم المحتوى بدون الرسم",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "تقسيم المحتوى مع الرسم: يقص الإطار المثبَّت عند رأس التشغيل، ويحتفظ الجزآن بالرسم",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "تقسيم المحتوى بدون الرسم: يقص الإطار المثبَّت عند رأس التشغيل، ويكون الجزء الثاني فارغًا",
+  "Playhead: drag it to scrub the frames in view": "رأس التشغيل: اسحبه للتمرير بين الإطارات الظاهرة",
+  "Duplicate without Drawings": "تكرار بدون الرسوم",
+  "Reference for Fills": "مرجع للتعبئة",
+  "Fills on the other tracks take their edges from this one": "تأخذ التعبئة على المسارات الأخرى حدودها من هذا المسار",
+  "Add Reference Fill Track": "إضافة مسار تعبئة مرجعي",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "مسار جديد أسفل هذا بالإطارات نفسها، لتعبئة تتبع خطوطه",
+  "Fills on the other layers take their edges from this one": "تأخذ التعبئة على الطبقات الأخرى حدودها من هذه الطبقة",
+  "Add Reference Fill Layer": "إضافة طبقة تعبئة مرجعية",
+  "A new layer below this one, for fills that follow the lines on this one": "طبقة جديدة أسفل هذه، لتعبئة تتبع خطوطها",
+  "Drag to make the panel higher or lower": "اسحب لجعل اللوحة أعلى أو أقصر",
+  "Split content with drawing": "تقسيم المحتوى مع الرسم",
+  "Split content without drawing": "تقسيم المحتوى بدون الرسم",
+  "Duplicate track without drawings": "تكرار بدون الرسوم",
+  "Reference for fills": "مرجع للتعبئة",
+  "Add reference fill track": "إضافة مسار تعبئة مرجعي",
+  "Add reference fill layer": "إضافة طبقة تعبئة مرجعية",
+};

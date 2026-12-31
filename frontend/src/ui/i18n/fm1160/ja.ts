@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "描画ありでコンテンツを分割",
+  "Split Content without Drawing": "描画なしでコンテンツを分割",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "描画ありでコンテンツを分割：保持中のフレームを再生ヘッドで切り、両方に描画を残します",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "描画なしでコンテンツを分割：保持中のフレームを再生ヘッドで切り、後ろの部分は空になります",
+  "Playhead: drag it to scrub the frames in view": "再生ヘッド：ドラッグして表示中のフレームをスクラブ",
+  "Duplicate without Drawings": "描画なしで複製",
+  "Reference for Fills": "塗りつぶしの参照",
+  "Fills on the other tracks take their edges from this one": "ほかのトラックの塗りつぶしは、このトラックの線を境界にします",
+  "Add Reference Fill Track": "参照塗りトラックを追加",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "同じフレームを持つ新しいトラックをこの下に作り、このトラックの線に沿って塗ります",
+  "Fills on the other layers take their edges from this one": "ほかのレイヤーの塗りつぶしは、このレイヤーの線を境界にします",
+  "Add Reference Fill Layer": "参照塗りレイヤーを追加",
+  "A new layer below this one, for fills that follow the lines on this one": "新しいレイヤーをこの下に作り、このレイヤーの線に沿って塗ります",
+  "Drag to make the panel higher or lower": "ドラッグしてパネルの高さを変更",
+  "Split content with drawing": "描画ありでコンテンツを分割",
+  "Split content without drawing": "描画なしでコンテンツを分割",
+  "Duplicate track without drawings": "描画なしで複製",
+  "Reference for fills": "塗りつぶしの参照",
+  "Add reference fill track": "参照塗りトラックを追加",
+  "Add reference fill layer": "参照塗りレイヤーを追加",
+};

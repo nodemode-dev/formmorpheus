@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Podeli sadržaj sa crtežom",
+  "Split Content without Drawing": "Podeli sadržaj bez crteža",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Podeli sadržaj sa crtežom: seče zadržani kadar na glavi reprodukcije, a oba dela zadržavaju crtež",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Podeli sadržaj bez crteža: seče zadržani kadar na glavi reprodukcije, a drugi deo je prazan",
+  "Playhead: drag it to scrub the frames in view": "Kursor reprodukcije: prevucite ga da premotate vidljive kadrove",
+  "Duplicate without Drawings": "Dupliraj bez crteža",
+  "Reference for Fills": "Referenca za popune",
+  "Fills on the other tracks take their edges from this one": "Popune na ostalim trakama uzimaju ivice sa ove",
+  "Add Reference Fill Track": "Dodaj referentnu traku za popune",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Nova traka ispod ove sa istim kadrovima, za popune koje prate njene linije",
+  "Fills on the other layers take their edges from this one": "Popune na ostalim slojevima uzimaju ivice sa ovog",
+  "Add Reference Fill Layer": "Dodaj referentni sloj za popune",
+  "A new layer below this one, for fills that follow the lines on this one": "Novi sloj ispod ovog, za popune koje prate njegove linije",
+  "Drag to make the panel higher or lower": "Prevucite da panel bude viši ili niži",
+  "Split content with drawing": "Podeli sadržaj sa crtežom",
+  "Split content without drawing": "Podeli sadržaj bez crteža",
+  "Duplicate track without drawings": "Dupliraj bez crteža",
+  "Reference for fills": "Referenca za popune",
+  "Add reference fill track": "Dodaj referentnu traku za popune",
+  "Add reference fill layer": "Dodaj referentni sloj za popune",
+};

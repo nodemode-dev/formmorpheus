@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Tartalom kettéosztása rajzzal",
+  "Split Content without Drawing": "Tartalom kettéosztása rajz nélkül",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Tartalom kettéosztása rajzzal: a tartott képkockát a lejátszófejnél vágja el, és mindkét rész megtartja a rajzot",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Tartalom kettéosztása rajz nélkül: a tartott képkockát a lejátszófejnél vágja el, és a második rész üres",
+  "Playhead: drag it to scrub the frames in view": "Lejátszófej: húzza a látható képkockák átpörgetéséhez",
+  "Duplicate without Drawings": "Kettőzés rajzok nélkül",
+  "Reference for Fills": "Referencia a kitöltésekhez",
+  "Fills on the other tracks take their edges from this one": "A többi sáv kitöltései erről veszik a széleiket",
+  "Add Reference Fill Track": "Referencia-kitöltősáv hozzáadása",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Új sáv ez alatt ugyanazokkal a képkockákkal, az ennek vonalait követő kitöltésekhez",
+  "Fills on the other layers take their edges from this one": "A többi réteg kitöltései erről veszik a széleiket",
+  "Add Reference Fill Layer": "Referencia-kitöltőréteg hozzáadása",
+  "A new layer below this one, for fills that follow the lines on this one": "Új réteg ez alatt, az ennek vonalait követő kitöltésekhez",
+  "Drag to make the panel higher or lower": "Húzza a panel magasabbra vagy alacsonyabbra állításához",
+  "Split content with drawing": "Tartalom kettéosztása rajzzal",
+  "Split content without drawing": "Tartalom kettéosztása rajz nélkül",
+  "Duplicate track without drawings": "Kettőzés rajzok nélkül",
+  "Reference for fills": "Referencia a kitöltésekhez",
+  "Add reference fill track": "Referencia-kitöltősáv hozzáadása",
+  "Add reference fill layer": "Referencia-kitöltőréteg hozzáadása",
+};

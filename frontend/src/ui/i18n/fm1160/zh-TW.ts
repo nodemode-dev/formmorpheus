@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "分割內容並保留繪圖",
+  "Split Content without Drawing": "分割內容但不含繪圖",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "分割內容並保留繪圖：在播放頭處切開停留的影格，兩部分都保留繪圖",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "分割內容但不含繪圖：在播放頭處切開停留的影格，後一部分為空",
+  "Playhead: drag it to scrub the frames in view": "播放頭：拖曳它可瀏覽目前可見的影格",
+  "Duplicate without Drawings": "複製但不含繪圖",
+  "Reference for Fills": "填色參考",
+  "Fills on the other tracks take their edges from this one": "其他軌道上的填色以此軌道的線條為邊界",
+  "Add Reference Fill Track": "加入參考填色軌道",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "在此軌道下方新增影格相同的軌道，用於沿此軌道線條的填色",
+  "Fills on the other layers take their edges from this one": "其他圖層上的填色以此圖層的線條為邊界",
+  "Add Reference Fill Layer": "加入參考填色圖層",
+  "A new layer below this one, for fills that follow the lines on this one": "在此圖層下方新增圖層，用於沿此圖層線條的填色",
+  "Drag to make the panel higher or lower": "拖曳可調整面板高度",
+  "Split content with drawing": "分割內容並保留繪圖",
+  "Split content without drawing": "分割內容但不含繪圖",
+  "Duplicate track without drawings": "複製但不含繪圖",
+  "Reference for fills": "填色參考",
+  "Add reference fill track": "加入參考填色軌道",
+  "Add reference fill layer": "加入參考填色圖層",
+};

@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Jaa sisältö piirroksen kanssa",
+  "Split Content without Drawing": "Jaa sisältö ilman piirrosta",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Jaa sisältö piirroksen kanssa: katkaisee pidetyn ruudun toistopään kohdalta, ja molemmat osat säilyttävät piirroksen",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Jaa sisältö ilman piirrosta: katkaisee pidetyn ruudun toistopään kohdalta, ja jälkimmäinen osa on tyhjä",
+  "Playhead: drag it to scrub the frames in view": "Toistopää: selaa näkyviä ruutuja vetämällä sitä",
+  "Duplicate without Drawings": "Monista ilman piirroksia",
+  "Reference for Fills": "Täyttöjen viite",
+  "Fills on the other tracks take their edges from this one": "Muiden raitojen täytöt ottavat reunansa tästä",
+  "Add Reference Fill Track": "Lisää viitetäyttöraita",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Uusi raita tämän alle samoilla ruuduilla, täytöille jotka seuraavat tämän viivoja",
+  "Fills on the other layers take their edges from this one": "Muiden tasojen täytöt ottavat reunansa tästä",
+  "Add Reference Fill Layer": "Lisää viitetäyttötaso",
+  "A new layer below this one, for fills that follow the lines on this one": "Uusi taso tämän alle, täytöille jotka seuraavat tämän viivoja",
+  "Drag to make the panel higher or lower": "Tee paneelista korkeampi tai matalampi vetämällä",
+  "Split content with drawing": "Jaa sisältö piirroksen kanssa",
+  "Split content without drawing": "Jaa sisältö ilman piirrosta",
+  "Duplicate track without drawings": "Monista ilman piirroksia",
+  "Reference for fills": "Täyttöjen viite",
+  "Add reference fill track": "Lisää viitetäyttöraita",
+  "Add reference fill layer": "Lisää viitetäyttötaso",
+};

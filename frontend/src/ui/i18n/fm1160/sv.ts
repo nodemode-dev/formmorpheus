@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Dela innehåll med teckning",
+  "Split Content without Drawing": "Dela innehåll utan teckning",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Dela innehåll med teckning: klipper den hållna bildrutan vid uppspelningshuvudet, och båda delarna behåller teckningen",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Dela innehåll utan teckning: klipper den hållna bildrutan vid uppspelningshuvudet, och den andra delen är tom",
+  "Playhead: drag it to scrub the frames in view": "Uppspelningshuvud: dra det för att bläddra genom de synliga bildrutorna",
+  "Duplicate without Drawings": "Duplicera utan teckningar",
+  "Reference for Fills": "Referens för fyllningar",
+  "Fills on the other tracks take their edges from this one": "Fyllningar på de andra spåren tar sina kanter från detta",
+  "Add Reference Fill Track": "Lägg till referensspår för fyllning",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Ett nytt spår under detta med samma bildrutor, för fyllningar som följer linjerna på detta",
+  "Fills on the other layers take their edges from this one": "Fyllningar på de andra lagren tar sina kanter från detta",
+  "Add Reference Fill Layer": "Lägg till referenslager för fyllning",
+  "A new layer below this one, for fills that follow the lines on this one": "Ett nytt lager under detta, för fyllningar som följer linjerna på detta",
+  "Drag to make the panel higher or lower": "Dra för att göra panelen högre eller lägre",
+  "Split content with drawing": "Dela innehåll med teckning",
+  "Split content without drawing": "Dela innehåll utan teckning",
+  "Duplicate track without drawings": "Duplicera utan teckningar",
+  "Reference for fills": "Referens för fyllningar",
+  "Add reference fill track": "Lägg till referensspår för fyllning",
+  "Add reference fill layer": "Lägg till referenslager för fyllning",
+};

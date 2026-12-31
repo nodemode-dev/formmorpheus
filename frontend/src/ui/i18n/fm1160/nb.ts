@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Del innhold med tegning",
+  "Split Content without Drawing": "Del innhold uten tegning",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Del innhold med tegning: kutter den holdte rammen ved avspillingshodet, og begge delene beholder tegningen",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Del innhold uten tegning: kutter den holdte rammen ved avspillingshodet, og den andre delen er tom",
+  "Playhead: drag it to scrub the frames in view": "Avspillingshode: dra det for å scrubbe gjennom de synlige rammene",
+  "Duplicate without Drawings": "Dupliser uten tegninger",
+  "Reference for Fills": "Referanse for fyll",
+  "Fills on the other tracks take their edges from this one": "Fyll på de andre sporene tar kantene sine fra dette",
+  "Add Reference Fill Track": "Legg til referansespor for fyll",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Et nytt spor under dette med de samme rammene, for fyll som følger linjene på dette",
+  "Fills on the other layers take their edges from this one": "Fyll på de andre lagene tar kantene sine fra dette",
+  "Add Reference Fill Layer": "Legg til referanselag for fyll",
+  "A new layer below this one, for fills that follow the lines on this one": "Et nytt lag under dette, for fyll som følger linjene på dette",
+  "Drag to make the panel higher or lower": "Dra for å gjøre panelet høyere eller lavere",
+  "Split content with drawing": "Del innhold med tegning",
+  "Split content without drawing": "Del innhold uten tegning",
+  "Duplicate track without drawings": "Dupliser uten tegninger",
+  "Reference for fills": "Referanse for fyll",
+  "Add reference fill track": "Legg til referansespor for fyll",
+  "Add reference fill layer": "Legg til referanselag for fyll",
+};

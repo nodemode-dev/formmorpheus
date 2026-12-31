@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Dividir contenido con dibujo",
+  "Split Content without Drawing": "Dividir contenido sin dibujo",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Dividir contenido con dibujo: corta el fotograma mantenido en el cabezal, y ambas partes conservan el dibujo",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Dividir contenido sin dibujo: corta el fotograma mantenido en el cabezal, y la segunda parte queda vacía",
+  "Playhead: drag it to scrub the frames in view": "Cabezal: arrástralo para recorrer los fotogramas a la vista",
+  "Duplicate without Drawings": "Duplicar sin dibujos",
+  "Reference for Fills": "Referencia para rellenos",
+  "Fills on the other tracks take their edges from this one": "Los rellenos de las otras pistas toman sus bordes de esta",
+  "Add Reference Fill Track": "Añadir pista de relleno",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Una pista nueva debajo de esta con los mismos fotogramas, para rellenos que siguen sus líneas",
+  "Fills on the other layers take their edges from this one": "Los rellenos de las otras capas toman sus bordes de esta",
+  "Add Reference Fill Layer": "Añadir capa de relleno",
+  "A new layer below this one, for fills that follow the lines on this one": "Una capa nueva debajo de esta, para rellenos que siguen sus líneas",
+  "Drag to make the panel higher or lower": "Arrastra para hacer el panel más alto o más bajo",
+  "Split content with drawing": "Dividir contenido con dibujo",
+  "Split content without drawing": "Dividir contenido sin dibujo",
+  "Duplicate track without drawings": "Duplicar sin dibujos",
+  "Reference for fills": "Referencia para rellenos",
+  "Add reference fill track": "Añadir pista de relleno",
+  "Add reference fill layer": "Añadir capa de relleno",
+};

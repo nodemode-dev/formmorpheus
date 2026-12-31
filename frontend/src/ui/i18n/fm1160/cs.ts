@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Rozdělit obsah s kresbou",
+  "Split Content without Drawing": "Rozdělit obsah bez kresby",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Rozdělit obsah s kresbou: rozstřihne držený snímek na přehrávací hlavě a obě části si kresbu ponechají",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Rozdělit obsah bez kresby: rozstřihne držený snímek na přehrávací hlavě a druhá část je prázdná",
+  "Playhead: drag it to scrub the frames in view": "Přehrávací hlava: tažením procházejte viditelné snímky",
+  "Duplicate without Drawings": "Duplikovat bez kreseb",
+  "Reference for Fills": "Reference pro výplně",
+  "Fills on the other tracks take their edges from this one": "Výplně na ostatních stopách berou okraje z této",
+  "Add Reference Fill Track": "Přidat referenční stopu výplně",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Nová stopa pod touto se stejnými snímky, pro výplně, které sledují její čáry",
+  "Fills on the other layers take their edges from this one": "Výplně na ostatních vrstvách berou okraje z této",
+  "Add Reference Fill Layer": "Přidat referenční vrstvu výplně",
+  "A new layer below this one, for fills that follow the lines on this one": "Nová vrstva pod touto, pro výplně, které sledují její čáry",
+  "Drag to make the panel higher or lower": "Tažením panel zvýšíte nebo snížíte",
+  "Split content with drawing": "Rozdělit obsah s kresbou",
+  "Split content without drawing": "Rozdělit obsah bez kresby",
+  "Duplicate track without drawings": "Duplikovat bez kreseb",
+  "Reference for fills": "Reference pro výplně",
+  "Add reference fill track": "Přidat referenční stopu výplně",
+  "Add reference fill layer": "Přidat referenční vrstvu výplně",
+};

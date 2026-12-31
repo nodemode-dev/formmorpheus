@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Bagi konten dengan gambar",
+  "Split Content without Drawing": "Bagi konten tanpa gambar",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Bagi konten dengan gambar: memotong frame yang ditahan di kepala putar, dan kedua bagian tetap memuat gambar",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Bagi konten tanpa gambar: memotong frame yang ditahan di kepala putar, dan bagian kedua kosong",
+  "Playhead: drag it to scrub the frames in view": "Kepala putar: seret untuk menggeser frame yang terlihat",
+  "Duplicate without Drawings": "Duplikat tanpa gambar",
+  "Reference for Fills": "Referensi untuk isian",
+  "Fills on the other tracks take their edges from this one": "Isian di trek lain mengambil tepinya dari trek ini",
+  "Add Reference Fill Track": "Tambah trek isian referensi",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Trek baru di bawah ini dengan frame yang sama, untuk isian yang mengikuti garis di trek ini",
+  "Fills on the other layers take their edges from this one": "Isian di layer lain mengambil tepinya dari layer ini",
+  "Add Reference Fill Layer": "Tambah layer isian referensi",
+  "A new layer below this one, for fills that follow the lines on this one": "Layer baru di bawah ini, untuk isian yang mengikuti garis di layer ini",
+  "Drag to make the panel higher or lower": "Seret untuk membuat panel lebih tinggi atau lebih rendah",
+  "Split content with drawing": "Bagi konten dengan gambar",
+  "Split content without drawing": "Bagi konten tanpa gambar",
+  "Duplicate track without drawings": "Duplikat tanpa gambar",
+  "Reference for fills": "Referensi untuk isian",
+  "Add reference fill track": "Tambah trek isian referensi",
+  "Add reference fill layer": "Tambah layer isian referensi",
+};
