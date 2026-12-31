@@ -13,7 +13,9 @@ import type { Doc, LayerNode, Rect, VNode } from '@formai/vector/engine/types';
 import { bonePose } from './bone-pose';
 import { bendsShapes } from './bones';
 import { animate, laneOf } from './keys';
-import { meshCarry, meshFirst, meshPose, rimPath } from './mesh-draw';
+import { cutsOf, warpCarry } from './bend-paths';
+import { meshCarry, meshFirst, meshPose, rimPath, type Carry } from './mesh-draw';
+import { unwarped } from './warp-draw';
 import { bendsPaths, meshLayers } from './vector-mesh';
 import { srcFrame } from './retime';
 import { ownMatrix } from './transform';
@@ -30,8 +32,8 @@ import { vectorHooks, type Box4, type GroupBones } from './vector-hooks';
 
 export type { Box4 };
 
-/** The drawing a block shows at its own local frame: its index, the frame of that drawing, and its layers as posed. `rim`: the outlines its Mesh cuts it out by. */
-export interface DrawingAt { vec: VectorDoc; index: number; t: number; layers: LayerNode[]; rim?: number[][] | null }
+/** The drawing a block shows at its own local frame: its index, the frame of that drawing, and its layers as posed. `cuts`: the outlines a Mesh cuts it out by, a set for each Mesh. */
+export interface DrawingAt { vec: VectorDoc; index: number; t: number; layers: LayerNode[]; cuts?: number[][][] }
 
 export function drawingAt(c: Content, local: number): DrawingAt | null {
   if (c.kind !== 'vector' || !c.vec) return null;
@@ -113,15 +115,18 @@ const boxIn = (vec: VectorDoc, layers: LayerNode[]) => (n: VNode): Rect => visua
 /** How a drawing's own bones move its shapes once its Mesh has bent them; null without a Mesh that does. */
 const ownMoved = (c: Content, local: number, pose: Pose | null): Moved | null => (c.mesh && c.rig && bendsShapes(c) ? meshedBones(c.rig, pose, meshFirst(meshPose(c, laneOf(c, 'mesh'), local, pose))) : null);
 
-/** The drawing a block shows with its bones at work, and those of its group (`by`): the same as drawingAt() for one without bones, or whose picture bends as a whole. */
-export function bentAt(c: Content, local: number, pose: Pose | null = bendsShapes(c) ? bonePose(c, local) : null, by: GroupBones | null = null): DrawingAt | null {
+/** The Warp or Distort of a block at its own frame, where it bends the paths. */
+const ownWarp = (c: Content, local: number): Carry[] => { const by = unwarped(c) === c ? null : warpCarry(animate(c, local)); return by ? [by] : []; };
+
+/** The drawing a block shows with its bones at work, and those of its group (`by`): the same as drawingAt() for one without bones, or whose picture bends as a whole. `after`: what bends its paths once its bones and Mesh have; its own Warp or Distort unless given. */
+export function bentAt(c: Content, local: number, pose: Pose | null = bendsShapes(c) ? bonePose(c, local) : null, by: GroupBones | null = null, after: Carry[] = ownWarp(c, local)): DrawingAt | null {
   let at = drawingAt(c, local);
   if (!at) return at;
   const stored = at.vec.frames[at.index].layers;
   const moved = ownMoved(c, local, pose);
   if (c.rig && (pose || moved) && bendsShapes(c)) at = { ...at, layers: bendLayers(c.rig, stored, at.layers, pose, boxIn(at.vec, at.layers), moved) };
-  const net = c.mesh ? meshPose(c, laneOf(c, 'mesh'), local, null) : null, on = meshCarry(net);
-  if (on) at = { ...at, layers: net?.moved ? meshLayers(at.layers, on, boxIn(at.vec, at.layers)) : at.layers, rim: on.rim };
+  const on = c.mesh ? meshCarry(meshPose(c, laneOf(c, 'mesh'), local, null)) : null, list = on ? [on, ...after] : after, { vec } = at;
+  if (list.length) at = { ...at, layers: list.reduce((l, one) => (one.still ? l : meshLayers(l, one, boxIn(vec, l))), at.layers), cuts: cutsOf(list) };
   return by ? { ...at, layers: bendLayers(by.rig, stored, at.layers, null, boxIn(at.vec, at.layers), by.moved) } : at;
 }
 
@@ -178,13 +183,13 @@ function shapeAt(c: Content, local: number, x: number, y: number, slop: number, 
 }
 
 /** Draws what block `c` shows at its own local frame `local`. */
-export function drawVector(ctx: Ctx, c: Content, local: number, movie?: Movie, pose?: Pose | null, by: GroupBones | null = null, seen: readonly number[] | null = null): void {
-  const at = bentAt(c, local, pose, by);
+export function drawVector(ctx: Ctx, c: Content, local: number, movie?: Movie, pose?: Pose | null, by: GroupBones | null = null, seen: readonly number[] | null = null, after?: Carry[]): void {
+  const at = bentAt(c, local, pose, by, after);
   if (!at) return;
   setBoilFrame(local);
   setDrawStyles(boilStylesAt(c, local, at.vec.frames[at.index].layers));
-  if (at.rim) { ctx.save(); ctx.clip(rimPath(at.rim)); }
-  try { drawLayers(ctx, at.vec, at.layers, { movie, seen }); } finally { if (at.rim) ctx.restore(); setBoilFrame(held.frame); setDrawStyles(held.styles); }
+  if (at.cuts?.length) { ctx.save(); for (const rim of at.cuts) ctx.clip(rimPath(rim)); }
+  try { drawLayers(ctx, at.vec, at.layers, { movie, seen }); } finally { if (at.cuts?.length) ctx.restore(); setBoilFrame(held.frame); setDrawStyles(held.styles); }
 }
 
 /** The pen of a block's lines at a frame, from its own scale and skew; null when they are even. */

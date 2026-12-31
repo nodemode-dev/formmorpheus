@@ -8,7 +8,7 @@ import { boilSeed } from '../paint/boil';
 import { pathAt, type Pt } from './path';
 import { DISTORT_IDS, WARP_DEFAULT, WARP_MAX, WARP_MIN, laneBox, meshLinesOf, warpId, type MeshLines } from './warp-draw';
 import { SHAPE_CHANNELS, relevantChannels, shapeBase } from './shape';
-import { meshId, meshPose, meshVals, type MeshPose } from './mesh-draw';
+import { meshId, meshPose, meshVals, warpsPaths, type MeshPose } from './mesh-draw';
 
 export interface ChannelSpec {
   id: string;
@@ -535,6 +535,8 @@ export interface Animated {
   lines?: MeshLines;
   /** The box (content-space px) the Warp mesh or the Distort corners cover, from the lane; absent: the content's whole rectangle (warp-draw.ts contentRect). */
   wbox?: { x: number; y: number; w: number; h: number };
+  /** The Warp or Distort bends the paths the block is drawn with, not a picture of them (bend-paths.ts). */
+  paths?: boolean;
   /** The bones' turns, moves and stretches when the content has a rig and any is not at rest, with what the rig adds itself; else null. */
   bones: Pose | null;
   /** The Mesh effect at this frame (engine/mesh-draw.ts), when it bends or cuts the picture. */
@@ -724,6 +726,7 @@ function animateRaw(c: Content, local: number): Animated {
       }
     }
   }
+  if ((a.warp || a.distort) && a.wbox && warpsPaths(c)) a.paths = true;
   return a;
 }
 

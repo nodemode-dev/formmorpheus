@@ -24,7 +24,8 @@
 | `mesh-reach.ts` | how far a pull on picked points of a Mesh reaches: the share of every point round them by distance and falloff (`takenAlong`, `pullAt`) (v1.11.0) |
 | `mesh-draw.ts` | a Mesh at a frame: its points' values, the slope of the picture at each point (`fieldOf`), the triangles (`bentQuads`), the bend that goes before the block's bones (`meshFirst`) (v1.9.0), and the one for a block's own paths (`meshCarry`) (v1.15.0) |
 | `mesh-bend.ts` | the smooth surface through the points of a Mesh (`Bend`): one cubic patch over every box, a cubic triangle elsewhere (v1.15.0) |
-| `vector-mesh.ts` | a Mesh on a Vector drawing: which drawings bend as paths (`bendsPaths`), and their points and handles bent (`meshLayers`). A Shape's outline is bent in `shape-draw.ts` (v1.15.0) |
+| `vector-mesh.ts` | a Mesh, Warp or Distort on a Vector drawing: which drawings bend as paths (`bendsPaths`), and their points and handles bent (`meshLayers`). A Shape's outline is bent in `shape-draw.ts` (v1.15.0) |
+| `bend-paths.ts` | a Warp or Distort on paths (`warpCarry`), and the bends of a group taken into the space of what it holds (`carriedInto`) (v1.15.1) |
 | `mesh-ops.ts`, `mesh-trace.ts` | keys of a Mesh's points, the net changed while its motion stays (`withNet`); the outline traced from a picture's alpha (v1.9.0) |
 | `warp-box.ts` | the box a new Warp or Distort lane bends (`warpBoxOf`) and the commit hook that keeps it on the lane (`stampWarpBoxes`, v0.90.0) |
 | `ink.ts` | what a Drawing, Flipbook or Vector block draws: `inkIndex` reads each picture's ink once at a reduced size, `drawnInk` gives the block's box at a frame. The Stage's hugged box, the bones skin and the Warp and Distort box read it (v0.90.0) |

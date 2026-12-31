@@ -3,7 +3,8 @@ import { end, flipIndexAt } from './model';
 import { drawMaskedRows, hasRowMask } from './flip-draw';
 import { animate, type Animated } from './keys';
 import { contentRect, drawTriangles, drawWarped, flatRect, setStagePost } from './warp-draw';
-import { bent, bentQuads, inLayers, inside, meshCarry, meshFirst, netBox } from './mesh-draw';
+import { bent, bentQuads, inLayers, inside, meshCarry, meshFirst, netBox, type Carry } from './mesh-draw';
+import { carriedInto, gridOf, warpCarry } from './bend-paths';
 import { canvasOf, MAX_CANVAS_SIDE } from './canvas';
 import { memberMatrix, mul, ownMatrix, postMatrix, topMatrix, viewMat, type Mat } from './transform';
 import { boneArea, boneQuads, boneRect, bonesActive, boneSheets, soleMatrix } from './bones';
@@ -849,6 +850,7 @@ export class Renderer {
       }
       return;
     }
+    if (t.paths && t.lines && this.lining !== c) { this.drawLined(ctx, c, local, view, movie, t); return; }
     ctx.save();
     // own move, scale and rotation around the pivot, inside the parents, the group and the camera (engine/transform.ts)
     const live = this.frameNow >= 0 && this.flat !== c;
@@ -860,20 +862,23 @@ export class Renderer {
     // a picture that goes with one of its bones: turned and moved, never bent
     const sole = soleMatrix(c, t.bones);
     if (sole) ctx.transform(...sole);
+    // what bends the paths it is drawn with: its own Warp or Distort, then what does that to the groups it lies in
+    const warp = warpCarry(t, this.lining === c), bends = [...(warp ? [warp] : []), ...(nested ? carriedInto(this.bends, m) : [])];
     switch (c.kind) {
       case 'image': this.drawImageContent(ctx, c, movie); break;
       case 'video': this.drawVideoContent(ctx, c, local, movie); break;
       case 'drawing': if (!this.drawParts(ctx, c, local, movie, t)) this.drawLayers(ctx, c.layers, movie, canvasOf(c, movie)); break;
       case 'flipbook': if (!this.drawParts(ctx, c, local, movie, t)) this.drawFlipbook(ctx, c, srcFrame(c, local), movie); break;
-      case 'vector': vectorHooks.draw?.(ctx, c, local, movie, t.bones, this.held?.c === c ? this.held.by : null, this.flat === c ? this.flatSeen : this.seenThrough(ctx)); break;
+      case 'vector': vectorHooks.draw?.(ctx, c, local, movie, t.bones, this.held?.c === c ? this.held.by : null, this.flat === c ? this.flatSeen : this.seenThrough(ctx), bends); break;
       case 'text': this.drawText(ctx, c, movie, textPhase(c, local, t, movie)); break;
       case 'group': {
-        const f = srcFrame(c, local), was = this.hold;
+        const f = srcFrame(c, local), was = this.hold, bent0 = this.bends, net = meshCarry(t.mesh);
         this.hold = this.held?.c === c && this.held.hold ? this.held.hold : holdOf(movie, c, t.bones, f, this.ink, meshFirst(t.mesh));
-        try { this.drawGroup(ctx, c, f, movie); } finally { this.hold = was; }
+        this.bends = net ? [net, ...bends] : bends;
+        try { this.drawGroup(ctx, c, f, movie); } finally { this.hold = was; this.bends = bent0; }
         break;
       }
-      case 'shape': case 'solid': if (c.shape) paintShape(ctx, c.shape, resolveShape(c.shape, t.shape), movie, false, c.kind === 'solid', meshCarry(t.mesh)); break;
+      case 'shape': case 'solid': { const net = meshCarry(t.mesh); if (c.shape) paintShape(ctx, c.shape, resolveShape(c.shape, t.shape), movie, false, c.kind === 'solid', net ? [net, ...bends] : bends); break; }
       case 'adjust':
         // the mask outline (when set) in white; a thumbnail shows a light and dark tile instead
         if (this.frameNow < 0) paintAdjustGlyph(ctx, movie.width, movie.height);
@@ -881,7 +886,34 @@ export class Renderer {
         break;
       default: break;
     }
+    if (warp?.only && t.lines) {
+      ctx.globalCompositeOperation = 'source-in';
+      ctx.strokeStyle = t.lines.color;
+      const s = ctx.getTransform();
+      ctx.lineWidth = Math.max(1.5, 1 / (Math.sqrt(Math.abs(s.a * s.d - s.b * s.c)) || 1));
+      ctx.stroke(gridOf(t, bends));
+    }
     ctx.restore();
+  }
+
+  /** What bends the paths of the blocks in the group being drawn, in the group's own space: its effects and those of the groups round it. */
+  private bends: Carry[] = [];
+  /** The block that is drawn for its Mesh lines alone. */
+  private lining: Content | null = null;
+
+  /** A block whose paths a Warp or Distort bends, with the Mesh lines: the grid shows where it draws what lies in the lane's box. */
+  private drawLined(ctx: OffscreenCanvasRenderingContext2D, c: Content, local: number, view: View, movie: Movie, t: Animated): void {
+    this.drawContent(ctx, c, local, view, movie, { ...t, lines: undefined });
+    const s = this.surface(ctx.canvas.width, ctx.canvas.height), sc = s.getContext('2d') as OffscreenCanvasRenderingContext2D, was = this.lining;
+    try {
+      sc.setTransform(ctx.getTransform());
+      this.lining = c;
+      this.drawContent(sc, c, local, view, movie, t);
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(s, 0, 0);
+      ctx.restore();
+    } finally { this.lining = was; this.release(s); }
   }
 
   /** From here `c` is drawn flat; one that is already flat (its Warp after its bones) keeps the place it was given. */

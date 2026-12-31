@@ -55,7 +55,7 @@ class WarpMode {
 
 export const warpMode = new WarpMode();
 
-const SAMPLES = 16;
+const SAMPLES = 60;
 const MAX_NODES = 6;
 const CORNER_AT: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1]];
 

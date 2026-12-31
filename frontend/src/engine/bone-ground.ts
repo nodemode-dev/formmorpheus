@@ -56,7 +56,7 @@ export function drawnCover(c: Content, movie: Movie, local: number): Cover | nul
   const g = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
   if (!g || !vectorHooks.draw) return null;
   g.setTransform(k, 0, 0, k, -box.x * k, -box.y * k);
-  vectorHooks.draw(g, { ...c, rig: undefined, mesh: undefined }, local, movie);
+  vectorHooks.draw(g, { ...c, rig: undefined, mesh: undefined }, local, movie, null, null, null, []);
   const px = g.getImageData(0, 0, w, h).data;
   const mask = { w, h, on: Uint8Array.from({ length: w * h }, (_, i) => (px[i * 4 + 3] > 0 ? 1 : 0)) };
   return { key: '', box, mask, share: shareOf(mask) };

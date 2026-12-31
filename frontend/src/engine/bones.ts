@@ -2,7 +2,7 @@
 // weights, forward kinematics from per-bone rotations, and linear blend skinning to deformed vertices.
 // The output triangles use warpQuads's layout (12 numbers each: 3 source corners, 3 destination corners) so
 // warp-draw's triangle drawer renders them. Bones run first, then Warp / Distort (render.ts). Pure, no DOM.
-import { contentRect, grab, localToStage, type Rect } from './warp-draw';
+import { contentRect, grab, localToStage, unwarped, type Rect } from './warp-draw';
 import type { Animated } from './keys';
 import { boneOfChannel, headOf, posed, rigIndex, stretched, tipOf, turnToward } from './bone-pose';
 import { asOne, letGo, listed, ownWays, polysOf, POLYS_MAX, together } from './bone-ways';
@@ -88,8 +88,8 @@ export function boneRect(c: Content, movie: Movie): Rect {
 /** The part of the grid that is skinned at the block's own frame `local`: what the Drawing, Flipbook or Vector block draws; null for the whole grid. */
 export function boneArea(c: Content, movie: Movie, local: number, ink: InkOf | null): R4 | null {
   if (!ink && c.kind !== 'vector') return null;
-  // bones lie on the drawing as its Mesh finds it
-  const r = drawnInk(movie, c.mesh && !c.rig?.bones.length ? { ...c, mesh: undefined } : c, local, ink ?? (() => undefined));
+  // bones lie on the drawing as its Mesh, its Warp or its Distort finds it
+  const own = unwarped(c), r = drawnInk(movie, own.mesh && !own.rig?.bones.length ? { ...own, mesh: undefined } : own, local, ink ?? (() => undefined));
   return r ?? null;
 }
 

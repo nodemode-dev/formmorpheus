@@ -44,6 +44,9 @@ export function laneBox(lane: { options: Record<string, string | number | boolea
   return Number.isFinite(x) && Number.isFinite(y) && w >= 1 && h >= 1 ? { x, y, w, h } : null;
 }
 
+/** A block without its Warp and Distort: the drawing they find. */
+export const unwarped = (c: Content): Content => (c.keys?.some((l) => l.kind === 'warp' || l.kind === 'distort') ? { ...c, keys: c.keys.filter((l) => l.kind !== 'warp' && l.kind !== 'distort') } : c);
+
 /** The lane options that hold a box. */
 export function boxOptions(r: Rect): { bx: number; by: number; bw: number; bh: number } {
   return { bx: r.x, by: r.y, bw: r.w, bh: r.h };
@@ -232,17 +235,20 @@ function steps(a: Animated): number {
  * The triangles of the warped content: 12 numbers each, the source corners (x, y) x3 in content space
  * of `outer` (default the whole w x h movie frame; contentRect gives a picture's own) and then the destination
  * corners x3 in Stage space (movie pixels, the content's move / scale / rotation already applied). The mesh
- * covers the lane's box (bentRect); the rest of `outer` follows unbent. Empty when neither warped nor distorted.
+ * covers the lane's box (bentRect); the rest of `outer` comes first, unbent, and in a sheet of its own where the box now
+ * reaches out over it. Empty when neither warped nor distorted.
  */
-export function warpQuads(a: Animated, w: number, h: number, outer: Rect = { x: 0, y: 0, w, h }): Float32Array {
+export function warpQuads(a: Animated, w: number, h: number, outer: Rect = { x: 0, y: 0, w, h }): Quads {
   if (!warpActive(a)) return new Float32Array(0);
   const rect = bentRect(a, outer);
   const g = steps(a);
   const ptsD = grab('pts', (g + 1) * (g + 1) * 2);
   const o = [0, 0], s = [0, 0];
+  let past = 0;
   for (let j = 0; j <= g; j++) {
     for (let i = 0; i <= g; i++) {
       warpPoint(a, rect, i / g, j / g, o);
+      past = Math.max(past, rect.x - o[0], rect.y - o[1], o[0] - rect.x - rect.w, o[1] - rect.y - rect.h);
       localToStage(a, w, h, o[0], o[1], s);
       const k = (j * (g + 1) + i) * 2;
       ptsD[k] = s[0];
@@ -258,7 +264,8 @@ export function warpQuads(a: Animated, w: number, h: number, outer: Rect = { x: 
     if (rect.x > outer.x) bands.push({ x: outer.x, y: rect.y, w: rect.x - outer.x, h: rect.h });
     if (rx1 < ox1) bands.push({ x: rx1, y: rect.y, w: ox1 - rx1, h: rect.h });
   }
-  const out = grab('quads', (g * g + bands.length) * 2 * 12);
+  const out: Quads = grab('quads', (g * g + bands.length) * 2 * 12);
+  if (bands.length && past > 0.01) out.sheets = [0, bands.length * 2];
   let p = 0;
   for (const b of bands) {
     const cs = [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]];

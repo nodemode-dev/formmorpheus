@@ -9,7 +9,7 @@ import { srcFrame } from './retime';
 import { stageBox } from './shape-ops';
 import { memberMatrix } from './transform';
 import { drawnInk, type InkOf, type R4 } from './ink';
-import { boxOptions, contentRect, laneBox, type Rect } from './warp-draw';
+import { boxOptions, contentRect, laneBox, unwarped, type Rect } from './warp-draw';
 import { findDeep } from './character-ops';
 import { updateAny } from './group-inner-ops';
 import { updateFree } from './lock-ops';
@@ -66,6 +66,8 @@ function members(m: Movie, tracks: Track[], f: number, ink: InkOf, depth: number
  */
 export function warpBoxOf(m: Movie, c: Content, ink: InkOf): Rect | null {
   if (c.kind !== 'drawing' && c.kind !== 'flipbook' && c.kind !== 'vector' && c.kind !== 'group' && c.kind !== 'shape') return null;
+  // a Warp and a Distort take the drawing as it was before either of them
+  c = unwarped(c);
   const n = c.kind === 'drawing' ? 1 : Math.max(1, c.duration);
   const step = Math.max(1, Math.ceil(n / MAX_SAMPLES)), whole = orWhole(ink);
   let r: R4 | null = null;

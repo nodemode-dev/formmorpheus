@@ -1,4 +1,4 @@
-// A Mesh on a Vector drawing. The points and handles of its paths are bent, and the lines are drawn along them afterwards,
+// A Mesh, a Warp or a Distort on a Vector drawing. The points and handles of its paths are bent, and the lines are drawn along them afterwards,
 // so an outline stays one curve with the width it has, at any size. A picture of the drawing bent in small triangles
 // would stretch the line along with the rest. Text, pictures and live groups have no points to bend: a drawing with one
 // of those bends as a picture (mesh-draw.ts).
@@ -63,22 +63,32 @@ function lineOn(n: StrokeNode, by: Carry): number[] {
 
 const shownAs = new WeakMap<LayerNode[], { sig: string; out: LayerNode[] }>();
 
-/** The layers of a drawing as its Mesh bends them. `box`: what a shape takes up at rest. */
+/** The layers of a drawing as its Mesh, or a Warp or Distort, bends them. `box`: what a shape takes up at rest. */
 export function meshLayers(layers: LayerNode[], by: Carry, box: (n: VNode) => Rect): LayerNode[] {
-  const was = shownAs.get(layers);
-  if (was && was.sig === by.sig) return was.out;
+  const was = shownAs.get(layers), sig = by.only ? `${by.sig}!` : by.sig;
+  if (was && was.sig === sig) return was.out;
   // gradients and patterns go with the middle of their shape
   const mid = (b: () => Rect) => (): [number, number, number, number, number, number] => { const { x, y, w, h } = b(), q = [0, 0, 0, 0, 0, 0], u = x + w / 2, v = y + h / 2; by.to(u, v, q); return [q[2], q[3], q[4], q[5], q[0] - q[2] * u - q[4] * v, q[1] - q[3] * u - q[5] * v]; };
-  const bend = (n: VNode): VNode => {
+  // whether a shape is bent at all goes by its path, not by how wide the line on it is
+  const lies = (n: VNode): Rect => {
+    if (n.kind === 'path') return pathBounds(n.d);
+    if (n.kind === 'compound') return pathBounds(n.children.flatMap((p) => p.d));
+    if (n.kind !== 'stroke') return box(n);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < n.pts.length; i += 3) { x0 = Math.min(x0, n.pts[i]); x1 = Math.max(x1, n.pts[i]); y0 = Math.min(y0, n.pts[i + 1]); y1 = Math.max(y1, n.pts[i + 1]); }
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  };
+  const bend = (n: VNode, within = false): VNode => {
     if (n.hidden) return n;
+    if (by.on && !within && !opens(n) && !by.on(lies(n))) return by.only ? { ...n, hidden: true } : n;
     let m = n;
-    if (opens(n)) m = { ...n, children: n.children.map(bend) };
+    if (opens(n)) m = { ...n, children: n.children.map((x) => bend(x, within)) };
     else if (n.kind === 'path') { const { live: _live, ...rest } = n, b = (): Rect => pathBounds(n.d); m = { ...rest, d: pathOn(n.d, by), ap: paintsBy(n.ap, b, mid(b)) }; }
     else if (n.kind === 'stroke') { const { ids: _ids, ...rest } = n, b = (): Rect => box(n); m = { ...rest, pts: lineOn(n, by), ap: paintsBy(n.ap, b, mid(b)) }; }
-    else if (n.kind === 'compound') { const b = (): Rect => pathBounds(n.children.flatMap((p) => p.d)); m = { ...n, ap: paintsBy(n.ap, b, mid(b)), children: n.children.map((x) => bend(x) as PathNode) }; }
-    return n.mask?.linked ? { ...m, mask: { ...n.mask, art: bend(n.mask.art) } } as VNode : m;
+    else if (n.kind === 'compound') { const b = (): Rect => pathBounds(n.children.flatMap((p) => p.d)); m = { ...n, ap: paintsBy(n.ap, b, mid(b)), children: n.children.map((x) => bend(x, true) as PathNode) }; }
+    return n.mask?.linked ? { ...m, mask: { ...n.mask, art: bend(n.mask.art, true) } } as VNode : m;
   };
   const out = layers.map((l) => bend(l) as LayerNode);
-  shownAs.set(layers, { sig: by.sig, out });
+  shownAs.set(layers, { sig, out });
   return out;
 }

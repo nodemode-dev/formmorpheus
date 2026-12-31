@@ -3,6 +3,7 @@
 import { bounds, outline, paintStops, rgbOf, trimmed, trimOutline, type ShapeVals, type Sub } from './shape';
 import type { ShapeDef } from './shape-types';
 import { rimPath, type Carry } from './mesh-draw';
+import { cutsOf } from './bend-paths';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -116,10 +117,10 @@ function edgeStroke(ctx: Ctx, align: 'inside' | 'outside', shape: Path2D, line: 
   ctx.restore();
 }
 
-/** The longest piece of an outline that goes as a straight line where a Mesh bends it. */
+/** The longest piece of an outline that goes as a straight line where it is bent. */
 const STEP = 6;
 
-/** Outlines bent by a Mesh, whose places count from the corner of the movie and not from its centre (cx, cy). */
+/** Outlines bent by a Mesh, a Warp or a Distort, whose places count from the corner of the movie and not from its centre (cx, cy). */
 const bentBy = (subs: Sub[], by: Carry, cx: number, cy: number): Sub[] => subs.map(({ p, closed }) => {
   const n = p.length / 2, out: number[] = [], q = [0, 0, 0, 0, 0, 0];
   for (let i = 0; i < n; i++) {
@@ -131,17 +132,22 @@ const bentBy = (subs: Sub[], by: Carry, cx: number, cy: number): Sub[] => subs.m
 
 /**
  * Draws the shape centred on the movie centre. `ctx` already carries the content's transform in movie pixels.
- * `maskOnly` paints the closed shape in opaque white (an Adjustment's mask) and nothing else. `by`: the Mesh that bends
- * its outline; the line is drawn along it afterwards, as wide as it is.
+ * `maskOnly` paints the closed shape in opaque white (an Adjustment's mask) and nothing else. `by`: what bends its
+ * outline, one after the other; the line is drawn along it afterwards, as wide as it is.
  */
-export function paintShape(ctx: Ctx, d: ShapeDef, v: ShapeVals, movie: { width: number; height: number }, maskOnly = false, solid = false, by: Carry | null = null): void {
+export function paintShape(ctx: Ctx, d: ShapeDef, v: ShapeVals, movie: { width: number; height: number }, maskOnly = false, solid = false, by: Carry[] = []): void {
   // a Solid with no size of its own fills the movie
   if (solid && (v.w <= 0 || v.h <= 0)) v = { ...v, w: v.w > 0 ? v.w : movie.width, h: v.h > 0 ? v.h : movie.height };
-  const flat = outline(d, v), subs = by ? bentBy(flat, by, movie.width / 2, movie.height / 2) : flat;
+  let subs = outline(d, v);
+  for (const one of by) {
+    const r = one.on && bounds(subs);
+    if (r && !one.on?.({ x: r[0] + movie.width / 2, y: r[1] + movie.height / 2, w: r[2] - r[0], h: r[3] - r[1] })) { if (one.only) return; continue; }
+    if (!one.still) subs = bentBy(subs, one, movie.width / 2, movie.height / 2);
+  }
   if (!subs.length) return;
   const box = bounds(subs) ?? [-v.w / 2, -v.h / 2, v.w / 2, v.h / 2];
   ctx.save();
-  if (by?.rim) ctx.clip(rimPath(by.rim));
+  for (const rim of cutsOf(by)) ctx.clip(rimPath(rim));
   ctx.translate(movie.width / 2, movie.height / 2);
   const closed = subs.filter((s) => s.closed);
   if (maskOnly) {

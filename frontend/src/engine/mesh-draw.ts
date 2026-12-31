@@ -5,12 +5,12 @@
 // three answers are blended: a plain triangle mesh.
 import { evalChannel, loopAt, spanAt } from '@formai/vector/motion/keys';
 import type { Animated } from './keys';
-import { PER, posedSkin, rigidMatrix, soleOf, weigher, type First, type Skin } from './bones';
+import { bendsShapes, PER, posedSkin, rigidMatrix, soleOf, weigher, type First, type Skin } from './bones';
 import { Bend, type Field } from './mesh-bend';
 import { netShape, type NetShape } from './mesh-net';
-import type { Content, Key, KeyLane, MeshNet, Pose, Rig } from './types';
+import type { Content, Key, KeyLane, MeshNet, Pose, Rig, Track } from './types';
 import { vectorHooks } from './vector-hooks';
-import { bentRect, grab, localToStage, warpActive, warpPoint, warpQuads, type Quads, type Rect } from './warp-draw';
+import { bentRect, grab, laneBox, localToStage, warpActive, warpPoint, warpQuads, type Quads, type Rect } from './warp-draw';
 
 /** Four numbers a point, in the net's order: its move x and y, its turn in degrees, and how much larger (above 0) or smaller it is. */
 export type MeshVals = Float64Array;
@@ -62,8 +62,29 @@ export function meshVals(net: MeshNet, lane: KeyLane | null, f: number): MeshVal
   return v;
 }
 
-/** Whether a net bends the paths of a block and not a picture of them: a Shape's, or those of a Vector drawing that holds nothing but shapes. Flat triangles and bones take the picture. */
-const onPaths = (c: Content, net: MeshNet): boolean => !net.flat && !c.rig?.bones.length && (c.kind === 'shape' || (c.kind === 'vector' && vectorHooks.bends?.(c) === true));
+const groups = new WeakMap<Track[], boolean>();
+/**
+ * Whether a block is drawn with paths alone, so that what bends it can bend those and not a picture of them: a Shape, a
+ * Vector drawing that holds nothing but shapes, or a group of such blocks. Bones that bend a picture need the picture.
+ */
+function onlyPaths(c: Content): boolean {
+  if (c.kind === 'vector') return vectorHooks.bends?.(c) === true && (!c.rig?.bones.length || bendsShapes(c));
+  if (c.rig?.bones.length) return false;
+  if (c.kind !== 'group') return c.kind === 'shape';
+  let all = vectorHooks.bends ? groups.get(c.tracks) : false;
+  if (all === undefined) {
+    const held = c.tracks.flatMap((t) => t.content.filter((x) => x.kind !== 'audio'));
+    all = held.length > 0 && held.every((x) => onlyPaths(x) && (!x.mesh?.flat || !!x.rig?.bones.length) && (x.keys ?? []).every((l) => (l.kind !== 'warp' && l.kind !== 'distort') || !!laneBox(l)));
+    groups.set(c.tracks, all);
+  }
+  return all;
+}
+
+/** Whether a net bends the paths of a block and not a picture of them. Flat triangles and bones take the picture. */
+const onPaths = (c: Content, net: MeshNet): boolean => !net.flat && !c.rig?.bones.length && onlyPaths(c);
+
+/** Whether a Warp or a Distort does. */
+export const warpsPaths = (c: Content): boolean => onlyPaths(c) && (!c.mesh?.flat || !!c.rig?.bones.length);
 
 /** A block's net at its own frame, with the bones that carry it; without a lane, at rest. */
 export function netPose(c: Content, net: MeshNet, lane: KeyLane | null, f: number, pose: Pose | null): MeshPose {
@@ -231,12 +252,13 @@ export function meshFirst(m: MeshPose | null | undefined): First | null {
 }
 
 /**
- * What a Mesh does to the paths of a block. `to`: where a place goes (x, y), then how the picture is turned and stretched
- * there: how far it goes for a step along x, and for one along y. `piece`: how long a part of a path may be that bends as
- * one curve. `rim`: the outlines as they are now, in x, y pairs and all the same way round; what lies in none of them does
- * not show. Null for a Mesh that cuts nothing off.
+ * What a Mesh, a Warp or a Distort (bend-paths.ts) does to the paths of a block. `to`: where a place goes (x, y), then how
+ * the picture is turned and stretched there: how far it goes for a step along x, and for one along y. `piece`: how long a
+ * part of a path may be that bends as one curve. `rim`: the outlines as they are now, in x, y pairs and all the same way
+ * round; what lies in none of them does not show. Null where nothing is cut off. `still`: it only cuts, and bends nothing.
+ * `on`: whether a shape with this box is bent at all, where some are not, and `only`: those are left out.
  */
-export interface Carry { sig: string; piece: number; to: (x: number, y: number, out: Float64Array | number[]) => void; rim: number[][] | null }
+export interface Carry { sig: string; piece: number; to: (x: number, y: number, out: Float64Array | number[]) => void; rim: number[][] | null; still?: boolean; on?: (box: Rect) => boolean; only?: boolean }
 
 const borders = new WeakMap<NetShape, number[]>();
 /** The sides of triangles that no other triangle shares: where in the list each begins. */
@@ -278,7 +300,7 @@ export function meshCarry(m: MeshPose | null | undefined): Carry | null {
     at.forEach((i, k) => { for (let s = 0; s < SIDE; s++) { bend.side(i, at[(k + 1) % at.length], s / SIDE, o); row.push([o[0], o[1]]); } });
     return (row.reduce((sum, [x, y], i) => { const [u, v] = row[(i + 1) % row.length]; return sum + x * v - u * y; }, 0) < 0 ? row.reverse() : row).flat();
   });
-  return { sig: signOf(m), piece: Math.max(8, Math.max(b.w, b.h) / 24), to, rim };
+  return { sig: signOf(m), piece: Math.max(8, Math.max(b.w, b.h) / 24), to, rim, ...(m.moved ? {} : { still: true }) };
 }
 
 /** The outlines of a Carry as one path, to clip by. */
@@ -383,7 +405,7 @@ export interface NetView {
 }
 interface Plan { x: Float64Array; y: Float64Array; sides: Array<[number, number]>; /** The sides that no triangle inside has. */ beside: Set<number> }
 const plans = new WeakMap<NetShape, Plan>();
-const SIDE = 6;
+export const SIDE = 6;
 
 function planOf(shape: NetShape): Plan {
   let p = plans.get(shape);
@@ -451,12 +473,14 @@ function layers(T: Uint32Array, d: Float32Array, order: number[]): Uint8Array | 
 }
 
 /** The triangles of bones that a Mesh went before (`first`) with those that cover others in layers of their own; `sheets` stand for them where none does. */
-export function inLayers(t: Float32Array, sheets: number[] | null, first: First | null | undefined): { t: Float32Array; sheets: number[] | null } {
-  if (!first) return { t, sheets };
+export const inLayers = (t: Float32Array, sheets: number[] | null, first: First | null | undefined): { t: Float32Array; sheets: number[] | null } => (first ? laidOver(t) : null) ?? { t, sheets };
+
+/** A triangle list with those that cover others in layers of their own; null where none does. */
+function laidOver(t: Float32Array): { t: Float32Array; sheets: number[] } | null {
   const n = t.length / 12, d = new Float32Array(n * 6), order = Array.from({ length: n }, (_, i) => i);
   for (let i = 0; i < n; i++) for (let k = 0; k < 6; k++) d[i * 6 + k] = t[i * 12 + 6 + k];
   const up = layers(Uint32Array.from({ length: n * 3 }, (_, i) => i), d, order);
-  if (!up) return { t, sheets };
+  if (!up) return null;
   const out = new Float32Array(t.length), starts: number[] = [];
   order.sort((p, q) => up[p] - up[q]);
   order.forEach((from, i) => { if (!i || up[from] !== up[order[i - 1]]) starts.push(i); out.set(t.subarray(from * 12, from * 12 + 12), i * 12); });
@@ -519,8 +543,17 @@ function meshQuads(a: Animated, m: MeshPose, w: number, h: number, outer: Rect):
 /** Whether a Mesh bends the picture as a whole. One on a block whose bones share it is part of what the bones do (meshFirst), and one on paths of how they are drawn (meshCarry). */
 const alone = (a: Animated): boolean => !!a.mesh && !inside(a.mesh);
 
-/** Whether a Warp, a Distort or a Mesh bends the picture as a whole. */
-export const bent = (a: Animated): boolean => warpActive(a) || alone(a);
+/** Whether a Warp, a Distort or a Mesh bends the picture as a whole, and not the paths it is drawn with. */
+export const bent = (a: Animated): boolean => (warpActive(a) && !a.paths) || alone(a);
+
+/** The triangles of a Warp or Distort. The empty parts of its picture wipe out nothing: what lies beside the box is under it, and a fold over what it covers. */
+function sheetedWarp(a: Animated, w: number, h: number, outer: Rect): Quads {
+  const q = warpQuads(a, w, h, outer), beside = q.sheets?.[1] ?? 0, over = laidOver(q.subarray(beside * 12));
+  if (!over) return q;
+  q.set(over.t, beside * 12);
+  q.sheets = [...(beside ? [0] : []), ...over.sheets.map((s) => s + beside)];
+  return q;
+}
 
 /** The triangles of a bent block, whatever bends it. */
-export const bentQuads = (a: Animated, w: number, h: number, outer: Rect = { x: 0, y: 0, w, h }): Quads => (a.mesh && alone(a) ? meshQuads(a, a.mesh, w, h, outer) : warpQuads(a, w, h, outer));
+export const bentQuads = (a: Animated, w: number, h: number, outer: Rect = { x: 0, y: 0, w, h }): Quads => (a.mesh && alone(a) ? meshQuads(a, a.mesh, w, h, outer) : sheetedWarp(a, w, h, outer));
