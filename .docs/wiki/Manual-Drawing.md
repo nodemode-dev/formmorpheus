@@ -89,6 +89,14 @@ Since v1.0.5 the Timeline, the Layers panel and Properties stay in use beside it
 
 A Flipbook is frame-by-frame animation inside one block, with one or more tracks of frames. Open it to draw; the frame strip floats over the canvas with **Add frame** and **Add track**. A frame can hold for several movie frames. Since v1.2.0 Auto Drawing counts here too: a brush stroke in the middle of a held frame, or after the last one, goes on a new empty frame at the Playhead. Onion skin settings are on the Onions tab of the Draw and Paint settings. Right-click a row for row masks. **Mini preview** loops the Flipbook in a small window. Content has **Convert to Flipbook** and back.
 
+Since v1.16.0:
+
+- Drag the **Playhead's handle** on the strip's ruler to scrub the frames in view, or click a number to go there. **Drag to scrub** is for long ways.
+- **Split Content with Drawing** and **Split Content without Drawing** cut a held frame at the Playhead. They sit with Add frame beside Next drawing, and in a held frame's menu.
+- **Duplicate without Drawings** in a track's menu makes an empty track with the same frames and lengths.
+- **Add Reference Fill Track** in the menu of the track with your lines makes such a track below it, for colors: fills on it stop at the lines above. **Add Reference Fill Layer** in a layer's menu does the same inside one drawing. **Reference for Fills** sets or ends it for tracks and layers you have already.
+- Drag the **Brushes** or **Drawing Layers** panel off by its grip, as the Color panel, and it stays open while you paint. Double-click the grip to dock it.
+
 ## Symbols
 
 - **Convert to Symbol...** (F8) makes the picked blocks a symbol: **Graphic** (follows the movie's time; Loop, Play Once or Single Frame), **Movie Clip** (runs its own frames) or **Button** (Up, Over, Down and Hit frames; offered when Preferences, General, Symbols, Button symbols is on).

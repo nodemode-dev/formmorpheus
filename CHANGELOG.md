@@ -2,6 +2,17 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.16.0 · 2026-12-31
+
+- **Colors under the lines.** In a Flipbook, **Add Reference Fill Track** in the menu of the track with your lines makes an empty track below it with the same frames. Fills on it stop at the lines above and run on beneath them, so no gap shows. **Add Reference Fill Layer** does the same with the layers of one drawing. **Reference for Fills** sets or ends it for tracks and layers you have already; a group of layers can be the reference too.
+- **Duplicate without Drawings** in a Flipbook track's menu: an empty track with the same number of frames, each as long as before.
+- **A Playhead to drag on the Flipbook strip.** Its handle scrubs the frames in view, inside held frames too, and the other tracks follow frame by frame. Click a number on the ruler to go there.
+- **Split Content with Drawing** and **Split Content without Drawing** cut a held frame at the Playhead. They are two buttons beside Next drawing, where Add frame now is as well, and two rows in a held frame's menu.
+- **Brushes and Drawing Layers float** as the Color panel does: drag them off by the grip, and they stay open while you paint. Double-click the grip to dock them.
+- Adding or duplicating a Flipbook's last frame opens the new one, and undoing a split goes back to the frame at the Playhead.
+- A click on a track's name on the strip opens that track, and a track you drag to another place stays the open one.
+- In Arabic the frame strip runs from left to right, as the Timeline does. It started out of view before.
+
 ## 1.15.1 · 2026-12-30
 
 - **Warp and Distort keep outlines clean too.** In a Vector drawing or a shape they bend the paths themselves, as a Mesh does since 1.15.0, and the lines are drawn along them. No more lumpy corners, and no outline that is thick on one side and thin on the other.
