@@ -16,6 +16,7 @@ import { renderStampPreview } from '../paint/stamp-preview';
 import { downloadBlob } from '../io/api';
 import { onAndroid } from '../platform/android';
 import type { Brush } from '../paint/types';
+import { PanelFloat } from './panel-float';
 
 const RECENT_KEY = 'formmorpheus.brushes.recent';
 const RECENT = 'recent';
@@ -91,7 +92,7 @@ export class BrushPanel {
   private readonly onDown = (e: PointerEvent): void => {
     const t = e.target as Node | null;
     // the import preview opens over the panel; working in it must not close the panel
-    if (!t || this.root.contains(t) || this.anchor?.contains(t) || (t as HTMLElement).closest?.('.cv-scrim')) {
+    if (!t || this.root.contains(t) || this.anchor?.contains(t) || (t as HTMLElement).closest?.('.cv-scrim') || this.float.floating) {
       if (t && !this.menuEl.hidden && !this.menuEl.contains(t)) this.closeMenu();
       if (t && !this.libMenuEl.hidden && !this.libMenuEl.contains(t) && !(t as HTMLElement).closest?.('.fm-bp-libname')) this.closeLibMenu();
       return;
@@ -100,9 +101,13 @@ export class BrushPanel {
   };
   private readonly onKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape' || (e.target as HTMLElement | null)?.closest?.('.cv-scrim')) return;
+    const inner = this.closeInner();
+    // afloat it stays, and the key goes on to what is open under it
+    if (!inner && this.float.floating) return;
     e.stopPropagation();
-    if (!this.closeInner()) this.close();
+    if (!inner) this.close();
   };
+  private readonly float: PanelFloat;
 
   /** Escape steps in: the innermost open piece (rename, menus, card, search text) goes first; false when none was open. */
   closeInner(): boolean {
@@ -144,6 +149,11 @@ export class BrushPanel {
         </div>
       </div>
     </div>`);
+    this.float = new PanelFloat(this.root, this.root, {
+      close: () => this.close(true),
+      dock: () => this.place(),
+      size: (h) => { if (h === null) this.place(); else this.root.style.height = `${Math.round(h)}px`; },
+    });
     this.pixEl = q<HTMLInputElement>(this.root, 'input[data-pix]');
     this.setsEl = q(this.root, '.fm-bp-sets');
     this.listEl = q(this.root, '.fm-bp-list');
@@ -282,6 +292,8 @@ export class BrushPanel {
     // with the panel open, Ctrl+F or "/" brings the field from anywhere on the page
     document.addEventListener('keydown', (e) => {
       if (this.root.hidden || e.altKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      // afloat it is one of several things in use, so only a key typed on it counts
+      if (this.float.floating && !this.root.contains(e.target as Node | null)) return;
       if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') || (e.key === '/' && !e.ctrlKey && !e.metaKey)) { e.preventDefault(); e.stopPropagation(); reveal(true); }
     }, true);
     this.root.addEventListener('keydown', (e) => {
@@ -353,13 +365,22 @@ export class BrushPanel {
     sel?.scrollIntoView({ block: 'center' });
   }
 
-  close(): void {
-    if (!this.opened) return;
+  isDetached(): boolean { return this.float.floating; }
+
+  /** Another tool or brush while the panel floats: it shows that one. */
+  follow(anchor: HTMLElement, tool: Tool, currentId: string): void {
+    if (this.opened && this.float.floating && (this.root.dataset.tool !== tool || this.currentId !== currentId)) this.open(anchor, tool, currentId);
+  }
+
+  /** A floating panel stays up unless `force`. */
+  close(force = false): void {
+    if (!this.opened || (this.float.floating && !force)) return;
     this.endRename(true);
     this.libScreen.close();
     this.opened = false;
     this.root.hidden = true;
     this.anchor = null;
+    this.float.reset();
     document.removeEventListener('pointerdown', this.onDown, true);
     document.removeEventListener('keydown', this.onKey, true);
   }
@@ -368,7 +389,7 @@ export class BrushPanel {
 
   private place(): void {
     const a = this.anchor;
-    if (!a) return;
+    if (!a || this.float.floating) return;
     const host = (this.root.offsetParent as HTMLElement | null) ?? document.body;
     const hr = host.getBoundingClientRect(), ar = a.getBoundingClientRect();
     const w = this.root.offsetWidth || 320;

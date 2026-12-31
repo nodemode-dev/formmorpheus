@@ -35,7 +35,7 @@ import { Stroke } from '../paint/stroke';
 import { PumpedStroke } from '../paint/pump';
 import { dries } from '../paint/wet-dry';
 import { paintBridge, RemoteStroke } from './paint-bridge';
-import type { Brush, Mask, PaintTool, PixelPatch, Point, Rect, RGB } from '../paint/types';
+import type { Brush, Mask, PaintTool, PixelPatch, Point, Raster, Rect, RGB } from '../paint/types';
 import { BrushPanel } from './brush-panel';
 import { ColourPanel } from './colour-panel';
 import { el, q, setClass, setDisabled, setHidden, setStyleVar, setText, setTitle } from './dom';
@@ -389,7 +389,7 @@ export class PaintView {
 
     this.colour = new ColourPanel({ onPick: (rgb) => this.setColourChip(rgb), onSecondary: (rgb) => setStyleVar(this.colourBtn, '--c2', `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`), onSwatchDrag: (e) => this.swatchDrag(e) });
     this.brushPanel = new BrushPanel({ onPick: (b) => this.pickBrush(b) });
-    this.layersPanel = new LayersPanel({ doc: () => this.doc });
+    this.layersPanel = new LayersPanel({ doc: () => this.doc, onClose: () => { if (this.isOpen()) this.syncChrome(); } });
     this.settings = new PaintSettings({
       prefs: () => this.prefs,
       setPrefs: (p) => this.setPrefs(p),
@@ -424,7 +424,8 @@ export class PaintView {
         this.row = Math.max(0, Math.min(this.row, c.flip.length - 1));
         // the open picture stays with its frame when frames before it came or went
         const at = c.flip[this.row]?.frames.findIndex((f) => f.id === this.docKey) ?? -1;
-        this.index = at >= 0 ? at : Math.max(0, Math.min(this.index, (c.flip[this.row]?.frames.length ?? 1) - 1));
+        // and when it went itself, such as the later part of a split that is undone, the frame at the Playhead opens
+        this.index = at >= 0 ? at : c.flip[this.row] ? Math.max(0, flipIndexAt(c.flip[this.row], this.localOf(c))) : 0;
         this.strip.refresh();
         if (this.autoMoved(c)) return;
       }
@@ -471,7 +472,7 @@ export class PaintView {
         return c.a === 0 ? null : { r: c.r, g: c.g, b: c.b };
       },
     });
-    this.dropper = new ColourDrop({ doc: () => this.doc, selection: () => this.selection, toCanvas: (x, y) => this.toCanvas(x, y), root: this.root });
+    this.dropper = new ColourDrop({ doc: () => this.doc, selection: () => this.selection, toCanvas: (x, y) => this.toCanvas(x, y), root: this.root, edges: () => this.fillEdges() });
     this.root.appendChild(this.loupe.root);
     this.root.appendChild(this.dropper.bubble);
     this.root.appendChild(this.progress.root);
@@ -572,7 +573,16 @@ export class PaintView {
     if (t) this.strip.follow();
     // a stroke here would add a frame, which waits for this one's save: the save starts now
     if (t && this.doc?.isChanged() && !this.pending.has(this.frameKey(c)) && this.planAuto()) void this.commitDoc(true);
-    if (this.round.scene) { this.full = true; this.redraw(); }
+    if (this.dropper.continuing) void this.readEdges();
+    // the other tracks and the underlay move on while this frame is held
+    if (this.round.scene || c.flip.length > 1 || c.underlay) { this.full = true; this.redraw(); }
+  }
+
+  /** The flipbook's own frame that shows: the Playhead's while it is on the open frame, else that frame's start. */
+  private shownAt(c: Content): number {
+    if (this.playTimer) return this.playAt;
+    const t = c.flip[this.row] ?? c.flip[0], at = this.localOf(c);
+    return flipIndexAt(t, at) === this.index ? at : flipStartOf(t, this.index);
   }
 
   /** The Timeline plays: the Stage plays the movie, with what was painted in it, and the picture comes back at the end. */
@@ -737,8 +747,8 @@ export class PaintView {
     this.auto = this.autoBack = null;
     this.cancelStroke();
     this.stopPlay();
-    for (const p of [this.colour, this.brushPanel, this.layersPanel, this.settings]) p.close();
-    this.colour.close(true);
+    this.settings.close();
+    for (const p of [this.colour, this.brushPanel, this.layersPanel]) p.close(true);
     this.clip.hide();
     this.feelPop.hide();
     this.pickArmed = false;
@@ -757,6 +767,7 @@ export class PaintView {
     this.contentId = null;
     this.thumbs.clear();
     this.ghosts.clear();
+    this.edges = null;
     this.pendingNav = null;
     this.queuedHistory = null;
     this.queued = [];
@@ -812,6 +823,7 @@ export class PaintView {
     this.docKey = this.frameKey(c);
     this.seenLayers = this.frameLayers(c);
     this.layersPanel.refresh();
+    if (this.dropper.continuing) void this.readEdges();
   }
 
   /**
@@ -903,6 +915,8 @@ export class PaintView {
     this.busy = true;
     this.cancelStroke();
     this.tools.finish();
+    // a blend mode only looked at in the Layers panel stays off this frame
+    this.layersPanel.closeInner();
     this.dropKept();
     await this.commitDoc(true);
     const fresh = this.content();
@@ -910,8 +924,9 @@ export class PaintView {
     this.row = Math.max(0, Math.min(row, fresh.flip.length - 1));
     this.index = Math.max(0, Math.min(index, fresh.flip[this.row].frames.length - 1));
     await this.loadDoc();
-    // the Playhead stays where it is while it is on this frame; otherwise it comes to the frame's start
-    if (flipIndexAt(fresh.flip[this.row], this.localOf(fresh)) !== this.index) this.engine.seek(this.zeroOf(fresh) + flipStartOf(fresh.flip[this.row], this.index));
+    // the Playhead stays where it is while it is on this frame, or on its way to another one; otherwise it comes to the frame's start
+    const on = this.navBase();
+    if (on.row === this.row && on.index === this.index && flipIndexAt(fresh.flip[this.row], this.localOf(fresh)) !== this.index) this.engine.seek(this.zeroOf(fresh) + flipStartOf(fresh.flip[this.row], this.index));
     this.busy = false;
     this.syncChrome();
     this.strip.refresh();
@@ -1076,14 +1091,17 @@ export class PaintView {
       row: () => this.row,
       index: () => (this.playTimer ? this.playIndex() : this.index),
       playhead: () => { const c = this.content(); return this.playTimer || !c ? this.playAt : this.localOf(c); },
-      select: (row, index) => {
+      select: (row, index, at, pick) => {
         this.stopPlay();
         // a second pointer paints while the wheel is held: the stroke so far stays on this frame, the pen carries on in the next
         if (this.stroke && this.lastStrokeMove && !this.busy) { const id = this.strokePointer; this.up(this.lastStrokeMove); this.resumePointer = id; }
         // the Timeline moves (and sound is scrubbed) at once; the frame itself loads when the save before it lands
         const c = this.content();
         const t = c?.flip[row];
-        if (c && t && t.frames[index]) this.engine.seek(this.zeroOf(c) + flipStartOf(t, index));
+        if (c && at !== undefined) this.engine.seek(this.zeroOf(c) + at);
+        else if (c && t && t.frames[index]) this.engine.seek(this.zeroOf(c) + flipStartOf(t, index));
+        // a frame picked on the strip takes the next strokes as it is, also with the Playhead in the middle of its hold
+        if (pick && t?.frames[index]) this.begun = { key: t.frames[index].id, frame: this.engine.frame };
         void this.gotoFrame(row, index);
       },
       run: (label, fn, merge) => { void this.runFlip(label, fn, merge); },
@@ -1244,6 +1262,47 @@ export class PaintView {
     }
     this.thumbs.set(id, { key, canvas: cv });
     return cv;
+  }
+
+  // ---------------------------------------------------------------- reference for fills
+
+  /** The reference track's frame that shows now, read whole from the saved pictures. */
+  private edges: { key: string; raster: Raster | null } | null = null;
+
+  /** The reference track's frame that shows now with a key of what is on it; null without one, and on that track itself. */
+  private edgeFrame(): { id: string; layers: DrawingLayer[]; key: string } | null {
+    const c = this.content(), m = this.engine.movie;
+    if (!m || c?.kind !== 'flipbook') return null;
+    const t = c.flip.find((x) => x.reference);
+    const f = t && t !== c.flip[this.row] ? t.frames[flipIndexAt(t, this.shownAt(c))] : undefined;
+    if (!f) return null;
+    const k = canvasOf(c, m);
+    return { id: f.id, layers: f.layers, key: `${f.id}:${k.w}x${k.h}:${f.layers.map((l) => `${l.pixels}${l.visible ? 1 : 0}${l.opacity}${l.blend}${l.mask ?? ''}${l.maskOn === false ? 0 : 1}`).join('|')}` };
+  }
+
+  /** Reads the reference track's frame ahead of a fill: the Fill tool is on, or a color is on its way to the picture. */
+  private async readEdges(): Promise<void> {
+    const f = this.edgeFrame(), c = this.content(), m = this.engine.movie;
+    if (!f || !c || !m || this.edges?.key === f.key || this.doc?.referenceRaster()) return;
+    const mine: { key: string; raster: Raster | null } = { key: f.key, raster: null }, k = canvasOf(c, m);
+    this.edges = mine;
+    const doc = await PaintDoc.load(k.w, k.h, f.layers, (id) => this.engine.assets.get(id));
+    if (this.edges === mine) mine.raster = doc.flattened();
+    doc.dispose();
+  }
+
+  /** What bounds a fill on the open layer: the drawing's own reference layer, else the reference track's frame. Null: the open layer itself. */
+  private fillEdges(): Raster | null {
+    const own = this.doc?.referenceRaster();
+    if (own) return own;
+    const f = this.edgeFrame(), m = this.engine.movie, doc = this.doc;
+    if (!f || !m || !doc) return null;
+    const live = this.parked.get(f.id);
+    if (live) return live.flattened();
+    if (this.edges?.key === f.key && this.edges.raster) return this.edges.raster;
+    const cv = new OffscreenCanvas(doc.width, doc.height), g = cv.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
+    this.renderer.layersInto(g, f.layers, m, { w: doc.width, h: doc.height });
+    return { width: doc.width, height: doc.height, data: g.getImageData(0, 0, doc.width, doc.height).data };
   }
 
   // ---------------------------------------------------------------- onion skins
@@ -1449,7 +1508,7 @@ export class PaintView {
     ctx.imageSmoothingQuality = 'high';
     const round = this.round.scene && !this.playTimer;
     if (round) this.scene.draw(ctx, 'under', c.id, kv);
-    if (c.kind === 'flipbook' && c.underlay) underlayView.draw(ctx, c, m.fps, kv, this.playTimer ? this.playAt : flipStartOf(c.flip[this.row] ?? c.flip[0], this.index));
+    if (c.kind === 'flipbook' && c.underlay) underlayView.draw(ctx, c, m.fps, kv, this.shownAt(c));
     // rows with a blend, clipping or mask draw through surfaces, as the Stage does
     const mixed = c.kind === 'flipbook' && flipHasRowMix(c);
     if (this.playTimer && c.kind === 'flipbook') {
@@ -1574,7 +1633,7 @@ export class PaintView {
   private readonly rowPreview = new RowPreview();
 
   private drawMixed(ctx: CanvasRenderingContext2D, c: Content, m: Movie, editing: boolean): void {
-    const local = this.playTimer ? this.playAt : flipStartOf(c.flip[this.row], this.index);
+    const local = this.shownAt(c);
     const live = editing ? { row: this.row, draw: (g: OffscreenCanvasRenderingContext2D) => this.doc?.composite(g, this.live ?? undefined) } : { row: -1, draw: () => undefined };
     this.rowPreview.draw(ctx, c, local, live, (g, l) => { const kv = canvasOf(c, m); this.renderer.layersInto(g, l, m, { w: kv.w, h: kv.h }); }, (b) => BLEND_OP[b],
       (g, s, b, alpha) => { if (!isPixelBlend(b)) return false; blendCanvasOnto(g, s, b, alpha); return true; });
@@ -1587,7 +1646,7 @@ export class PaintView {
       if (which === 'above' && i >= this.row) continue;
       const t = c.flip[i];
       if (t.hidden || t.opacity <= 0) continue;
-      const local = this.playTimer ? this.playAt : flipStartOf(c.flip[this.row], this.index);
+      const local = this.shownAt(c);
       const fi = flipIndexAt(t, local);
       if (fi < 0) continue;
       ctx.save();
@@ -1711,18 +1770,21 @@ export class PaintView {
   }
 
   private setTool(t: PaintTool): void {
+    // floating brushes close at a second press on the tool in hand, not when the press comes back to it from a fill or another mode
+    const again = this.tool === t && this.tools.mode() === 'paint' && !this.pickArmed && !this.dropper.continuing;
+    const b = q<HTMLElement>(this.root, `.fm-paint-tool[data-tool="${t}"]`);
     this.dropper.stopContinue();
     this.pickArmed = false;
     this.hideHud();
     if (this.tool !== t) this.lastTool = this.tool;
     if (this.tools.mode() !== 'paint') this.tools.setMode('paint');
     if (this.tool === t && !this.brushPanel.isOpen()) {
-      const b = q<HTMLElement>(this.root, `.fm-paint-tool[data-tool="${t}"]`);
       this.closePanels(this.brushPanel);
       this.brushPanel.open(b, t, this.brush(t).id);
     } else {
       this.tool = t;
-      this.brushPanel.close();
+      this.brushPanel.close(again);
+      this.brushPanel.follow(b, t, this.brush(t).id);
     }
     this.syncChrome();
   }
@@ -1740,6 +1802,7 @@ export class PaintView {
     this.tool = to;
     this.hideHud();
     this.brushPanel.close();
+    this.brushPanel.follow(q<HTMLElement>(this.root, `.fm-paint-tool[data-tool="${to}"]`), to, b.id);
     this.syncChrome();
     this.say(tr('{brush} carried to {tool}').replace('{brush}', b.name).replace('{tool}', tr(to === 'paint' ? 'Paint' : to === 'smudge' ? 'Smudge' : 'Erase')));
   }
@@ -2019,7 +2082,7 @@ export class PaintView {
       b.addEventListener('click', () => {
         const t = b.dataset.tool;
         if (t === 'layers') {
-          if (this.layersPanel.isOpen()) this.layersPanel.close();
+          if (this.layersPanel.isOpen()) this.layersPanel.close(true);
           else { this.closePanels(this.layersPanel); this.layersPanel.open(b); }
           this.syncChrome();
           return;
@@ -2074,7 +2137,7 @@ export class PaintView {
     this.colourBtn.addEventListener('pointermove', (e) => {
       const d = this.drop;
       if (!d || d.id !== e.pointerId) return;
-      if (!d.dragging && !d.held && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) { d.dragging = true; clearTimeout(d.hold); this.say('Drop on the canvas to fill'); }
+      if (!d.dragging && !d.held && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) { d.dragging = true; clearTimeout(d.hold); void this.readEdges(); this.say('Drop on the canvas to fill'); }
       if (!d.dragging) return;
       if (this.dropper.active) { this.dropper.drag(e.clientX, e.clientY); return; }
       // holding still over the picture drops the fill, then a horizontal drag sets its threshold
@@ -2185,7 +2248,7 @@ export class PaintView {
       case 'paint-tool-smudge': this.setTool('smudge'); break;
       case 'paint-tool-erase':
         // a second press returns to the tool that was active before
-        if (this.tool === 'erase' && this.tools.mode() === 'paint' && !this.brushPanel.isOpen()) this.setTool(this.lastTool === 'erase' ? 'paint' : this.lastTool);
+        if (this.tool === 'erase' && this.tools.mode() === 'paint' && (!this.brushPanel.isOpen() || this.brushPanel.isDetached())) this.setTool(this.lastTool === 'erase' ? 'paint' : this.lastTool);
         else this.setTool('erase');
         break;
       case 'paint-last-tool': this.setTool(this.lastTool); break;
@@ -2246,6 +2309,7 @@ export class PaintView {
       this.closePanels();
       // the ColorDrop toast ("Continue filling" and the tick) now says it; the how-to is the button's tooltip
       this.dropper.startContinue(this.colour.get());
+      void this.readEdges();
     }
     this.syncChrome();
   }
@@ -2254,6 +2318,7 @@ export class PaintView {
   private swatchDrag(e: { color: RGB; x: number; y: number; phase: 'start' | 'move' | 'end' | 'cancel' }): void {
     if (e.phase === 'start') {
       this.swatchDrop = { color: e.color, wait: 0, px: e.x, py: e.y };
+      void this.readEdges();
       this.say(tr('Drop on the canvas to fill'));
       return;
     }
@@ -2362,7 +2427,8 @@ export class PaintView {
       if (this.strip.closeMenus()) { e.preventDefault(); e.stopPropagation(); return; }
       if (this.brushPanel.isOpen() && this.brushPanel.closeInner()) { e.preventDefault(); e.stopPropagation(); return; }
       if (this.layersPanel.isOpen() && this.layersPanel.closeInner()) { e.preventDefault(); e.stopPropagation(); return; }
-      const open =[this.colour, this.brushPanel, this.layersPanel, this.settings].some((p) => p.isOpen() && !(p === this.colour && this.colour.isDetached())) || !this.menu.hidden || this.clip.isOpen();
+      // panels that float over the picture stay
+      const open = this.settings.isOpen() || [this.colour, this.brushPanel, this.layersPanel].some((p) => p.isOpen() && !p.isDetached()) || !this.menu.hidden || this.clip.isOpen();
       if (open) { this.closePanels(); this.clip.hide(); this.menu.hidden = true; this.syncChrome(); }
       else if (this.pickArmed || this.dropper.continuing) { this.pickArmed = false; this.dropper.stopContinue(); this.syncChrome(); }
       else if (this.tools.mode() !== 'paint') this.tools.cancel();

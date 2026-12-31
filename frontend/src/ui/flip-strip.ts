@@ -1,10 +1,10 @@
 // The floating Flipbook frame strip (Phase 5): rows of frame cells under a ruler, bottom centre of the Draw & Paint view.
 // Built once; refresh() patches rows and cells in place by key and never rebuilds a mounted subtree.
 import {
-  addFlipTrack, clearFrame, cloneFlipTrack, deleteFlipTrack, deleteFrame, deleteFrames, duplicateFrame, fillFrame, flipFrames, insertFlipTrack, insertFrame, moveFlipTrack, moveFrames,
-  pasteFrames, pasteIntoFree, patchFlipTrack, pullFrame, pushFrame, setHold, setHolds, splitFrame, type FrameRef,
+  addFillTrack, addFlipTrack, clearFrame, cloneFlipTrack, deleteFlipTrack, deleteFrame, deleteFrames, duplicateEmpty, duplicateFrame, fillFrame, fillTrackAt, flipFrames, insertFlipTrack, insertFrame,
+  moveFlipTrack, moveFrames, pasteFrames, pasteIntoFree, patchFlipTrack, pullFrame, pushFrame, setHold, setHolds, setReference, splitFrame, type FrameRef,
 } from '../engine/flip-ops';
-import { flipLength, flipStartOf } from '../engine/model';
+import { flipIndexAt, flipLength, flipStartOf } from '../engine/model';
 import { isMaskRow } from '../engine/flip-draw';
 import { flipDuration } from '../engine/flip-ops';
 import { reducedMotion } from './a11y';
@@ -17,7 +17,7 @@ import '../styles/flip-time.css';
 import { ScrubWheel } from './flip-wheel';
 import { loadPrefs } from './prefs';
 import { BLEND_MODES, HIGHLIGHTS, type BlendMode, type Content, type FlipTrack, type FlipbookFrame, type Highlight } from '../engine/types';
-import { el, patchList, q, setClass, setHidden, setStyleVar, setText } from './dom';
+import { el, patchList, q, setClass, setDisabled, setHidden, setStyleVar, setText } from './dom';
 import { icon } from './icons';
 import { Popover, popField, popRow, popSep } from './popover';
 
@@ -25,7 +25,8 @@ export interface StripHost {
   content(): Content | null;
   row(): number;
   index(): number;
-  select(row: number, index: number): void;
+  /** Opens a frame and puts the Playhead at its start, or at the flipbook's frame `at` inside it. `pick`: the next stroke goes on this frame there too, and adds none. */
+  select(row: number, index: number, at?: number, pick?: boolean): void;
   run(label: string, fn: (c: Content) => Content, merge?: string): void;
   playing(): boolean;
   togglePlay(): void;
@@ -75,6 +76,11 @@ const ICO = {
   sheet: svg('<rect x="4" y="3.5" width="16" height="17" rx="2.4"/><path d="M4 8.5h16M9.5 8.5v12M14.5 8.5v12M4 13h16"/>'),
   timing: svg('<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4.4l2.8 1.6M9.5 3h5"/>'),
   under: svg('<rect x="3.5" y="4.5" width="14" height="11" rx="2"/><path d="M8 19.5h12.5V9"/><path d="M3.5 12l3.6-3.2 4.4 4"/>'),
+  // a cell cut in two: the drawing in both halves, or the second one empty
+  splitDraw: svg('<path d="M9.5 6H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h4.5M14.5 6H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-4.5M12 3v18"/><path d="M5.6 13.6c.9-3.4 2-3.4 2.4-1.6s1 1.6 1.4.4M14.8 13.6c.9-3.4 2-3.4 2.4-1.6s1 1.6 1.4.4" stroke-width="1.5"/>'),
+  splitEmpty: svg('<path d="M9.5 6H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h4.5M12 3v18"/><path d="M14.5 6H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-4.5" stroke-dasharray="2.2 2.6"/><path d="M5.6 13.6c.9-3.4 2-3.4 2.4-1.6s1 1.6 1.4.4" stroke-width="1.5"/>'),
+  dupEmpty: svg('<rect x="3.5" y="7" width="11" height="13" rx="2.2" stroke-dasharray="2.4 2.4"/><path d="M9 4h9a2.5 2.5 0 0 1 2.5 2.5V16"/>'),
+  fillRef: svg('<path d="M5 12.5 12.5 5l6 6-7 7a2 2 0 0 1-2.8 0L5 14.3a1.3 1.3 0 0 1 0-1.8zM5 13h12M10 3l4 4"/><path d="M20 15.5c.9 1.3 1.4 2.1 1.4 2.8a1.4 1.4 0 0 1-2.8 0c0-.7.5-1.5 1.4-2.8z" fill="currentColor" stroke-width="1"/>'),
 };
 const NUM_KEY = 'formmorpheus.flip.numbers';
 function loadNumbers(): NumberMode {
@@ -121,13 +127,14 @@ export class FlipStrip {
   private readonly cm: {
     cut: ReturnType<typeof tile>; copy: ReturnType<typeof tile>; paste: ReturnType<typeof tile>; pasteIns: ReturnType<typeof popRow>; dup: ReturnType<typeof tile>;
     hold: ReturnType<typeof popField>; clear: ReturnType<typeof popRow>; del: ReturnType<typeof popRow>; ins: ReturnType<typeof popRow>;
-    split: ReturnType<typeof popRow>; fill: ReturnType<typeof popRow>; flip: ReturnType<typeof popRow>; opts: ReturnType<typeof popRow>;
+    split: ReturnType<typeof popRow>; splitEmpty: ReturnType<typeof popRow>; fill: ReturnType<typeof popRow>; flip: ReturnType<typeof popRow>; opts: ReturnType<typeof popRow>;
   };
   private readonly rm: {
     rename: ReturnType<typeof popRow>; toggle: ReturnType<typeof popRow>; up: ReturnType<typeof popRow>; down: ReturnType<typeof popRow>; del: ReturnType<typeof popRow>;
     range: HTMLInputElement; pct: HTMLElement;
     maskNone: ReturnType<typeof popRow>; maskClip: ReturnType<typeof popRow>; maskAlpha: ReturnType<typeof popRow>; maskLuma: ReturnType<typeof popRow>; invert: ReturnType<typeof popRow>;
     cut: ReturnType<typeof tile>; copy: ReturnType<typeof tile>; paste: ReturnType<typeof tile>; dup: ReturnType<typeof tile>;
+    ref: ReturnType<typeof popRow>;
     hlRows: Map<Highlight, ReturnType<typeof popRow>>; blendRows: Map<BlendMode, ReturnType<typeof popRow>>; hl: ReturnType<typeof popRow>; blend: ReturnType<typeof popRow>;
   };
   private readonly subPanels: HTMLElement[] = [];
@@ -136,9 +143,9 @@ export class FlipStrip {
   private readonly dropLine: HTMLElement;
   private readonly multiBtn: HTMLElement;
   private readonly body: HTMLElement;
-  /** Cells into the open frame's hold the playhead sits at (a click inside a held cell). */
-  private within = 0;
-  private withinKey = '';
+  /** The ruler's column while the Playhead is dragged there; it runs ahead of the frame, which loads after it. */
+  private dragged: number | null = null;
+  private readonly handle: HTMLElement;
   /** Called when the Mini Flipbook toggle is pressed. */
   onMini: (() => void) | null = null;
   /** Called when the handle is dragged out of the docked strip: the Mini Flipbook takes the drag over from there. */
@@ -161,11 +168,14 @@ export class FlipStrip {
         `<div class="fm-fs-head"><button class="fm-fs-play" type="button"><span class="fm-fs-play-ico"></span><span class="fm-fs-play-lab">Play</span></button>` +
         `<button class="fm-fs-ib fm-fs-step" data-act="prev" type="button" title="Previous drawing (hold for the first)" aria-label="Previous drawing">${glyph(ICO.prev, 16)}</button>` +
         `<button class="fm-fs-ib fm-fs-step" data-act="next" type="button" title="Next drawing (hold for the last)" aria-label="Next drawing">${glyph(ICO.next, 16)}</button>` +
+        // what makes a frame sits beside the steps: Add frame and the two ways to split a held one at the Playhead
+        `<button class="fm-fs-ib" data-act="frame" type="button" title="Add frame (press and hold, or Alt: add after the hold)" aria-label="Add frame">${icon('plus', 20)}</button>` +
+        `<button class="fm-fs-ib" data-act="split" type="button" title="Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing" aria-label="Split Content with Drawing">${glyph(ICO.splitDraw, 20)}</button>` +
+        `<button class="fm-fs-ib" data-act="split-empty" type="button" title="Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty" aria-label="Split Content without Drawing">${glyph(ICO.splitEmpty, 20)}</button>` +
         `<span class="fm-fs-grip" aria-hidden="true"></span><span class="fm-fs-wheelslot"></span>` +
-        // the reference's three icons: Multi-select, Add track, Add frame (the words are in their tooltips)
+        // Multi-select and Add track (the words are in their tooltips)
         `<button class="fm-fs-ib" data-act="multi" type="button" title="Multi-select (hold to reload the last selection)" aria-label="Multi-select">${glyph(ICO.multi, 20)}</button>` +
         `<button class="fm-fs-ib" data-act="track" type="button" title="Add track" aria-label="Add track">${glyph(ICO.tracks, 20)}</button>` +
-        `<button class="fm-fs-ib" data-act="frame" type="button" title="Add frame (press and hold, or Alt: add after the hold)" aria-label="Add frame">${icon('plus', 20)}</button>` +
         `<button class="fm-fs-ib" data-act="more" type="button" title="More: exposure sheet, timing, underlay, mini flipbook, preview" aria-label="More" aria-haspopup="menu">${icon('dots', 16)}</button>` +
         // the extras sit behind More; the buttons are the same ones the strip always had, so their wiring is unchanged
         `<div class="fm-fs-more" role="menu" hidden>` +
@@ -177,7 +187,9 @@ export class FlipStrip {
         `<button class="fm-fs-ib has-lab" data-act="hide" type="button" title="Hide or show the frames" aria-label="Hide frames">${glyph(ICO.chev, 16)}<span class="fm-fs-iblab">Hide frames</span></button>` +
         `</div></div>` +
         `<div class="fm-fs-body"><div class="fm-fs-rulerrow"><div class="fm-fs-corner"></div><div class="fm-fs-ruler"><div class="fm-fs-ruler-in"></div></div></div>` +
-        `<div class="fm-fs-rows"></div><div class="fm-fs-drop" hidden></div></div></div>`);
+        `<div class="fm-fs-rows"></div><div class="fm-fs-marks"><div class="fm-fs-playhead" role="slider" aria-label="Playhead" title="Playhead: drag it to scrub the frames in view"><span></span></div></div>` +
+        `<div class="fm-fs-drop" hidden></div></div></div>`);
+    this.handle = q(this.root, '.fm-fs-playhead');
     this.body = q(this.root, '.fm-fs-body');
     this.lasso = new Lasso(this.body);
     this.dropLine = q(this.root, '.fm-fs-drop');
@@ -194,8 +206,8 @@ export class FlipStrip {
     this.rulerInner = q(this.root, '.fm-fs-ruler-in');
     this.rows = q(this.root, '.fm-fs-rows');
 
-    this.cellMenu = new Popover('fm-fs-menu', 232);
-    this.rowMenu = new Popover('fm-fs-menu', 232);
+    this.cellMenu = new Popover('fm-fs-menu', 292);
+    this.rowMenu = new Popover('fm-fs-menu', 292);
     this.cm = this.buildCellMenu();
     this.rm = this.buildRowMenu();
     this.tools = new FlipTools(this.host, this.sel, { get: () => this.numbers, set: (m) => this.setNumbers(m) });
@@ -262,6 +274,8 @@ export class FlipStrip {
   /** The Playhead's column in the open frame's hold: with the Playhead before or after it, the hold's end on that side. */
   private headIn(t: FlipTrack, i: number): number {
     const start = flipStartOf(t, i), at = Math.floor(this.host.playhead?.() ?? start);
+    // a row shorter than the ruler plays again from its start, so its frames show further on too
+    if (at >= 0 && at < this.cols && flipIndexAt(t, at) === i) return at;
     return Math.max(start, Math.min(start + Math.max(1, t.frames[i]?.hold ?? 1) - 1, at));
   }
 
@@ -269,6 +283,8 @@ export class FlipStrip {
   private keepHead(id: string, head: number): void {
     const was = this.kept, same = was.id === id;
     if (same && was.head === head && was.lane === this.laneW) return;
+    // the frames stay where they are under a Playhead that is dragged over them
+    if (this.dragged !== null) { this.kept = { id, head, lane: this.laneW }; return; }
     if (same && this.scrubbing) this.sx += (head - was.head) * COL;
     const x = head * COL;
     // while it plays, a whole page further instead: half as many moves
@@ -306,8 +322,10 @@ export class FlipStrip {
     if (c && active) this.keepHead(c.id, this.headIn(active, ai));
     this.clampScroll();
     setStyleVar(this.root, '--sx', `${-this.sx}px`);
-    setStyleVar(this.root, '--head', `${Math.round((this.kept.head + 0.5) * COL - this.sx)}px`);
+    this.markHead();
     setStyleVar(this.root, '--fm-cols', String(this.cols));
+    // a frame that is not held has nothing to split
+    for (const act of ['split', 'split-empty']) setDisabled(q<HTMLButtonElement>(this.root, `[data-act="${act}"]`), aHold < 2 || playing);
 
     // ruler: one tiny node per column, keyed by column number
     const nums: number[] = [];
@@ -335,9 +353,54 @@ export class FlipStrip {
     this.onPaint?.(false);
   }
 
+  /** The Playhead's mark on the ruler and over the rows, with the frame's number on its handle. */
+  private markHead(): void {
+    const at = this.dragged ?? this.kept.head;
+    setStyleVar(this.root, '--head', `${Math.round((at + 0.5) * COL - this.sx)}px`);
+    setText(q(this.handle, 'span'), String(at + 1));
+    for (const [k, v] of [['min', 1], ['max', Math.max(1, this.cols)], ['now', at + 1]] as const) if (this.handle.getAttribute(`aria-value${k}`) !== String(v)) this.handle.setAttribute(`aria-value${k}`, String(v));
+  }
+
+  /** Puts the Playhead on column `col` of the ruler, inside a hold too; the open row's frame there opens. */
+  private headTo(col: number): void {
+    const t = this.host.content()?.flip[this.host.row()];
+    if (!t?.frames.length || !this.cols) return;
+    const at = Math.max(0, Math.min(this.cols - 1, col));
+    this.host.select(this.host.row(), Math.max(0, flipIndexAt(t, at)), at);
+  }
+
+  /** The Playhead dragged by its handle: over the columns in view, which stay in their places. */
+  private startHead(e: PointerEvent): void {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const box = this.ruler.getBoundingClientRect();
+    const grab = e.clientX - box.left - ((this.kept.head + 0.5) * COL - this.sx);
+    // a column counts as in view when its middle is
+    const first = Math.max(0, Math.ceil(this.sx / COL - 0.5)), last = Math.min(this.cols - 1, Math.floor((this.sx + box.width) / COL - 0.5));
+    let at = this.kept.head;
+    this.dragged = at;
+    this.scrubbing = true;
+    setClass(this.root, 'is-heading', true);
+    this.onScrub?.();
+    this.track((m) => {
+      const col = Math.max(first, Math.min(Math.max(first, last), Math.floor((m.clientX - grab - box.left + this.sx) / COL)));
+      if (col === at) return;
+      at = this.dragged = col;
+      this.markHead();
+      this.headTo(col);
+    }, () => {
+      this.dragged = null;
+      this.scrubbing = false;
+      setClass(this.root, 'is-heading', false);
+      this.onScrub?.();
+      this.paint();
+    });
+  }
+
   private createRow(_it: RowItem): HTMLElement {
     return el<HTMLElement>(
       `<div class="fm-fs-row"><div class="fm-fs-label"><input class="fm-fs-vis" type="checkbox" aria-label="Visible">` +
+        `<span class="fm-fs-ref" title="Reference for Fills" hidden>${glyph(ICO.fillRef, 14)}</span>` +
         `<span class="fm-fs-name"></span><button class="fm-fs-opts" type="button" tabindex="-1" title="Track options" aria-label="Track options">${glyph(ICO.chev, 12)}</button>` +
         `<input class="fm-fs-rename" type="text" spellcheck="false" hidden></div>` +
         `<div class="fm-fs-lane"><div class="fm-fs-lane-in"></div></div></div>`);
@@ -354,6 +417,7 @@ export class FlipStrip {
     setClass(node, 'is-mask', isMaskRow(t));
     setClass(node, 'is-clip', t.mask === 'clipping');
     setClass(node, 'is-blend', t.blend !== 'normal');
+    setHidden(q(node, '.fm-fs-ref'), !t.reference);
     if (label.dataset.hl !== t.highlight) label.dataset.hl = t.highlight;
     const inner = q<HTMLElement>(node, '.fm-fs-lane-in');
     const lo = Math.floor(this.sx / COL) - 6;
@@ -447,10 +511,19 @@ export class FlipStrip {
     this.host.select(row, Math.max(0, Math.min(c.flip[row].frames.length - 1, i)));
   }
 
-  /** Cells into the open frame's hold the playhead was put at; 0 once the open frame changed by other means. */
+  /** Cells into the open frame's hold the Playhead is at. */
   private curWithin(): number {
-    const t = this.host.content()?.flip[this.host.row()];
-    return this.withinKey === `${t?.id ?? ''}:${this.host.index()}` ? this.within : 0;
+    const t = this.host.content()?.flip[this.host.row()], i = this.host.index();
+    return t?.frames[i] ? this.headIn(t, i) % flipLength(t) - flipStartOf(t, i) : 0;
+  }
+
+  /** Splits a hold `at` cells after its start and opens the later part, which starts there: a copy, or an empty frame. */
+  private split(r: number, i: number, at: number, empty: boolean): void {
+    const t = this.host.content()?.flip[r], f = t?.frames[i];
+    if (!t || !f || f.hold < 2) return;
+    const first = Math.max(1, Math.min(f.hold - 1, at));
+    this.host.run(empty ? 'Split content without drawing' : 'Split content with drawing', (c) => splitFrame(c, r, i, first, empty));
+    this.host.select(r, i + 1, flipStartOf(t, i) + first);
   }
 
   /** Add Frame: inside a hold it ends the hold at the playhead (Alt keeps the hold and adds after it); on the last frame of a row it adds to every row. */
@@ -462,12 +535,14 @@ export class FlipStrip {
     if (!c || !t || !f) return;
     const w = this.curWithin();
     // a track that shoots on twos or more adds a whole new frame after the hold
-    if (!alt && !(t.shoot && t.shoot > 1) && f.hold > 1 && w < f.hold - 1) {
+    const cut = !alt && !(t.shoot && t.shoot > 1) && f.hold > 1 && w < f.hold - 1;
+    if (cut) {
       this.host.run('Add frame', (x) => insertFrame(setHold(x, r, i, w + 1), r, i));
     } else if (i === t.frames.length - 1 && c.flip.length > 1) {
       this.host.run('Add frame', (x) => x.flip.reduce((acc, row, k) => insertFrame(acc, k, row.frames.length - 1), x));
     } else this.host.run('Add frame', (x) => insertFrame(x, r, i));
-    this.clampSel(r, i + 1);
+    // the new frame opens; the edit still waits for the open one's save, so its place is not in the content yet
+    this.host.select(r, i + 1, flipStartOf(t, i) + (cut ? w + 1 : Math.max(1, f.hold)));
   }
 
   private addTrack(): void {
@@ -524,7 +599,7 @@ export class FlipStrip {
     }
   }
 
-  private cellAction(kind: 'cut' | 'copy' | 'paste' | 'pasteins' | 'dup' | 'ins' | 'clear' | 'del' | 'split' | 'fill' | 'flip' | 'opts'): void {
+  private cellAction(kind: 'cut' | 'copy' | 'paste' | 'pasteins' | 'dup' | 'ins' | 'clear' | 'del' | 'split' | 'split-empty' | 'fill' | 'flip' | 'opts'): void {
     const tg = this.cellTarget;
     const hit = tg ? this.find(tg.track, tg.frame) : null;
     this.cellMenu.hide();
@@ -533,7 +608,7 @@ export class FlipStrip {
     const { r, i, t } = hit;
     if (kind === 'flip') return;
     if (kind === 'opts') { this.openRowMenu(tg.track, this.cellXY.x, this.cellXY.y); return; }
-    if (kind === 'split') { this.host.run('Split content', (c) => splitFrame(c, r, i, Math.max(1, this.cellOff))); return; }
+    if (kind === 'split' || kind === 'split-empty') { this.split(r, i, this.cellOff, kind === 'split-empty'); return; }
     if (kind === 'fill') { this.host.run('Fill duration', (c) => fillFrame(c, r, i)); return; }
     const onRow = r === this.host.row();
     const act = this.host.index();
@@ -541,7 +616,7 @@ export class FlipStrip {
     const afterInsert = (n: number): void => {
       // frames were added after i: the active frame shifts only when it sits after the target
       const base = onRow && act > i ? act + n : onRow ? act : this.host.index();
-      this.clampSel(r, onRow && act === i ? i + 1 : base);
+      this.host.select(r, onRow && act === i ? i + 1 : base);
     };
     switch (kind) {
       case 'copy': clipboard = [frame]; clipRefs = [{ track: t.id, frames: [frame.id] }]; break;
@@ -659,16 +734,20 @@ export class FlipStrip {
     clear.el.addEventListener('click', () => this.cellAction('clear'));
     const del = popRow('delete', 'Delete frame', { danger: true });
     del.el.addEventListener('click', () => this.cellAction('del'));
-    const split = popRow('split', 'Split content');
+    const split = popRow(null, 'Split Content with Drawing');
+    split.ico.innerHTML = glyph(ICO.splitDraw, 16);
     split.el.addEventListener('click', () => this.cellAction('split'));
+    const splitEmpty = popRow(null, 'Split Content without Drawing');
+    splitEmpty.ico.innerHTML = glyph(ICO.splitEmpty, 16);
+    splitEmpty.el.addEventListener('click', () => this.cellAction('split-empty'));
     const fill = popRow('fillDuration', 'Fill duration');
     fill.el.addEventListener('click', () => this.cellAction('fill'));
     const flip = popRow('flipbook', 'Flip frames');
     flip.el.addEventListener('click', () => this.cellAction('flip'));
     const opts = popRow('sliders', 'Track options');
     opts.el.addEventListener('click', () => this.cellAction('opts'));
-    this.cellMenu.body.append(tiles, popSep(), pasteIns.el, ins.el, split.el, fill.el, flip.el, hold.el, opts.el, popSep(), clear.el, del.el);
-    return { cut, copy, paste, pasteIns, dup, hold, clear, del, ins, split, fill, flip, opts };
+    this.cellMenu.body.append(tiles, popSep(), pasteIns.el, ins.el, split.el, splitEmpty.el, fill.el, flip.el, hold.el, opts.el, popSep(), clear.el, del.el);
+    return { cut, copy, paste, pasteIns, dup, hold, clear, del, ins, split, splitEmpty, fill, flip, opts };
   }
 
   private buildRowMenu(): FlipStrip['rm'] {
@@ -725,6 +804,17 @@ export class FlipStrip {
     const paste = tile(ICO.paste, 'Paste', () => rowOp('paste'));
     const dup = tile(ICO.dup, 'Duplicate', () => rowOp('dup'));
     tiles.append(cut.el, copy.el, paste.el, dup.el);
+    const dupEmpty = popRow(null, 'Duplicate without Drawings');
+    dupEmpty.ico.innerHTML = glyph(ICO.dupEmpty, 16);
+    dupEmpty.el.addEventListener('click', () => this.trackAction('dupempty'));
+    // the reference for fills, and a track below for them with the same frames
+    const ref = popRow(null, 'Reference for Fills', { check: true });
+    ref.ico.innerHTML = glyph(ICO.fillRef, 16);
+    ref.el.title = 'Fills on the other tracks take their edges from this one';
+    ref.el.addEventListener('click', () => this.trackAction('ref'));
+    const addFill = popRow('plus', 'Add Reference Fill Track');
+    addFill.el.title = 'A new track below this one with the same frames, for fills that follow the lines on this one';
+    addFill.el.addEventListener('click', () => this.trackAction('addfill'));
     // Highlight (eight colors) and Blend mode, as submenus
     const hl = popRow('highlight', 'Highlight', { sub: true });
     const hlPanel = Popover.panel('fm-pop fm-cm-sub fm-pop-sub');
@@ -760,12 +850,12 @@ export class FlipStrip {
       blendPanel.appendChild(r.el);
     }
     this.rowMenu.attachSub(blend.el, blendPanel);
-    this.rowMenu.body.append(tiles, popSep(), rename.el, op, toggle.el, hl.el, blend.el, popSep(), maskNone.el, maskClip.el, maskAlpha.el, maskLuma.el, invert.el, popSep(), up.el, down.el, popSep(), del.el);
-    return { rename, toggle, up, down, del, range, pct, maskNone, maskClip, maskAlpha, maskLuma, invert, cut, copy, paste, dup, hlRows, blendRows, hl, blend };
+    this.rowMenu.body.append(tiles, dupEmpty.el, popSep(), rename.el, op, toggle.el, hl.el, blend.el, popSep(), ref.el, addFill.el, popSep(), maskNone.el, maskClip.el, maskAlpha.el, maskLuma.el, invert.el, popSep(), up.el, down.el, popSep(), del.el);
+    return { rename, toggle, up, down, del, range, pct, maskNone, maskClip, maskAlpha, maskLuma, invert, cut, copy, paste, dup, ref, hlRows, blendRows, hl, blend };
   }
 
-  /** Row clipboard: Cut, Copy, Paste and Duplicate; a pasted or duplicated row lands directly above the row it was made from. */
-  private trackAction(kind: 'cut' | 'copy' | 'paste' | 'dup'): void {
+  /** Row clipboard: Cut, Copy, Paste and Duplicate; a pasted or duplicated row lands directly above the row it was made from. A row made empty opens, to be drawn on. */
+  private trackAction(kind: 'cut' | 'copy' | 'paste' | 'dup' | 'dupempty' | 'ref' | 'addfill'): void {
     const id = this.rowTarget;
     const hit = id ? this.find(id) : null;
     this.rowMenu.hide();
@@ -784,8 +874,11 @@ export class FlipStrip {
         this.host.run('Cut track', (c) => { const live = c.flip[r]; trackClip = cloneFlipTrack(live ?? t); trackClipId = ''; return deleteFlipTrack(c, r); });
         follow();
         break;
-      case 'paste': { const clip = trackClip, from = trackClipId; if (!clip) return; this.host.run('Paste track', (c) => insertFlipTrack(c, r, c.flip.find((x) => x.id === from) ?? clip)); follow(); break; }
-      case 'dup': this.host.run('Duplicate track', (c) => insertFlipTrack(c, r, t)); follow(); break;
+      case 'paste': { const clip = trackClip, from = trackClipId; if (!clip) return; this.host.run('Paste track', (c) => insertFlipTrack(c, r, c.flip.find((x) => x.id === from) ?? clip)); break; }
+      case 'dup': this.host.run('Duplicate track', (c) => insertFlipTrack(c, r, t)); break;
+      case 'dupempty': this.host.run('Duplicate track without drawings', (c) => duplicateEmpty(c, r)); this.host.select(r, flipIndexAt(t, this.kept.head), this.kept.head); break;
+      case 'ref': this.host.run('Reference for fills', (c) => setReference(c, t.reference ? -1 : r)); break;
+      case 'addfill': this.host.run('Add reference fill track', (c) => addFillTrack(c, r)); this.host.select(fillTrackAt(hit.c, r), flipIndexAt(t, this.kept.head), this.kept.head); break;
     }
   }
 
@@ -801,7 +894,7 @@ export class FlipStrip {
     const many = this.sel.count > 1 && this.sel.has(tg.track, tg.frame);
     const held = Math.max(1, hit.t.frames[hit.i].hold) > 1;
     setClass(this.cm.ins.el, 'is-gone', many);
-    setClass(this.cm.split.el, 'is-gone', many || !held);
+    for (const row of [this.cm.split, this.cm.splitEmpty]) setClass(row.el, 'is-gone', many || !held);
     setClass(this.cm.fill.el, 'is-gone', many);
     setClass(this.cm.flip.el, 'is-gone', !many);
     setClass(this.cm.opts.el, 'is-gone', many);
@@ -827,6 +920,7 @@ export class FlipStrip {
     this.rm.maskClip.setChecked(mk === 'clipping');
     this.rm.maskAlpha.setChecked(mk === 'alpha');
     this.rm.maskLuma.setChecked(mk === 'luminance');
+    this.rm.ref.setChecked(!!hit.t.reference);
     this.rm.invert.setChecked(!!hit.t.maskInvert);
     this.rm.invert.setDisabled(mk === 'none' || mk === 'clipping');
     for (const [h, r] of this.rm.hlRows) r.setChecked(h === hit.t.highlight);
@@ -1111,15 +1205,13 @@ export class FlipStrip {
       setHidden(this.dropLine, false);
     }, (m) => {
       setHidden(this.dropLine, true);
-      this.eat();
+      // a press that never moved is a click on the name: it opens the track
+      if (active) this.eat();
       if (!m || !active || to < 0) return;
       const hit = this.find(id);
       if (!hit || hit.r === to) return;
-      const activeId = this.host.content()?.flip[this.host.row()]?.id ?? '';
+      // the open track stays open: the edit looks for it by its id
       this.host.run('Move track', (c) => moveFlipTrack(c, hit.r, to));
-      const c = this.host.content();
-      const nr = c ? c.flip.findIndex((x) => x.id === activeId) : -1;
-      if (nr >= 0) this.clampSel(nr, this.host.index());
     });
   }
 
@@ -1171,6 +1263,7 @@ export class FlipStrip {
       if (act && (e.target as HTMLElement).closest('.fm-fs-more')) this.closeMore();
       if (act === 'preview') this.preview.toggle();
       else if (act === 'frame') { if (frameHeld) { frameHeld = false; return; } this.addFrame(e.altKey); }
+      else if (act === 'split' || act === 'split-empty') this.split(this.host.row(), this.host.index(), this.curWithin(), act === 'split-empty');
       else if (act === 'track') this.addTrack();
       else if (act === 'mini') this.onMini?.();
       else if (act === 'sheet') this.xsheet.toggle();
@@ -1241,12 +1334,10 @@ export class FlipStrip {
         if (this.sel.clear()) this.paint();
         const cell = t.closest<HTMLElement>('.fm-fs-cell');
         const rect = cell?.getBoundingClientRect();
-        // a click inside a hold puts the playhead there (for Split content); Alt-click jumps to the end of the hold
+        // a click inside a hold puts the Playhead there (for Split Content and Add frame); Alt-click jumps to the end of the hold
         const held = Math.max(1, hit.t.frames[hit.i].hold);
-        this.within = rect ? Math.max(0, Math.min(held - 1, Math.floor((e.clientX - rect.left) / COL))) : 0;
-        if (e.altKey) this.within = held - 1;
-        this.withinKey = `${tg.track}:${hit.i}`;
-        this.host.select(hit.r, hit.i);
+        const within = e.altKey ? held - 1 : rect ? Math.max(0, Math.min(held - 1, Math.floor((e.clientX - rect.left) / COL))) : 0;
+        this.host.select(hit.r, hit.i, flipStartOf(hit.t, hit.i) + within, true);
         return;
       }
       if (t.closest('.fm-fs-label')) {
@@ -1321,12 +1412,22 @@ export class FlipStrip {
       this.paint();
     }, { passive: false });
 
+    this.handle.addEventListener('pointerdown', (e) => this.startHead(e));
+    // a click on the ruler puts the Playhead there, a drag moves the frames along
     this.ruler.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       this.ruler.setPointerCapture(e.pointerId);
-      let last = e.clientX;
-      const move = (m: PointerEvent): void => { this.sx -= m.clientX - last; last = m.clientX; this.paint(); };
-      const up = (): void => { this.ruler.removeEventListener('pointermove', move); this.ruler.removeEventListener('pointerup', up); this.ruler.removeEventListener('pointercancel', up); };
+      const x0 = e.clientX;
+      let last = x0, moved = false;
+      const move = (m: PointerEvent): void => {
+        if (!moved && Math.abs(m.clientX - x0) < 4) return;
+        moved = true;
+        this.sx -= m.clientX - last; last = m.clientX; this.paint();
+      };
+      const up = (m: PointerEvent): void => {
+        if (!moved && m.type === 'pointerup') this.headTo(Math.floor((x0 - this.ruler.getBoundingClientRect().left + this.sx) / COL));
+        this.ruler.removeEventListener('pointermove', move); this.ruler.removeEventListener('pointerup', up); this.ruler.removeEventListener('pointercancel', up);
+      };
       this.ruler.addEventListener('pointermove', move);
       this.ruler.addEventListener('pointerup', up);
       this.ruler.addEventListener('pointercancel', up);

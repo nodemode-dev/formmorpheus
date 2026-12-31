@@ -90,6 +90,8 @@ export interface DrawingLayer {
   maskOn?: boolean;
   /** Mask moves with the layer when it is transformed (kept for the file; the paint view always edits it in place). */
   maskLinked?: boolean;
+  /** Fills on the other layers take their edges from this one. At most one in a drawing; absent unless set. */
+  reference?: boolean;
 }
 
 export interface FlipbookFrame {
@@ -132,6 +134,8 @@ export interface FlipTrack {
   maskInvert?: boolean;
   /** Shoot on: how many movie frames a new frame of this row is held (2 is twos). Absent: ones. */
   shoot?: number;
+  /** Fills on the other rows take their edges from what this row shows. At most one in a Flipbook; absent unless set. */
+  reference?: boolean;
 }
 
 export type FlipMask = 'none' | 'clipping' | 'alpha' | 'luminance';

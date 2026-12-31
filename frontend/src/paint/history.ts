@@ -22,6 +22,7 @@ export interface SnapLayer {
   collapsed?: boolean;
   mask?: PaintMask | null;
   maskSource?: string | null;
+  reference?: boolean;
 }
 
 export interface LayerSnapshot {

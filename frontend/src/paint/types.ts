@@ -384,6 +384,8 @@ export interface PaintLayer {
   mask?: PaintMask | null;
   /** Asset id the mask pixels came from; null for a new or changed mask until it is saved. */
   maskSource?: string | null;
+  /** Fills on the other layers take their edges from this one. */
+  reference?: boolean;
 }
 
 /** A layer mask: an opaque grey raster (255 reveals, 0 hides). Replace the object to change `on` or `linked`; never edit it. */

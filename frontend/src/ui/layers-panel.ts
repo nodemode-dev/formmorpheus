@@ -6,6 +6,7 @@ import type { BlendMode } from '../engine/types';
 import type { PaintDoc } from '../paint/doc';
 import type { PaintLayer } from '../paint/types';
 import { blockEnd, depthOf, hiddenByFold, isInside } from '../paint/layer-tree';
+import { PanelFloat } from './panel-float';
 
 const TW = 56, TH = 38, TS = 2, MW = 56;
 const ROW_H = 50, ROW_GAP = 2, INDENT = 16;
@@ -14,6 +15,7 @@ const ICON_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const ICON_PLUS ='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 const ICON_HOOK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7a2 2 0 0 0 2 2h7M9.5 8.5 12 11l-2.5 2.5"/></svg>';
+const ICON_REF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 12.5 5l6 6-7 7a2 2 0 0 1-2.8 0L5 14.3a1.3 1.3 0 0 1 0-1.8zM5 13h12M10 3l4 4"/><path d="M20 15.5c.9 1.3 1.4 2.1 1.4 2.8a1.4 1.4 0 0 1-2.8 0c0-.7.5-1.5 1.4-2.8z" fill="currentColor" stroke-width="1"/></svg>';
 
 type SideKind = 'menu' | 'blend' | 'mask';
 
@@ -66,13 +68,18 @@ export class LayersPanel {
       if (this.side && !this.menu.contains(t) && !this.blendCard.contains(t) && !this.maskCard.contains(t) && !(t as HTMLElement).closest?.('.fm-lp-row')) this.closeSide();
       return;
     }
+    if (this.float.floating) { if (this.side) { this.closeSide(); this.refresh(); } return; }
     this.close();
   };
   private readonly onKey = (e: KeyboardEvent): void => {
-    if (e.key !== 'Escape' || this.renaming) return;
+    // afloat it stays, and the key goes on to what is open under it
+    if (e.key !== 'Escape' || this.renaming || (this.float.floating && !this.side)) return;
     e.stopPropagation();
     if (this.side) this.closeSide(false); else this.close();
   };
+  private readonly float: PanelFloat;
+  /** The height it may take afloat; null under its button. */
+  private high: number | null = null;
 
   constructor(private readonly opts: { doc: () => PaintDoc | null; onClose?: () => void }) {
     this.root = el<HTMLElement>(`<div class="fm-lp" hidden>
@@ -87,6 +94,9 @@ export class LayersPanel {
         <button type="button" class="fm-pop-row has-check" data-act="lock" data-for="layer" title="Alpha Lock (Alt+click a layer, or swipe right with two fingers)"><span class="fm-pop-label">Alpha Lock</span><span class="fm-pop-tail">${ICON_CHECK}</span></button>
         <button type="button" class="fm-pop-row" data-act="merge" data-for="layer" title="Merge Down (Alt+Shift+click a layer, or pinch two layers together)"><span class="fm-pop-label">Merge Down</span></button>
         <button type="button" class="fm-pop-row" data-act="clear" data-for="layer"><span class="fm-pop-label">Clear</span></button>
+        <div class="fm-pop-sep"></div>
+        <button type="button" class="fm-pop-row has-check" data-act="ref" title="Fills on the other layers take their edges from this one"><span class="fm-pop-label">Reference for Fills</span><span class="fm-pop-tail">${ICON_CHECK}</span></button>
+        <button type="button" class="fm-pop-row" data-act="addfill" title="A new layer below this one, for fills that follow the lines on this one"><span class="fm-pop-label">Add Reference Fill Layer</span></button>
         <div class="fm-pop-sep"></div>
         <button type="button" class="fm-pop-row" data-act="group"><span class="fm-pop-label">Group</span></button>
         <button type="button" class="fm-pop-row" data-act="newgroup"><span class="fm-pop-label">New Group</span></button>
@@ -110,6 +120,11 @@ export class LayersPanel {
       </div>
     </div>`);
     this.card = q(this.root, '.fm-lp-card');
+    this.float = new PanelFloat(this.root, this.card, {
+      close: () => this.close(true),
+      dock: () => this.place(),
+      size: (h) => { this.high = h; this.fit(); if (this.side) this.closeSide(); },
+    });
     this.list = q(this.root, '.fm-lp-list');
     this.menu = q(this.root, '.fm-lp-menu');
     this.blendCard = q(this.root, '.fm-lp-blendcard');
@@ -212,14 +227,18 @@ export class LayersPanel {
     this.place();
   }
 
-  close(): void {
-    if (!this.opened) return;
+  isDetached(): boolean { return this.float.floating; }
+
+  /** A floating panel stays up unless `force`. */
+  close(force = false): void {
+    if (!this.opened || (this.float.floating && !force)) return;
     this.opened = false;
     this.closeSide();
     this.clearSwipe();
     this.renaming = null;
     this.root.hidden = true;
     this.anchor = null;
+    this.float.reset();
     document.removeEventListener('pointerdown', this.onDown, true);
     document.removeEventListener('keydown', this.onKey, true);
     this.opts.onClose?.();
@@ -259,6 +278,7 @@ export class LayersPanel {
           <span class="fm-lp-folder" hidden>${ICON_FOLDER}</span>
           <canvas class="fm-lp-mthumb" width="${MW * TS}" height="${TH * TS}" title="Mask" hidden></canvas>
           <span class="fm-lp-name"></span><input class="fm-lp-rename" type="text" hidden spellcheck="false">
+          <span class="fm-lp-ref" title="Reference for Fills" hidden>${ICON_REF}</span>
           <button type="button" class="fm-lp-blend" title="Opacity and blend mode"></button>
           <label class="fm-lp-vis"><input class="fm-lp-check" type="checkbox"></label>
           <span class="fm-lp-acts" hidden><button type="button" data-sw="dup">Duplicate</button><button type="button" data-sw="del" class="is-danger">Delete</button></span>
@@ -297,6 +317,7 @@ export class LayersPanel {
     setHidden(q(row, '.fm-lp-folder'), !group);
     setHidden(c, group);
     setHidden(mc, !l.mask);
+    setHidden(q(row, '.fm-lp-ref'), !l.reference);
     setClass(c, 'is-sel', !group && l.id === active && !editMask);
     setClass(mc, 'is-sel', editMask);
     setClass(mc, 'is-off', !!l.mask && !l.mask.on);
@@ -324,7 +345,7 @@ export class LayersPanel {
 
   private place(): void {
     const a = this.anchor;
-    if (!a) return;
+    if (!a || this.float.floating) return;
     const host = (this.root.offsetParent as HTMLElement | null) ?? document.body;
     const hr = host.getBoundingClientRect(), ar = a.getBoundingClientRect();
     const w = this.card.offsetWidth || 280;
@@ -335,6 +356,7 @@ export class LayersPanel {
   private fit(): void {
     const host = this.root.offsetParent as HTMLElement | null;
     if (!host) return;
+    if (this.high !== null) { this.list.style.maxHeight = `${Math.max(60, Math.round(this.high) - this.card.offsetHeight + this.list.offsetHeight)}px`; return; }
     const top = this.root.offsetTop;
     this.list.style.maxHeight = `${Math.max(120, host.clientHeight - top - 76)}px`;
   }
@@ -600,6 +622,7 @@ export class LayersPanel {
       setClass(q(this.menu, '[data-act=clip]'), 'is-checked', l.clipping);
       setClass(q(this.menu, '[data-act=lock]'), 'is-checked', l.alphaLock);
       setClass(q(this.menu, '[data-act=merge]'), 'is-disabled', !d.canMergeDown(l.id));
+      setClass(q(this.menu, '[data-act=ref]'), 'is-checked', !!l.reference);
     } else if (this.side.kind === 'mask') {
       if (!l.mask) { this.closeSide(); return; }
       setClass(q(this.maskCard, '[data-mact=on]'), 'is-checked', l.mask.on);
@@ -636,6 +659,8 @@ export class LayersPanel {
       case 'clear': d.clearLayer(id); this.closeSide(); break;
       case 'delete': d.deleteLayer(id); this.closeSide(); break;
       case 'addmask': d.addMask(id); this.closeSide(); break;
+      case 'ref': d.setReference(l.reference ? null : id); break;
+      case 'addfill': d.addFillLayer(id); this.closeSide(); break;
       case 'group': d.addGroup(id); this.closeSide(); break;
       case 'newgroup': d.addGroup(); this.closeSide(); break;
       case 'ungroup': d.ungroup(id); this.closeSide(); break;
