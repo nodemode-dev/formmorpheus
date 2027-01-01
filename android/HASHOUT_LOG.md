@@ -1,6 +1,6 @@
 # android · HASHOUT log
 
-Current build version: v1.16.1
+Current build version: v1.17.0
 
 ## 1.2.0 · Saving, kept settings and coming back
 
