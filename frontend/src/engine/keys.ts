@@ -537,6 +537,10 @@ export interface Animated {
   wbox?: { x: number; y: number; w: number; h: number };
   /** The Warp or Distort bends the paths the block is drawn with, not a picture of them (bend-paths.ts). */
   paths?: boolean;
+  /** The picture is drawn on across the edge of the box that is bent: set by the renderer, which sees the picture (render.ts spills). */
+  spill?: boolean;
+  /** Warp / Distort / Mesh lane option Keep Line Width: the lines drawn in the picture that is bent keep their width (even-lines.ts). */
+  even?: boolean;
   /** The bones' turns, moves and stretches when the content has a rig and any is not at rest, with what the rig adds itself; else null. */
   bones: Pose | null;
   /** The Mesh effect at this frame (engine/mesh-draw.ts), when it bends or cuts the picture. */
@@ -560,6 +564,12 @@ function chv(lane: KeyLane, id: string, frame: number, base: number): number {
 function noiseStyle(v: string | number | boolean | undefined): 'clouds' | 'billows' | 'ridges' {
   return v === 'billows' || v === 'ridges' ? v : 'clouds';
 }
+
+const BENDS = ['warp', 'distort', 'mesh'] as const;
+/** Whether the lines drawn in a picture can keep their width while it is bent: bones and a video take the picture as it is. */
+export const canKeepLines = (c: Content): boolean => !c.rig?.bones.length && c.kind !== 'video';
+/** Whether they do: the option is one for the whole block, on whichever of its lanes it was set. */
+export const evenLines = (c: Content): boolean => canKeepLines(c) && (c.keys ?? []).some((l) => (BENDS as readonly string[]).includes(l.kind) && l.options.even === true);
 
 /** The content's values at a local frame. A malformed (NaN, missing) scale counts as 1 for every drawer, CPU and GPU alike. */
 export function animate(c: Content, local: number): Animated {
@@ -727,6 +737,7 @@ function animateRaw(c: Content, local: number): Animated {
     }
   }
   if ((a.warp || a.distort) && a.wbox && warpsPaths(c)) a.paths = true;
+  if (evenLines(c)) a.even = true;
   return a;
 }
 

@@ -224,11 +224,78 @@ export function grab(slot: string, n: number): Float32Array {
   return b.subarray(0, n);
 }
 
-/** Grid steps per side for the triangle list: enough to look smooth, few enough to draw every frame. */
-function steps(a: Animated): number {
-  if (a.distort) return 12;
-  const cells = Math.max(a.warp?.n ?? 2, a.warp?.rows ?? 2) - 1;
-  return cells * Math.max(2, Math.round(16 / cells));
+/** How finely a bend is cut: `off`, how far a flat piece may lie off it, in pixels of the movie, and `most`, how many triangles it takes for that. */
+export interface Care { off: number; most: number }
+const FINEST: Care = { off: 0.3, most: 5200 };
+/** For a movie shown `seen` times its size. `quick`: on a 2D canvas that has to keep up with a hand, where every triangle is drawn by itself. */
+export const careFor = (seen: number, quick: boolean): Care => ({ off: Math.min(3, Math.max(FINEST.off, 0.35 / (seen || 1))), most: quick ? 3600 : FINEST.most });
+
+/** Grid steps per side for a bend that is nearly straight, and how many of them go together so that a step ends on every line of nodes. */
+function steps(a: Animated): { g: number; of: number } {
+  if (a.distort) return { g: 12, of: 1 };
+  const p = (a.warp?.n ?? 2) - 1, q = (a.warp?.rows ?? a.warp?.n ?? 2) - 1;
+  let of = Math.max(p, q);
+  while (of % p || of % q) of += Math.max(p, q);
+  return { g: of * Math.max(of > 8 ? 1 : 2, Math.round(16 / of)), of };
+}
+
+/** Where the corners of a grid over the lane's box go on the Stage, x and y for each; `past`: how far the box now reaches out over what lies beside it. */
+interface Laid { g: number; pts: Float32Array; past: number }
+
+function layGrid(a: Animated, w: number, h: number, rect: Rect, g: number): Laid {
+  const pts = grab('pts', (g + 1) * (g + 1) * 2), o = [0, 0], s = [0, 0];
+  let past = 0;
+  for (let j = 0, k = 0; j <= g; j++) {
+    for (let i = 0; i <= g; i++) {
+      warpPoint(a, rect, i / g, j / g, o);
+      past = Math.max(past, rect.x - o[0], rect.y - o[1], o[0] - rect.x - rect.w, o[1] - rect.y - rect.h);
+      localToStage(a, w, h, o[0], o[1], s);
+      pts[k++] = s[0];
+      pts[k++] = s[1];
+    }
+  }
+  return { g, pts, past };
+}
+
+/** How far the flat pieces of a grid lie off the bend between its corners. A bilinear Warp is broken at its lines of nodes: that is no bend. */
+function bowOf(a: Animated, { g, pts }: Laid): number {
+  const m = (g + 1) * 2, up = a.bilinear && a.warp ? g / (a.warp.n - 1) : 0, down = a.bilinear && a.warp ? g / ((a.warp.rows ?? a.warp.n) - 1) : 0;
+  const apart = (p: number, q: number, r: number, s: number): number => Math.hypot(pts[p] - pts[q] - pts[r] + pts[s], pts[p + 1] - pts[q + 1] - pts[r + 1] + pts[s + 1]);
+  let most = 0;
+  for (let j = 0; j <= g; j++) {
+    for (let i = 0; i <= g; i++) {
+      const k = j * m + i * 2;
+      if (i && i < g && !(up && i % up === 0)) most = Math.max(most, apart(k - 2, k, k, k + 2) / 8);
+      if (j && j < g && !(down && j % down === 0)) most = Math.max(most, apart(k - m, k, k, k + m) / 8);
+      if (i < g && j < g) most = Math.max(most, apart(k, k + 2, k + m, k + m + 2) / 4);
+    }
+  }
+  return most;
+}
+
+/** The grid a Warp or Distort is drawn with: as many steps as it is sharp, so that an outline it bends shows no corners. */
+export function bentGrid(a: Animated, w: number, h: number, rect: Rect, { off, most }: Care = FINEST): Laid {
+  const { g, of } = steps(a), first = layGrid(a, w, h, rect, g), bow = bowOf(a, first);
+  const need = bow > off ? Math.min(Math.ceil((g * Math.sqrt(bow / off)) / of), Math.floor(Math.sqrt(most / 2) / of)) * of : g;
+  return need > g ? layGrid(a, w, h, rect, need) : first;
+}
+
+/** Whether a shape with this box belongs to what is bent: more of it lies in the box of the bend than beside it, or it fills most of that. One drawn next to the box may reach into it. */
+export function liesIn(r: Rect, box: Rect): boolean {
+  // a line that runs level or upright has no width or height
+  const w = Math.max(r.w, 1e-3), h = Math.max(r.h, 1e-3), x = Math.min(r.x + w, box.x + box.w) - Math.max(r.x, box.x), y = Math.min(r.y + h, box.y + box.h) - Math.max(r.y, box.y);
+  return x > 0 && y > 0 && x * y > 0.5 * Math.min(w * h, box.w * box.h);
+}
+
+/** The parts of `outer` around a rectangle that lies in it: above, below, left and right. */
+export function bandsOf(rect: Rect, outer: Rect): Rect[] {
+  const ox1 = outer.x + outer.w, oy1 = outer.y + outer.h, rx1 = rect.x + rect.w, ry1 = rect.y + rect.h;
+  return [
+    { x: outer.x, y: outer.y, w: outer.w, h: rect.y - outer.y },
+    { x: outer.x, y: ry1, w: outer.w, h: oy1 - ry1 },
+    { x: outer.x, y: rect.y, w: rect.x - outer.x, h: rect.h },
+    { x: rx1, y: rect.y, w: ox1 - rx1, h: rect.h },
+  ].filter((b) => b.w > 0 && b.h > 0);
 }
 
 /**
@@ -238,32 +305,13 @@ function steps(a: Animated): number {
  * covers the lane's box (bentRect); the rest of `outer` comes first, unbent, and in a sheet of its own where the box now
  * reaches out over it. Empty when neither warped nor distorted.
  */
-export function warpQuads(a: Animated, w: number, h: number, outer: Rect = { x: 0, y: 0, w, h }): Quads {
+export function warpQuads(a: Animated, w: number, h: number, outer: Rect = { x: 0, y: 0, w, h }, care: Care = FINEST): Quads {
   if (!warpActive(a)) return new Float32Array(0);
   const rect = bentRect(a, outer);
-  const g = steps(a);
-  const ptsD = grab('pts', (g + 1) * (g + 1) * 2);
-  const o = [0, 0], s = [0, 0];
-  let past = 0;
-  for (let j = 0; j <= g; j++) {
-    for (let i = 0; i <= g; i++) {
-      warpPoint(a, rect, i / g, j / g, o);
-      past = Math.max(past, rect.x - o[0], rect.y - o[1], o[0] - rect.x - rect.w, o[1] - rect.y - rect.h);
-      localToStage(a, w, h, o[0], o[1], s);
-      const k = (j * (g + 1) + i) * 2;
-      ptsD[k] = s[0];
-      ptsD[k + 1] = s[1];
-    }
-  }
+  const { g, pts: ptsD, past } = bentGrid(a, w, h, rect, care), s = [0, 0];
+  if (a.spill && rect !== outer && past > 0.01) return spillQuads(a, w, h, outer, rect, g);
   // the parts of `outer` around the lane's box, drawn as they are: 4 bands of 2 triangles
-  const bands: Rect[] = [];
-  if (rect !== outer) {
-    const ox1 = outer.x + outer.w, oy1 = outer.y + outer.h, rx1 = rect.x + rect.w, ry1 = rect.y + rect.h;
-    if (rect.y > outer.y) bands.push({ x: outer.x, y: outer.y, w: outer.w, h: rect.y - outer.y });
-    if (ry1 < oy1) bands.push({ x: outer.x, y: ry1, w: outer.w, h: oy1 - ry1 });
-    if (rect.x > outer.x) bands.push({ x: outer.x, y: rect.y, w: rect.x - outer.x, h: rect.h });
-    if (rx1 < ox1) bands.push({ x: rx1, y: rect.y, w: ox1 - rx1, h: rect.h });
-  }
+  const bands = bandsOf(rect, outer);
   const out: Quads = grab('quads', (g * g + bands.length) * 2 * 12);
   if (bands.length && past > 0.01) out.sheets = [0, bands.length * 2];
   let p = 0;
@@ -288,6 +336,72 @@ export function warpQuads(a: Animated, w: number, h: number, outer: Rect = { x: 
     }
   }
   return out;
+}
+
+/** Into how many steps the picture beside a box is cut where it goes along with its edge. */
+const BESIDE = 11;
+
+/**
+ * The triangles of a picture that is drawn on across the edge of the lane's box. Cut off there, what lies on the edge would be
+ * torn in two: here what is beside the box goes along with the nearest place of its edge, the less the farther off it lies.
+ */
+function spillQuads(a: Animated, w: number, h: number, outer: Rect, rect: Rect, g: number): Quads {
+  const o = [0, 0], q = [0, 0], s = [0, 0], x1 = rect.x + rect.w, y1 = rect.y + rect.h, size = Math.max(rect.w, rect.h), inset = size * 1e-3;
+  const moved = (x: number, y: number, out: number[]): void => { warpPoint(a, rect, (x - rect.x) / rect.w, (y - rect.y) / rect.h, out); out[0] -= x; out[1] -= y; };
+  let far = 0;
+  for (let i = 0; i <= g; i++) for (const [x, y] of [[rect.x + (rect.w * i) / g, rect.y], [rect.x + (rect.w * i) / g, y1], [rect.x, rect.y + (rect.h * i) / g], [x1, rect.y + (rect.h * i) / g]]) { moved(x, y, o); far = Math.max(far, Math.hypot(o[0], o[1])); }
+  const reach = Math.max(size / 4, 3 * far);
+  // the lines of the grid: those of the box, some on both sides of it as far as it takes anything along, and the rim
+  const lines = (lo: number, long: number, from: number, all: number): number[] => {
+    const out: number[] = [], hi = lo + long, end = from + all;
+    if (lo > from) { out.push(from); for (let i = BESIDE; i > 0; i--) { const v = lo - reach * (i / BESIDE) ** 1.5; if (v > from + 0.5) out.push(v); } }
+    for (let i = 0; i <= g; i++) out.push(lo + (long * i) / g);
+    if (hi < end) { for (let i = 1; i <= BESIDE; i++) { const v = hi + reach * (i / BESIDE) ** 1.5; if (v < end - 0.5) out.push(v); } out.push(end); }
+    return out;
+  };
+  const xs = lines(rect.x, rect.w, outer.x, outer.w), ys = lines(rect.y, rect.h, outer.y, outer.h), n = xs.length, pts = new Float32Array(n * ys.length * 2);
+  ys.forEach((y, j) => xs.forEach((x, i) => {
+    const ex = Math.min(x1, Math.max(rect.x, x)), ey = Math.min(y1, Math.max(rect.y, y)), dx = x - ex, dy = y - ey, d = Math.hypot(dx, dy);
+    moved(ex, ey, o);
+    if (d > 0) {
+      // it sets out as the bend does at the edge
+      moved(ex - (dx / d) * inset, ey - (dy / d) * inset, q);
+      const u = Math.min(1, d / reach), fade = 1 - u * u * (3 - 2 * u), on = d / (1 + (8 * d) / size) / inset;
+      o[0] = (o[0] + (o[0] - q[0]) * on) * fade; o[1] = (o[1] + (o[1] - q[1]) * on) * fade;
+    }
+    localToStage(a, w, h, x + o[0], y + o[1], s);
+    pts[(j * n + i) * 2] = s[0]; pts[(j * n + i) * 2 + 1] = s[1];
+  }));
+  const out: Quads = grab('quads', (n - 1) * (ys.length - 1) * 24), at = (i: number, j: number): boolean => xs[i] >= rect.x - 1e-6 && xs[i + 1] <= x1 + 1e-6 && ys[j] >= rect.y - 1e-6 && ys[j + 1] <= y1 + 1e-6;
+  let p = 0;
+  // what is beside the box first, so that it lies under what the box reaches out over
+  for (const inside of [false, true]) for (let j = 0; j + 1 < ys.length; j++) for (let i = 0; i + 1 < n; i++) {
+    if (at(i, j) !== inside) continue;
+    for (const t of [[0, 0, 1, 0, 0, 1], [1, 0, 1, 1, 0, 1]]) {
+      for (let k = 0; k < 6; k += 2) { out[p++] = xs[i + t[k]]; out[p++] = ys[j + t[k + 1]]; }
+      for (let k = 0; k < 6; k += 2) { const e = ((j + t[k + 1]) * n + i + t[k]) * 2; out[p++] = pts[e]; out[p++] = pts[e + 1]; }
+    }
+  }
+  return out;
+}
+
+/**
+ * How much denser than the Stage a picture is drawn before these triangles bend it: as much as a part worth speaking of is
+ * drawn larger, in two steps, so that the surface seldom changes its size. `seen`: how large the Stage is shown itself.
+ */
+export function sharpFor(t: Float32Array, seen: number, most: number): number {
+  let all = 0, half = 0, full = 0;
+  for (let p = 0; p + 11 < t.length; p += 12) {
+    const ux = t[p + 2] - t[p], uy = t[p + 3] - t[p + 1], vx = t[p + 4] - t[p], vy = t[p + 5] - t[p + 1], det = ux * vy - uy * vx;
+    if (Math.abs(det) < 1e-9) continue;
+    const px = t[p + 8] - t[p + 6], py = t[p + 9] - t[p + 7], qx = t[p + 10] - t[p + 6], qy = t[p + 11] - t[p + 7];
+    const a = (px * vy - qx * uy) / det, c = (qx * ux - px * vx) / det, b = (py * vy - qy * uy) / det, d = (qy * ux - py * vx) / det, sum = a * a + b * b + c * c + d * d, turn = a * d - b * c;
+    const size = Math.abs(px * qy - py * qx), long = seen * Math.sqrt((sum + Math.sqrt(Math.max(0, sum * sum - 4 * turn * turn))) / 2);
+    all += size;
+    if (long > 1.3) half += size;
+    if (long > 1.8) full += size;
+  }
+  return Math.min(most, full > 0.03 * all ? 2 : half > 0.03 * all ? 1.5 : 1);
 }
 
 /** A triangle list; `sheets`, on one that folds over itself, says at which triangle each layer of it starts, the lowest first. */
@@ -320,7 +434,7 @@ let linesCv: OffscreenCanvas | null = null;
 
 /** The flat picture with the Mesh lines' square grid over the lane's box, kept to the picture's own pixels
  *  ('source-atop'), so the bend that follows carries the lines with it, on the Stage and in every export alike. */
-function withMeshLines(src: CanvasImageSource, a: Animated, ks: number, outer: Rect, fx = 0, fy = 0): CanvasImageSource {
+export function withMeshLines(src: CanvasImageSource, a: Animated, ks: number, outer: Rect, fx = 0, fy = 0): CanvasImageSource {
   const ml = a.lines;
   const sw = (src as { width?: number }).width ?? 0, sh = (src as { height?: number }).height ?? 0;
   if (!ml || typeof OffscreenCanvas === 'undefined' || sw <= 0 || sh <= 0) return src;

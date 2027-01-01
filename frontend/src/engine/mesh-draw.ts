@@ -10,7 +10,7 @@ import { Bend, type Field } from './mesh-bend';
 import { netShape, type NetShape } from './mesh-net';
 import type { Content, Key, KeyLane, MeshNet, Pose, Rig, Track } from './types';
 import { vectorHooks } from './vector-hooks';
-import { bentRect, grab, laneBox, localToStage, warpActive, warpPoint, warpQuads, type Quads, type Rect } from './warp-draw';
+import { bandsOf, bentGrid, bentRect, careFor, grab, laneBox, liesIn, localToStage, warpActive, warpPoint, warpQuads, type Care, type Quads, type Rect } from './warp-draw';
 
 /** Four numbers a point, in the net's order: its move x and y, its turn in degrees, and how much larger (above 0) or smaller it is. */
 export type MeshVals = Float64Array;
@@ -18,9 +18,10 @@ export type MeshVals = Float64Array;
  * The Mesh at one frame; `rig` and `pose` when the block's bones carry the picture, so the net rides on them. `shared`: more
  * than one bone does, or its parts go one by one. The Mesh then bends the picture before the bones do, in one go with them
  * (meshFirst), and what lies outside the outline goes along: nothing is cut off a picture that bones hold. `paths`: the
- * block is drawn with paths, and those are bent themselves (meshCarry), so that a line keeps its width.
+ * block is drawn with paths, and those are bent themselves (meshCarry), so that a line keeps its width. `far`: the farthest
+ * any key of the lane takes a point, for what goes along beside the outline.
  */
-export interface MeshPose { net: MeshNet; v: MeshVals; moved: boolean; rig?: Rig; pose?: Pose | null; shared?: boolean; paths?: boolean }
+export interface MeshPose { net: MeshNet; v: MeshVals; moved: boolean; rig?: Rig; pose?: Pose | null; shared?: boolean; paths?: boolean; far?: number }
 
 export const meshId = (point: string, part: 'x' | 'y' | 'r' | 's'): string => `${point}.${part}`;
 /** The point a channel of the lane is of. */
@@ -86,10 +87,25 @@ const onPaths = (c: Content, net: MeshNet): boolean => !net.flat && !c.rig?.bone
 /** Whether a Warp or a Distort does. */
 export const warpsPaths = (c: Content): boolean => onlyPaths(c) && (!c.mesh?.flat || !!c.rig?.bones.length);
 
+const fars = new WeakMap<KeyLane, number>();
+/** The farthest any key of a Mesh takes a point from rest, across or down. */
+function farOf(lane: KeyLane): number {
+  let d = fars.get(lane);
+  if (d === undefined) {
+    d = 0;
+    for (const id in lane.channels) if (/\.[xy]$/.test(id)) for (const k of lane.channels[id]) if (Number.isFinite(k.value)) d = Math.max(d, Math.abs(k.value));
+    fars.set(lane, d);
+  }
+  return d;
+}
+
+/** Whether the lines of a block keep their width by themselves when its Mesh, or its Warp or Distort, bends it: its paths are bent, and no picture of them. */
+export const linesKeep = (c: Content, lane: KeyLane | null): boolean => (lane?.kind === 'mesh' || !lane ? !!c.mesh && onPaths(c, c.mesh) : warpsPaths(c) && !!laneBox(lane));
+
 /** A block's net at its own frame, with the bones that carry it; without a lane, at rest. */
 export function netPose(c: Content, net: MeshNet, lane: KeyLane | null, f: number, pose: Pose | null): MeshPose {
   const v = meshVals(net, lane, f), rig = c.rig?.bones.length && pose ? c.rig : undefined;
-  return { net, v, moved: v.some((q) => q !== 0), ...(onPaths(c, net) ? { paths: true } : {}), ...(c.rig && meshShared(c) ? { shared: true } : {}), ...(rig ? { rig: soleOf(c) === -1 && (rig.parts || rig.shapes) ? plainRig(rig) : rig, pose } : {}) };
+  return { net, v, moved: v.some((q) => q !== 0), far: lane ? farOf(lane) : 0, ...(onPaths(c, net) ? { paths: true } : {}),...(c.rig && meshShared(c) ? { shared: true } : {}), ...(rig ? { rig: soleOf(c) === -1 && (rig.parts || rig.shapes) ? plainRig(rig) : rig, pose } : {}) };
 }
 
 /** The Mesh of a block at its own frame, or null where it changes nothing. */
@@ -226,7 +242,8 @@ export const inside = (m: MeshPose | null | undefined): MeshPose | null => (m &&
 /** The triangles of a net for the picture it bends. Round one that bones share, or that takes along what lies outside it, it ends in a wide margin, where its pull fades out. */
 function shapeOf(m: MeshPose, outer: Rect | null): NetShape {
   if (!m.shared && !(m.paths && m.net.outside)) return netShape(m.net, outer);
-  const b = spread(m.net), d = Math.max(b.w, b.h) / 2;
+  // beside paths it is a good deal wider than the net is ever pulled: in a narrow one what lies there would fold over itself
+  const b = spread(m.net), d = m.shared ? Math.max(b.w, b.h) / 2 : Math.max(1.5 * Math.max(b.w, b.h), 2.5 * (m.far ?? 0));
   return netShape(m.net, { x: b.x - d, y: b.y - d, w: b.w + 2 * d, h: b.h + 2 * d }, true);
 }
 
@@ -272,17 +289,32 @@ function borderOf(shape: NetShape): number[] {
   return out;
 }
 
+/**
+ * Where a place beside a net or a box goes, `dx`, `dy` away from the nearest place of its edge. `out`: what the bend does at
+ * that place, as Carry's `to` has it. It sets out as the bend does there, and the farther off it lies the more it only
+ * goes along (`reach`: how far off half of that is left), so that what is long and only touches the net is not thrown about.
+ */
+export function goAlong(out: Float64Array | number[], dx: number, dy: number, reach: number): void {
+  const k = 1 / (1 + Math.hypot(dx, dy) / reach);
+  out[0] += dx + k * ((out[2] - 1) * dx + out[4] * dy); out[1] += dy + k * (out[3] * dx + (out[5] - 1) * dy);
+}
+
+/** How a bend turns and stretches the picture at a place, by where it takes the places right beside it. */
+export function slopesAt(to: (x: number, y: number, out: Float64Array | number[]) => void, x: number, y: number, step: number, out: Float64Array | number[]): void {
+  const p = [0, 0, 0, 0, 0, 0], q = [0, 0, 0, 0, 0, 0];
+  for (let k = 0; k < 2; k++) {
+    const dx = k ? 0 : step, dy = k ? step : 0;
+    to(x - dx, y - dy, p); to(x + dx, y + dy, q);
+    out[2 + k * 2] = (q[0] - p[0]) / (2 * step); out[3 + k * 2] = (q[1] - p[1]) / (2 * step);
+  }
+}
+
 /** How the Mesh of a block bends its paths; null for one that bends a picture, or changes nothing. */
 export function meshCarry(m: MeshPose | null | undefined): Carry | null {
   if (!m?.paths) return null;
-  const shape = shapeOf(m, null), { bend } = wayOf(m.net, shape, m.v), find = finderOf(shape), border = borderOf(shape), T = shape.tris, w = [0, 0, 0], b = spread(m.net);
+  const shape = shapeOf(m, null), { bend } = wayOf(m.net, shape, m.v), find = finderOf(shape), border = borderOf(shape), T = shape.tris, w = [0, 0, 0], b = spread(m.net), size = Math.max(b.w, b.h);
   if (!bend) return null;
-  const to: Carry['to'] = (x, y, out) => {
-    const t = m.moved ? find(x, y, w) : -1;
-    if (t >= 0) { bend.along(t, w[0], w[1], w[2], x, y, out); return; }
-    out[0] = x; out[1] = y; out[2] = 1; out[3] = 0; out[4] = 0; out[5] = 1;
-    if (!m.moved || !border.length) return;
-    // beside the net the bend goes on as it is at the nearest place of its edge
+  const next = (x: number, y: number, out: Float64Array | number[]): void => {
     let side = 0, u = 0, least = Infinity;
     for (const i of border) {
       const p = T[i], q = T[i - (i % 3) + ((i + 1) % 3)], ex = shape.x[q] - shape.x[p], ey = shape.y[q] - shape.y[p], at = Math.min(1, Math.max(0, ((x - shape.x[p]) * ex + (y - shape.y[p]) * ey) / (ex * ex + ey * ey || 1)));
@@ -292,7 +324,15 @@ export function meshCarry(m: MeshPose | null | undefined): Carry | null {
     const k = side % 3, l = (k + 1) % 3, p = T[side], q = T[side - k + l], px = shape.x[p] + (shape.x[q] - shape.x[p]) * u, py = shape.y[p] + (shape.y[q] - shape.y[p]) * u;
     w.fill(0); w[k] = 1 - u; w[l] = u;
     bend.along(side - k, w[0], w[1], w[2], px, py, out);
-    out[0] += out[2] * (x - px) + out[4] * (y - py); out[1] += out[3] * (x - px) + out[5] * (y - py);
+    goAlong(out, x - px, y - py, size / 8);
+  };
+  const to: Carry['to'] = (x, y, out) => {
+    const t = m.moved ? find(x, y, w) : -1;
+    if (t >= 0) { bend.along(t, w[0], w[1], w[2], x, y, out); return; }
+    out[0] = x; out[1] = y; out[2] = 1; out[3] = 0; out[4] = 0; out[5] = 1;
+    if (!m.moved || !border.length) return;
+    next(x, y, out);
+    slopesAt(next, x, y, size * 1e-4, out);
   };
   const place = new Map(m.net.points.map((p, i) => [p.id, i])), o = [0, 0];
   const rim = m.net.whole || m.net.outside ? null : m.net.rings.map((ring) => {
@@ -300,7 +340,9 @@ export function meshCarry(m: MeshPose | null | undefined): Carry | null {
     at.forEach((i, k) => { for (let s = 0; s < SIDE; s++) { bend.side(i, at[(k + 1) % at.length], s / SIDE, o); row.push([o[0], o[1]]); } });
     return (row.reduce((sum, [x, y], i) => { const [u, v] = row[(i + 1) % row.length]; return sum + x * v - u * y; }, 0) < 0 ? row.reverse() : row).flat();
   });
-  return { sig: signOf(m), piece: Math.max(8, Math.max(b.w, b.h) / 24), to, rim, ...(m.moved ? {} : { still: true }) };
+  // a shape that was drawn beside the box of a net that is still round all there was stays as it is, as it does beside that of a Warp
+  const on = (r: Rect): boolean => liesIn(r, b);
+  return { sig: m.far && m.net.outside ? `${signOf(m)}~${m.far}` : signOf(m), piece: Math.max(8, size / 24), to, rim, ...(m.net.whole && !m.net.outside ? { on } : {}), ...(m.moved ? {} : { still: true }) };
 }
 
 /** The outlines of a Carry as one path, to clip by. */
@@ -363,9 +405,6 @@ function fineOf(shape: NetShape, k: number): Fine {
 
 /** How finely the triangles are cut: enough to look smooth, and about as many in all as a Warp draws; a net of many boxes takes more, since its edges would show corners. */
 const cuts = (tris: number): number => Math.min(14, Math.max(tris <= 400 ? 3 : tris <= 900 ? 2 : 1, Math.round(Math.sqrt(900 / Math.max(1, tris)))));
-
-/** How far a flat piece may lie off a smooth bend, in pixels of the movie, and how many pieces a net takes for it at the most. */
-const OFF = 0.3, MOST = 5200;
 
 const grips = new WeakMap<Rig, WeakMap<object, Skin>>();
 /** Where the bones take places of the picture: x and y, then the turn and size there as a cosine and a sine. */
@@ -487,16 +526,35 @@ function laidOver(t: Float32Array): { t: Float32Array; sheets: number[] } | null
   return { t: out, sheets: starts };
 }
 
+/** The part of `r` that lies in `box`, which has no width or height where they only touch or lie apart. */
+function partIn(r: Rect, box: Rect): Rect {
+  const at = (v: number, lo: number, size: number): number => Math.min(lo + size, Math.max(lo, v)), x = at(r.x, box.x, box.w), y = at(r.y, box.y, box.h);
+  return { x, y, w: at(r.x + r.w, box.x, box.w) - x, h: at(r.y + r.h, box.y, box.h) - y };
+}
+
+/** How many pieces a side of what lies beside a net is cut into where a Warp or Distort takes it along. */
+const BESIDE = 12;
+
 /** The triangles of a block bent by its Mesh, then by its Warp or Distort. */
-function meshQuads(a: Animated, m: MeshPose, w: number, h: number, outer: Rect): Quads {
-  const shape = netShape(m.net, outer), n = shape.tris.length / 3, warped = warpActive(a), turned = m.v.some((q, i) => i % 4 > 1 && q !== 0);
-  const way = m.moved ? wayOf(m.net, shape, m.v) : null, few = warped || (way && !way.bend && turned) ? cuts(n) : 1;
+function meshQuads(a: Animated, m: MeshPose, w: number, h: number, outer: Rect, care: Care): Quads {
+  // a picture that is drawn on across the edge of the net's box goes along round it, and is not torn there (warp-draw.ts spillQuads)
+  const own = spread(m.net), d = Math.max(Math.max(own.w, own.h) / 2, 2.5 * (m.far ?? 0)), ring: Rect | null = a.spill && m.net.whole && !m.net.outside ? { x: own.x - d, y: own.y - d, w: own.w + 2 * d, h: own.h + 2 * d } : null;
+  const shape = ring ? netShape(m.net, ring, true) : netShape(m.net, outer), n = shape.tris.length / 3, warped = warpActive(a), turned = m.v.some((q, i) => i % 4 > 1 && q !== 0), box = warped ? bentRect(a, outer) : outer;
+  const way = m.moved ? wayOf(m.net, shape, m.v) : null, room = Math.max(2, Math.floor(Math.sqrt(care.most / n)));
+  let few = warped || (way && !way.bend && turned) ? cuts(n) : 1;
+  if (warped) {
+    // as finely as the Warp or Distort would be drawn by itself
+    const { g } = bentGrid(a, w, h, box, care), T = shape.tris;
+    let long = 0;
+    for (let i = 0; i < T.length; i++) { const p = T[i], q = T[i - (i % 3) + ((i + 1) % 3)]; long = Math.max(long, Math.abs(shape.x[p] - shape.x[q]) / box.w, Math.abs(shape.y[p] - shape.y[q]) / box.h); }
+    few = Math.max(few, Math.min(room, Math.ceil(long * g)));
+  }
   // a smooth bend takes as many pieces as it is sharp, and none where the points only went along with each other
-  const need = way?.bend ? Math.min(way.bend.parts(OFF, Math.max(Math.abs(a.scaleX), Math.abs(a.scaleY))), 24, Math.max(2, Math.floor(Math.sqrt(MOST / n)))) : 1;
+  const need = way?.bend ? Math.min(way.bend.parts(care.off,Math.max(Math.abs(a.scaleX), Math.abs(a.scaleY))), 24, room) : 1;
   const fine = fineOf(shape, Math.max(few, need)), nv = fine.x.length;
   // a picture that goes with one of its bones was turned and moved by it already
   const sole = m.rig ? soleIn(m.rig) : -1, M = sole >= 0 && m.rig ? rigidMatrix(m.rig, m.pose ?? null, sole) : null;
-  const dst = grab('mesh-pts', nv * 2), went = grab('mesh-went', nv * 2), o = new Float64Array(2), s = [0, 0], box = warped ? bentRect(a, outer) : outer;
+  const dst = grab('mesh-pts', nv * 2), went = grab('mesh-went', nv * 2), o = new Float64Array(2), s = [0, 0];
   for (let i = 0; i < nv; i++) {
     const q = i * 3, x = fine.x[i], y = fine.y[i];
     if (way) way.at(fine.of[i], fine.w[q], fine.w[q + 1], fine.w[q + 2], x, y, o, 0); else { o[0] = x; o[1] = y; }
@@ -506,7 +564,17 @@ function meshQuads(a: Animated, m: MeshPose, w: number, h: number, outer: Rect):
     localToStage(a, w, h, s[0], s[1], s);
     dst[i * 2] = s[0]; dst[i * 2 + 1] = s[1];
   }
-  const T = fine.tris, out: Quads = grab('quads', T.length * 4), lies = grab('mesh-lies', T.length / 3);
+  // What was drawn beside the box of a net that is still round all there was shows as it is, under what the net bends. A
+  // Warp or Distort takes along the part that lies in its own box, and all of it where a bone turned the picture
+  const still: Rect[] = [], taken: Rect[] = [];
+  if (m.net.whole && !m.net.outside) for (const b of bandsOf(partIn(ring ?? own, outer), outer)) {
+    const part = !warped ? null : M ? b : partIn(b, box);
+    if (!part || part.w <= 0 || part.h <= 0) { still.push(b); continue; }
+    taken.push(part);
+    still.push(...bandsOf(part, b));
+  }
+  const under = still.length * 2 + taken.length * 2 * BESIDE * BESIDE;
+  const T = fine.tris, out: Quads = grab('quads', T.length * 4 + under * 12), lies = grab('mesh-lies', T.length / 3);
   // how each triangle lies: near 0 where it is squeezed flat, below 0 where the picture is turned over there
   let sum = 0;
   for (let t = 0; t < T.length; t += 3) {
@@ -532,6 +600,21 @@ function meshQuads(a: Animated, m: MeshPose, w: number, h: number, outer: Rect):
     order.forEach((t, i) => { if (!i || at[t] !== at[order[i - 1]]) out.sheets?.push(i); });
   } else order.sort((p, q) => low(p) - low(q));
   let p = 0;
+  const lay = (b: Rect, k: number, along: boolean): void => {
+    const spot = (i: number, j: number): [number, number, number, number] => {
+      const x = b.x + (b.w * i) / k, y = b.y + (b.h * j) / k, u = M ? M[0] * x + M[2] * y + M[4] : x, v = M ? M[1] * x + M[3] * y + M[5] : y, near = along ? [Math.min(1, Math.max(0, (u - box.x) / box.w)), Math.min(1, Math.max(0, (v - box.y) / box.h))] : null;
+      if (near) { warpPoint(a, box, near[0], near[1], s); s[0] += u - box.x - near[0] * box.w; s[1] += v - box.y - near[1] * box.h; } else { s[0] = u; s[1] = v; }
+      localToStage(a, w, h, s[0], s[1], s);
+      return [u, v, s[0], s[1]];
+    };
+    for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) {
+      const c = [spot(i, j), spot(i + 1, j), spot(i, j + 1), spot(i + 1, j + 1)];
+      for (const t of [[0, 1, 2], [1, 3, 2]]) { for (const q of t) { out[p++] = c[q][0]; out[p++] = c[q][1]; } for (const q of t) { out[p++] = c[q][2]; out[p++] = c[q][3]; } }
+    }
+  };
+  for (const b of still) lay(b, 1, false);
+  for (const b of taken) lay(b, BESIDE, true);
+  if (under) out.sheets = [...(still.length ? [0] : []), ...(taken.length ? [still.length * 2] : []), ...(out.sheets ?? [0]).map((from) => from + under)];
   for (const tri of order) {
     const t = tri * 3;
     for (let i = 0; i < 3; i++) { const x = fine.x[T[t + i]], y = fine.y[T[t + i]]; out[p++] = M ? M[0] * x + M[2] * y + M[4] : x; out[p++] = M ? M[1] * x + M[3] * y + M[5] : y; }
@@ -547,8 +630,8 @@ const alone = (a: Animated): boolean => !!a.mesh && !inside(a.mesh);
 export const bent = (a: Animated): boolean => (warpActive(a) && !a.paths) || alone(a);
 
 /** The triangles of a Warp or Distort. The empty parts of its picture wipe out nothing: what lies beside the box is under it, and a fold over what it covers. */
-function sheetedWarp(a: Animated, w: number, h: number, outer: Rect): Quads {
-  const q = warpQuads(a, w, h, outer), beside = q.sheets?.[1] ?? 0, over = laidOver(q.subarray(beside * 12));
+function sheetedWarp(a: Animated, w: number, h: number, outer: Rect, care: Care): Quads {
+  const q = warpQuads(a, w, h, outer, care), beside = q.sheets?.[1] ?? 0, over = laidOver(q.subarray(beside * 12));
   if (!over) return q;
   q.set(over.t, beside * 12);
   q.sheets = [...(beside ? [0] : []), ...over.sheets.map((s) => s + beside)];
@@ -556,4 +639,4 @@ function sheetedWarp(a: Animated, w: number, h: number, outer: Rect): Quads {
 }
 
 /** The triangles of a bent block, whatever bends it. */
-export const bentQuads = (a: Animated, w: number, h: number, outer: Rect = { x: 0, y: 0, w, h }): Quads => (a.mesh && alone(a) ? meshQuads(a, a.mesh, w, h, outer) : sheetedWarp(a, w, h, outer));
+export const bentQuads = (a: Animated, w: number, h: number, outer: Rect = { x: 0, y: 0, w, h }, care: Care = careFor(1, false)): Quads => (a.mesh && alone(a) ? meshQuads(a, a.mesh, w, h, outer, care) : sheetedWarp(a, w, h, outer, care));

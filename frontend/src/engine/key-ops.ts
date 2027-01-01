@@ -246,6 +246,9 @@ export function clearLaneOption(c: Content, kind: KeyKind, id: string): Content 
   return withLane(c, kind, { ...lane, options: rest });
 }
 
+/** Keep Line Width of a block that is bent as a picture: written on the lane of `kind`, and taken off every one of them, since it is one option for the block (keys.ts evenLines). */
+export const setKeepLines = (c: Content, kind: 'warp' | 'distort' | 'mesh', on: boolean): Content => (on ? setLaneOption(c, kind, 'even', true) : clearLaneOption(clearLaneOption(clearLaneOption(c, 'warp', 'even'), 'distort', 'even'), 'mesh', 'even'));
+
 /** Change a Warp lane's mesh to n x n nodes; every key frame is resampled from the old mesh so the pose at each key stays. */
 export function setWarpSize(c: Content, n: number): Content {
   return setWarpGrid(c, n, n);

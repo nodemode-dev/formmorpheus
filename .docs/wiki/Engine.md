@@ -19,7 +19,10 @@
 | `engine.ts` | the live object: movie, selection, mode, playhead, playback, jobs, events |
 | `render.ts` | draws a movie frame to a canvas, on the processor or through the GPU compositor |
 | `frontend/src/engine/gpu/` | the WebGL2 compositor: shaders, textures and a probe that decides whether it is used |
-| `warp-draw.ts` | draws Warp, Distort and Mesh as textured triangles |
+| `warp-draw.ts` | draws Warp, Distort and Mesh as textured triangles, as many as the bend is sharp (`bentGrid`, `careFor`) and from a picture as dense as it is stretched (`sharpFor`); what goes on across the edge of the box goes along (`spillQuads`) (v1.17.0) |
+| `ink-lines.ts`, `ink-middle.ts` | the drawn lines of a picture: the colors they are in, their middles with the width at every place, and the picture without them (`inkOf`) (v1.17.0) |
+| `even-lines.ts` | Keep Line Width: the lines of a block kept for the next frame (`linesOf`), its picture without them (`unlined`), and both drawn bent (`drawEven`) (v1.17.0) |
+| `spill.ts` | whether a picture is drawn on across the edge of the box that is bent (`crossesEdge`) (v1.17.0) |
 | `mesh-net.ts` | the net of a Mesh (`Content.mesh`): points, outlines and drawn edges, their edits, Generate, and the constrained Delaunay triangles over it (`netShape`) (v1.9.0) |
 | `mesh-lines.ts` | the straight lines of a net (`MeshNet.lines`): the points where they cross and end, laid anew after every edit with their ids kept (`layLines`), lines added, moved and spaced evenly, in squares or by the picture's shape (v1.10.0) |
 | `mesh-reach.ts` | how far a pull on picked points of a Mesh reaches: the share of every point round them by distance and falloff (`takenAlong`, `pullAt`) (v1.11.0) |

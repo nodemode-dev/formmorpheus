@@ -684,10 +684,11 @@ Both are effects now, with Bones: on the **Action** menu in Keyframe mode they a
 - **Distort** skews the picture by its four corners. Drag a corner.
 - **Warp** bends it through a mesh of nodes. Drag a node. **Mesh size** on the card picks 2x2 up to 6x6; the shape you made is kept when the size changes.
 - **Vector drawings and shapes bend as paths.** Their curves go where the nodes or corners take them, and the lines are drawn along them afterwards. An outline keeps its width and stays one smooth curve, and what you draw beside the box later stays whole next to it. The same goes for a group in which everything is a Vector drawing or a shape. A drawing with text, a placed picture or a live group in it bends as a picture, and so do painted drawings, photos, videos, text and groups with one of those: a line in them gets wider where you stretch it.
+- **Keep Line Width** on the card is for everything that bends as a picture: painted drawings, Flipbooks, images, text and mixed groups. The lines in the picture are found and drawn again along the bend, as wide as they were, with the colors under them going along. It is one switch for the block, on the cards of Warp, Distort and Mesh alike. It works best with clean lines that are darker than the fill or stand on nothing; a rough pencil line becomes an even one. What is as thick as it is long, such as a pupil or black hair, bends with the picture. The first time each drawing shows, finding its lines takes a moment. The switch is not there for Vector drawings and shapes, which keep their lines by themselves, nor for videos and blocks with bones.
 - **On a group, or on what is inside it.** Pick a group to bend it as one, or pick a group or layer inside it to bend that part alone. One group and the parts inside it cannot both have Warp or Distort. When one is there already, a question says where it is, and **Remove and Add** takes it off there and puts the new one here, in one undo step. Two layers beside each other can each have one.
 - Each drag writes a key at the Playhead. **Reset** puts every node back at the Playhead, and **Done** closes the card.
 - The offsets are in the picture's own pixels and apply before move, scale and rotation.
-- The mesh and the corners sit on the block's box, the area its drawing covers, as the Warp and Distort of Draw & Paint and Flipbook Edit do. For a Flipbook or a Vector drawing that changes size from frame to frame, the box covers every frame, so a bend keeps its place. Anything drawn outside the box later is not bent. Warp and Distort keyed in earlier versions keep the whole canvas, so older movies look the same.
+- The mesh and the corners sit on the block's box, the area its drawing covers, as the Warp and Distort of Draw & Paint and Flipbook Edit do. For a Flipbook or a Vector drawing that changes size from frame to frame, the box covers every frame, so a bend keeps its place. Anything drawn outside the box later is not bent and stays whole. A shape of a Vector drawing that reaches into the box a little stays as it is too; one that lies mostly in it is bent. A painted picture that goes on across the edge of the box is taken along softly beside it, without a tear. Warp and Distort keyed in earlier versions keep the whole canvas, so older movies look the same.
 - In Perform mode, dragging a node while the movie plays records its keys, and one undo removes the take.
 - The card opens from any Timeline view. In the Sequencer it hangs on the Playhead's pill; in Channels, Graph and Schematic, where that pill is not shown, it opens on the Timeline's tab strip.
 - A bend, a skew or a posed bone draws the picture in one piece. Before 0.96.0, a strong squeeze left thin white lines along the mesh.
@@ -695,6 +696,8 @@ Both are effects now, with Bones: on the **Action** menu in Keyframe mode they a
 - **Mesh lines** on the card draws a square grid on the picture, only where it is drawn, before the bend, so the lines follow the Warp or Distort like contour lines. The swatch beside it sets their colour, and 16, 32 or 64 sets how many cells fit across the box's longer side. The lines are part of the picture: the Stage, the preview and every export show them. Turn the button off to remove them; undo works too.
 
 ![A fish drawn with a thick black outline in the nodes of a Warp, its nose pulled thin and its back pulled up. The outline is one smooth curve and equally wide all the way round.](img/warp-outline.webp)
+
+![The same painted face pulled out to the right by a Warp, twice. On the left its outline is thick at the tip, on the right, with Keep Line Width, it is equally wide all the way round.](img/keep-line-width.webp)
 
 ### Mesh
 
@@ -732,7 +735,7 @@ A Mesh is a net of points you lay over a drawing and pull. The picture bends wit
 - **X**, **Y**, **Rotation** and **Scale** take typed values for what is picked.
 - Every drag writes keys at the Playhead for the points it moves. **Key Selected** and **Key All** hold a pose without a change, and **Reset Points** puts the picked points, or all, back. In Perform mode the drag plays the movie and records.
 - **Smooth Bends** rounds the bend off between the points. Without it every triangle stays flat, with creases between them.
-- **Vector drawings and shapes bend as paths.** The Mesh moves their curves and the lines are drawn along them afterwards, so an outline keeps its width however far you pull, and stays sharp at any size. This is so with Smooth Bends on and no bones on the block, and also for a whole group in which everything is a Vector drawing or a shape. A drawing that also holds text, a placed picture or a live group bends as a picture, and so do painted drawings, photos, videos, text and groups with one of those: a line in those gets wider where you stretch it.
+- **Vector drawings and shapes bend as paths.** The Mesh moves their curves and the lines are drawn along them afterwards, so an outline keeps its width however far you pull, and stays sharp at any size. This is so with Smooth Bends on and no bones on the block, and also for a whole group in which everything is a Vector drawing or a shape. A drawing that also holds text, a placed picture or a live group bends as a picture, and so do painted drawings, photos, videos, text and groups with one of those: a line in those gets wider where you stretch it, unless **Keep Line Width** is on (see Warp and Distort).
 - **Show Triangles** and **Dim Picture** help you see the points.
 
 ![A figure in a net of straight lines, its two lower corners pulled out and its middle up. The thick outline is one smooth curve and as wide as before all the way round.](img/mesh-outline.webp)
@@ -749,6 +752,7 @@ A Mesh is a net of points you lay over a drawing and pull. The picture bends wit
 Good to know:
 
 - Each point has its own rows in Channels and the Graph (**Point 3 X**, **Rotation** and so on). They loop, copy and paste as other keys do; pasted on a block without a Mesh they bring the net along.
+- What you draw beside the box of a Mesh later stays whole where it is. Only an outline you traced or drew hides what lies outside it; **Show What Is Outside** brings that back.
 - Where a net folds over itself, such as an arm swung over the body, the part that went farthest lies on top.
 - **With bones on the same block**, the Mesh bends the picture first and the bones move the result, so the points ride on the bones. That suits a face or cloth on a rigged figure. Nothing is hidden outside the outline then. With Warp or Distort on it too, those come last.
 - **Remove Mesh** takes the net and its keys off, in one undo step.
