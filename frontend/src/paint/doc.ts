@@ -142,6 +142,8 @@ export class PaintDoc implements PaintHost {
   onChange: ((what: 'pixels' | 'layers' | 'active', rect?: Rect) => void) | null = null;
 
   private baseline: PaintEntry | null = null;
+  /** The saved pictures of every layer at each place in the history that was saved (the document itself: as it was loaded). */
+  private readonly saves = new WeakMap<object, Map<string, { pixels: string | null; mask: string | null }>>();
   private pool: SurfacePool | null = null;
   private sides: LayerCache | null = null;
   private reader: { c: OffscreenCanvas; x: OffscreenCanvasRenderingContext2D } | null = null;
@@ -169,6 +171,7 @@ export class PaintDoc implements PaintHost {
     this.layers = layers.length ? layers : [this.makeLayer('Layer 1')];
     this.active = (this.layers.find((l) => !l.group) ?? this.layers[0]).id;
     this.history = new PaintHistory(this);
+    this.keepSave(null);
     if (memory.kind === 'ipad') {
       // a lower tier or a warning: park idle layers at once and close canvas copies down to the new limits
       this.memOff.push(
@@ -866,6 +869,27 @@ export class PaintDoc implements PaintHost {
   undoLabel(): string | null { return this.history.undoLabel(); }
   redoLabel(): string | null { return this.history.redoLabel(); }
 
+  /** The place in the history of the last save, or null: as it was loaded. */
+  get savedAt(): PaintEntry | null { return this.baseline; }
+
+  private keepSave(at: PaintEntry | null): void {
+    this.saves.set(at ?? this, new Map(this.layers.map((l) => [l.id, { pixels: l.source, mask: l.maskSource ?? null }])));
+  }
+
+  /** Whether the picture as it is now was saved once, so that the movie can go back to that save. */
+  canRewind(): boolean {
+    const top = this.history.top(), at = this.saves.get(top ?? this);
+    return !this.uncommitted && !this.metaDirty && !(top === null && this.history.hasDropped()) && !!at && at.size === this.layers.length && this.layers.every((l) => at.has(l.id));
+  }
+
+  /** The movie went to the save made at this place of the history: there is nothing to save. */
+  rewind(): void {
+    const top = this.history.top(), at = this.saves.get(top ?? this);
+    if (!at) return;
+    for (const l of this.layers) { const s = at.get(l.id); if (s) { l.source = s.pixels; l.maskSource = s.mask; } }
+    this.baseline = top;
+  }
+
   isChanged(): boolean {
     return this.uncommitted || this.metaDirty || this.history.top() !== this.baseline || (this.baseline === null && this.history.hasDropped());
   }
@@ -1082,6 +1106,7 @@ export class PaintDoc implements PaintHost {
 
   /** The last encode never reached the movie: its new pictures are made again by the next one. */
   unsave(assetIds: ReadonlySet<string>): void {
+    this.saves.delete(this.baseline ?? this);
     for (const l of this.layers) {
       if (l.source && assetIds.has(l.source)) l.source = null;
       if (l.maskSource && assetIds.has(l.maskSource)) l.maskSource = null;
@@ -1150,7 +1175,10 @@ export class PaintDoc implements PaintHost {
     }
     this.baseline = top;
     this.metaDirty = false;
-    if (this.dirtCount === dirt) this.uncommitted = false;
+    if (this.dirtCount === dirt) {
+      this.uncommitted = false;
+      if (this.history.top() === top) this.keepSave(top);
+    }
     return { layers, assets };
   }
 

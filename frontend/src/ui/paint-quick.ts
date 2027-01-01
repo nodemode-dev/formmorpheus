@@ -10,11 +10,15 @@ import { t as tr } from './i18n';
 import { pencilHaptic } from '../platform/ipad-pencil';
 
 export const DWELL_MS = 500;
+/** Wet paint pools under a pen that rests, so its strokes wait a little longer. */
+export const DWELL_WET_MS = 900;
 const STILL_PX = 3;
 
 export interface QuickHost {
   /** True when this pointer's stroke may snap (tool, mode and preference allow it). */
   allowed(e: PointerEvent): boolean;
+  /** Milliseconds the pen rests before the stroke snaps. */
+  dwell(): number;
   toCanvas(clientX: number, clientY: number): Pt;
   /** Throws away the stroke in progress and stamps these points instead (pressure per point), as the live stroke. */
   restamp(pts: Pt[], pressure: number[], template: unknown): void;
@@ -33,6 +37,8 @@ export class QuickShapeCtl {
   private tpl: unknown = null;
   private armed = false;
   private anchor = { x: 0, y: 0 };
+  /** Where the pointer is now, in the window. */
+  private at = { x: 0, y: 0 };
   private timer = 0;
   private pointer: Pt | null = null;
   private regular = false;
@@ -47,7 +53,7 @@ export class QuickShapeCtl {
   start(e: PointerEvent): void {
     this.reset();
     this.armed = this.host.allowed(e);
-    this.anchor = { x: e.clientX, y: e.clientY };
+    this.anchor = this.at = { x: e.clientX, y: e.clientY };
     this.regular = e.shiftKey;
     if (this.armed) this.arm();
   }
@@ -72,6 +78,7 @@ export class QuickShapeCtl {
       this.schedule();
       return true;
     }
+    this.at = { x: e.clientX, y: e.clientY };
     if (Math.hypot(e.clientX - this.anchor.x, e.clientY - this.anchor.y) > STILL_PX) { this.anchor = { x: e.clientX, y: e.clientY }; this.arm(); }
     return false;
   }
@@ -133,12 +140,15 @@ export class QuickShapeCtl {
 
   private arm(): void {
     clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => this.snap(), DWELL_MS);
+    this.timer = window.setTimeout(() => this.snap(), this.host.dwell());
   }
 
   private snap(): void {
     this.timer = 0;
     if (this.shape || this.raw.length < 4) return;
+    // a stabilized line trails the pointer: the shape is the one that was drawn, up to where the pointer rests
+    const here = this.host.toCanvas(this.at.x, this.at.y), end = this.raw[this.raw.length - 1];
+    if (Math.hypot(here.x - end.x, here.y - end.y) > 1) { this.raw.push(here); this.prs.push(this.prs[this.prs.length - 1]); }
     const s = fitShape(this.raw);
     if (!s) return;
     this.shape = s;

@@ -82,6 +82,23 @@ function rdpClosed(p: Pt[], eps: number): Pt[] {
   return a.slice(0, -1).concat(b.slice(0, -1));
 }
 
+/** A corner that the hand cut short comes back as two points close together: they become the one where the sides beside them meet. */
+function sharpCorners(v: Pt[]): Pt[] {
+  let out = v;
+  while (out.length > 3) {
+    const n = out.length, side = out.map((q, i) => dist(q, out[(i + 1) % n]));
+    const i = side.indexOf(Math.min(...side));
+    if (side[i] > 0.07 * side.reduce((a, b) => a + b, 0)) break;
+    const a = out[(i + n - 1) % n], b = out[i], c = out[(i + 1) % n], d = out[(i + 2) % n];
+    const ux = b.x - a.x, uy = b.y - a.y, wx = c.x - d.x, wy = c.y - d.y, det = ux * wy - uy * wx;
+    const k = det ? ((d.x - a.x) * wy - (d.y - a.y) * wx) / det : 0;
+    const mid = { x: (b.x + c.x) / 2, y: (b.y + c.y) / 2 }, meet = { x: a.x + ux * k, y: a.y + uy * k };
+    const at = det && dist(meet, mid) < side[i] * 1.5 ? meet : mid;
+    out = out.map((q, j) => (j === i ? at : q)).filter((_, j) => j !== (i + 1) % n);
+  }
+  return out;
+}
+
 function centroid(p: Pt[]): Pt {
   let x = 0, y = 0;
   for (const q of p) { x += q.x; y += q.y; }
@@ -206,7 +223,7 @@ export function fitShape(raw: Pt[]): Shape | null {
   }
   const eScore = ee / p.length;
   const loop = p.slice(0, -1);
-  const keep = rdpClosed(loop, 0.06 * diag);
+  const keep = sharpCorners(rdpClosed(loop, 0.06 * diag));
   const meanR = (rx + ry) / 2;
   let pScore = Infinity;
   if (keep.length >= 3 && keep.length <= 8) {

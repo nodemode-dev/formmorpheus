@@ -41,6 +41,7 @@ import type { InkOf } from '../ink';
 import { postMatrix } from '../transform';
 import { FS_ADJUST } from './shaders-shape';
 import { hasFilters } from '../shape-adjust';
+import { fadesWhole } from '../part-fade';
 import { folderLook } from '../folder-ops';
 
 export interface ViewLike {
@@ -671,7 +672,7 @@ export class GpuCompositor {
             if (mc.kind === 'adjust') { this.adjust(host, dst, mc, g - mc.start, ma, gview, movie, { local: g, m }); continue; }
             // the opacity and blend of a group in a group reach what it holds, as in the CPU group draw
             const op = iso ? ma.opacity : alpha * ma.opacity, how = !iso && (mc.blend === 'normal' || mc.blend === 'passthrough') ? mode : MODE[mc.blend];
-            if (hasFilters(ma)) {
+            if (hasFilters(ma) || fadesWhole(mc, ma)) {
               // a member's own live filters run on a surface of its own, at the scale the group is drawn at (render.ts memberSurface)
               let layer = this.acquire(dst.w, dst.h, 'u8', true);
               this.member(host, layer, mc, g - mc.start, unit, movie, ma, m, 1, 0);

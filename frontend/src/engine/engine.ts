@@ -190,6 +190,19 @@ export class Engine extends Emitter<EngineEvents> {
     return true;
   }
 
+  /** Like `run`, for a change made before the newest `count` steps: it goes below them in the history. */
+  runUnder(count: number, label: string, fn: (m: Movie) => Movie): boolean {
+    const before = this.movie, n = Math.min(count, this.history.past.length);
+    if (!before || n < 1) return this.run(label, fn);
+    const make = (m: Movie): Movie => { const next = fn(m); return next === m ? m : this.commitHooks.reduce((x, hook) => hook(m, x), next); };
+    const next = make(before);
+    if (next === before) return false;
+    this.history.recordUnder(n, label, make);
+    this.apply(next);
+    this.pruneSelection();
+    return true;
+  }
+
   /** A change of view state only (a lane opened or closed): shown at once, saved with the movie, never an undo step. */
   view(fn: (m: Movie) => Movie): boolean {
     const before = this.movie;
@@ -218,24 +231,24 @@ export class Engine extends Emitter<EngineEvents> {
     this.emit('projects', undefined);
   }
 
-  undo(): void {
+  undo(quiet = false): void {
     if (!this.movie) return;
     const step = this.history.undo(this.movie);
     if (!step) return;
     this.restoreBlobs(step.movie);
     this.apply(step.movie);
     this.pruneSelection();
-    this.notice(`Undo ${step.label}`);
+    if (!quiet) this.notice(`Undo ${step.label}`);
   }
 
-  redo(): void {
+  redo(quiet = false): void {
     if (!this.movie) return;
     const step = this.history.redo(this.movie);
     if (!step) return;
     this.restoreBlobs(step.movie);
     this.apply(step.movie);
     this.pruneSelection();
-    this.notice(`Redo ${step.label}`);
+    if (!quiet) this.notice(`Redo ${step.label}`);
   }
 
   restoreRecovery(id: string): void {

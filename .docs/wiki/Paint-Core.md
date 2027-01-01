@@ -17,7 +17,8 @@ A `Raster` is straight-alpha RGBA8 in `ImageData` layout, so it moves to and fro
 | `input.ts` | pointer events to pen samples, coalesced points, streamline smoothing |
 | `stroke.ts` | the CPU stroke engine: paint, smudge, erase |
 | `doc.ts` | layers, structure edits, compositing, PNG encode and decode |
-| `history.ts` | the paint document's undo: pixel patches and layer snapshots |
+| `history.ts` | the paint document's undo: pixel patches and layer snapshots. The studio (`ui/paint-view.ts`, `step`) takes these and the movie's steps in the order they were made (v1.16.1) |
+| `quickshape.ts` | QuickShape: the clean shape a rough stroke means, and its outline as points (`fitShape`, `shapePoints`); `ui/paint-quick.ts` keeps the time |
 | `fill.ts` | flood fill, the fill that takes its edges from another picture (`fillByEdges`, v1.16.0), selection fill and clear |
 | `select.ts` | masks: shapes, combine, extract, outline |
 | `transform.ts` | affine, perspective and mesh resampling |

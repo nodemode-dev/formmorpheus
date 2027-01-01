@@ -82,6 +82,8 @@ Since v1.0.5 the Timeline, the Layers panel and Properties stay in use beside it
 - **Layers** (L): blend mode and opacity, clipping, alpha lock, rename, duplicate, merge down, clear, delete, groups and masks.
 - **Color**: disc, squares, harmony, value sliders and palettes. Drag the swatch onto the canvas to fill; keep dragging sideways for the threshold. Hold Alt (or touch and hold) for the eyedropper loupe.
 - The bottom capsule switches **Paint**, **Select** (Automatic, Freehand, Rectangle, Ellipse), **Transform** (Freeform, Uniform, Distort, Warp with a 4 x 4 to 8 x 8 mesh) and **Filters** (Hue, Saturation, Brightness, Gaussian Blur, Sharpen, Noise, Lens Blur).
+- **QuickShape**: hold still at the end of a stroke and it snaps to a clean line, arc, ellipse, box, triangle or polygon, with every brush since v1.16.1. It is on for the pen; Settings, Prefs turns it on for the mouse.
+- **Undo** and **Redo** take strokes and what you did on the frame strip or the Timeline in the order you did it (v1.16.1).
 - Wheel pans, Ctrl+wheel zooms, Space drags, 0 fits, R resets the rotation. Two fingers pan, zoom and turn together.
 - Brush files: drop one on the brush library, or use its import button, to preview and pick what to import.
 
@@ -96,6 +98,8 @@ Since v1.16.0:
 - **Duplicate without Drawings** in a track's menu makes an empty track with the same frames and lengths.
 - **Add Reference Fill Track** in the menu of the track with your lines makes such a track below it, for colors: fills on it stop at the lines above. **Add Reference Fill Layer** in a layer's menu does the same inside one drawing. **Reference for Fills** sets or ends it for tracks and layers you have already.
 - Drag the **Brushes** or **Drawing Layers** panel off by its grip, as the Color panel, and it stays open while you paint. Double-click the grip to dock it.
+
+Since v1.16.1 **Play** on the strip plays the movie's sound too, with or without the Timeline, and Ctrl+Z takes back what you did on the strip.
 
 ## Symbols
 

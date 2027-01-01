@@ -65,7 +65,7 @@ function members(m: Movie, tracks: Track[], f: number, ink: InkOf, depth: number
  * rectangle already is their box), and for a block that draws nothing yet.
  */
 export function warpBoxOf(m: Movie, c: Content, ink: InkOf): Rect | null {
-  if (c.kind !== 'drawing' && c.kind !== 'flipbook' && c.kind !== 'vector' && c.kind !== 'group' && c.kind !== 'shape') return null;
+  if (!draws(c)) return null;
   // a Warp and a Distort take the drawing as it was before either of them
   c = unwarped(c);
   const n = c.kind === 'drawing' ? 1 : Math.max(1, c.duration);
@@ -80,6 +80,8 @@ export function warpBoxOf(m: Movie, c: Content, ink: InkOf): Rect | null {
   return x1 - x0 >= 1 && y1 - y0 >= 1 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
 }
 
+/** A block whose picture is what it draws, and not a rectangle of its own. */
+const draws = (c: Content): boolean => c.kind === 'drawing' || c.kind === 'flipbook' || c.kind === 'vector' || c.kind === 'group' || c.kind === 'shape';
 const bends = (l: KeyLane): boolean => l.kind === 'warp' || l.kind === 'distort';
 
 /** What Warp or Distort already bends on another level of `id`: the groups around it, and what lies inside it. They go on a group or on what it holds, not on both. */
@@ -129,7 +131,8 @@ export function stampWarpBoxes(before: Movie, next: Movie, ink: InkOf): Movie {
     if (!was) continue;
     const fresh = c.keys.filter((l) => bends(l) && !laneBox(l) && !was.keys?.some((q) => q.kind === l.kind));
     if (!fresh.length) continue;
-    const box = warpBoxOf(out, c, ink);
+    // nothing drawn yet: the whole rectangle, so that what is drawn later bends by its paths as well (a lane without a box bends a picture)
+    const box = warpBoxOf(out, c, ink) ?? (draws(c) ? contentRect(c, out) : null);
     if (!box) continue;
     const kinds = new Set(fresh.map((l) => l.kind));
     try {

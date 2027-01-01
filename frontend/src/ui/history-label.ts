@@ -14,6 +14,8 @@ const PATTERNS: Array<{ re: RegExp; key: string; kind: boolean }> = [
   { re: /^(.+) option$/, key: '{name} option', kind: true },
   { re: /^Record (.+)$/, key: 'Record {name}', kind: false },
   { re: /^Add (.+)$/, key: 'Add {name}', kind: false },
+  { re: /^Paint (.+) frame (\d+)$/, key: 'Paint {name} frame {n}', kind: true },
+  { re: /^Paint (.+)$/, key: 'Paint {name}', kind: true },
 ];
 
 /** An undo or redo history label in the current language. */
@@ -29,8 +31,8 @@ export function historyLabel(label: string): string {
     if (!m) continue;
     const form = t(p.key);
     if (form === p.key) return label;
-    const arg = p.key.includes('{n}') ? m[1] : p.kind ? t(m[1]) : m[1];
-    return form.replace('{n}', arg).replace('{name}', arg);
+    const arg = p.kind ? t(m[1]) : m[1];
+    return form.replace('{n}', m[2] ?? arg).replace('{name}', () => arg);
   }
   return label;
 }
