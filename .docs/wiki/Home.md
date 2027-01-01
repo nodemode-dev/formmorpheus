@@ -2,7 +2,7 @@
 
 The animation studio of the form family: a Stage over a Timeline, where you arrange drawings, flipbooks, pictures, text, video and sound on tracks, draw frame by frame, set keyframes, or perform a move live and let the app record it. It runs offline with no account. A vanilla TypeScript window holds and draws the movie, a local FastAPI engine keeps the library, exports and recovery copies and serves MCP to agents, and a Tauri 2 shell makes it a desktop app; the same window and engine run on Android in a Kotlin shell and on the iPad in a Swift shell.
 
-**Current version:** v1.16.0 · **Stack:** vanilla TypeScript and Vite, Python 3.12 and FastAPI, Tauri 2 (Rust), Kotlin and Chaquopy on Android, Swift on the iPad · **Platforms:** macOS, Windows, Linux, Android (experimental), iPad (build it yourself), web (development)
+**Current version:** v1.16.1 · **Stack:** vanilla TypeScript and Vite, Python 3.12 and FastAPI, Tauri 2 (Rust), Kotlin and Chaquopy on Android, Swift on the iPad · **Platforms:** macOS, Windows, Linux, Android (experimental), iPad (build it yourself), web (development)
 
 ## Status at a glance
 
