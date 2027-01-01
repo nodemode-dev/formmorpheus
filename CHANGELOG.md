@@ -2,6 +2,15 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.16.1 · 2027-01-01
+
+- **Undo works on the Flipbook strip.** In the Raster Studio, Ctrl+Z and the Undo button take back what you did on the strip or the Timeline as well as your strokes, in the order you did it, and Redo brings it back. Before, they knew only the strokes of the open frame. A step painted on another frame opens that frame. Ctrl+Z also works right after you ticked a box or moved a slider.
+- **Play on the Flipbook strip plays the sound**, with the Timeline on or off. The frames go by the clock of the sound, so the two stay together.
+- **QuickShape works with every brush.** Ink and watercolor brushes such as Rollerball, Fountain and Sumi never snapped to a shape, with the pen or the mouse. A box with corners drawn in a hurry becomes a box now, not a shape with five or six corners.
+- **Settings, Prefs shows your choice at once.** The pills, such as Pen, Pen and mouse, Off, and the numbers of the sliders changed only after you closed the card and opened it again.
+- **A half-clear shape, drawing or group inside a group fades as one picture.** With its opacity below 100 percent, the fill showed through the line and lower layers through upper ones.
+- **Warp and Distort on an empty Vector drawing** bend what you draw in it later by its paths too, with clean outlines.
+
 ## 1.16.0 · 2026-12-31
 
 - **Colors under the lines.** In a Flipbook, **Add Reference Fill Track** in the menu of the track with your lines makes an empty track below it with the same frames. Fills on it stop at the lines above and run on beneath them, so no gap shows. **Add Reference Fill Layer** does the same with the layers of one drawing. **Reference for Fills** sets or ends it for tracks and layers you have already; a group of layers can be the reference too.

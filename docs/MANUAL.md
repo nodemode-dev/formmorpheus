@@ -486,7 +486,7 @@ On the Stage, the selection box hugs what is drawn: a character's box is the cha
 
 **Content options**: opacity, 26 blend modes (and passthrough for groups), clipping, alpha and luminance masks with invert, and highlight colors for finding blocks.
 
-**Undo** (Ctrl+Z) and **Redo** (Shift+Ctrl+Z or Ctrl+Y) step through your edits. A drag counts as one step. The depth is set in Preferences · Timeline, from 10 to unlimited.
+**Undo** (Ctrl+Z) and **Redo** (Shift+Ctrl+Z or Ctrl+Y) step through your edits. A drag counts as one step. The depth is set in Preferences · Timeline, from 10 to unlimited. In the Raster Studio they take brush strokes and what you did on the frame strip or the Timeline in the order you did it, back to where you opened the studio. When the step was painted on another frame, that frame opens.
 
 ### Transitions
 
@@ -536,6 +536,14 @@ The brush library holds several hundred brushes in libraries of sets (sketching,
 - The side bar has two sliders, brush **size** and **opacity**. `[` and `]` change the size.
 - Each slider has four small markers, the remembered values of that brush. Tap a marker to recall its value. Press and hold it (or Shift or Alt click) to store the current value there.
 - Pen pressure, tilt and streamline smoothing shape the stroke.
+
+### QuickShape
+
+Draw a line, an arc, a circle, a box, a triangle or another shape with corners, and hold still at the end without lifting: it snaps to a clean one. Keep holding to drag it larger, smaller or round its center, and hold Shift for a regular one. After you lift, **Edit Shape** in the notice turns it into another shape.
+
+- It works with every brush and with the eraser. Ink and watercolor pool where the brush rests, so they take a moment longer, just under a second.
+- It is on for the pen. To use it with the mouse, press **Settings** in the bar, then **Prefs**, and set **QuickShape (hold to snap)** to **Pen and mouse**.
+- Shift and a click draws a straight line from where the last stroke ended.
 
 ### Panels that float
 
@@ -618,7 +626,7 @@ A **Flipbook** is frame by frame animation inside one block on the Timeline. It 
 - The **Mini preview** button on the strip opens a small floating window that loops the Flipbook while you draw. Drag it where you like; it keeps its place and whether it was open.
 - In Movie settings, **Loop only the visible region** makes playback loop just the part of the Timeline you see. The sound restarts at the start of that region.
 - **Convert to Flipbook** turns a set of drawings on tracks into one. **Convert Flipbook to tracks** goes the other way.
-- Play inside the Flipbook with the strip's play button to see just the loop.
+- Play inside the Flipbook with the strip's play button to see just the loop. The movie's sound plays along, also with the Timeline switched off. To see the loop without it, mute the sound's track.
 
 ![A Flipbook of a small ghost open in the Raster Studio. The Lines track has a bucket mark, and the Lines Fill track below it holds the colors. The Brushes and Drawing Layers panels float over the picture, and the strip's Playhead is on frame 5.](img/flipbook-fills.webp)
 

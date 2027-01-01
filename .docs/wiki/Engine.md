@@ -14,7 +14,8 @@
 | `key-loops.ts` | loops on keys (repeat, additive, back and forth): set, read, checked on load and written out as plain keys |
 | `perform.ts` | capture of a drag as keys, smoothing and reduction |
 | `schematic-ops.ts`, `schematic-parents.ts` | the Schematic's nodes, links and places: Stage and FX, and the trees of Parent (`parentGraph`), which name every node by its layer and open groups and skeletons (v1.12.0) |
-| `history.ts` | undo steps, merging of drags, recovery points |
+| `history.ts` | undo steps, merging of drags, recovery points, and a step that goes below newer ones because its picture took a while to save (`recordUnder`, v1.16.1) |
+| `part-fade.ts` | which parts of a group are drawn whole before they fade (`fadesWhole`), on both drawing paths (v1.16.1) |
 | `engine.ts` | the live object: movie, selection, mode, playhead, playback, jobs, events |
 | `render.ts` | draws a movie frame to a canvas, on the processor or through the GPU compositor |
 | `frontend/src/engine/gpu/` | the WebGL2 compositor: shaders, textures and a probe that decides whether it is used |
