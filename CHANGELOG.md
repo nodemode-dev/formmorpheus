@@ -2,6 +2,14 @@
 
 Versions are `v*.*.*` with dots. Dates are US Eastern. Each section is written for the person using FormMorpheus; the reasons behind a change are in the `HASHOUT_LOG.md` beside the code.
 
+## 1.17.0 · 2027-01-01
+
+- **Keep Line Width for painted drawings.** A new switch on the Warp, Distort and Mesh cards keeps the lines of a Drawing, a Flipbook, an image, a text or a mixed group as wide as they were while the picture bends, as Vector drawings have had it since 1.15.0. The lines are found in the picture and drawn again along the bend, with their sharp corners. Warp and Mesh can be used together with it, and Mesh lines too.
+- **No more lumps without it either.** A painted outline that is pulled far is one smooth curve now, and its edge is sharper where the picture is stretched. Before, it came out in short straight pieces.
+- **A Mesh no longer cuts off what you draw later.** A shape drawn beside the box of a Mesh vanished, or flew off to the side, as soon as a point was moved. It stays whole where it is, as it does beside a Warp since 1.15.1.
+- **A shape that reaches into the box of a Warp, Distort or Mesh** is not torn or dragged away. In a Vector drawing it stays as it is when it lies mostly outside; in a painted picture what goes on across the edge is taken along softly.
+- **Show What Is Outside** on a Mesh no longer folds the shapes beside the outline over themselves when a point is pulled far.
+
 ## 1.16.1 · 2027-01-01
 
 - **Undo works on the Flipbook strip.** In the Raster Studio, Ctrl+Z and the Undo button take back what you did on the strip or the Timeline as well as your strokes, in the order you did it, and Redo brings it back. Before, they knew only the strokes of the open frame. A step painted on another frame opens that frame. Ctrl+Z also works right after you ticked a box or moved a slider.
