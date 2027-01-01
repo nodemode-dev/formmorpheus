@@ -64,6 +64,16 @@ export class History {
     this.trim();
   }
 
+  /** A change made before the newest `count` steps that arrives only now, such as a picture that took a while to save: it goes below them, and their movies take it in. */
+  recordUnder(count: number, label: string, fn: (m: Movie) => Movie): void {
+    const at = this.past.length - count;
+    const later = this.past.slice(at);
+    this.past.splice(at, 0, { label, movie: later[0].movie });
+    for (const s of [...later, ...this.future]) s.movie = fn(s.movie);
+    this.position++;
+    this.trim();
+  }
+
   endGesture(): void {
     this.merge = null;
   }

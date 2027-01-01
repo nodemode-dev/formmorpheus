@@ -68,6 +68,7 @@ import { t } from '../ui/i18n';
 import { tf } from '../ui/i18n-fill';
 import { vectorLanguageReady } from '../ui/vec-studio/kit-host';
 import { historyLabel } from '../ui/history-label';
+import { redoName, undoName, undoScope } from '../ui/undo-scope';
 import { ICONS, icon } from '../ui/icons';
 import '../ui/icons-morph';
 import { ASSISTANT, mountAssistant } from '../ui/assistant';
@@ -363,6 +364,7 @@ export function startApp(): void {
       if (!open) { stage?.schedule(); timeline?.refreshThumbs(); }
     },
     onTimeline: (on) => { root.classList.toggle('has-paint-tl', on); syncInert(); },
+    sound: audio,
   });
   const tips = new Tips();
   tips.frame = () => stage?.frameClientRect() ?? null;
@@ -849,8 +851,8 @@ export function startApp(): void {
     { id: 'settings', label: 'Preferences...', keys: ['Mod+,'], run: () => settings.show() },
     ...(platform.kind === 'ipad' ? [] : [{ id: 'agent-settings', label: 'Connect Agents...', icon: 'agent', group: 'Edit', run: () => settings.show('Agents') }]),
     { id: 'search', label: 'Search Commands...', keys: ['Mod+K'], run: () => palette.show() },
-    { id: 'undo', label: () => (engine.history.canUndo ? `${t('Undo')} ${historyLabel(engine.history.undoLabel ?? '')}` : 'Undo'), keys: ['Mod+Z'], enabled: () => engine.history.canUndo, run: () => engine.undo() },
-    { id: 'redo', label: () => (engine.history.canRedo ? `${t('Redo')} ${historyLabel(engine.history.redoLabel ?? '')}` : 'Redo'), keys: ['Shift+Mod+Z', 'Mod+Y'], enabled: () => engine.history.canRedo, run: () => engine.redo() },
+    { id: 'undo', label: () => { const n = undoName(engine); return n !== null ? `${t('Undo')} ${historyLabel(n)}` : 'Undo'; }, keys: ['Mod+Z'], enabled: () => undoName(engine) !== null, run: () => { if (undoScope.now) undoScope.now.undo(); else engine.undo(); } },
+    { id: 'redo', label: () => { const n = redoName(engine); return n !== null ? `${t('Redo')} ${historyLabel(n)}` : 'Redo'; }, keys: ['Shift+Mod+Z', 'Mod+Y'], enabled: () => redoName(engine) !== null, run: () => { if (undoScope.now) undoScope.now.redo(); else engine.redo(); } },
     // with keys picked in the Timeline these three read Cut Keys, Copy Keys and Paste Keys
     { id: 'cut', label: () => edits.taker('cut')?.label ?? 'Cut', keys: ['Mod+X'], ...edits.command('cut', () => sel() && !engine.editLocked, () => engine.copy(true)) },
     { id: 'copy', label: () => edits.taker('copy')?.label ?? 'Copy', keys: ['Mod+C'], ...edits.command('copy', sel, () => engine.copy(false)) },
@@ -1226,7 +1228,7 @@ export function startApp(): void {
   });
   installHeldZoom((e) => commands.forEvent(e)?.id, (f) => { if (stageHovered()) stage?.nav.zoomBy(f); else if (!graphEditor.zoomAct(f > 1 ? 'zh-in' : 'zh-out', f)) timeline?.zoomBy(f); });
   // two-finger tap undoes, three-finger tap redoes (held: repeats); pinch, hold and the rest live in ui/gestures.ts
-  gestures.actions = { undo: () => { engine.undo(); }, redo: () => { engine.redo(); } };
+  gestures.actions = { undo: () => { commands.run('undo'); }, redo: () => { commands.run('redo'); } };
   gestures.install();
   installUndoUi(engine, () => q(root, '.fm-stage-wrap'), (c) => { commands.run(c); });
   installPenPlay();

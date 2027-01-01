@@ -9,6 +9,7 @@ import { autoDrawingMode } from '../engine/auto-drawing';
 import { planFlipDrawing } from '../engine/flip-auto';
 import * as flipOps from '../engine/flip-ops';
 import type { Step } from '../engine/history';
+import { playStep, type PlayState } from '@formai/vector/motion/clock';
 import { hasRowMask as flipHasRowMask, hasRowMix as flipHasRowMix, RowPreview } from '../engine/flip-draw';
 import { blendCanvasOnto, isPixelBlend } from '../engine/blend';
 import { flipIndexAt, flipLength, flipStartOf, uid } from '../engine/model';
@@ -17,18 +18,20 @@ import { innerBase, updateAny } from '../engine/group-inner-ops';
 import { localFrame } from '../engine/span';
 import { pathTo } from '../engine/split-around';
 import { findContent } from '../engine/transform';
+import { textFieldFocused } from './native-menu';
+import { undoScope, type UndoScope } from './undo-scope';
 import { PaintScene } from './paint-scene';
 import { BLEND_OP, type Renderer } from '../engine/render';
 import type { Content, DrawingLayer, Movie, OnionSettings } from '../engine/types';
 import { BRUSHES, DEFAULT_ERASE, DEFAULT_PAINT, DEFAULT_SMUDGE, brushById, stabilizationRope } from '../paint/brushes';
 import { PaintDoc } from '../paint/doc';
-import { historyNotice } from '../paint/history';
+import { historyNotice, type PaintEntry } from '../paint/history';
 import { baseDiameter, setPressureCurve } from '../paint/dynamics';
 import { defaultSlider, engineSize, stepSlider } from './paint-size';
 import { drawBubble } from './paint-bubble';
 import { anyDialogOpen, confirmAction } from './dialogs';
 import { menuTakes } from './menu';
-import { QuickShapeCtl } from './paint-quick';
+import { DWELL_MS, DWELL_WET_MS, QuickShapeCtl } from './paint-quick';
 import type { Pt } from '../paint/quickshape';
 import { PenInput } from '../paint/input';
 import { Stroke } from '../paint/stroke';
@@ -86,6 +89,20 @@ interface QueuedDown { e: PointerEvent; moves: PointerEvent[]; released: Pointer
 
 /** A Flipbook frame that a stroke added: its id, the frame open before it, its picture, and its movie step (in the undo or the redo list). */
 interface AutoFrame { id: string; from: string; doc: PaintDoc; step: Step | undefined; saved: boolean }
+
+/** What a movie step made while the studio is open was made on: the picture then open and its newest stroke, so that Undo takes strokes and steps
+ *  in the order they were made. `save`: the step is a save of strokes of that picture, made after the stroke `from`. */
+interface StepMark { doc: PaintDoc | null; top: PaintEntry | null; save?: { key: string; from: PaintEntry | null } }
+
+/** Row and place of a Flipbook's frame by its id; a Drawing has only one. */
+function placeOf(c: Content, key: string): { row: number; index: number } | null {
+  if (c.kind !== 'flipbook') return { row: 0, index: 0 };
+  for (let row = 0; row < c.flip.length; row++) {
+    const index = c.flip[row].frames.findIndex((f) => f.id === key);
+    if (index >= 0) return { row, index };
+  }
+  return null;
+}
 
 /** Milliseconds of stamping one pointer event or frame may spend before the rest of the queued samples wait for the next frame. */
 const PUMP_MS = 6;
@@ -166,6 +183,8 @@ export interface PaintViewDeps {
   onOpenChange: (open: boolean) => void;
   /** The Timeline kept under the picture, or the picture on the whole window. */
   onTimeline?: (on: boolean) => void;
+  /** The movie's sound, played along with the frame strip. */
+  sound?: { play(movie: Movie, frame: number, direction: 1 | -1): void; stop(): void; now(): number };
 }
 
 /** Whether the focus is in the Timeline or a panel that stays in use beside the picture (Raster Studio). */
@@ -285,11 +304,16 @@ export class PaintView {
   private readonly ghosts = new Map<string, { key: string; canvas: OffscreenCanvas }>();
   private pendingNav: { row: number; index: number } | null = null;
   /** An undo or redo asked while a worker stroke was landing. */
-  private queuedHistory: 'undo' | 'redo' | null = null;
+  private queuedHistory: Array<'undo' | 'redo'> = [];
   private readonly parked = new Map<string, PaintDoc>();
   private readonly pending = new Map<string, number>();
   private readonly discarded = new WeakSet<PaintDoc>();
   private saving: Promise<void> = Promise.resolve();
+  /** For each save on its way, the movie steps made since it was asked for. */
+  private readonly saves = new Set<Set<Step>>();
+  private readonly marks = new WeakMap<Step, StepMark>();
+  /** The movie steps from before the studio opened: its Undo and Redo leave them alone. */
+  private older = new WeakSet<Step>();
   /** Pictures whose save into the movie failed; their docs stay parked. */
   private readonly unsaved = new Map<string, { doc: PaintDoc; contentId: string; movie: string }>();
   private readonly thumbs = new Map<string, { key: string; canvas: OffscreenCanvas }>();
@@ -408,6 +432,11 @@ export class PaintView {
     this.engine.on('selection', () => { void this.goTo(); });
     this.engine.on('time', () => this.atPlayhead());
     this.engine.on('playing', (on) => { void this.whilePlaying(on); });
+    this.engine.on('history', () => {
+      if (!this.isOpen()) return;
+      if (!this.ownRun) this.markStep();
+      this.syncUndo();
+    });
     // the movie closed: the paint worker's copy of the last layer and the underlay pictures go with it
     this.engine.on('projects', () => {
       if (this.engine.movie) return;
@@ -452,8 +481,8 @@ export class PaintView {
     });
     this.tools = new PaintTools(this.toolHost());
     this.qs = new QuickShapeCtl({
-      // a resting pen pools wet paint, so wet brushes never snap to a shape
-      allowed: (e) => (this.tool === 'erase' || (this.tool === 'paint' && !dries(this.brush()))) && this.tools.mode() === 'paint' && !this.interaction && (e.pointerType === 'pen' || (e.pointerType === 'mouse' && this.prefs.quickShape === 'all')) && this.prefs.quickShape !== 'off',
+      dwell: () => (this.tool === 'paint' && dries(this.brush()) ? DWELL_WET_MS : DWELL_MS),
+      allowed: (e) => this.tool !== 'smudge' && this.tools.mode() === 'paint' && !this.interaction && (e.pointerType === 'pen' || (e.pointerType === 'mouse' && this.prefs.quickShape === 'all')) && this.prefs.quickShape !== 'off',
       toCanvas: (x, y) => this.toCanvas(x, y),
       restamp: (pts, prs, tpl) => this.qsRestamp(pts, prs, tpl),
       replaceLast: (pts, prs, tpl) => this.qsReplace(pts, prs, tpl),
@@ -588,6 +617,7 @@ export class PaintView {
   /** The Timeline plays: the Stage plays the movie, with what was painted in it, and the picture comes back at the end. */
   private async whilePlaying(on: boolean): Promise<void> {
     if (!this.contentId) return;
+    if (on) this.stopPlay();
     if (on && !this.busy) { this.busy = true; this.cancelStroke(); this.tools.finish(); await this.commitDoc(); this.busy = false; }
     setClass(this.root, 'is-movie-playing', this.engine.playing);
     if (!this.engine.playing) this.atPlayhead();
@@ -625,6 +655,8 @@ export class PaintView {
     if (c.kind === 'flipbook' && !c.flip.length) { toast('This flipbook has no tracks.', 'error'); return; }
     this.busy = true;
     this.engine.stop();
+    if (contentId !== this.contentId) this.older = new WeakSet([...this.engine.history.past, ...this.engine.history.future]);
+    undoScope.set(this.scope);
     this.contentId = contentId;
     this.row = Math.max(0, Math.min(row, c.flip.length - 1));
     if (c.kind === 'flipbook') {
@@ -720,9 +752,7 @@ export class PaintView {
       const next = this.pendingNav;
       this.pendingNav = null;
       // an undo or redo asked while the pixels were landing runs now, on the committed step
-      const h = this.queuedHistory;
-      this.queuedHistory = null;
-      if (h && !next) { if (h === 'undo') this.undo(); else this.redo(); }
+      if (!next) this.runHistory();
       if (next) void this.gotoFrame(next.row, next.index); else if (!this.dropEmptyAuto()) this.flushQueued();
     });
   }
@@ -769,7 +799,7 @@ export class PaintView {
     this.ghosts.clear();
     this.edges = null;
     this.pendingNav = null;
-    this.queuedHistory = null;
+    this.queuedHistory = [];
     this.queued = [];
     this.syncWaiting();
     // the worker holds a full copy of the last layer: release it with the surface
@@ -777,6 +807,7 @@ export class PaintView {
     underlayView.release();
     this.scene.release();
     setClass(this.root, 'is-movie-playing', false);
+    undoScope.set(null);
     this.root.hidden = true;
     paintHint(null);
     this.deps.onOpenChange(false);
@@ -847,13 +878,16 @@ export class PaintView {
     // pending save releases it, and a failed save keeps it parked so its pixels are not lost
     this.pending.set(key, (this.pending.get(key) ?? 0) + 1);
     let failed = false;
-    const job = this.saving.then(() => this.encodeDoc(doc, contentId, key)).then(() => { this.unsaved.delete(key); }, () => {
+    const later = new Set<Step>();
+    this.saves.add(later);
+    const job = this.saving.then(() => this.encodeDoc(doc, contentId, key, later)).then(() => { this.unsaved.delete(key); }, () => {
       failed = true;
       this.parked.set(key, doc);
       this.unsaved.set(key, { doc, contentId, movie });
       toast('A frame could not be saved.', 'error');
     });
     this.saving = job.finally(() => {
+      this.saves.delete(later);
       const left = (this.pending.get(key) ?? 1) - 1;
       if (left > 0) { this.pending.set(key, left); return; }
       this.pending.delete(key);
@@ -861,42 +895,52 @@ export class PaintView {
         this.parked.delete(key);
         if (this.doc !== doc) doc.dispose();
       }
+      // strokes undone while their save was on its way
+      if (this.doc === doc && !this.busy && !this.stroke) { this.follow('undo'); this.syncUndo(); }
     });
   }
 
-  private async encodeDoc(doc: PaintDoc, contentId: string, key: string): Promise<void> {
+  private async encodeDoc(doc: PaintDoc, contentId: string, key: string, later: Set<Step>): Promise<void> {
     if (!doc.isChanged() || this.discarded.has(doc)) return;
+    const from = doc.savedAt;
     const out = await doc.encode(() => uid('p'));
     try {
-      await this.writeEncoded(out, contentId, key);
+      await this.writeEncoded(out, contentId, key, { doc, from, later });
     } catch (e) {
       doc.unsave(new Set(out.assets.map((a) => a.asset.id)));
       throw e;
     }
   }
 
-  private async writeEncoded(out: Awaited<ReturnType<PaintDoc['encode']>>, contentId: string, key: string): Promise<void> {
+  private async writeEncoded(out: Awaited<ReturnType<PaintDoc['encode']>>, contentId: string, key: string, job: { doc: PaintDoc; from: PaintEntry | null; later: Set<Step> }): Promise<void> {
     const blobs = new Map<string, Blob>();
     for (const { asset, blob } of out.assets) { this.engine.assets.set(asset.id, blob); blobs.set(asset.id, blob); }
     await this.renderer.preload(blobs);
     const m = this.engine.movie;
     const c = m ? findContent(m, contentId) : null;
     if (!c) return;
-    let row = -1, index = -1;
-    if (c.kind === 'flipbook') c.flip.forEach((t, r) => { const i = t.frames.findIndex((f) => f.id === key); if (i >= 0) { row = r; index = i; } });
-    if (c.kind === 'flipbook' && row < 0) return;
-    const label = c.kind === 'flipbook' ? `Paint ${c.name} frame ${index + 1}` : `Paint ${c.name}`;
+    const at = placeOf(c, key);
+    if (!at) return;
+    const label = c.kind === 'flipbook' ? `Paint ${c.name} frame ${at.index + 1}` : `Paint ${c.name}`;
+    // also for the movie as it was some steps ago, where the frame may stand in another place
     const write = (mv: Movie): Movie => {
+      const x0 = findContent(mv, contentId), p = x0 && placeOf(x0, key);
+      if (!p) return mv;
       const assets = { ...mv.assets };
       for (const { asset } of out.assets) assets[asset.id] = asset;
-      return updateAny({ ...mv, assets }, contentId, (x) => (x.kind === 'flipbook' ? flipOps.setFrameLayers(x, row, index, out.layers) : { ...x, layers: out.layers }));
+      return updateAny({ ...mv, assets }, contentId, (x) => (x.kind === 'flipbook' ? flipOps.setFrameLayers(x, p.row, p.index, out.layers) : { ...x, layers: out.layers }));
     };
     const a = this.auto?.id === key ? this.auto : null, h = this.engine.history;
     this.ownRun = true;
     try {
       // the first strokes of an added frame belong to the step that added it
       const added = a && !a.saved && !h.canRedo && h.past.at(-1) === a.step;
-      if (!(added ? this.engine.view(write) : this.engine.run(label, write))) throw new Error('The movie did not take the picture.');
+      // steps made while the picture was being written are newer than its strokes
+      let over = 0;
+      while (job.later.has(h.past.at(-1 - over) as Step)) over++;
+      if (!(added ? this.engine.view(write) : this.engine.runUnder(over, label, write))) throw new Error('The movie did not take the picture.');
+      const step = h.past.at(-1 - over);
+      if (!added && step) this.marks.set(step, { doc: job.doc, top: job.doc.savedAt, save: { key, from: job.from } });
       if (a) a.saved = true;
     } finally { this.ownRun = false; }
     // the saved layers stand for the picture now open when it is the frame just written
@@ -911,7 +955,7 @@ export class PaintView {
     const c = this.content();
     if (!c || c.kind !== 'flipbook') return;
     if (this.busy) { this.pendingNav = { row, index }; return; }
-    if (row === this.row && index === this.index) return;
+    if (row === this.row && index === this.index) { this.runHistory(); return; }
     this.busy = true;
     this.cancelStroke();
     this.tools.finish();
@@ -961,7 +1005,7 @@ export class PaintView {
       this.keep(from, doc);
       this.ownRun = true;
       let ok = false;
-      try { ok = this.engine.run(`Paint ${c.name} frame ${plan.index + 1}`, () => plan.movie); } finally { this.ownRun = false; }
+      try { ok = this.engine.run(`Paint ${c.name} frame ${plan.index + 1}`, () => plan.movie); this.markStep(); } finally { this.ownRun = false; }
       if (ok) {
         this.index = plan.index;
         await this.loadDoc();
@@ -979,11 +1023,23 @@ export class PaintView {
     this.strip.refresh();
     this.full = true;
     this.redraw();
-    const next = this.pendingNav, h = this.queuedHistory;
-    this.pendingNav = this.queuedHistory = null;
+    const next = this.pendingNav;
+    this.pendingNav = null;
     if (next) { void this.gotoFrame(next.row, next.index); return; }
-    if (h === 'undo') this.undo(); else if (h) this.redo();
+    this.runHistory();
     this.flushQueued(adding);
+  }
+
+  /** Undo or Redo asked while the view was busy: it waits its turn. A key held down does not pile up. */
+  private askHistory(which: 'undo' | 'redo'): void {
+    if (this.queuedHistory.length < 5) this.queuedHistory.push(which);
+    if (!this.busy && !this.remote) this.flushQueued();
+  }
+
+  private runHistory(): void {
+    while (this.queuedHistory.length && !this.busy && !this.stroke && !this.remote && !this.queued.length) {
+      if (this.queuedHistory.shift() === 'undo') this.undo(); else this.redo();
+    }
   }
 
   /** Opens frame `id`, or the one at the Playhead when it is gone. */
@@ -1090,7 +1146,12 @@ export class PaintView {
       content: () => { const c = this.content(); return c?.kind === 'flipbook' ? c : null; },
       row: () => this.row,
       index: () => (this.playTimer ? this.playIndex() : this.index),
-      playhead: () => { const c = this.content(); return this.playTimer || !c ? this.playAt : this.localOf(c); },
+      playhead: () => {
+        const c = this.content();
+        if (!this.playTimer || !c) return c ? this.localOf(c) : this.playAt;
+        // past the longest row the strip starts over
+        return this.playAt < Math.max(...c.flip.map(flipLength)) ? this.playAt : this.playAt % Math.max(1, flipLength(c.flip[this.row] ?? c.flip[0]));
+      },
       select: (row, index, at, pick) => {
         this.stopPlay();
         // a second pointer paints while the wheel is held: the stroke so far stays on this frame, the pen carries on in the next
@@ -1185,40 +1246,55 @@ export class PaintView {
   private async startPlay(): Promise<void> {
     const c = this.content();
     if (!c || c.kind !== 'flipbook') return;
+    if (this.engine.playing) { this.engine.stop(); await this.settled(); }
     if (this.busy) return;
     // rows with masks or blends draw from saved pixels, so those wait for the save; the rest play at once from the parked frame
     if (flipHasRowMix(c)) await this.done(true);
     else { this.cancelStroke(); this.tools.finish(); await this.commitDoc(true); }
-    const t = this.content()?.flip[this.row];
-    if (!t) return;
-    this.playAt = flipStartOf(t, this.index);
-    const fps = this.engine.movie?.fps ?? 24;
-    const mode = this.engine.movie?.playback ?? 'loop';
-    const len = Math.max(1, flipLength(t));
-    let dir = 1;
-    if (mode === 'oneshot' && this.playAt + 1 >= len) this.playAt = 0;
-    this.playTimer = window.setInterval(() => {
-      if (mode === 'pingpong' && len > 1) {
-        if (this.playAt + dir >= len || this.playAt + dir < 0) dir = -dir;
-        this.playAt += dir;
-      } else if (mode === 'oneshot') {
-        if (this.playAt + 1 >= len) { this.stopPlay(); return; }
-        this.playAt += 1;
-      } else this.playAt = (this.playAt + 1) % len;
+    const now = this.content(), m = this.engine.movie, t = now?.flip[this.row];
+    if (!now || !m || !t) return;
+    const mode = m.playback ?? 'loop';
+    // a loop runs through the whole block, where a short row plays again and again, so the movie's sound goes on under it
+    const last = Math.max(1, flipLength(t), mode === 'loop' ? now.offset + now.duration : 0) - 1;
+    const head = this.shownAt(now);
+    this.playAt = head >= 0 && head <= last ? head : flipStartOf(t, this.index);
+    if (mode === 'oneshot' && this.playAt >= last) this.playAt = 0;
+    // a loop shorter than a quarter of a second would only rattle
+    const sound = last + 1 < m.fps / 4 ? undefined : this.deps.sound, zero = this.zeroOf(now);
+    // the frames go by the clock of the sound, as on the Timeline, so the two stay together
+    const clock = (): number => sound?.now() ?? performance.now();
+    let at: PlayState = { from: this.playAt, direction: 1 }, since = 0;
+    const start = (s: PlayState): void => { at = s; since = clock(); sound?.play(m, zero + s.from, s.direction); };
+    const tick = (): void => {
+      const step = playStep(at, ((clock() - since) / 1000) * m.fps, { lo: 0, last }, mode);
+      if (step.restart) start(step.restart);
+      const moved = step.frame !== this.playAt;
+      this.playAt = step.frame;
+      if (step.done) { this.stopPlay(); return; }
+      this.playTimer = requestAnimationFrame(tick);
+      if (!moved) return;
       this.full = true;
       this.redraw();
       this.strip.refresh();
       this.syncChrome();
-    }, 1000 / fps);
+    };
+    start(at);
+    this.playTimer = requestAnimationFrame(tick);
     this.strip.refresh();
     this.redraw();
   }
 
   private stopPlay(): void {
     if (!this.playTimer) return;
-    clearInterval(this.playTimer);
+    cancelAnimationFrame(this.playTimer);
+    const at = this.playIndex(), c = this.content(), t = c?.flip[this.row];
+    // the Timeline has taken the sound over when it plays now
+    if (!this.engine.playing) {
+      // the Playhead moves before the sound ends, or it would be heard scrubbing
+      if (c && t && at !== this.index) this.engine.seek(this.zeroOf(c) + flipStartOf(t, at));
+      this.deps.sound?.stop();
+    }
     this.playTimer = 0;
-    const at = this.playIndex();
     this.strip.refresh();
     if (at !== this.index) void this.gotoFrame(this.row, at);
     else this.redraw();
@@ -1734,12 +1810,12 @@ export class PaintView {
   }
 
   private syncUndo(): void {
-    const d = this.doc;
-    setDisabled(this.undoBtn, !d?.canUndo());
-    const again = d?.redoLabel() ?? (this.canRedoAuto() ? 'Paint' : null);
+    const back = this.stepName('undo'), again = this.stepName('redo');
+    setDisabled(this.undoBtn, !back);
     setDisabled(this.redoBtn, !again);
-    setTitle(this.undoBtn, d?.undoLabel() ? `${tr('Undo')} ${historyLabel(d.undoLabel() ?? '')}` : tr('Nothing to undo'));
+    setTitle(this.undoBtn, back ? `${tr('Undo')} ${historyLabel(back)}` : tr('Nothing to undo'));
     setTitle(this.redoBtn, again ? `${tr('Redo')} ${historyLabel(again)}` : tr('Nothing to redo'));
+    undoScope.changed();
   }
 
   private setColourChip(rgb: RGB): void {
@@ -1817,6 +1893,8 @@ export class PaintView {
     if (p.pressure) setPressureCurve(this.prefs.pressure.map(([x, y]) => ({ x, y })));
     this.input.fingerPaints = this.prefs.fingerPaints;
     this.holdUndoBtn.delay = this.holdRedoBtn.delay = this.prefs.undoDelay;
+    // the card shows the choice just made, and what depends on it
+    if (this.settings.isOpen()) this.settings.refresh();
     this.syncChrome();
     this.full = true;
     this.redraw();
@@ -2374,25 +2452,122 @@ export class PaintView {
 
   /** Undo and redo never run under a live stroke, transform or filter (their patches would be built on stale bytes). */
   private undo(): void {
-    if (this.busy || this.remote || this.queued.length) { this.queuedHistory = 'undo'; if (!this.busy && !this.remote) this.flushQueued(); return; }
+    if (this.playTimer) this.stopPlay();
+    if (this.busy || this.remote || this.queued.length) { this.askHistory('undo'); return; }
     if (this.stroke) return;
     if (this.tools.mode() === 'transform' || this.tools.mode() === 'filters') { this.tools.cancel(); return; }
-    if (this.doc?.undo()) { this.syncUndo(); this.undoAuto(); }
-    // a crop is a movie step, not a paint step (the frame was reloaded after it): step the movie back like the status bar
-    else if (!this.busy && this.engine.history.canUndo && this.engine.history.undoLabel === 'Crop and resize') this.engine.undo();
+    void this.step('undo');
   }
   private redo(): void {
-    if (this.busy || this.remote || this.queued.length) { this.queuedHistory = 'redo'; if (!this.busy && !this.remote) this.flushQueued(); return; }
+    if (this.playTimer) this.stopPlay();
+    if (this.busy || this.remote || this.queued.length) { this.askHistory('redo'); return; }
     if (this.stroke || this.tools.mode() === 'transform' || this.tools.mode() === 'filters') return;
-    if (this.doc?.redo()) this.syncUndo();
-    else if (this.canRedoAuto()) void this.redoAuto();
-    else if (!this.busy && this.engine.history.canRedo && this.engine.history.redoLabel === 'Crop and resize') this.engine.redo();
+    if (this.canRedoAuto()) void this.redoAuto();
+    else void this.step('redo');
+  }
+
+  /** Undo and Redo of the studio for the menus, the status bar and the keys pressed in the Timeline. */
+  private readonly scope: UndoScope = {
+    undo: () => this.undo(), redo: () => this.redo(),
+    undoName: () => this.stepName('undo'), redoName: () => this.stepName('redo'),
+    top: () => this.bar.getBoundingClientRect().bottom + 12,
+  };
+
+  /** A movie step was just made: it belongs after the newest stroke of the open picture, and after every save still on its way. */
+  private markStep(): void {
+    const s = this.engine.history.past.at(-1);
+    if (!s || this.older.has(s) || this.marks.has(s)) return;
+    this.marks.set(s, { doc: this.doc, top: this.doc?.history.top() ?? null });
+    for (const later of this.saves) later.add(s);
+  }
+
+  /** The movie step Undo or Redo would take, or null: none was made in the studio, or something was drawn since the last Undo. */
+  private movieStep(which: 'undo' | 'redo'): Step | null {
+    const h = this.engine.history, s = (which === 'undo' ? h.past : h.future).at(-1), doc = this.doc;
+    if (!s || this.older.has(s)) return null;
+    const m = this.marks.get(s);
+    return which === 'undo' || !doc || (m?.doc === doc ? m.top === doc.history.top() : !doc.canUndo()) ? s : null;
+  }
+
+  /** Whether the next Undo or Redo takes a stroke of the open picture or a step of the movie: the one made last, or undone last. */
+  private nextStep(which: 'undo' | 'redo'): 'paint' | 'movie' | null {
+    const doc = this.doc, s = this.movieStep(which), m = s ? this.marks.get(s) : undefined;
+    if (which === 'undo') {
+      if (doc?.canUndo() && !(m && !m.save && m.doc === doc && m.top === doc.history.top())) return 'paint';
+      return s || [...this.pending.keys()].some((k) => k !== this.docKey) ? 'movie' : null;
+    }
+    if (s && !(m?.doc !== doc && doc?.canRedo())) return 'movie';
+    return doc?.canRedo() ? 'paint' : null;
+  }
+
+  private stepName(which: 'undo' | 'redo'): string | null {
+    const kind = this.nextStep(which), doc = this.doc;
+    if (which === 'redo' && this.canRedoAuto()) return 'Paint';
+    return kind === 'movie' ? this.movieStep(which)?.label ?? 'Paint' : kind === 'paint' ? (which === 'undo' ? doc?.undoLabel() : doc?.redoLabel()) ?? null : null;
+  }
+
+  private async step(which: 'undo' | 'redo'): Promise<void> {
+    const wait = this.pending.size > 0 && (this.pending.has(this.docKey) || this.nextStep(which) === 'movie');
+    if (wait) {
+      // a save on its way takes its place in the history first
+      this.busy = true;
+      await this.saving;
+      this.busy = false;
+      if (!this.contentId) return;
+      this.follow('undo');
+    }
+    const kind = this.nextStep(which), doc = this.doc;
+    if (kind === 'paint' && doc) {
+      if (which === 'undo') doc.undo(); else doc.redo();
+      this.follow(which);
+      this.syncUndo();
+      if (which === 'undo') this.undoAuto();
+    } else if (kind === 'movie') this.stepMovie(which);
+    if ((wait || kind === 'movie') && this.contentId && !this.busy) this.settleFrame();
+  }
+
+  private stepMovie(which: 'undo' | 'redo'): void {
+    const h = this.engine.history, s = this.movieStep(which);
+    if (!s) return;
+    const m = this.marks.get(s);
+    this.engine[which]();
+    const back = (which === 'undo' ? h.future : h.past).at(-1);
+    if (back) this.marks.set(back, m?.save ? m : { doc: this.doc, top: this.doc?.history.top() ?? null });
+    const c = this.content(), key = m?.save?.key;
+    if (!c || key === undefined) return;
+    if (key !== this.frameKey(c)) {
+      // strokes of another frame went or came back: that frame opens, so it can be seen
+      this.pendingNav = placeOf(c, key);
+    } else if (m?.doc === this.doc) {
+      // a picture that cannot go back by itself is read again
+      this.parked.delete(key);
+      this.busy = true;
+      void this.loadDoc().then(() => this.settleFrame());
+    }
+  }
+
+  /** A save goes along with the strokes it holds: with the last of them undone it is undone too, without a word, and it comes back with them. */
+  private follow(which: 'undo' | 'redo'): void {
+    const h = this.engine.history;
+    for (;;) {
+      const doc = this.doc, s = (which === 'undo' ? h.past : h.future).at(-1), m = s ? this.marks.get(s) : undefined;
+      if (!doc || !m?.save || m.doc !== doc || m.save.from === m.top || doc.history.top() !== (which === 'undo' ? m.save.from : m.top) || !doc.canRewind()) return;
+      this.ownRun = true;
+      try { this.engine[which](true); } finally { this.ownRun = false; }
+      const back = (which === 'undo' ? h.future : h.past).at(-1);
+      if (back) this.marks.set(back, m);
+      doc.rewind();
+      const c = this.content();
+      if (c) this.seenLayers = this.frameLayers(c);
+      this.strip.refresh();
+    }
   }
 
   private key(e: KeyboardEvent): void {
     if (!this.isOpen() || this.cropSurface?.isOpen || anyDialogOpen() || menuTakes(e)) return;
     const t = e.target as HTMLElement | null;
-    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    // a ticked box or a slider keeps the focus, but Undo and the other shortcuts are still the studio's
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable) && !((e.metaKey || e.ctrlKey) && !textFieldFocused())) return;
     // a modal dialog keeps its own keys (Space and Enter in the brush import list)
     if (t && t.closest('.fm-bi-list')) return;
     // the Timeline and the panels beside the picture keep their keys while the focus is in them
@@ -2488,7 +2663,7 @@ export class PaintView {
 
   /** Replays the strokes that began while the frame was busy, in order; each that has to land first makes the rest wait for it. */
   private flushQueued(adding = true): void {
-    if (!this.queued.length) { this.dropEmptyAuto(); return; }
+    if (!this.queued.length && (this.dropEmptyAuto() || this.busy || this.stroke)) return;
     // fingers that pinch now would be counted with a replayed one: the end of the pinch comes back here
     while (this.queued.length && this.doc && !this.busy && !this.stroke && !this.gesture) {
       const q = this.queued.shift() as QueuedDown;
@@ -2509,10 +2684,7 @@ export class PaintView {
       }
       adding = true;
     }
-    if (this.queued.length || this.busy || this.stroke || !this.queuedHistory) return;
-    const h = this.queuedHistory;
-    this.queuedHistory = null;
-    if (h === 'undo') this.undo(); else this.redo();
+    this.runHistory();
   }
 
   private syncWaiting(): void { setClass(this.root, 'is-waiting', this.queued.length > 0); }

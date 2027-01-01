@@ -3,6 +3,7 @@ import { HoldRepeat } from './paint-gestures';
 import { loadPaintPrefs } from './paint-settings';
 import { historyLabel } from './history-label';
 import { t } from './i18n';
+import { undoScope } from './undo-scope';
 import { el, setClass, setStyleVar, setText } from './dom';
 import '../styles/movie-settings.css';
 
@@ -27,7 +28,7 @@ class Banner {
     const name = historyLabel(label);
     setText(this.node.firstElementChild, `${t(verb)} ${name}${this.count > 1 ? `, ${this.count} ${t('steps')}` : ''}`);
     const r = this.host()?.getBoundingClientRect();
-    if (r) { setStyleVar(this.node, '--ub-x', `${Math.round(r.left + r.width / 2)}px`); setStyleVar(this.node, '--ub-y', `${Math.round(r.top + 14)}px`); }
+    if (r) { setStyleVar(this.node, '--ub-x', `${Math.round(r.left + r.width / 2)}px`); setStyleVar(this.node, '--ub-y', `${Math.round(undoScope.now?.top() ?? r.top + 14)}px`); }
     setClass(this.node, 'is-on', true);
     window.clearTimeout(this.timer);
     this.timer = window.setTimeout(() => { this.timer = 0; this.verb = ''; setClass(this.node, 'is-on', false); }, SHOW_MS);

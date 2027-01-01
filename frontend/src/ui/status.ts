@@ -8,6 +8,7 @@ import { onLanguage, t, tn } from './i18n';
 import { tf } from './i18n-fill';
 import { contentName } from './canvas-words';
 import { historyLabel } from './history-label';
+import { redoName, undoName, undoScope } from './undo-scope';
 import { JobsList } from './jobs-list';
 
 export const SERVICE_NOTE = 'The engine service saves and opens movies in the library. Start it with ./formmorpheus.';
@@ -45,6 +46,7 @@ export class StatusBar {
     engine.on('movie', () => this.syncDims());
     engine.on('projects', () => { this.syncDims(); this.syncHistory(); });
     engine.on('history', () => this.syncHistory());
+    undoScope.watch(() => this.syncHistory());
     engine.on('selection', () => this.syncDims());
     onLanguage(() => this.syncDims());
     engine.on('mode', () => this.syncHint());
@@ -83,11 +85,11 @@ export class StatusBar {
   }
 
   private syncHistory(): void {
-    const h = this.engine.history;
-    if (this.undoBtn.disabled !== !h.canUndo) this.undoBtn.disabled = !h.canUndo;
-    if (this.redoBtn.disabled !== !h.canRedo) this.redoBtn.disabled = !h.canRedo;
-    setTitle(this.undoBtn, h.canUndo ? `${t('Undo')} ${historyLabel(h.undoLabel ?? '')}` : t('Undo'));
-    setTitle(this.redoBtn, h.canRedo ? `${t('Redo')} ${historyLabel(h.redoLabel ?? '')}` : t('Redo'));
+    const back = undoName(this.engine), again = redoName(this.engine);
+    if (this.undoBtn.disabled !== (back === null)) this.undoBtn.disabled = back === null;
+    if (this.redoBtn.disabled !== (again === null)) this.redoBtn.disabled = again === null;
+    setTitle(this.undoBtn, back !== null ? `${t('Undo')} ${historyLabel(back)}` : t('Undo'));
+    setTitle(this.redoBtn, again !== null ? `${t('Redo')} ${historyLabel(again)}` : t('Redo'));
   }
 
   private syncHint(): void {
