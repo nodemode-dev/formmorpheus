@@ -39,6 +39,7 @@ import { drawSceneFx } from './scene-fx';
 import { paintAdjustGlyph, paintShape } from './shape-draw';
 import { resolveShape } from './shape';
 import { adjustWeight, applyAdjustCpu, hasFilters, type AdjustHost } from './shape-adjust';
+import { fadesWhole } from './part-fade';
 import { motionCfg, poseMoves, subOffsets } from './fx/motion-blur';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -1232,7 +1233,7 @@ export class Renderer {
           this.release(s);
           continue;
         }
-        if (hasFilters(a)) {
+        if (hasFilters(a) || fadesWhole(c, a)) {
           const s = this.memberSurface(ctx, c, local - c.start, unit, movie, a);
           ctx.save();
           ctx.setTransform(1, 0, 0, 1, 0, 0);
