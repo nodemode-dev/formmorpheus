@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Inhoud splitsen met tekening",
+  "Split Content without Drawing": "Inhoud splitsen zonder tekening",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Inhoud splitsen met tekening: knipt het vastgehouden frame bij de afspeelkop, en beide delen houden de tekening",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Inhoud splitsen zonder tekening: knipt het vastgehouden frame bij de afspeelkop, en het tweede deel is leeg",
+  "Playhead: drag it to scrub the frames in view": "Afspeelkop: sleep hem om door de zichtbare frames te scrubben",
+  "Duplicate without Drawings": "Dupliceren zonder tekeningen",
+  "Reference for Fills": "Referentie voor vullingen",
+  "Fills on the other tracks take their edges from this one": "Vullingen op de andere sporen nemen hun randen van dit spoor",
+  "Add Reference Fill Track": "Referentievulspoor toevoegen",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Een nieuw spoor onder dit met dezelfde frames, voor vullingen die de lijnen op dit spoor volgen",
+  "Fills on the other layers take their edges from this one": "Vullingen op de andere lagen nemen hun randen van deze laag",
+  "Add Reference Fill Layer": "Referentievullaag toevoegen",
+  "A new layer below this one, for fills that follow the lines on this one": "Een nieuwe laag onder deze, voor vullingen die de lijnen op deze laag volgen",
+  "Drag to make the panel higher or lower": "Sleep om het paneel hoger of lager te maken",
+  "Split content with drawing": "Inhoud splitsen met tekening",
+  "Split content without drawing": "Inhoud splitsen zonder tekening",
+  "Duplicate track without drawings": "Dupliceren zonder tekeningen",
+  "Reference for fills": "Referentie voor vullingen",
+  "Add reference fill track": "Referentievulspoor toevoegen",
+  "Add reference fill layer": "Referentievullaag toevoegen",
+};

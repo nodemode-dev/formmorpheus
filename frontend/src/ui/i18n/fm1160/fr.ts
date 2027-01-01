@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Diviser le contenu avec le dessin",
+  "Split Content without Drawing": "Diviser le contenu sans le dessin",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Diviser le contenu avec le dessin : coupe l'image maintenue à la tête de lecture, et les deux parties gardent le dessin",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Diviser le contenu sans le dessin : coupe l'image maintenue à la tête de lecture, et la seconde partie est vide",
+  "Playhead: drag it to scrub the frames in view": "Tête de lecture : glissez-la pour parcourir les images visibles",
+  "Duplicate without Drawings": "Dupliquer sans les dessins",
+  "Reference for Fills": "Référence de remplissage",
+  "Fills on the other tracks take their edges from this one": "Les remplissages des autres pistes prennent leurs bords sur celle-ci",
+  "Add Reference Fill Track": "Ajouter une piste de remplissage",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Une nouvelle piste sous celle-ci avec les mêmes images, pour des remplissages qui suivent ses lignes",
+  "Fills on the other layers take their edges from this one": "Les remplissages des autres calques prennent leurs bords sur celui-ci",
+  "Add Reference Fill Layer": "Ajouter un calque de remplissage",
+  "A new layer below this one, for fills that follow the lines on this one": "Un nouveau calque sous celui-ci, pour des remplissages qui suivent ses lignes",
+  "Drag to make the panel higher or lower": "Glissez pour rendre le panneau plus haut ou plus bas",
+  "Split content with drawing": "Diviser le contenu avec le dessin",
+  "Split content without drawing": "Diviser le contenu sans le dessin",
+  "Duplicate track without drawings": "Dupliquer sans les dessins",
+  "Reference for fills": "Référence de remplissage",
+  "Add reference fill track": "Ajouter une piste de remplissage",
+  "Add reference fill layer": "Ajouter un calque de remplissage",
+};

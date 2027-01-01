@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Del indhold med tegning",
+  "Split Content without Drawing": "Del indhold uden tegning",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Del indhold med tegning: klipper det holdte billede ved afspilningshovedet, og begge dele beholder tegningen",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Del indhold uden tegning: klipper det holdte billede ved afspilningshovedet, og den anden del er tom",
+  "Playhead: drag it to scrub the frames in view": "Afspilningshoved: træk det for at scrubbe gennem de synlige billeder",
+  "Duplicate without Drawings": "Duplikér uden tegninger",
+  "Reference for Fills": "Reference for udfyldninger",
+  "Fills on the other tracks take their edges from this one": "Udfyldninger på de andre spor tager deres kanter fra dette",
+  "Add Reference Fill Track": "Tilføj referencespor til udfyldning",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Et nyt spor under dette med de samme billeder, til udfyldninger der følger linjerne på dette",
+  "Fills on the other layers take their edges from this one": "Udfyldninger på de andre lag tager deres kanter fra dette",
+  "Add Reference Fill Layer": "Tilføj referencelag til udfyldning",
+  "A new layer below this one, for fills that follow the lines on this one": "Et nyt lag under dette, til udfyldninger der følger linjerne på dette",
+  "Drag to make the panel higher or lower": "Træk for at gøre panelet højere eller lavere",
+  "Split content with drawing": "Del indhold med tegning",
+  "Split content without drawing": "Del indhold uden tegning",
+  "Duplicate track without drawings": "Duplikér uden tegninger",
+  "Reference for fills": "Reference for udfyldninger",
+  "Add reference fill track": "Tilføj referencespor til udfyldning",
+  "Add reference fill layer": "Tilføj referencelag til udfyldning",
+};

@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Dividi contenuto con disegno",
+  "Split Content without Drawing": "Dividi contenuto senza disegno",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Dividi contenuto con disegno: taglia il fotogramma mantenuto alla testina, ed entrambe le parti conservano il disegno",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Dividi contenuto senza disegno: taglia il fotogramma mantenuto alla testina, e la seconda parte è vuota",
+  "Playhead: drag it to scrub the frames in view": "Testina: trascinala per scorrere i fotogrammi visibili",
+  "Duplicate without Drawings": "Duplica senza disegni",
+  "Reference for Fills": "Riferimento per i riempimenti",
+  "Fills on the other tracks take their edges from this one": "I riempimenti sulle altre tracce prendono i bordi da questa",
+  "Add Reference Fill Track": "Aggiungi traccia di riempimento",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Una nuova traccia sotto questa con gli stessi fotogrammi, per riempimenti che seguono le sue linee",
+  "Fills on the other layers take their edges from this one": "I riempimenti sugli altri livelli prendono i bordi da questo",
+  "Add Reference Fill Layer": "Aggiungi livello di riempimento",
+  "A new layer below this one, for fills that follow the lines on this one": "Un nuovo livello sotto questo, per riempimenti che seguono le sue linee",
+  "Drag to make the panel higher or lower": "Trascina per rendere il pannello più alto o più basso",
+  "Split content with drawing": "Dividi contenuto con disegno",
+  "Split content without drawing": "Dividi contenuto senza disegno",
+  "Duplicate track without drawings": "Duplica senza disegni",
+  "Reference for fills": "Riferimento per i riempimenti",
+  "Add reference fill track": "Aggiungi traccia di riempimento",
+  "Add reference fill layer": "Aggiungi livello di riempimento",
+};

@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "그림과 함께 콘텐츠 분할",
+  "Split Content without Drawing": "그림 없이 콘텐츠 분할",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "그림과 함께 콘텐츠 분할: 유지 중인 프레임을 재생 헤드에서 자르고, 양쪽 모두 그림을 유지합니다",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "그림 없이 콘텐츠 분할: 유지 중인 프레임을 재생 헤드에서 자르고, 뒷부분은 비어 있습니다",
+  "Playhead: drag it to scrub the frames in view": "재생 헤드: 드래그하여 보이는 프레임 훑기",
+  "Duplicate without Drawings": "그림 없이 복제",
+  "Reference for Fills": "칠 참조",
+  "Fills on the other tracks take their edges from this one": "다른 트랙의 칠이 이 트랙의 선을 경계로 삼습니다",
+  "Add Reference Fill Track": "참조 칠 트랙 추가",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "같은 프레임을 가진 새 트랙을 이 아래에 만들어, 이 트랙의 선을 따라 칠합니다",
+  "Fills on the other layers take their edges from this one": "다른 레이어의 칠이 이 레이어의 선을 경계로 삼습니다",
+  "Add Reference Fill Layer": "참조 칠 레이어 추가",
+  "A new layer below this one, for fills that follow the lines on this one": "새 레이어를 이 아래에 만들어, 이 레이어의 선을 따라 칠합니다",
+  "Drag to make the panel higher or lower": "드래그하여 패널 높이 조절",
+  "Split content with drawing": "그림과 함께 콘텐츠 분할",
+  "Split content without drawing": "그림 없이 콘텐츠 분할",
+  "Duplicate track without drawings": "그림 없이 복제",
+  "Reference for fills": "칠 참조",
+  "Add reference fill track": "참조 칠 트랙 추가",
+  "Add reference fill layer": "참조 칠 레이어 추가",
+};

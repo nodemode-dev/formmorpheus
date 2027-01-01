@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "拆分内容并保留绘图",
+  "Split Content without Drawing": "拆分内容但不带绘图",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "拆分内容并保留绘图：在播放头处切开停留的帧，两部分都保留绘图",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "拆分内容但不带绘图：在播放头处切开停留的帧，后一部分为空",
+  "Playhead: drag it to scrub the frames in view": "播放头：拖动它可浏览当前可见的帧",
+  "Duplicate without Drawings": "复制但不带绘图",
+  "Reference for Fills": "填充参考",
+  "Fills on the other tracks take their edges from this one": "其他轨道上的填充以此轨道的线条为边界",
+  "Add Reference Fill Track": "添加参考填充轨道",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "在此轨道下方新建帧相同的轨道，用于沿此轨道线条的填充",
+  "Fills on the other layers take their edges from this one": "其他图层上的填充以此图层的线条为边界",
+  "Add Reference Fill Layer": "添加参考填充图层",
+  "A new layer below this one, for fills that follow the lines on this one": "在此图层下方新建图层，用于沿此图层线条的填充",
+  "Drag to make the panel higher or lower": "拖动可调整面板高度",
+  "Split content with drawing": "拆分内容并保留绘图",
+  "Split content without drawing": "拆分内容但不带绘图",
+  "Duplicate track without drawings": "复制但不带绘图",
+  "Reference for fills": "填充参考",
+  "Add reference fill track": "添加参考填充轨道",
+  "Add reference fill layer": "添加参考填充图层",
+};

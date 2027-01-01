@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "ड्रॉइंग के साथ सामग्री बाँटें",
+  "Split Content without Drawing": "ड्रॉइंग के बिना सामग्री बाँटें",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "ड्रॉइंग के साथ सामग्री बाँटें: रोके गए फ़्रेम को प्लेहेड पर काटता है, और दोनों हिस्सों में ड्रॉइंग रहती है",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "ड्रॉइंग के बिना सामग्री बाँटें: रोके गए फ़्रेम को प्लेहेड पर काटता है, और दूसरा हिस्सा खाली रहता है",
+  "Playhead: drag it to scrub the frames in view": "प्लेहेड: दिख रहे फ़्रेम स्क्रब करने के लिए इसे खींचें",
+  "Duplicate without Drawings": "ड्रॉइंग के बिना डुप्लिकेट करें",
+  "Reference for Fills": "भराव के लिए संदर्भ",
+  "Fills on the other tracks take their edges from this one": "दूसरे ट्रैक के भराव अपने किनारे इससे लेते हैं",
+  "Add Reference Fill Track": "संदर्भ भराव ट्रैक जोड़ें",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "इसके नीचे इन्हीं फ़्रेमों वाला नया ट्रैक, इसकी रेखाओं के साथ चलने वाले भराव के लिए",
+  "Fills on the other layers take their edges from this one": "दूसरी लेयरों के भराव अपने किनारे इससे लेते हैं",
+  "Add Reference Fill Layer": "संदर्भ भराव लेयर जोड़ें",
+  "A new layer below this one, for fills that follow the lines on this one": "इसके नीचे नई लेयर, इसकी रेखाओं के साथ चलने वाले भराव के लिए",
+  "Drag to make the panel higher or lower": "पैनल को ऊँचा या नीचा करने के लिए खींचें",
+  "Split content with drawing": "ड्रॉइंग के साथ सामग्री बाँटें",
+  "Split content without drawing": "ड्रॉइंग के बिना सामग्री बाँटें",
+  "Duplicate track without drawings": "ड्रॉइंग के बिना डुप्लिकेट करें",
+  "Reference for fills": "भराव के लिए संदर्भ",
+  "Add reference fill track": "संदर्भ भराव ट्रैक जोड़ें",
+  "Add reference fill layer": "संदर्भ भराव लेयर जोड़ें",
+};

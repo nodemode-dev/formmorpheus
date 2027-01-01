@@ -119,7 +119,7 @@ function meta(l: PaintLayer): SnapLayer {
   return {
     id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend,
     alphaLock: l.alphaLock, clipping: l.clipping, source: l.source, raster: l.raster,
-    group: l.group, parent: l.parent, collapsed: l.collapsed, mask: l.mask, maskSource: l.maskSource,
+    group: l.group, parent: l.parent, collapsed: l.collapsed, mask: l.mask, maskSource: l.maskSource, reference: l.reference,
   };
 }
 
@@ -209,6 +209,7 @@ export class PaintDoc implements PaintHost {
       if (d.group) layer.group = true;
       if (d.parent) layer.parent = d.parent;
       if (d.collapsed) layer.collapsed = true;
+      if (d.reference) layer.reference = true;
       if (d.mask) {
         const mb = blobOf(d.mask);
         if (mb) {
@@ -375,6 +376,7 @@ export class PaintDoc implements PaintHost {
       };
       if (k === 0) c.name = o.name + (o.group ? ' copy' : ' copy');
       if (o.parent && map.has(o.parent)) c.parent = map.get(o.parent);
+      delete c.reference;
       if (o.mask) {
         c.mask = { ...o.mask, raster: { width: o.mask.raster.width, height: o.mask.raster.height, data: o.mask.raster.data.slice() } };
         c.maskSource = null;
@@ -429,17 +431,8 @@ export class PaintDoc implements PaintHost {
     const end = blockEnd(this.layers, i);
     const g = this.layers[i];
     const before = this.snap();
-    // render the block alone: the group at the top level with plain opacity and blend, so they stay on the new layer
-    const block = this.layers.slice(i, end).map((l, k): PaintLayer => (k === 0 ? { ...l, parent: undefined, opacity: 1, blend: 'normal', visible: true, clipping: false } : l));
-    const r = this.readerCtx();
-    r.setTransform(1, 0, 0, 1, 0, 0);
-    r.globalAlpha = 1;
-    r.globalCompositeOperation = 'source-over';
-    r.clearRect(0, 0, this.width, this.height);
-    r.save();
-    drawTree(r, block, this.width, this.height, this.hooks, this.surfaces());
-    r.restore();
-    const raster: Raster = { width: this.width, height: this.height, data: r.getImageData(0, 0, this.width, this.height).data };
+    // the group's own opacity and blend stay on the new layer
+    const raster = this.renderAlone(this.layers.slice(i, end));
     const l: PaintLayer = {
       id: newId(), name: g.name, visible: g.visible, opacity: g.opacity, blend: g.blend === 'passthrough' ? 'normal' : g.blend,
       alphaLock: false, clipping: g.clipping, source: null, raster, version: counter++,
@@ -450,6 +443,20 @@ export class PaintDoc implements PaintHost {
     this.maskEdit = false;
     this.record('Flatten group', before);
     return l;
+  }
+
+  /** A layer, or a group with its content, drawn alone: shown, at the top level, with plain opacity and blend. */
+  private renderAlone(entries: PaintLayer[]): Raster {
+    const block = entries.map((l, k): PaintLayer => (k === 0 ? { ...l, parent: undefined, opacity: 1, blend: 'normal', visible: true, clipping: false } : l));
+    const r = this.readerCtx();
+    r.setTransform(1, 0, 0, 1, 0, 0);
+    r.globalAlpha = 1;
+    r.globalCompositeOperation = 'source-over';
+    r.clearRect(0, 0, this.width, this.height);
+    r.save();
+    drawTree(r, block, this.width, this.height, this.hooks, this.surfaces());
+    r.restore();
+    return { width: this.width, height: this.height, data: r.getImageData(0, 0, this.width, this.height).data };
   }
 
   /** Deletes several entries (with their content) as one step; at least one layer always remains. */
@@ -760,6 +767,57 @@ export class PaintDoc implements PaintHost {
       : p.blend !== undefined ? 'Layer blend'
       : 'Layer options';
     this.record(label, before, undefined, mergeTag);
+  }
+
+  // ---- reference for fills ----
+
+  referenceLayer(): PaintLayer | null {
+    return this.layers.find((l) => l.reference) ?? null;
+  }
+
+  /** Makes `id` the layer (or group) that fills on the others take their edges from; null for none. */
+  setReference(id: string | null): void {
+    if ((this.referenceLayer()?.id ?? null) === id || (id && !this.layer(id))) return;
+    const before = this.snap();
+    this.markReference(id);
+    this.record('Reference for fills', before);
+  }
+
+  private markReference(id: string | null): void {
+    for (const l of this.layers) if (l.id === id) l.reference = true; else delete l.reference;
+  }
+
+  /** A new empty layer right below `id`, which the fills on it take their edges from. */
+  addFillLayer(id: string): PaintLayer | null {
+    let i = this.layers.findIndex((l) => l.id === id);
+    if (i < 0) return null;
+    const before = this.snap(), parent = this.layers[i].parent ?? null;
+    // a layer that is clipped keeps the one it is clipped to
+    while (this.layers[i].clipping) {
+      const next = blockEnd(this.layers, i);
+      if (next >= this.layers.length || (this.layers[next].parent ?? null) !== parent) break;
+      i = next;
+    }
+    const used = new Set(this.layers.map((l) => l.name));
+    let n = 2, name = 'Fill';
+    while (used.has(name)) name = 'Fill ' + n++;
+    const l = this.makeLayer(name);
+    if (parent) l.parent = parent;
+    this.layers.splice(blockEnd(this.layers, i), 0, l);
+    this.markReference(id);
+    this.active = l.id;
+    this.maskEdit = false;
+    this.record('Add reference fill layer', before);
+    return l;
+  }
+
+  /** The reference as a picture, whole even when it is hidden or faint; null without one, or while it is the open layer itself. */
+  referenceRaster(): Raster | null {
+    const ref = this.referenceLayer();
+    if (!ref || ref.id === this.active || isInside(this.layers, this.active, ref.id)) return null;
+    if (!ref.group && !ref.mask) { noteUse(ref.raster); return ref.raster; }
+    const i = this.layers.indexOf(ref);
+    return this.renderAlone(this.layers.slice(i, blockEnd(this.layers, i)));
   }
 
   // ---- pixels ----
@@ -1081,6 +1139,7 @@ export class PaintDoc implements PaintHost {
       if (l.group) out.group = true;
       if (l.parent) out.parent = l.parent;
       if (l.collapsed) out.collapsed = true;
+      if (l.reference) out.reference = true;
       if (l.mask && mask) { out.mask = mask; out.maskOn = l.mask.on; out.maskLinked = l.mask.linked; }
       layers.push(out);
     }

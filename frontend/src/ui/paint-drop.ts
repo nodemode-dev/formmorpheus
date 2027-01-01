@@ -3,10 +3,10 @@
 // color until another tool is chosen. The fill is previewed in the layer and committed as
 // one undo step when the pointer lifts.
 
-import { floodFill } from '../paint/fill';
+import { fillByEdges, floodFill } from '../paint/fill';
 import type { PaintDoc } from '../paint/doc';
 import { writeRect } from '../paint/history';
-import type { Mask, PixelPatch, Point, RGB } from '../paint/types';
+import type { Mask, PixelPatch, Point, Raster, RGB } from '../paint/types';
 import { thresholdFromDrag } from '../paint/viewmath';
 import { el, q, setHidden, setText } from './dom';
 import { t } from './i18n';
@@ -22,9 +22,11 @@ export interface DropHost {
   toCanvas: (clientX: number, clientY: number) => Point;
   /** The element the bubble is positioned inside. */
   root: HTMLElement;
+  /** The picture a fill takes its edges from (the reference), or null for the layer's own. */
+  edges: () => Raster | null;
 }
 
-interface Live { patch: PixelPatch | null; layer: string; x: number; y: number; color: RGB; x0: number; t0: number }
+interface Live { patch: PixelPatch | null; layer: string; edges: Raster | null; x: number; y: number; color: RGB; x0: number; t0: number }
 
 export class ColourDrop {
   readonly bubble: HTMLElement;
@@ -93,7 +95,7 @@ export class ColourDrop {
     if (!layer.visible || layer.group) return false;
     const r = this.host.root.getBoundingClientRect();
     this.origin = { left: r.left, top: r.top };
-    this.live = { patch: null, layer: layer.id, x: Math.floor(p.x), y: Math.floor(p.y), color, x0: clientX, t0: this.threshold };
+    this.live = { patch: null, layer: layer.id, edges: this.host.edges(), x: Math.floor(p.x), y: Math.floor(p.y), color, x0: clientX, t0: this.threshold };
     this.apply();
     this.place(clientX, clientY);
     return this.live.patch !== null;
@@ -153,7 +155,8 @@ export class ColourDrop {
     this.restore();
     const layer = doc.layer(l.layer);
     if (!layer) return;
-    const patch = floodFill(layer.raster, layer.raster, l.x, l.y, l.color, this.threshold, this.host.selection(), layer.id);
+    const patch = l.edges ? fillByEdges(layer.raster, l.edges, l.x, l.y, l.color, this.threshold, this.host.selection(), layer.id)
+      : floodFill(layer.raster, layer.raster, l.x, l.y, l.color, this.threshold, this.host.selection(), layer.id);
     if (!patch) return;
     doc.markDirty(layer.id, patch.rect);
     l.patch = patch;

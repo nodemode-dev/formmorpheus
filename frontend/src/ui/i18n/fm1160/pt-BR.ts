@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Dividir conteúdo com desenho",
+  "Split Content without Drawing": "Dividir conteúdo sem desenho",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Dividir conteúdo com desenho: corta o quadro mantido na cabeça de reprodução, e as duas partes ficam com o desenho",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Dividir conteúdo sem desenho: corta o quadro mantido na cabeça de reprodução, e a segunda parte fica vazia",
+  "Playhead: drag it to scrub the frames in view": "Indicador de reprodução: arraste para percorrer os quadros visíveis",
+  "Duplicate without Drawings": "Duplicar sem desenhos",
+  "Reference for Fills": "Referência de preenchimento",
+  "Fills on the other tracks take their edges from this one": "Os preenchimentos nas outras faixas tomam as bordas desta",
+  "Add Reference Fill Track": "Adicionar faixa de preenchimento",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Uma nova faixa abaixo desta com os mesmos quadros, para preenchimentos que seguem as linhas dela",
+  "Fills on the other layers take their edges from this one": "Os preenchimentos nas outras camadas tomam as bordas desta",
+  "Add Reference Fill Layer": "Adicionar camada de preenchimento",
+  "A new layer below this one, for fills that follow the lines on this one": "Uma nova camada abaixo desta, para preenchimentos que seguem as linhas dela",
+  "Drag to make the panel higher or lower": "Arraste para deixar o painel mais alto ou mais baixo",
+  "Split content with drawing": "Dividir conteúdo com desenho",
+  "Split content without drawing": "Dividir conteúdo sem desenho",
+  "Duplicate track without drawings": "Duplicar sem desenhos",
+  "Reference for fills": "Referência de preenchimento",
+  "Add reference fill track": "Adicionar faixa de preenchimento",
+  "Add reference fill layer": "Adicionar camada de preenchimento",
+};

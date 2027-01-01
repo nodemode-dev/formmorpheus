@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Розділити вміст із малюнком",
+  "Split Content without Drawing": "Розділити вміст без малюнка",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Розділити вміст із малюнком: розрізає утримуваний кадр на головці відтворення, і обидві частини зберігають малюнок",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Розділити вміст без малюнка: розрізає утримуваний кадр на головці відтворення, а друга частина порожня",
+  "Playhead: drag it to scrub the frames in view": "Головка відтворення: перетягуйте її, щоб переглядати видимі кадри",
+  "Duplicate without Drawings": "Дублювати без малюнків",
+  "Reference for Fills": "Референс для заливок",
+  "Fills on the other tracks take their edges from this one": "Заливки на інших доріжках беруть межі з цієї",
+  "Add Reference Fill Track": "Додати доріжку заливки",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Нова доріжка під цією з тими самими кадрами, для заливок за її лініями",
+  "Fills on the other layers take their edges from this one": "Заливки на інших шарах беруть межі з цього",
+  "Add Reference Fill Layer": "Додати шар заливки",
+  "A new layer below this one, for fills that follow the lines on this one": "Новий шар під цим, для заливок за його лініями",
+  "Drag to make the panel higher or lower": "Перетягніть, щоб зробити панель вищою або нижчою",
+  "Split content with drawing": "Розділити вміст із малюнком",
+  "Split content without drawing": "Розділити вміст без малюнка",
+  "Duplicate track without drawings": "Дублювати без малюнків",
+  "Reference for fills": "Референс для заливок",
+  "Add reference fill track": "Додати доріжку заливки",
+  "Add reference fill layer": "Додати шар заливки",
+};

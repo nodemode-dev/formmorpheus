@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Разделить вместе с рисунком",
+  "Split Content without Drawing": "Разделить без рисунка",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Разделить вместе с рисунком: разрезает удерживаемый кадр по головке воспроизведения, рисунок остаётся в обеих частях",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Разделить без рисунка: разрезает удерживаемый кадр по головке воспроизведения, вторая часть пустая",
+  "Playhead: drag it to scrub the frames in view": "Головка воспроизведения: перетаскивайте её, чтобы просматривать видимые кадры",
+  "Duplicate without Drawings": "Дублировать без рисунков",
+  "Reference for Fills": "Референс для заливок",
+  "Fills on the other tracks take their edges from this one": "Заливки на других дорожках берут границы с этой",
+  "Add Reference Fill Track": "Добавить дорожку заливки",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Новая дорожка под этой с теми же кадрами, для заливок по её линиям",
+  "Fills on the other layers take their edges from this one": "Заливки на других слоях берут границы с этого",
+  "Add Reference Fill Layer": "Добавить слой заливки",
+  "A new layer below this one, for fills that follow the lines on this one": "Новый слой под этим, для заливок по его линиям",
+  "Drag to make the panel higher or lower": "Перетащите, чтобы сделать панель выше или ниже",
+  "Split content with drawing": "Разделить вместе с рисунком",
+  "Split content without drawing": "Разделить без рисунка",
+  "Duplicate track without drawings": "Дублировать без рисунков",
+  "Reference for fills": "Референс для заливок",
+  "Add reference fill track": "Добавить дорожку заливки",
+  "Add reference fill layer": "Добавить слой заливки",
+};

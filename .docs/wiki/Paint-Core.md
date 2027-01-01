@@ -18,7 +18,7 @@ A `Raster` is straight-alpha RGBA8 in `ImageData` layout, so it moves to and fro
 | `stroke.ts` | the CPU stroke engine: paint, smudge, erase |
 | `doc.ts` | layers, structure edits, compositing, PNG encode and decode |
 | `history.ts` | the paint document's undo: pixel patches and layer snapshots |
-| `fill.ts` | flood fill, selection fill and clear |
+| `fill.ts` | flood fill, the fill that takes its edges from another picture (`fillByEdges`, v1.16.0), selection fill and clear |
 | `select.ts` | masks: shapes, combine, extract, outline |
 | `transform.ts` | affine, perspective and mesh resampling |
 | `filters.ts` | Hue Saturation Brightness, Gaussian blur, sharpen, noise, lens blur |
@@ -33,4 +33,4 @@ The same filter maths runs destructively on a layer in Draw & Paint and live per
 
 ## The UI side
 
-`frontend/src/ui/paint-gestures.ts`, `paint-loupe.ts`, `paint-drop.ts` and `paint-predict.ts` hold hold-to-repeat, the loupe, the color drop threshold and the screen-only predicted tail of a stroke. `frontend/src/ui/paint-view.ts` hosts the canvas; `frontend/src/ui/paint-tools.ts` builds Select, Transform and Filters; `frontend/src/ui/brush-panel.ts`, `frontend/src/ui/colour-panel.ts` and `frontend/src/ui/layers-panel.ts` are the panels. Each finished action is one paint undo step, and finishing the drawing stores the result as one movie edit.
+`frontend/src/ui/paint-gestures.ts`, `paint-loupe.ts`, `paint-drop.ts` and `paint-predict.ts` hold hold-to-repeat, the loupe, the color drop threshold and the screen-only predicted tail of a stroke. `frontend/src/ui/paint-view.ts` hosts the canvas; `frontend/src/ui/paint-tools.ts` builds Select, Transform and Filters; `frontend/src/ui/brush-panel.ts`, `frontend/src/ui/colour-panel.ts` and `frontend/src/ui/layers-panel.ts` are the panels; `frontend/src/ui/panel-float.ts` lets Brushes and Drawing Layers float (v1.16.0). `frontend/src/ui/flip-strip.ts` is the Flipbook's frame strip. Each finished action is one paint undo step, and finishing the drawing stores the result as one movie edit.

@@ -54,10 +54,27 @@
 .fm-fs.is-collapsed [data-act="hide"] .icon { transform: rotate(180deg); }
 .fm-fs.is-collapsed .fm-fs-body { display: none; }
 .fm-fs.is-collapsed { padding-bottom: var(--space-2); }
-/* the Playhead's mark, over its column */
-.fm-fs-ruler::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; margin-left: -1px; transform: translateX(var(--head, 0px)); background: var(--accent-color); opacity: 0.6; pointer-events: none; border-radius: 1px; }
+.fm-fs-ib:disabled { opacity: 0.35; background: transparent; }
+/* the Playhead: a handle with the frame's number on the ruler, and a line over the rows */
+.fm-fs-marks { position: absolute; left: 118px; right: 0; top: 0; bottom: 0; z-index: var(--z-local-2); overflow: hidden; pointer-events: none; }
+.fm-fs-marks::after { content: ''; position: absolute; left: -1px; top: 18px; bottom: 0; width: 2px; transform: translateX(var(--head, 0px)); background: var(--accent-color); opacity: 0.6; }
+.fm-fs-playhead {
+  position: absolute; left: -17px; top: 0; width: 34px; height: 20px; transform: translateX(var(--head, 0px));
+  display: flex; align-items: center; justify-content: center; pointer-events: auto; cursor: grab; touch-action: none;
+}
+.fm-fs-playhead span {
+  min-width: 24px; height: 16px; padding: 0 5px; box-sizing: border-box; border-radius: var(--radius-pill);
+  background: var(--accent-color); color: var(--text-on-accent); font-size: var(--fs-10); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 16px; text-align: center;
+}
+@media (pointer: coarse) { .fm-fs-playhead { left: -22px; width: 44px; } }
+.fm-fs-playhead:hover span { box-shadow: 0 0 0 2px var(--accent-soft); }
+.fm-fs.is-heading, .fm-fs.is-heading .fm-fs-playhead { cursor: grabbing; }
+.fm-fs-ref { flex: none; display: inline-flex; color: var(--accent-color); }
+.fm-fs-ref[hidden] { display: none; }
 
 .fm-fs-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* time runs from left to right in every language, as on the Timeline */
+html[dir='rtl'] .fm-fs-body { direction: ltr; }
 .fm-fs-rulerrow { display: flex; height: 20px; }
 .fm-fs-corner { flex: none; width: 118px; }
 .fm-fs-ruler { position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; cursor: ew-resize; touch-action: none; }
@@ -124,7 +141,7 @@
 .fm-fs-hold:empty { display: none; }
 .fm-fs-cell.is-held { background: color-mix(in srgb, var(--surface-field) 82%, var(--accent-color) 18%); }
 
-.fm-fs-menu { width: 232px; }
+.fm-fs-menu { width: 292px; }
 
 /* Multi-select: selected cells, the lasso box, the drop line and the trim handle. */
 .fm-fs-ib.is-on { background: var(--accent-soft); color: var(--accent-color); }
@@ -217,7 +234,8 @@
 .fm-fm[data-o="v"] .fm-fm-mid { left: 3px; right: 3px; top: 50%; bottom: auto; width: auto; height: 10px; margin: -5px 0 0; }
 
 /* The strip's own scrub wheel (same notched look as the Mini Flipbook's). */
-.fm-fs-wheelslot { display: inline-flex; align-items: center; flex: none; }
+.fm-fs-wheelslot { display: inline-flex; align-items: center; flex: 0 1 150px; min-width: 64px; }
+.fm-fs-wheelslot .fm-sw { flex: 1 1 auto; width: auto; }
 .fm-sw {
   --wo: 0px;
   position: relative; width: 150px; height: 24px; border-radius: var(--radius-pill); overflow: hidden; touch-action: none; cursor: ew-resize;

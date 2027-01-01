@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Podziel zawartość z rysunkiem",
+  "Split Content without Drawing": "Podziel zawartość bez rysunku",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Podziel zawartość z rysunkiem: przecina utrzymywaną klatkę na głowicy, a obie części zachowują rysunek",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Podziel zawartość bez rysunku: przecina utrzymywaną klatkę na głowicy, a druga część jest pusta",
+  "Playhead: drag it to scrub the frames in view": "Głowica odtwarzania: przeciągnij ją, aby przewijać widoczne klatki",
+  "Duplicate without Drawings": "Duplikuj bez rysunków",
+  "Reference for Fills": "Odniesienie dla wypełnień",
+  "Fills on the other tracks take their edges from this one": "Wypełnienia na innych ścieżkach biorą krawędzie z tej",
+  "Add Reference Fill Track": "Dodaj ścieżkę wypełnień",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Nowa ścieżka pod tą z tymi samymi klatkami, na wypełnienia podążające za jej liniami",
+  "Fills on the other layers take their edges from this one": "Wypełnienia na innych warstwach biorą krawędzie z tej",
+  "Add Reference Fill Layer": "Dodaj warstwę wypełnień",
+  "A new layer below this one, for fills that follow the lines on this one": "Nowa warstwa pod tą, na wypełnienia podążające za jej liniami",
+  "Drag to make the panel higher or lower": "Przeciągnij, aby zwiększyć lub zmniejszyć wysokość panelu",
+  "Split content with drawing": "Podziel zawartość z rysunkiem",
+  "Split content without drawing": "Podziel zawartość bez rysunku",
+  "Duplicate track without drawings": "Duplikuj bez rysunków",
+  "Reference for fills": "Odniesienie dla wypełnień",
+  "Add reference fill track": "Dodaj ścieżkę wypełnień",
+  "Add reference fill layer": "Dodaj warstwę wypełnień",
+};

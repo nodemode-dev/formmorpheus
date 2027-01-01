@@ -7,7 +7,7 @@
 | `types.ts` | the movie model: Movie, Track, Content, FlipTrack, Key, KeyLane, Ease |
 | `model.ts` | constructors, ids, size and duration limits |
 | `ops.ts` | pure edits on tracks and content: move, trim, split, duplicate, group, masks, blend |
-| `flip-ops.ts` | Flipbook edits: frames, holds, tracks, conversion to and from tracks of drawings |
+| `flip-ops.ts` | Flipbook edits: frames, holds, splits, tracks, empty copies and the reference track for fills (v1.16.0), conversion to and from tracks of drawings |
 | `key-ops.ts`, `keys.ts` | keyframe edits and evaluation of lanes |
 | `key-select-ops.ts` | edits of several picked keys at once, on any blocks at any depth: move, stretch, ease, delete, loop |
 | `key-clip-ops.ts` | keys copied from several blocks and where they go: back home, onto the block of the layer that plays there, or onto the parts of another group by name (v1.5.0) |

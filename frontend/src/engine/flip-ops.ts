@@ -97,7 +97,8 @@ export function addFlipTrack(c: Content, fps: number, at = 0): Content {
 
 /** A copy of a row with fresh ids, for the row clipboard. */
 export function cloneFlipTrack(t: FlipTrack): FlipTrack {
-  return { ...t, id: uid('ft'), frames: t.frames.map((f) => ({ ...copyFrame(f), ...(f.name ? { name: f.name } : {}) })) };
+  const { reference: _r, ...rest } = t;
+  return { ...rest, id: uid('ft'), frames: t.frames.map((f) => ({ ...copyFrame(f), ...(f.name ? { name: f.name } : {}) })) };
 }
 
 /** Puts a row (a pasted or duplicated one) at `at`, directly above the row that sat there. */
@@ -105,6 +106,47 @@ export function insertFlipTrack(c: Content, at: number, t: FlipTrack): Content {
   const list = [...c.flip];
   list.splice(Math.max(0, Math.min(list.length, at)), 0, cloneFlipTrack(t));
   return fit({ ...c, flip: list });
+}
+
+/** A row with the same frames, holds and labels as `t` and nothing drawn on them. It starts shown, whole and without a mask, whatever `t` has. */
+export function emptyFlipTrack(t: FlipTrack, name = t.name): FlipTrack {
+  return {
+    ...flipTrack(name, 1), highlight: t.highlight, ...(t.shoot ? { shoot: t.shoot } : {}),
+    frames: t.frames.map((f) => ({ ...flipFrame(), hold: f.hold, ...(f.name ? { name: f.name } : {}) })),
+  };
+}
+
+/** Puts an empty copy of row `row` right above it. */
+export function duplicateEmpty(c: Content, row: number): Content {
+  if (!c.flip[row]) throw new OpError('That flipbook track no longer exists.');
+  return { ...c, flip: [...c.flip.slice(0, row), emptyFlipTrack(c.flip[row]), ...c.flip.slice(row)] };
+}
+
+/** Makes `row` the one that fills on the other rows take their edges from; -1 for none. */
+export function setReference(c: Content, row: number): Content {
+  return { ...c, flip: c.flip.map((t, i) => {
+    if (!!t.reference === (i === row)) return t;
+    const { reference: _r, ...rest } = t;
+    return i === row ? { ...rest, reference: true } : rest;
+  }) };
+}
+
+/** Where the fills of row `row` go: right below it, or below the row that it masks or is clipped to. */
+export function fillTrackAt(c: Content, row: number): number {
+  let at = row;
+  while (at < c.flip.length - 1 && (c.flip[at].mask ?? 'none') !== 'none') at++;
+  return at + 1;
+}
+
+/** Puts an empty copy of row `row` below it, for the fills: `row` gives them their edges. */
+export function addFillTrack(c: Content, row: number): Content {
+  const t = c.flip[row];
+  if (!t) throw new OpError('That flipbook track no longer exists.');
+  const used = new Set(c.flip.map((x) => x.name));
+  let n = 2, name = `${t.name} Fill`;
+  while (used.has(name)) name = `${t.name} Fill ${n++}`;
+  const next = setReference(c, row), at = fillTrackAt(c, row);
+  return { ...next, flip: [...next.flip.slice(0, at), emptyFlipTrack(t, name), ...next.flip.slice(at)] };
 }
 
 // ---- frame sets: a selection names frames by track id and frame id, so it survives other edits ----
@@ -128,13 +170,13 @@ export function eachRef(c: Content, refs: FrameRef[], fn: (row: number, idx: num
   return fit(out);
 }
 
-/** Splits a hold: the earlier part keeps `at` cells, the later part is a copy sharing the same pixels. */
-export function splitFrame(c: Content, row: number, index: number, at: number): Content {
+/** Splits a hold: the earlier part keeps `at` cells, the later part is a copy sharing the same pixels, or an empty frame when `empty`. */
+export function splitFrame(c: Content, row: number, index: number, at: number, empty = false): Content {
   return frames(c, row, (f) => {
     const x = f[index];
     if (!x || x.hold < 2) return f;
     const first = Math.max(1, Math.min(x.hold - 1, Math.round(at)));
-    return [...f.slice(0, index), { ...x, hold: first }, { ...copyFrame(x), hold: x.hold - first }, ...f.slice(index + 1)];
+    return [...f.slice(0, index), { ...x, hold: first }, { ...(empty ? flipFrame() : copyFrame(x)), hold: x.hold - first }, ...f.slice(index + 1)];
   });
 }
 

@@ -537,6 +537,14 @@ The brush library holds several hundred brushes in libraries of sets (sketching,
 - Each slider has four small markers, the remembered values of that brush. Tap a marker to recall its value. Press and hold it (or Shift or Alt click) to store the current value there.
 - Pen pressure, tilt and streamline smoothing shape the stroke.
 
+### Panels that float
+
+The Color, Brushes and Drawing Layers panels close when you go back to the picture. To keep one open while you paint, drag it off by the **grip** at its top. It then floats where you put it, in a Drawing and in a Flipbook, and stays there from frame to frame.
+
+- Drag the lower edge of Brushes or Drawing Layers to make it higher or lower.
+- Floating Brushes show the brushes of the tool in hand: pick Erase, and they show the eraser's.
+- The cross closes a floating panel, and so does its own button in the bar. **Double-click** the grip to put it back under its button.
+
 ### Layers
 
 Press L for the layers panel. Each Drawing has its own layers with:
@@ -555,6 +563,18 @@ Click the color swatch for the color panel: a disc, classic squares, harmony, va
 - **Threshold**: after the drop, keep the pointer down and drag sideways. A bubble shows the threshold, and the fill follows it. Lift to keep the fill as one undo step.
 - **Continue fill**: later taps fill with the same color until you pick another tool.
 - **Eyedropper loupe**: hold Alt (or touch and hold) over the canvas for a round magnifier that shows the color under it. Release to pick.
+
+### Colors under the lines
+
+A fill can stop at the lines of another layer, so the lines and the colors stay apart.
+
+1. Right-click the layer with the lines (or click it once more when it is picked) and choose **Add Reference Fill Layer**. It adds an empty layer named Fill below the lines and opens it.
+2. Fill with the Fill tool (G), or drag the color swatch onto the picture. The color goes on the Fill layer and runs on beneath the lines up to their middle, so no gap shows beside a line.
+3. Fill the same place again to change its color.
+
+The layer that fills go by has a small bucket in the panel. Choose **Reference for Fills** in a layer's menu to make it that layer or to stop, also for lines you have already colored under. A group can be the reference too, for lines on several layers. A drawing has one reference at a time, and it counts when it is hidden or faint as well. On the reference layer itself a fill works as usual.
+
+In a Flipbook a whole track can do this for every frame: see **Reference fill track** below.
 
 ### Select
 
@@ -580,13 +600,17 @@ Use the wheel to pan, Ctrl+wheel to zoom, hold Space to drag the canvas, and pre
 A **Flipbook** is frame by frame animation inside one block on the Timeline. It has one or more tracks, each a row of frames that play in order and loop. In the Sequencer its block shows a picture for each drawing; zoomed out, where a drawing has too little room, it shows every so many drawings whole.
 
 - Open a Flipbook to draw. The **frame strip** floats over the canvas and follows the Playhead, inside a held frame too.
-- **Add frame** and **Add track** are the two buttons at its left.
+- The **Playhead** on the strip has a handle with the frame's number. Drag it to scrub the frames in view: they stay in their places while it moves over them, one movie frame at a time, inside held frames too. Click a number on the ruler to put it there; drag the ruler to move the frames along. **Drag to scrub**, the wheel in the bar, is there for long ways.
+- Beside Previous and Next drawing are **Add frame**, **Split Content with Drawing** and **Split Content without Drawing**. **Add track** is at the right.
+- **Split Content** cuts a held frame in two at the Playhead and opens the later part. **With Drawing** leaves the drawing in both parts, so you can change it from there on; **without Drawing** makes the later part empty. With the Playhead at the start of the hold, the cut is after its first movie frame. Both are also in the menu of a held frame, where they cut at the place you right-click.
 - On a frame that holds for several movie frames, **Add frame** ends the hold at the Playhead and adds there. **Press and hold** Add frame (or Alt-click it) to jump to the end of the hold and add the new frame after it.
 - **Auto Drawing** adds a frame when you paint. With Content > Auto Drawing on **Empty and Held Frames**, a stroke in the middle of a held frame ends that frame at the Playhead and goes on a new empty one, which takes the rest of the hold. After the last frame, with one track, the block grows to the Playhead (also with **Empty Frames**). A held frame with nothing on it is painted as it is. Undoing the frame's last stroke takes the frame away again. Only the brush adds a frame: Smudge, Erase and fills work on the frame that shows.
 - **Paste** fills the next free (blank) frame of the track, or goes on the end of the track; later frames do not move. Use Duplicate to insert a copy right after a frame.
 - Drag frames into the gap between two tracks, or above the first or below the last, to make a new track; the gap is about 14 px tall and shows a drop line.
-- Select a frame to draw on it. Use the arrow keys or `,` and `.` to step. On a touch screen or with a pen, dragging the strip left moves forward in time, and a flick keeps going and settles on a frame.
+- Select a frame to draw on it. A click in the middle of a held frame puts the Playhead there, and the next strokes still go on that frame. Use the arrow keys or `,` and `.` to step. On a touch screen or with a pen, dragging the strip left moves forward in time, and a flick keeps going and settles on a frame.
 - Right-click a frame or track: copy, cut, paste, duplicate, insert, clear, delete, rename, hide, move up or down.
+- **Duplicate without Drawings**, in a track's menu, puts an empty track above it with the same number of frames, each as long as the one it was made from, and opens it.
+- **Reference fill track**: choose **Add Reference Fill Track** in the menu of the track with your lines. It adds an empty track below with the same frames, and fills on it stop at the lines above. Step to the next frame and fill again; the Fill tool stays on. A small bucket marks the track that fills go by, and **Reference for Fills** in a track's menu sets or ends it, for tracks you have already. If the open frame has a reference layer of its own, fills go by that one.
 - A frame can **hold** for several movie frames, so you animate on twos or threes.
 - **Onion skins** show the frames around the current one, tinted for before and after. Their settings are on the **Onions** tab of the Draw and Paint settings panel. **Blend primary frame** lets the skins blend over the frame you draw on.
 - **Row masks**: right-click a row for No mask, Alpha mask, Luminance mask and Invert mask. A masking row cuts the row below it and is not drawn itself.
@@ -595,6 +619,8 @@ A **Flipbook** is frame by frame animation inside one block on the Timeline. It 
 - In Movie settings, **Loop only the visible region** makes playback loop just the part of the Timeline you see. The sound restarts at the start of that region.
 - **Convert to Flipbook** turns a set of drawings on tracks into one. **Convert Flipbook to tracks** goes the other way.
 - Play inside the Flipbook with the strip's play button to see just the loop.
+
+![A Flipbook of a small ghost open in the Raster Studio. The Lines track has a bucket mark, and the Lines Fill track below it holds the colors. The Brushes and Drawing Layers panels float over the picture, and the strip's Playhead is on frame 5.](img/flipbook-fills.webp)
 
 ## Keyframes and easing
 

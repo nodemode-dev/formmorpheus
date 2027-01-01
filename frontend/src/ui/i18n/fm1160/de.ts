@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Inhalt mit Zeichnung teilen",
+  "Split Content without Drawing": "Inhalt ohne Zeichnung teilen",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Inhalt mit Zeichnung teilen: schneidet das gehaltene Einzelbild am Abspielkopf, beide Teile behalten die Zeichnung",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Inhalt ohne Zeichnung teilen: schneidet das gehaltene Einzelbild am Abspielkopf, der zweite Teil ist leer",
+  "Playhead: drag it to scrub the frames in view": "Abspielkopf: ziehen, um die sichtbaren Einzelbilder zu durchlaufen",
+  "Duplicate without Drawings": "Ohne Zeichnungen duplizieren",
+  "Reference for Fills": "Referenz für Füllungen",
+  "Fills on the other tracks take their edges from this one": "Füllungen auf den anderen Spuren übernehmen ihre Kanten von dieser",
+  "Add Reference Fill Track": "Referenz-Füllspur hinzufügen",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Eine neue Spur unter dieser mit denselben Einzelbildern, für Füllungen, die den Linien auf dieser folgen",
+  "Fills on the other layers take their edges from this one": "Füllungen auf den anderen Ebenen übernehmen ihre Kanten von dieser",
+  "Add Reference Fill Layer": "Referenz-Füllebene hinzufügen",
+  "A new layer below this one, for fills that follow the lines on this one": "Eine neue Ebene unter dieser, für Füllungen, die den Linien auf dieser folgen",
+  "Drag to make the panel higher or lower": "Ziehen, um das Feld höher oder niedriger zu machen",
+  "Split content with drawing": "Inhalt mit Zeichnung teilen",
+  "Split content without drawing": "Inhalt ohne Zeichnung teilen",
+  "Duplicate track without drawings": "Ohne Zeichnungen duplizieren",
+  "Reference for fills": "Referenz für Füllungen",
+  "Add reference fill track": "Referenz-Füllspur hinzufügen",
+  "Add reference fill layer": "Referenz-Füllebene hinzufügen",
+};

@@ -238,6 +238,68 @@ export function floodFill(
   return { layer: layerId, rect, before, after: copyRect(td, w, rect) };
 }
 
+/** How far a pixel is from the colour `s`, 0..255, as floodCoverage measures it. */
+function apart(d: Uint8ClampedArray, j: number, s: number[]): number {
+  const colour = Math.max(Math.abs(d[j] - s[0]), Math.abs(d[j + 1] - s[1]), Math.abs(d[j + 2] - s[2]));
+  return Math.max(Math.abs(d[j + 3] - s[3]), (colour * Math.min(d[j + 3], s[3])) / 255);
+}
+
+/**
+ * Fill that takes its edges from another picture (the reference, which lies above): the area around (x, y) in `edges`
+ * is painted into `target`, whole, and on beneath the lines up to their middle, so no gap shows beside a line and the
+ * fill does not come out on its other side. Filled again, the area takes the new colour, beneath its lines too.
+ */
+export function fillByEdges(
+  target: Raster, edges: Raster, x: number, y: number, color: RGB,
+  threshold: number, selection: Mask | null, layerId: string,
+): PixelPatch | null {
+  const w = target.width, h = target.height, reach = 10;
+  if (edges.width !== w || edges.height !== h) return null;
+  const res = floodCoverage(edges, x, y, threshold, selection);
+  if (!res) return null;
+  const sel = selection && selection.width === w && selection.height === h ? selection.data : null;
+  const { cov, bounds } = res;
+  const rect = clampRect({ x: bounds.x - reach, y: bounds.y - reach, w: bounds.w + 2 * reach, h: bounds.h + 2 * reach }, w, h);
+  const before = copyRect(target.data, w, rect);
+  const td = target.data, ed = edges.data, at = (Math.floor(y) * w + Math.floor(x)) << 2;
+  const seed = [ed[at], ed[at + 1], ed[at + 2], ed[at + 3]];
+  const old = td[at + 3] >= 250 ? [td[at], td[at + 1], td[at + 2], td[at + 3]] : null;
+  // the farthest a pixel's way there came from the seed's colour (its line's darkest place so far); 0: not filled
+  const far = new Uint8Array(w * h);
+  const x1 = rect.x + rect.w, y1 = rect.y + rect.h;
+  let front: number[] = [];
+  for (let yy = rect.y; yy < y1; yy++) {
+    for (let xx = rect.x; xx < x1; xx++) {
+      const i = yy * w + xx;
+      if (!cov[i]) continue;
+      far[i] = Math.max(1, apart(ed, i << 2, seed));
+      put(td, i << 2, color, sel ? sel[i] / 255 : 1, false);
+      if ((xx > 0 && !cov[i - 1]) || (xx < w - 1 && !cov[i + 1]) || (yy > 0 && !cov[i - w]) || (yy < h - 1 && !cov[i + w])) front.push(i);
+    }
+  }
+  for (let pass = 0; pass < reach && front.length; pass++) {
+    const next: number[] = [];
+    for (const i of front) {
+      const xx = i % w, yy = (i - xx) / w;
+      for (let ny = Math.max(rect.y, yy - 1); ny <= Math.min(y1 - 1, yy + 1); ny++) {
+        for (let nx = Math.max(rect.x, xx - 1); nx <= Math.min(x1 - 1, xx + 1); nx++) {
+          const j = ny * w + nx, p = j << 2;
+          if (far[j] || (sel && sel[j] === 0)) continue;
+          const d = apart(ed, p, seed);
+          // past the middle of a line the way goes down again: the rest is the other side's
+          if (d < far[i] * 0.75) continue;
+          far[j] = Math.max(far[i], d);
+          const mine = old !== null && td[p + 3] >= 250 && apart(td, p, old) <= 6;
+          put(td, p, color, sel ? sel[j] / 255 : 1, !mine);
+          next.push(j);
+        }
+      }
+    }
+    front = next;
+  }
+  return { layer: layerId, rect, before, after: copyRect(td, w, rect) };
+}
+
 function maskRect(mask: Mask): Rect | null {
   const { width: w, height: h, data } = mask;
   let minX = w, maxX = -1, minY = h, maxY = -1;

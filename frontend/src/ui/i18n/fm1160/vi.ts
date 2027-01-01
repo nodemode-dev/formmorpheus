@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Chia nội dung kèm bản vẽ",
+  "Split Content without Drawing": "Chia nội dung không kèm bản vẽ",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Chia nội dung kèm bản vẽ: cắt khung hình đang giữ tại đầu phát, và cả hai phần giữ bản vẽ",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Chia nội dung không kèm bản vẽ: cắt khung hình đang giữ tại đầu phát, và phần thứ hai để trống",
+  "Playhead: drag it to scrub the frames in view": "Đầu phát: kéo để lướt qua các khung hình đang thấy",
+  "Duplicate without Drawings": "Nhân đôi không kèm bản vẽ",
+  "Reference for Fills": "Tham chiếu cho tô màu",
+  "Fills on the other tracks take their edges from this one": "Màu tô trên các rãnh khác lấy đường biên từ rãnh này",
+  "Add Reference Fill Track": "Thêm rãnh tô tham chiếu",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Một rãnh mới dưới rãnh này với các khung hình giống hệt, để tô theo các nét của rãnh này",
+  "Fills on the other layers take their edges from this one": "Màu tô trên các lớp khác lấy đường biên từ lớp này",
+  "Add Reference Fill Layer": "Thêm lớp tô tham chiếu",
+  "A new layer below this one, for fills that follow the lines on this one": "Một lớp mới dưới lớp này, để tô theo các nét của lớp này",
+  "Drag to make the panel higher or lower": "Kéo để làm bảng cao hơn hoặc thấp hơn",
+  "Split content with drawing": "Chia nội dung kèm bản vẽ",
+  "Split content without drawing": "Chia nội dung không kèm bản vẽ",
+  "Duplicate track without drawings": "Nhân đôi không kèm bản vẽ",
+  "Reference for fills": "Tham chiếu cho tô màu",
+  "Add reference fill track": "Thêm rãnh tô tham chiếu",
+  "Add reference fill layer": "Thêm lớp tô tham chiếu",
+};

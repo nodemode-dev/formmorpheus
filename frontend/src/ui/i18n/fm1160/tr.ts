@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "İçeriği çizimle böl",
+  "Split Content without Drawing": "İçeriği çizimsiz böl",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "İçeriği çizimle böl: tutulan kareyi oynatma kafasında keser, iki parça da çizimi korur",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "İçeriği çizimsiz böl: tutulan kareyi oynatma kafasında keser, ikinci parça boştur",
+  "Playhead: drag it to scrub the frames in view": "Oynatma kafası: görünen karelerde gezinmek için sürükleyin",
+  "Duplicate without Drawings": "Çizimler olmadan çoğalt",
+  "Reference for Fills": "Dolgular için referans",
+  "Fills on the other tracks take their edges from this one": "Diğer izlerdeki dolgular kenarlarını bundan alır",
+  "Add Reference Fill Track": "Referans dolgu izi ekle",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Bunun altında aynı karelerle yeni bir iz, bunun çizgilerini izleyen dolgular için",
+  "Fills on the other layers take their edges from this one": "Diğer katmanlardaki dolgular kenarlarını bundan alır",
+  "Add Reference Fill Layer": "Referans dolgu katmanı ekle",
+  "A new layer below this one, for fills that follow the lines on this one": "Bunun altında yeni bir katman, bunun çizgilerini izleyen dolgular için",
+  "Drag to make the panel higher or lower": "Paneli yükseltmek veya alçaltmak için sürükleyin",
+  "Split content with drawing": "İçeriği çizimle böl",
+  "Split content without drawing": "İçeriği çizimsiz böl",
+  "Duplicate track without drawings": "Çizimler olmadan çoğalt",
+  "Reference for fills": "Dolgular için referans",
+  "Add reference fill track": "Referans dolgu izi ekle",
+  "Add reference fill layer": "Referans dolgu katmanı ekle",
+};

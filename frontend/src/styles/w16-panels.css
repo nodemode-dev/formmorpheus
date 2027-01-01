@@ -75,7 +75,7 @@
 .fm-fs-handle-bar { width: 36px; height: 4px; border-radius: var(--radius-xs); background: var(--text-muted); opacity: 0.6; transition: opacity var(--dur-fast, 120ms) ease; }
 .fm-fs-handle:hover .fm-fs-handle-bar { opacity: 1; }
 .fm-fs-head > .fm-fs-ib:not(.has-lab) { width: 34px; }
-.fm-fs-head > .fm-fs-ib[data-act="multi"], .fm-fs-head > .fm-fs-ib[data-act="track"], .fm-fs-head > .fm-fs-ib[data-act="frame"] { color: var(--text-primary); }
+.fm-fs-head > .fm-fs-ib:is([data-act="multi"], [data-act="track"], [data-act="frame"], [data-act="split"], [data-act="split-empty"]) { color: var(--text-primary); }
 /* unused cells: a dark rounded tile for every column up to the longest track, under the cells */
 .fm-fs-lane-in {
   width: calc(var(--fm-cols, 0) * 36px + 4px); box-sizing: border-box;

@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "แยกเนื้อหาพร้อมภาพวาด",
+  "Split Content without Drawing": "แยกเนื้อหาโดยไม่มีภาพวาด",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "แยกเนื้อหาพร้อมภาพวาด: ตัดเฟรมที่ค้างไว้ตรงหัวเล่น และทั้งสองส่วนยังมีภาพวาด",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "แยกเนื้อหาโดยไม่มีภาพวาด: ตัดเฟรมที่ค้างไว้ตรงหัวเล่น และส่วนที่สองว่างเปล่า",
+  "Playhead: drag it to scrub the frames in view": "หัวเล่น: ลากเพื่อเลื่อนดูเฟรมที่มองเห็น",
+  "Duplicate without Drawings": "ทำสำเนาโดยไม่มีภาพวาด",
+  "Reference for Fills": "อ้างอิงสำหรับการเติมสี",
+  "Fills on the other tracks take their edges from this one": "การเติมสีบนแทร็กอื่นใช้ขอบจากแทร็กนี้",
+  "Add Reference Fill Track": "เพิ่มแทร็กเติมสีอ้างอิง",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "แทร็กใหม่ใต้แทร็กนี้ที่มีเฟรมเหมือนกัน สำหรับการเติมสีตามเส้นของแทร็กนี้",
+  "Fills on the other layers take their edges from this one": "การเติมสีบนเลเยอร์อื่นใช้ขอบจากเลเยอร์นี้",
+  "Add Reference Fill Layer": "เพิ่มเลเยอร์เติมสีอ้างอิง",
+  "A new layer below this one, for fills that follow the lines on this one": "เลเยอร์ใหม่ใต้เลเยอร์นี้ สำหรับการเติมสีตามเส้นของเลเยอร์นี้",
+  "Drag to make the panel higher or lower": "ลากเพื่อปรับแผงให้สูงขึ้นหรือเตี้ยลง",
+  "Split content with drawing": "แยกเนื้อหาพร้อมภาพวาด",
+  "Split content without drawing": "แยกเนื้อหาโดยไม่มีภาพวาด",
+  "Duplicate track without drawings": "ทำสำเนาโดยไม่มีภาพวาด",
+  "Reference for fills": "อ้างอิงสำหรับการเติมสี",
+  "Add reference fill track": "เพิ่มแทร็กเติมสีอ้างอิง",
+  "Add reference fill layer": "เพิ่มเลเยอร์เติมสีอ้างอิง",
+};

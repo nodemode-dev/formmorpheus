@@ -1,0 +1,23 @@
+// 1.16.0: the Flipbook strip's splits and Playhead, the reference for fills, and panels that float.
+export const table: Record<string, string> = {
+  "Split Content with Drawing": "Διαίρεση με το σχέδιο",
+  "Split Content without Drawing": "Διαίρεση χωρίς το σχέδιο",
+  "Split Content with Drawing: cuts the held frame at the Playhead, and both parts keep the drawing": "Διαίρεση με το σχέδιο: κόβει το κρατημένο καρέ στην κεφαλή αναπαραγωγής και τα δύο μέρη κρατούν το σχέδιο",
+  "Split Content without Drawing: cuts the held frame at the Playhead, and the second part is empty": "Διαίρεση χωρίς το σχέδιο: κόβει το κρατημένο καρέ στην κεφαλή αναπαραγωγής και το δεύτερο μέρος είναι κενό",
+  "Playhead: drag it to scrub the frames in view": "Κεφαλή αναπαραγωγής: σύρετέ την για να διατρέξετε τα ορατά καρέ",
+  "Duplicate without Drawings": "Διπλασιασμός χωρίς σχέδια",
+  "Reference for Fills": "Αναφορά για γεμίσματα",
+  "Fills on the other tracks take their edges from this one": "Τα γεμίσματα στα άλλα κομμάτια παίρνουν τα όριά τους από αυτό",
+  "Add Reference Fill Track": "Προσθήκη κομματιού γεμίσματος",
+  "A new track below this one with the same frames, for fills that follow the lines on this one": "Ένα νέο κομμάτι κάτω από αυτό με τα ίδια καρέ, για γεμίσματα που ακολουθούν τις γραμμές του",
+  "Fills on the other layers take their edges from this one": "Τα γεμίσματα στα άλλα επίπεδα παίρνουν τα όριά τους από αυτό",
+  "Add Reference Fill Layer": "Προσθήκη επιπέδου γεμίσματος",
+  "A new layer below this one, for fills that follow the lines on this one": "Ένα νέο επίπεδο κάτω από αυτό, για γεμίσματα που ακολουθούν τις γραμμές του",
+  "Drag to make the panel higher or lower": "Σύρετε για να κάνετε τον πίνακα ψηλότερο ή χαμηλότερο",
+  "Split content with drawing": "Διαίρεση με το σχέδιο",
+  "Split content without drawing": "Διαίρεση χωρίς το σχέδιο",
+  "Duplicate track without drawings": "Διπλασιασμός χωρίς σχέδια",
+  "Reference for fills": "Αναφορά για γεμίσματα",
+  "Add reference fill track": "Προσθήκη κομματιού γεμίσματος",
+  "Add reference fill layer": "Προσθήκη επιπέδου γεμίσματος",
+};
