@@ -537,6 +537,8 @@ export interface Animated {
   wbox?: { x: number; y: number; w: number; h: number };
   /** The Warp or Distort bends the paths the block is drawn with, not a picture of them (bend-paths.ts). */
   paths?: boolean;
+  /** The picture is drawn on across the edge of the box that is bent: set by the renderer, which sees the picture (render.ts spills). */
+  spill?: boolean;
   /** The bones' turns, moves and stretches when the content has a rig and any is not at rest, with what the rig adds itself; else null. */
   bones: Pose | null;
   /** The Mesh effect at this frame (engine/mesh-draw.ts), when it bends or cuts the picture. */

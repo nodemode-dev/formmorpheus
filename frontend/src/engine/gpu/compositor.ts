@@ -33,7 +33,7 @@ import { hasRowMask } from '../flip-draw';
 import { isPixelBlend } from '../blend';
 import { ATOP, GpuTree } from './tree';
 import { MeshDrawer, flatScaleOf } from './mesh';
-import { contentRect, flatRect, setStagePost, type Quads } from '../warp-draw';
+import { careFor, contentRect, flatRect, setStagePost, sharpFor, type Quads } from '../warp-draw';
 import { bent, bentQuads, inside, meshFirst, netBox } from '../mesh-draw';
 import { boneArea, boneQuads, boneRect, bonesActive, soleMatrix } from '../bones';
 import { drawnAs, groundOf, heldAs, holdOf, type Hold } from '../bone-parts';
@@ -61,6 +61,8 @@ export interface GpuHost {
   direct(c: Content, a: Animated, tracks: Track[], i: number, frame: number): boolean;
   /** True for content only the CPU path draws (Warp and Distort, layer groups and masks): it is rasterised there and uploaded. */
   cpu(c: Content, a: Animated, local: number): boolean;
+  /** Whether a picture is drawn on across the edge of the box that is bent (engine/spill.ts). */
+  spills(c: Content, local: number, movie: Movie, a: Animated): boolean;
   /** Draws the text of `c` at `density` pixels per movie pixel into `into` (resized to fit); returns its movie-space box. */
   textBox(c: Content, movie: Movie, density: number, into: OffscreenCanvas, ph?: TextPhase | null): { x: number; y: number; w: number; h: number } | null;
   /** Draws the whole content (transform included) into `into`, which is cleared and identity-transformed. */
@@ -759,9 +761,18 @@ export class GpuCompositor {
     const nested = parent !== IDENT;
     const P: Mat = nested ? parent : [view.scale, 0, 0, view.scale, view.ox, view.oy];
     const mw = movie.width, mh = movie.height;
-    const fr = flatRect(c, movie, a, netBox(a.mesh)), fs = flatScaleOf(fr.w, fr.h, view.scale, this.maxSide);
+    const rect = contentRect(c, movie), post = this.loose === c ? null : postMatrix(movie, c, local + c.start, nested, local + c.start);
+    // denser than the view where the bend draws it larger than it is, as the CPU raster does
+    const shown = Math.sqrt(Math.abs(P[0] * P[3] - P[1] * P[2])), care = careFor(shown, false);
+    let dense = 1;
+    if (bent(a) && !bonesActive(c, a)) {
+      if (host.spills(c, local, movie, a)) a = { ...a, spill: true };
+      setStagePost(post);
+      dense = sharpFor(bentQuads(a, mw, mh, rect, care), shown / (view.scale || 1), memory.kind === 'ipad' ? 1.5 : 2);
+      setStagePost(null);
+    }
+    const fr = flatRect(c, movie, a, netBox(a.mesh)), fs = flatScaleOf(fr.w, fr.h, view.scale * dense, this.maxSide);
     const fw = Math.max(1, Math.ceil(fr.w * fs)), fh = Math.max(1, Math.ceil(fr.h * fs));
-    const rect = contentRect(c, movie);
     const md = this.meshDrawer ?? (this.meshDrawer = new MeshDrawer(this.gl));
     const flatM: Mat = [fs, 0, 0, fs, -fr.x * fs, -fr.y * fs];
     const fa: Animated = { ...a, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, px: 0, py: 0, warp: null, distort: null, mesh: bonesActive(c, a) ? null : inside(a.mesh), bones: bonesActive(c, a) ? null : a.bones };
@@ -781,8 +792,8 @@ export class GpuCompositor {
         md.draw(sk, flat, boneQuads(c.rig as NonNullable<Content['rig']>, a.bones, brect, mw, mh, null, area, cover, first), fs, flatM, undefined, folds, fr.x, fr.y);
         src = sk;
       }
-      setStagePost(this.loose === c ? null : postMatrix(movie, c, local + c.start, nested, local + c.start));
-      const tris = warped ? bentQuads(a, mw, mh, rect) : boneQuads(c.rig as NonNullable<Content['rig']>, a.bones, brect, mw, mh, a, area, cover, first);
+      setStagePost(post);
+      const tris = warped ? bentQuads(a, mw, mh, rect, care) : boneQuads(c.rig as NonNullable<Content['rig']>, a.bones, brect, mw, mh, a, area, cover, first);
       md.draw(layer, src, tris, fs, P, warped ? a.resample : undefined, warped ? !!(tris as Quads).sheets : folds, fr.x, fr.y);
       this.quad(target, layer.tex, IDENT, 0, 0, target.w, target.h, alpha, mode);
     } finally {

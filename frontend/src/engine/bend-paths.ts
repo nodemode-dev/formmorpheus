@@ -2,9 +2,9 @@
 // not bent as a picture: its curves go where the effect takes them and the lines are drawn along them, so no part of a
 // picture is stretched, and the empty space round the drawing is never laid over what is beside it. Pure, no DOM.
 import type { Animated } from './keys';
-import { SIDE, type Carry } from './mesh-draw';
+import { goAlong, SIDE, slopesAt, type Carry } from './mesh-draw';
 import { apply, invert, mul, type Mat } from './transform';
-import { warpActive, warpPoint } from './warp-draw';
+import { liesIn, warpActive, warpPoint } from './warp-draw';
 
 /** How far (share of the box) the slope of a Warp or Distort is measured across. */
 const STEP = 1e-4;
@@ -13,25 +13,27 @@ const STEP = 1e-4;
 export function warpCarry(a: Animated, only = false): Carry | null {
   const b = a.wbox;
   if (!a.paths || !b || !warpActive(a)) return null;
-  const p = [0, 0], q = [0, 0], within = (v: number): number => Math.min(1, Math.max(0, v));
+  const p = [0, 0], q = [0, 0], within = (v: number): number => Math.min(1, Math.max(0, v)), size = Math.max(b.w, b.h);
+  const on = (u: number, v: number, out: Float64Array | number[]): void => {
+    for (let k = 0; k < 2; k++) {
+      const s = k ? v : u, s0 = Math.max(0, s - STEP), s1 = Math.min(1, s + STEP), d = (s1 - s0) * (k ? b.h : b.w);
+      warpPoint(a, b, k ? u : s0, k ? s0 : v, p);
+      warpPoint(a, b, k ? u : s1, k ? s1 : v, q);
+      out[2 + k * 2] = (q[0] - p[0]) / d; out[3 + k * 2] = (q[1] - p[1]) / d;
+    }
+    warpPoint(a, b, u, v, p);
+    out[0] = p[0]; out[1] = p[1];
+  };
+  const past = (x: number, y: number, out: Float64Array | number[]): void => { const u = within((x - b.x) / b.w), v = within((y - b.y) / b.h); on(u, v, out); goAlong(out, x - b.x - u * b.w, y - b.y - v * b.h, size / 8); };
   return {
     sig: `${a.distort ? a.distort.join() : `${a.warp?.n}:${a.warp?.dx.join()}:${a.warp?.dy.join()}`}|${a.bilinear ? 1 : 0}|${b.x},${b.y},${b.w},${b.h}`,
     piece: Math.max(8, Math.max(b.w, b.h) / 24),
     rim: null,
     only,
-    on: (r) => r.x < b.x + b.w && r.x + r.w > b.x && r.y < b.y + b.h && r.y + r.h > b.y,
+    on: (r) => liesIn(r, b),
     to: (x, y, out) => {
-      const u = within((x - b.x) / b.w), v = within((y - b.y) / b.h);
-      for (let k = 0; k < 2; k++) {
-        const s = k ? v : u, s0 = Math.max(0, s - STEP), s1 = Math.min(1, s + STEP), d = (s1 - s0) * (k ? b.h : b.w);
-        warpPoint(a, b, k ? u : s0, k ? s0 : v, p);
-        warpPoint(a, b, k ? u : s1, k ? s1 : v, q);
-        out[2 + k * 2] = (q[0] - p[0]) / d; out[3 + k * 2] = (q[1] - p[1]) / d;
-      }
-      warpPoint(a, b, u, v, p);
-      // a part of a path past the box goes on as the box does at the nearest place of its edge
-      const dx = x - b.x - u * b.w, dy = y - b.y - v * b.h;
-      out[0] = p[0] + out[2] * dx + out[4] * dy; out[1] = p[1] + out[3] * dx + out[5] * dy;
+      // a part of a path past the box goes along with the nearest place of its edge
+      if (x < b.x || x > b.x + b.w || y < b.y || y > b.y + b.h) { past(x, y, out); slopesAt(past, x, y, size * STEP, out); } else on((x - b.x) / b.w, (y - b.y) / b.h, out);
       if (!Number.isFinite(out[0] + out[1] + out[2] + out[3] + out[4] + out[5])) { out[0] = x; out[1] = y; out[2] = 1; out[3] = 0; out[4] = 0; out[5] = 1; }
     },
   };

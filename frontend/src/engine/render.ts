@@ -2,7 +2,8 @@ import { memory } from '../platform/ipad-memory';
 import { end, flipIndexAt } from './model';
 import { drawMaskedRows, hasRowMask } from './flip-draw';
 import { animate, type Animated } from './keys';
-import { contentRect, drawTriangles, drawWarped, flatRect, setStagePost } from './warp-draw';
+import { careFor, contentRect, drawTriangles, drawWarped, flatRect, setStagePost, sharpFor, type Quads, type Rect } from './warp-draw';
+import { crossesEdge, edgeOf } from './spill';
 import { bent, bentQuads, inLayers, inside, meshCarry, meshFirst, netBox, type Carry } from './mesh-draw';
 import { carriedInto, gridOf, warpCarry } from './bend-paths';
 import { canvasOf, MAX_CANVAS_SIDE } from './canvas';
@@ -87,6 +88,12 @@ function flatScale(r: { w: number; h: number }, view: View): number {
 
 /** Surfaces kept for the drawings of a group, or the layers of a Drawing, that bend on a mesh. */
 const PARTS_KEPT = 48;
+
+/** A content's values with its own place and what bends it as a picture taken off. */
+const unbent = (t: Animated): Animated => ({ ...t, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, warp: null, distort: null, mesh: inside(t.mesh) });
+
+/** What a block's picture is drawn from: as long as all of it is the same, so is the picture at a frame. */
+const drawnFrom = (c: Content, movie: Movie): ReadonlyArray<object | null | undefined> => [c.layers, c.flip, c.vec, c.shape, c.text, c.tracks, c.asset ? movie.assets[c.asset] : null];
 
 /** A content's values with its own place taken off, to draw its picture flat. */
 const laidFlat = (a: Animated): Animated => ({ ...a, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, px: 0, py: 0 });
@@ -219,6 +226,7 @@ export class Renderer {
       },
       direct: (c, a, tracks, i, frame) => this.direct(c, a, tracks, i, frame),
       cpu: (c, a, local) => this.needsCpu(c, a, local),
+      spills: (c, local, movie, a) => this.spills(c, local, movie, a),
       textBox: (c, movie, density, into, ph) => this.textBox(c, movie, density, into, ph),
       raster: (c, local, view, movie, a, into) => { this.drawContent(into.getContext('2d') as OffscreenCanvasRenderingContext2D, c, local, view as View, movie, a); },
       adjust: (c, local, view, movie, a, op, use, grp) => {
@@ -832,19 +840,29 @@ export class Renderer {
       // drawn flat on a surface, then re-projected through the Warp / Distort (warp-draw.ts) or the Mesh (mesh-draw.ts)
       // sized to the whole movie at this scale (or to the whole picture, flatRect), not to the view: a zoomed Stage or a group member's unit view
       // would otherwise crop the content before it is warped; capped (flatScale) and re-projected from that density
-      const fr = flatRect(c, movie, t, netBox(t.mesh)), fs = flatScale(fr, view);
+      // and denser where the bend draws it larger than it is, or its edges would show steps there
+      const fr = flatRect(c, movie, t, netBox(t.mesh)), rect = contentRect(c, movie), post = this.postFor(movie, c, local), now = ctx.getTransform(), size = Math.sqrt(Math.abs(now.a * now.d - now.b * now.c));
+      const care = careFor(view.scale * size, !this.exact), spill = this.spills(c, local, movie, t), quads = (a: Animated, w: number, h: number, outer?: Rect): Quads => bentQuads(spill ? { ...a, spill } : a, w, h, outer, care);
+      setStagePost(post);
+      const dense = sharpFor(quads(t, movie.width, movie.height, rect), size, this.exact ? 2 : 1.5);
+      setStagePost(null);
+      const fs = flatScale(fr, { ...view, scale: view.scale * dense }), on = { scale: view.scale, ox: view.ox, oy: view.oy, srcScale: fs, fx: fr.x, fy: fr.y };
+      const bare = unbent(t);
+      const lay =(g: OffscreenCanvasRenderingContext2D, scale: number, x: number, y: number, width: number, height: number): void => {
+        const was = this.flat, seen = this.flatSeen;
+        this.layFlat(ctx, c, view, movie, t);
+        try { this.drawContent(g, c, local, { ...view, scale, ox: -x * scale, oy: -y * scale, width, height }, movie, bare); } finally { this.flat = was; this.flatSeen = seen; }
+      };
       const fw = Math.max(1, Math.ceil(fr.w * fs)), fh = Math.max(1, Math.ceil(fr.h * fs));
       const flat = this.warpPool.pop() ?? new OffscreenCanvas(fw, fh);
       if (flat.width !== fw || flat.height !== fh) { flat.width = fw; flat.height = fh; }
       const fc = flat.getContext('2d') as OffscreenCanvasRenderingContext2D;
       fc.setTransform(1, 0, 0, 1, 0, 0);
       fc.clearRect(0, 0, fw, fh);
-      const was = this.flat, seen = this.flatSeen;
       try {
-        this.layFlat(ctx, c, view, movie, t);
-        try { this.drawContent(fc, c, local, { ...view, scale: fs, ox: -fr.x * fs, oy: -fr.y * fs }, movie, { ...t, x: 0, y: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, rotation: 0, flipH: false, flipV: false, warp: null, distort: null, mesh: inside(t.mesh) }); } finally { this.flat = was; this.flatSeen = seen; }
-        setStagePost(this.postFor(movie, c, local));
-        drawWarped(ctx, flat, t, { scale: view.scale, ox: view.ox, oy: view.oy, srcScale: fs, fx: fr.x, fy: fr.y }, movie.width, movie.height, contentRect(c, movie), bentQuads);
+        lay(fc, fs, fr.x, fr.y, view.width, view.height);
+        setStagePost(post);
+        drawWarped(ctx, flat, t, on, movie.width, movie.height, rect, quads);
       } finally {
         setStagePost(null);
         this.warpPool.push(flat);
@@ -915,6 +933,20 @@ export class Renderer {
       ctx.drawImage(s, 0, 0);
       ctx.restore();
     } finally { this.lining = was; this.release(s); }
+  }
+
+  /** Whether a block that is bent as a picture is drawn on across the edge of the box that is bent (spill.ts). */
+  private spills(c: Content, local: number, movie: Movie, t: Animated): boolean {
+    const box = edgeOf(t);
+    if (!box) return false;
+    return crossesEdge(box, contentRect(c, movie), drawnFrom(c, movie), c.kind === 'drawing' || c.kind === 'image' ? 0 : local, (g, scale, width, height) => {
+      const r = contentRect(c, movie), flat = this.flat, seen = this.flatSeen, was = this.incomplete;
+      this.flat = c; this.flatSeen = ownMatrix(t, movie); this.incomplete = false;
+      try { this.drawContent(g, c, local, { scale, ox: -r.x * scale, oy: -r.y * scale, width, height }, movie, unbent(t)); } finally { this.flat = flat; this.flatSeen = seen; }
+      const all = !this.incomplete;
+      this.incomplete ||= was;
+      return all;
+    });
   }
 
   /** From here `c` is drawn flat; one that is already flat (its Warp after its bones) keeps the place it was given. */
