@@ -3,6 +3,7 @@ import { end, flipIndexAt } from './model';
 import { drawMaskedRows, hasRowMask } from './flip-draw';
 import { animate, type Animated } from './keys';
 import { careFor, contentRect, drawTriangles, drawWarped, flatRect, setStagePost, sharpFor, type Quads, type Rect } from './warp-draw';
+import { drawEven, linesOf, unlined } from './even-lines';
 import { crossesEdge, edgeOf } from './spill';
 import { bent, bentQuads, inLayers, inside, meshCarry, meshFirst, netBox, type Carry } from './mesh-draw';
 import { carriedInto, gridOf, warpCarry } from './bend-paths';
@@ -260,6 +261,8 @@ export class Renderer {
     if (c.canvas && Math.max(c.canvas.w, c.canvas.h) > MAX_CANVAS_SIDE / 2) return true;
     // motion blur averages sub-frame poses of the content: one CPU raster on every path (below, motionDraw)
     if (this.mbPlan(c, local, a)) return true;
+    // the lines of a bent picture are drawn again there (even-lines.ts)
+    if (a.even && bent(a)) return true;
     switch (c.kind) {
       // shapes and solids are one CPU raster (shape-draw.ts) on every path, so the GPU shows the identical picture
       case 'shape': case 'solid': case 'vector': return true;
@@ -853,6 +856,14 @@ export class Renderer {
         this.layFlat(ctx, c, view, movie, t);
         try { this.drawContent(g, c, local, { ...view, scale, ox: -x * scale, oy: -y * scale, width, height }, movie, bare); } finally { this.flat = was; this.flatSeen = seen; }
       };
+      // not for a thumbnail, where a line is hardly a pixel
+      const ink = t.even && this.frameNow >= 0 ? linesOf(fr, drawnFrom(c, movie), lay) : null;
+      if (ink) {
+        const flat = unlined(ink, fr, fs, lay);
+        setStagePost(post);
+        try { drawEven(ctx, flat, ink, t, { ...on, ...(t.resample ? { resample: t.resample } : {}) }, movie.width, movie.height, rect, quads(t, movie.width, movie.height, rect)); } finally { setStagePost(null); }
+        return;
+      }
       const fw = Math.max(1, Math.ceil(fr.w * fs)), fh = Math.max(1, Math.ceil(fr.h * fs));
       const flat = this.warpPool.pop() ?? new OffscreenCanvas(fw, fh);
       if (flat.width !== fw || flat.height !== fh) { flat.width = fw; flat.height = fh; }

@@ -4,9 +4,10 @@
 // engine/mesh-ops.ts, the tracing engine/mesh-trace.ts.
 import type { Engine } from '../engine/engine';
 import type { Renderer } from '../engine/render';
-import { animate, laneOf } from '../engine/keys';
+import { setKeepLines } from '../engine/key-ops';
+import { animate, canKeepLines, evenLines, laneOf } from '../engine/keys';
 import { updateFree } from '../engine/lock-ops';
-import { meshShared } from '../engine/mesh-draw';
+import { linesKeep, meshShared } from '../engine/mesh-draw';
 import { addLine, byShape, evenly, LINES, linesOf, moveLines, outlineBox, setLines, squarely } from '../engine/mesh-lines';
 import { boxNet, dropPoints, fillNet, freePoints, ringsNet } from '../engine/mesh-net';
 import { dropMesh, holdPoints, restPoints } from '../engine/mesh-ops';
@@ -22,6 +23,7 @@ import { FalloffCurve } from './falloff-curve';
 import { tf } from './i18n-fill';
 import { goesOn, meshMode, type MeshOverlay, type MeshTab } from './mesh-view';
 import { toast } from './toast';
+import { KEEP_LINES, KEEP_LINES_TIP } from './warp-card';
 
 /** How Generate Lines spaces them. */
 type Spacing = 'even' | 'square' | 'shape';
@@ -102,6 +104,7 @@ export class MeshCard {
   private readonly keyAll = button('Key All', () => this.keys('Mesh Keyframe', (c, at, ease) => holdPoints(c, at, null, ease)));
   private readonly keyPicked = button('Key Selected', () => this.keys('Mesh Keyframe', (c, at, ease) => holdPoints(c, at, meshMode.picked, ease)));
   private readonly smooth = new Toggle('Smooth Bends', (on) => this.flag('flat', !on), SMOOTH);
+  private readonly even = new Toggle(KEEP_LINES, (on) => { const c = this.last; if (c) this.engine.run(KEEP_LINES, (m) => updateFree(m, c.id, (cc) => setKeepLines(cc, 'mesh', on))); }, KEEP_LINES_TIP);
   private readonly along = new Toggle('Influence Neighbors', (on) => meshMode.setReach({ on }), ALONG);
   private readonly reach = el('<div class="fm-bc fm-bc-own"></div>');
   private readonly radius = new Slide('Radius', 5, 100, '%', (v, done) => meshMode.setReach({ radius: v / 100 }, done));
@@ -122,7 +125,7 @@ export class MeshCard {
     this.grid.append(this.spaced.el, this.levels.el, this.ups.el);
     this.parts.contour.append(actions(this.draw, this.auto), this.trace, this.linesName, actions(this.level, this.upright), actions(this.many, this.none), this.grid, this.one, actions(this.more, this.clear), this.outside.el, this.reset);
     this.reach.append(this.radius.el, this.falloff.el, this.curve.el);
-    this.parts.deform.append(this.count, this.fields, this.along.el, this.reach, actions(this.all, this.rest), actions(this.keyAll, this.keyPicked), this.smooth.el);
+    this.parts.deform.append(this.count, this.fields, this.along.el, this.reach, actions(this.all, this.rest), actions(this.keyAll, this.keyPicked), this.smooth.el, this.even.el);
     this.root.append(this.tab.el, this.note, this.parts.contour, this.parts.deform, this.tris.el, this.dim.el, actions(this.off, button('Done', () => meshMode.open(null))));
     meshMode.onChange(() => { if (!meshMode.tracing && !meshMode.lining) this.seen = null; });
   }
@@ -159,6 +162,8 @@ export class MeshCard {
     for (const [key, v] of [['x', mean(0)], ['y', mean(1)], ['r', mean(2)], ['s', (1 + mean(3)) * 100]] as const) { this.had[key] = Math.round(v * 10) / 10; setValue(this.nums[key], n ? String(this.had[key]) : ''); this.nums[key].disabled = !n; }
     setDisabled(this.keyPicked, !n);
     this.smooth.show(!net.flat);
+    this.even.show(evenLines(c));
+    setHidden(this.even.el, !canKeepLines(c) || linesKeep(c, null));
     this.along.show(meshMode.reach.on);
     setHidden(this.reach, !meshMode.reach.on);
     this.radius.show(meshMode.reach.radius * 100);

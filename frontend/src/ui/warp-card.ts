@@ -3,11 +3,12 @@
 import type { Engine } from '../engine/engine';
 import * as keyOps from '../engine/key-ops';
 import { updateFree } from '../engine/lock-ops';
-import { evalLane, laneChannels, laneOf, warpRows, warpSize } from '../engine/keys';
+import { canKeepLines, evalLane, evenLines, laneChannels, laneOf, warpRows, warpSize } from '../engine/keys';
+import { linesKeep } from '../engine/mesh-draw';
 import { DISTORT_IDS, MESH_LINES_DEFAULT, WARP_MAX, WARP_MIN, meshLinesOf, warpId } from '../engine/warp-draw';
 import { colourSwatch, type ColourSwatch } from './colour/swatch';
 import type { Content, KeyLane } from '../engine/types';
-import { el, setClass, setText, setValue } from './dom';
+import { el, setClass, setHidden, setText, setValue } from './dom';
 
 const MAX_HANDLES = WARP_MAX * WARP_MAX;
 const CORNERS = ['Top left', 'Top right', 'Bottom right', 'Bottom left'];
@@ -20,6 +21,10 @@ const HINT: Record<WarpKind, string> = {
   distort: 'Drag a corner on the Stage to skew the picture. Each drag writes a keyframe at the Playhead.',
 };
 
+/** The option of the Warp, Distort and Mesh cards for a block that is bent as a picture (engine/even-lines.ts). */
+export const KEEP_LINES = 'Keep Line Width';
+export const KEEP_LINES_TIP = 'The lines painted in the picture stay as wide as they are while it bends. Off, they are stretched with it. Best with clean lines.';
+
 export class WarpCard {
   readonly root = el('<div class="fm-wc"></div>');
   private readonly sizes = new Map<number, HTMLButtonElement>();
@@ -28,6 +33,7 @@ export class WarpCard {
   private readonly fx = document.createElement('input');
   private readonly fy = document.createElement('input');
   private bilinear!: HTMLButtonElement;
+  private even!: HTMLButtonElement;
   private readonly quality = new Map<string, HTMLButtonElement>();
   private linesBtn!: HTMLButtonElement;
   private lineColor!: ColourSwatch;
@@ -98,6 +104,12 @@ export class WarpCard {
       qs.appendChild(b);
     }
     this.root.append(ql, qs);
+    const even = el<HTMLButtonElement>('<button class="fm-wc-btn fm-wc-toggle" type="button" aria-pressed="false"></button>');
+    setText(even, KEEP_LINES);
+    even.title = KEEP_LINES_TIP;
+    even.addEventListener('click', () => this.toggleEven());
+    this.even = even;
+    this.root.appendChild(even);
     // Mesh lines: a grid drawn on the picture before the bend, so it shows the bend as contour lines
     const ml = el('<div class="fm-wc-lines"></div>');
     const mlOn = el<HTMLButtonElement>('<button class="fm-wc-btn fm-wc-toggle" type="button" aria-pressed="false"></button>');
@@ -137,6 +149,10 @@ export class WarpCard {
     }
     setClass(this.bilinear, 'is-active', lane?.options.bilinear === true);
     this.bilinear.setAttribute('aria-pressed', String(lane?.options.bilinear === true));
+    // a block drawn with paths keeps its lines as they are by itself, and bones take the picture as it is
+    setHidden(this.even, !lane || !canKeepLines(c) || linesKeep(c, lane));
+    setClass(this.even, 'is-active', evenLines(c));
+    this.even.setAttribute('aria-pressed', String(evenLines(c)));
     const rs = lane?.options.resample === 'nearest' || lane?.options.resample === 'high' ? lane.options.resample : 'smooth';
     for (const [id, b] of this.quality) setClass(b, 'is-active', id === rs);
     const ml = meshLinesOf(lane);
@@ -228,6 +244,13 @@ export class WarpCard {
     if (!t || !lane) return;
     const on = lane.options.bilinear !== true;
     this.engine.run('Bilinear', (m) => updateFree(m, t.c.id, (cc) => keyOps.setLaneOption(cc, this.kind, 'bilinear', on)));
+  }
+
+  private toggleEven(): void {
+    const t = this.target();
+    if (!t || !laneOf(t.c, this.kind)) return;
+    const on = !evenLines(t.c);
+    this.engine.run(KEEP_LINES, (m) => updateFree(m, t.c.id, (cc) => keyOps.setKeepLines(cc, this.kind, on)));
   }
 
   private target(): { c: Content; local: number } | null {
